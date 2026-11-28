@@ -85,21 +85,31 @@ function librarySlab(batch,color,u0,u1,v0,v1,bottom,top,{openBottom=false}={}){
 export function fillPhotoLibraryFront(batch,tier='BASE'){
   if(tier!=='BASE'&&tier!=='DETAIL')return batch;
   const c=PHOTO_HALL_LIBRARY_COLORS;
+  // A shared vertex at each bay edge gives a continuous, faceted curtain wall.
+  // Keep the previous footprint/depth envelope; this is render-only.
+  const faceDepth=u=>.20+.40*(1-(u/6.3)**2);
   for(let bay=0;bay<7;bay++){
-    const u=(bay-3)*1.8,bulge=.1+.45*(1-(u/6.4)**2),left=u-.89,right=u+.89;
+    const left=(bay-3.5)*1.8,right=left+1.8;
+    const front=u=>faceDepth(left)+(faceDepth(right)-faceDepth(left))*((u-left)/1.8);
+    const panel=(color,u0,u1,y0,y1,offset=0)=>batch.quad(color,
+      libraryPoint(u0,y0,front(u0)+offset),libraryPoint(u1,y0,front(u1)+offset),
+      libraryPoint(u1,y1,front(u1)+offset),libraryPoint(u0,y1,front(u0)+offset));
     if(tier==='BASE'){
-      librarySlab(batch,c.glass,left,right,bulge-.06,bulge+.06,1,15);
+      panel(c.darkGlass,left,right,1,3);
+      panel(c.glass,left,right,3,13.5);
+      panel(c.darkGlass,left,right,13.5,15);
+      const edge=(u,v,y)=>libraryPoint(u,y,front(u)-v);
+      batch.quad(c.soffit,edge(left,.12,1),edge(right,.12,1),edge(right,0,1),edge(left,0,1));
+      batch.quad(c.trim,edge(left,0,15),edge(right,0,15),edge(right,.12,15),edge(left,.12,15));
+      // Only the ends are visible; no overlapping interior bay sidewalls.
+      if(bay===0)batch.quad(c.darkGlass,edge(left,.12,1),edge(left,0,1),edge(left,0,15),edge(left,.12,15));
+      if(bay===6)batch.quad(c.darkGlass,edge(right,0,1),edge(right,.12,1),edge(right,.12,15),edge(right,0,15));
       continue;
     }
-    const panel=(u0,u1,y0,y1)=>batch.quad(c.mullion,
-      libraryPoint(u0,y0,bulge+.067),libraryPoint(u1,y0,bulge+.067),
-      libraryPoint(u1,y1,bulge+.067),libraryPoint(u0,y1,bulge+.067));
-    // Three narrow lights across each existing bay, fourteen courses vertically.
-    // Horizontal strips stop at vertical strips to avoid coplanar self-overlap.
-    const splits=[left,left+(right-left)/3,left+2*(right-left)/3,right];
-    for(let col=1;col<3;col++)panel(splits[col]-.022,splits[col]+.022,1,15);
+    const splits=[left,left+.6,left+1.2,right];
+    for(let col=1;col<3;col++)panel(c.mullion,splits[col]-.022,splits[col]+.022,1,15,.008);
     for(let row=1;row<14;row++)for(let col=0;col<3;col++){
-      panel(splits[col]+(col?.022:0),splits[col+1]-(col<2?.022:0),1+row-.025,1+row+.025);
+      panel(c.mullion,splits[col]+(col?.022:0),splits[col+1]-(col<2?.022:0),1+row-.025,1+row+.025,.008);
     }
   }
   return batch;

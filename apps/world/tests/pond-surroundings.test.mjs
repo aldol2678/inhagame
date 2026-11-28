@@ -54,11 +54,17 @@ test('shore dressing stays outside the canonical water and uses the flat-ground 
 });
 
 test('fishing banks remain clear and base geometry is finite and bounded',()=>{
-  const {b,tris}=geometry();assert.ok(b.groups.size<=6,'bounded static color batches');assert.ok(tris.length<=4000,'bounded persistent triangles');
+  const {b,tris}=geometry();assert.ok(b.groups.size<=8,'bounded static color batches');assert.ok(tris.length<=4000,'bounded persistent triangles');
   for(const {v} of tris){assert.ok(v.flat().every(Number.isFinite));
     for(const p of v)if(p[1]>.03&&p[1]<2)for(const spot of FISHING_SPOTS)
       assert.ok(Math.hypot(p[0]-spot.position.x,p[2]-spot.position.z)>FISHING_SPOT_RADIUS+.25,'fishing approach stays clear of props');
   }
   for(const spot of FISHING_SPOTS){assert.ok(canOccupy({...spot.position,y:1.15}));assert.equal(roadviewGroundHeight(spot.position.x,spot.position.z),0);}
   assert.equal(POND_TREE_SEATING.slabs,8);assert.equal(pondBankTrees().filter(t=>t.heroWillow).length,1);
+});
+
+test('pond canopy adds a multi-tone second layer without lowering foliage into walking height',()=>{
+  const {tris}=geometry();
+  const canopy=tris.filter(t=>t.color===pond.POND_COLORS.canopyAccent&&t.v.every(p=>p[1]>2.1));
+  assert.ok(canopy.length>=24,'matching established tree positions receive a secondary upper canopy');
 });

@@ -9,6 +9,8 @@ import { FacilityMeshBatch } from './facility-mesh-batch.js';
 import { fillPhotoMainHallFacade,fillPhotoLibraryFront,fillPhotoLibraryRoof } from './photo-hall-library-geometry.js';
 import { fillMainHallCandidate } from './main-hall-candidate-geometry.js';
 import { fillJeongseokEntry } from './jeongseok-entry-geometry.js';
+import { fillHallMemorials } from './main-hall-memorials.js';
+import { buildStreetSigns } from './street-sign-renderer.js';
 
 // Photo-based simplified facade. Heights and details are estimates; body footprints are source geometry.
 export function buildMainHallBlockout(root,ids,tier='BASE',{mainHallDetail='existing'}={}) {
@@ -56,6 +58,12 @@ export function buildMainHallBlockout(root,ids,tier='BASE',{mainHallDetail='exis
     windows.finish(parent,building.id+'_windows');
   }
   if(ids.includes('bldg_01')){
+  if(tier==='BASE'||tier==='DETAIL'){
+    const memorials=new FacilityMeshBatch();
+    const signs=fillHallMemorials(memorials,tier);
+    memorials.finish(root,'hall_memorials_'+tier.toLowerCase());
+    if(signs.length)buildStreetSigns(root,signs,'hall_memorials_lettering');
+  }
   const {a,b,along,inward,length}=HALL_FRONT,yaw=-Math.atan2(along.z,along.x)*180/Math.PI;
   const front=(u,v,y)=>[(a.x+b.x)/2+along.x*u+inward.x*v,y,(a.z+b.z)/2+along.z*u+inward.z*v];
   if(tier==='BASE'){

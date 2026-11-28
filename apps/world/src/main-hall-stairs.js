@@ -9,6 +9,10 @@ export function fillHallStairs(batch) {
     if((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])<0)batch.quad(color,d,c,b,a);
     else batch.quad(color,a,b,c,d);
   };
+  const facet=(color,a,b,c)=>{
+    if((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])<0)batch.triangle(color,a,c,b);
+    else batch.triangle(color,a,b,c);
+  };
   const half=t.width/2, foot=t.landing+t.run, depth=t.run/t.steps;
   const tread='#d2cfc2', face='#9e9b90', curb='#bcb7a7', grass='#84905e';
   const strip=(color,l,r,near,far,y)=>top(color,p(l,near,y),p(r,near,y),p(r,far,y),p(l,far,y));
@@ -41,10 +45,28 @@ export function fillHallStairs(batch) {
       const a=t.frame.at(t.frame.length/2+u,out), y=hallApproachHeight(a.x,a.z);
       batch.crown(j%2?'#637748':'#70804e',[a.x,y+.22,a.z],[1.5,.64,1.18]);
     }
-    for(let j=0;j<4;j++){
-      const u=stone+sign*(.8+j*1.38),out=foot-.62-(j%2)*.20;
-      const a=t.frame.at(t.frame.length/2+u,out),y=hallApproachHeight(a.x,a.z);
-      batch.crown(j%2?'#a69e88':'#928b77',[a.x,y+.035,a.z],[1.05,.28,.7]);
+    // Stone facing follows the existing graded bank, rather than cutting a
+    // new terrace. Its irregular courses terminate before the lawn bevel.
+    const facing=(v,out,lift)=>{
+      const u=sign*(half+v),q=t.frame.at(t.frame.length/2+u,out);
+      return p(u,out,hallApproachHeight(q.x,q.z)+lift);
+    };
+    const width=3.9, rows=6;
+    for(let row=0;row<rows;row++){
+      const far=foot-t.run*row/rows-.045,near=foot-t.run*(row+1)/rows+.045;
+      const edge=(j,k)=>Math.max(.47,Math.min(width,.47+j*.65-(row%2)*.28+
+        (j===0||j===6?0:.095*Math.sin(j*2.8+row*1.5+k))));
+      for(let j=0;j<6;j++){
+        const a=edge(j,0)+.021,b=edge(j+1,0)-.021,c=edge(j+1,1)-.021,d=edge(j,1)+.021;
+        if(a>=b||d>=c)continue;
+        const lift=.030+.011*Math.cos(j*2.1+row*.6),stoneColor=['#918c80','#a69e88','#9e9b90'][(j+row*2)%3];
+        const va=facing(a,far,.013),vb=facing(b,far,.013),vc=facing(c,near,.013),vd=facing(d,near,.013);
+        const mid=facing((a+b+c+d)/4,(near+far)/2,lift+.024);
+        facet(stoneColor,va,vb,mid);
+        facet(stoneColor,vb,vc,mid);
+        facet(stoneColor,vc,vd,mid);
+        facet(stoneColor,vd,va,mid);
+      }
     }
   }
   return batch;
