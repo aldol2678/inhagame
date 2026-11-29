@@ -124,7 +124,10 @@ test('new solid envelope clears fixed campus obstacles and retains the C-buildin
  assert.ok(restored.every(p=>p.minY>=12),'restored skyline has no ground footprint delta');
  const trunks=fixed.filter(p=>p.id.startsWith('inkyung_trunk_'));
  assert.equal(trunks.length,11,'only the 11 rendered pond trunks add obstacles');
- assert.equal(fixed.length-restored.length-trunks.length,854,'all pre-restoration non-student physical obstacles retained');
+ const {HALL_ROCKET_COLLIDER}=await import('../src/main-hall-memorials.js');
+ const plinth=fixed.filter(p=>p.id==='hall_ita7cr');
+ assert.deepEqual(plinth,[HALL_ROCKET_COLLIDER],'exactly one new memorial collider, at the rocket plinth');
+ assert.equal(fixed.length-restored.length-trunks.length-plinth.length,854,'all pre-restoration non-student physical obstacles retained');
  const c=fixed.find(p=>p.id==='bldg_c_0');assert.ok(c);
  const distance=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz)));return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz);};
  let gap=Infinity;
