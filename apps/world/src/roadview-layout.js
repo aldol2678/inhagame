@@ -147,6 +147,32 @@ export function libraryStairHeight(t,out){
   return stairTreadHeight(t,out);
 }
 export const librarySideRailStart=(t,side)=>t.id==='library_front'?(side===0?4:t.landing):0;
+// Geometry and collision share these game-scale terraces. The west head
+// remains full height where it meets the existing upper path.
+const frontEnd=balconyFront.landing+balconyFront.run;
+const cheekSections=[
+  {side:'left',edge:'outer',u0:0,u1:balconyFront.inset,head:3.75,edges:[3.75,5.0,6.4,frontEnd]},
+  {side:'right',edge:'outer',u0:balconyFront.frame.length-balconyFront.inset,u1:balconyFront.frame.length,head:1.4,edges:[1.4,3.55,5.75,frontEnd]},
+  {side:'left',edge:'inner',u0:balconyCenter-LIBRARY_BALCONY_HALF,u1:balconyCenter-LIBRARY_BALCONY_HALF+.35,edges:[1.85,3.5,5.55,frontEnd]},
+  {side:'right',edge:'inner',u0:balconyCenter+LIBRARY_BALCONY_HALF-.35,u1:balconyCenter+LIBRARY_BALCONY_HALF,edges:[1.85,3.5,5.55,frontEnd]}
+];
+export const LIBRARY_FRONT_CHEEKS=Object.freeze(cheekSections.flatMap(({side,edge,u0,u1,head,edges})=>{
+  const nearFlight=(side==='left')===(edge==='outer')?u1-.13:u0+.13;
+  const bands=edges.slice(1).map((v1,i)=>Object.freeze({
+    id:`${side}_${edge}_${i}`,u0,u1,v0:edges[i],v1,
+    height:Math.round((libraryStairHeight(balconyFront,edges[i]+.025)+.075)*1000)/1000,
+    rail:nearFlight
+  }));
+  return head?[Object.freeze({id:side,u0,u1,v0:0,v1:head,height:balconyFront.height,rail:null}),...bands]:bands;
+}));
+const libraryCheekObstacles=LIBRARY_FRONT_CHEEKS.flatMap(c=>{
+  const {frame}=balconyFront;
+  const wall={id:c.rail===null?`library_front_shoulder_${c.id}`:`library_front_cheek_${c.id}`,
+    polygon:rectInFrame(frame,c.u0,c.u1,c.v0,c.v1),minY:0,maxY:c.height};
+  if(c.rail===null)return [wall];
+  return [wall,{id:`library_front_handrail_${c.id}`,
+    polygon:rectInFrame(frame,c.rail-.045,c.rail+.045,c.v0,c.v1),minY:c.height,maxY:c.height+.46}];
+});
 export function libraryApproachHeight(x,z){
   for(const t of LIBRARY_APPROACHES){const q=t.frame.local({x,z});
     if(q.u>=t.inset&&q.u<=t.frame.length-t.inset&&q.out>=0&&q.out<=t.landing+t.run){
@@ -177,7 +203,8 @@ export const ROADVIEW_OBSTACLES=[
   ...GAZEBO_COLLIDERS,
   ...POND_TRUNK_COLLIDERS,
   ...balconyGuards,
-  ...LIBRARY_APPROACHES.flatMap(t=>[0,t.frame.length-t.inset].flatMap((u,i)=>[
+  ...libraryCheekObstacles,
+  ...LIBRARY_APPROACHES.filter(t=>t!==balconyFront).flatMap(t=>[0,t.frame.length-t.inset].flatMap((u,i)=>[
     {id:`${t.id}_side_${i}`,polygon:rectInFrame(t.frame,u,u+t.inset,0,t.landing+t.run),minY:0,maxY:t.height},
     {id:`${t.id}_side_rail_${i}`,polygon:rectInFrame(t.frame,u,u+t.inset,librarySideRailStart(t,i),t.landing+t.run),minY:t.height,maxY:t.height+.45}
   ])),

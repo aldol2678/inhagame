@@ -50,6 +50,9 @@ export const LIBRARY_ROUTE_CELLS=LIBRARY_ROUTE_LINES.flatMap(line=>{
     polygon:[side(i,-1),side(i+1,-1),side(i+1,1),side(i,1)],
     rails:line.rails&&i<pts.length-2}));
 });
+// Clad only the outer edge of the existing elevated stone terrace.
+const sidePath=LIBRARY_ROUTE_CELLS.find(q=>q.id==='library_upper_walk_1');
+export const LIBRARY_SIDE_RETAINING_FACE=Object.freeze({a:sidePath.polygon[3],b:sidePath.polygon[2]});
 // The library-side planted ground rises from the road to the upper walk.
 // Keep the road level and leave the front stairs and building footprint clear.
 const bankInnerV=u=>-10.4-3.1*Math.max(0,Math.min(1,(u-15)/5));

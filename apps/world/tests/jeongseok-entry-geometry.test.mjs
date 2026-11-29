@@ -77,7 +77,7 @@ test('canonical landing, each step and parapet render exactly at the existing gr
     const front=approach.id==='library_front', count=1+approach.steps*(front?2:1);
     const stone=boxes.filter(([color])=>color===C.stone);
     const walking=stone.slice(0,count);
-    assert.equal(stone.length,count+2);assert.ok(tubes.length>0);
+    assert.equal(stone.length,count+(front?0:2));assert.ok(tubes.length>0);
     for(const [i,[,p,size]] of walking.entries()){
       const q=approach.frame.local({x:p[0],z:p[2]});
       const full=approach.frame.length-2*approach.inset;

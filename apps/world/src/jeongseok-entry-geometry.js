@@ -2,7 +2,7 @@
 // The photo is a reference, never a shipped texture or a 2026 surveyed plan.
 import { LIBRARY_FRONT, LIBRARY_ROOF_PARTS } from './basic-campus.js';
 import { LIBRARY_ENTRY_HEIGHT } from './library-route-layout.js';
-import { LIBRARY_APPROACHES, LIBRARY_BALCONY_HALF, LIBRARY_BALCONY_LIP, librarySideRailStart } from './roadview-layout.js';
+import { LIBRARY_APPROACHES, LIBRARY_FRONT_CHEEKS, LIBRARY_BALCONY_HALF, LIBRARY_BALCONY_LIP, librarySideRailStart } from './roadview-layout.js';
 
 export const JEONGSEOK_ENTRY_EVIDENCE = Object.freeze({
   source: 'https://tong.visitkorea.or.kr/cms/resource/21/1577421_image2_1.jpg',
@@ -153,6 +153,35 @@ function fillLibraryCoveredConnections(box,t){
   }
 }
 
+function fillLibraryCheeks(batch,box,t){
+  const shades=['#beb7a8','#bbb5a7','#c2bdaf'];
+  for(const c of LIBRARY_FRONT_CHEEKS){
+    const length=c.v1-c.v0,middle=(c.v0+c.v1)/2,width=c.u1-c.u0,center=(c.u0+c.u1)/2;
+    box('#aba497',center,middle,c.height/2,width,length,c.height);
+    const courses=Math.max(2,Math.ceil(c.height/.29));
+    const h=c.height/courses;
+    for(let row=0;row<courses;row++){
+      const y=(row+.5)*h,stagger=row%2*.29;
+      for(let v=c.v0-.58+stagger;v<c.v1;v+=.58){
+        const a=Math.max(c.v0,v+.013),b=Math.min(c.v1,v+.567);
+        if(b-a<.025)continue;
+        const stone=shades[(row+Math.round((v-c.v0)/.58)+3)%3];
+        for(const side of [-1,1])
+          box(stone,center+side*(width/2+.007),(a+b)/2,y,.015,b-a,h-.028);
+      }
+    }
+    box('#d0c9ba',center,middle,c.height-.025,width+.036,length,.05);
+    if(c.rail===null)continue;
+    const p=(out,y)=>{const pos=t.frame.at(c.rail,out);return [pos.x,c.height+y,pos.z];};
+    const from=c.v0+.05,to=c.v1-.05,n=Math.ceil((to-from)/.86);
+    for(const y of [.14,.28,.44])batch.tube('#bfc9c6',p(from,y),p(to,y),.020,6);
+    for(let i=0;i<=n;i++){
+      const out=from+(to-from)*i/n;
+      batch.tube('#b3bfbc',p(out,0),p(out,.46),.023,6);
+    }
+  }
+}
+
 // Shared game stair geometry; no engine import, route or collider mutation.
 export function fillLibraryApproaches(batch, approaches = LIBRARY_APPROACHES) {
   for (const t of approaches) {
@@ -170,6 +199,7 @@ export function fillLibraryApproaches(batch, approaches = LIBRARY_APPROACHES) {
       if(front)for(const sign of [-1,1])box(stone,center+sign*(LIBRARY_BALCONY_HALF+flightWidth/2),out,top/2,flightWidth,run,top);
       else box(stone,center,out,top/2,width,run,top);
     }
+    if(front){fillLibraryCheeks(batch,box,t);continue;}
     for(const side of [0,1]){
       const u=side?t.frame.length-t.inset/2:t.inset/2;
       box(stone,u,(t.landing+t.run)/2,t.height/2,t.inset,t.landing+t.run,t.height);

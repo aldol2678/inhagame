@@ -77,3 +77,33 @@ test('open covered connections reach out from both sides without narrowing the f
     assert.ok(Math.abs(q.y-s[1]/2-front.height)<1e-8);
   }
 });
+
+test('each front flight has stepped stone cheeks and matching guards without blocking its center',()=>{
+  const cheeks=ROADVIEW_OBSTACLES.filter(o=>/^library_front_cheek_/.test(o.id));
+  for(const side of ['left','right'])for(const edge of ['inner','outer']){
+    const walls=cheeks.filter(o=>o.id.startsWith(`library_front_cheek_${side}_${edge}_`));
+    assert.ok(walls.length>=3,`${side} ${edge} steps down in sections`);
+    assert.ok(walls.every((w,i)=>!i||w.maxY<=walls[i-1].maxY));
+    assert.ok(walls[0].maxY-walls.at(-1).maxY>=.6);
+    for(const wall of walls){
+      const guard=ROADVIEW_OBSTACLES.find(o=>o.id===wall.id.replace('cheek','handrail'));
+      assert.ok(guard&&Math.abs(guard.minY-wall.maxY)<1e-8);
+      assert.ok(guard.maxY>guard.minY+.4);
+    }
+  }
+  assert.ok(!ROADVIEW_OBSTACLES.some(o=>o.id==='library_front_side_0'),'no invisible full-height wall remains');
+  for(const side of [-1,1])for(const v of [1.4,2.7,4,5.4,7,7.9]){
+    const u=side*5.4;
+    assert.ok(canOccupy({...p(u,v),y:height(u,v)+PLAYER_ORIGIN_Y}));
+  }
+});
+
+test('the long retaining face follows the existing outer side path, not the road or a new platform',async()=>{
+  const {LIBRARY_SIDE_RETAINING_FACE,LIBRARY_ROUTE_CELLS}=await import('../src/library-route-layout.js');
+  const route=LIBRARY_ROUTE_CELLS.find(q=>q.id==='library_upper_walk_1');
+  assert.ok(LIBRARY_SIDE_RETAINING_FACE,'existing raised side path owns the extended retaining facade');
+  const {a,b}=LIBRARY_SIDE_RETAINING_FACE;
+  assert.deepEqual([a,b],[route.polygon[3],route.polygon[2]]);
+  assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>9);
+  assert.equal(a.y,front.height);assert.equal(b.y,front.height);
+});
