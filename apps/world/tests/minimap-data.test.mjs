@@ -114,7 +114,6 @@ test("M0 POI set includes the first dormitory housing entrance", () => {
     "poi.pond-gazebo",
     "poi.dorm-1",
     "poi.building-5",
-    "poi.hyunkyung-gym",
     "poi.back-gate",
     "poi.biryong-tower",
     "poi.biryong-echo-stone"
@@ -181,7 +180,7 @@ test("Back Gate becomes normal when its owner resolves AVAILABLE without changin
   const back = data.poiRegistry().get("poi.back-gate");
   assert.equal(back.gateState, MAP_GATE_STATE.AVAILABLE);
   assert.equal(back.presentation, MAP_POI_PRESENTATION.NORMAL);
-  assert.equal(data.poiRegistry().size, 13);
+  assert.equal(data.poiRegistry().size, 12);
 });
 
 test("future reserved Spawn IDs are not guessed into the M0 map", () => {
@@ -196,7 +195,7 @@ test("data source status remains read-only and contains no network persistence c
   const status = data.status();
   assert.equal(status.geometryCount, data.geometry().length);
   // 울림돌 is Full Map only; 비룡탑 joins the Mini-map set.
-  assert.equal(status.poiCount, 12);
+  assert.equal(status.poiCount, 11);
   assert.deepEqual(status.errors, []);
 });
 
@@ -211,18 +210,4 @@ test("existing Woonam and Inkyung gazebo landmarks share the FACILITIES position
     assert.deepEqual({ x: poi.x, z: poi.z }, facility.footprintCenter);
     assert.equal(poi.presentation, MAP_POI_PRESENTATION.NORMAL);
   }
-});
-
-test('the gym POI resolves from the existing facility and keeps both names', async () => {
-  const { M0_MINIMAP_POI_DEFINITIONS, createMiniMapDataSource } = await import('../src/minimap/minimap-data.js');
-  const { FACILITIES } = await import('../src/campus-facilities.js');
-  const record=M0_MINIMAP_POI_DEFINITIONS.find(p=>p.poiId==='poi.hyunkyung-gym');
-  assert.equal(record.title,'현경체육관');
-  assert.deepEqual(record.searchAliases,['하와이교포기념관']);
-  assert.equal(record.sourceRef.id,'bldg_hawaii');
-  assert.equal(FACILITIES.find(f=>f.id===record.sourceRef.id).name,record.title);
-  const poi=createMiniMapDataSource().poiRegistry().get(record.poiId);
-  assert.deepEqual(poi.searchAliases,record.searchAliases);
-  assert.ok(Number.isFinite(poi.x) && Number.isFinite(poi.z));
-  assert.equal(poi.presentation,MAP_POI_PRESENTATION.NORMAL);
 });

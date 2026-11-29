@@ -5,7 +5,7 @@ import { FLAT_GROUND_Y as G } from './flat-ground-surface.js';
 import { FISHING_SPOTS,FISHING_SPOT_RADIUS } from './activity/fishing-spots.js';
 import { INKYUNG_DOCK,INKYUNG_WATER_Y } from './mounts/duck-boat-motion.js';
 
-export const POND_COLORS=Object.freeze({stone:'#b8b4a5',bank:'#8c8a7c',path:'#74766f',wood:'#776750',trunk:'#6c5942',leaves:'#527745',willow:'#64854a',canopyAccent:'#66834c'});
+export const POND_COLORS=Object.freeze({stone:'#b8b4a5',bank:'#8c8a7c',path:'#74766f',wood:'#776750',trunk:'#6c5942',leaves:'#527745',willow:'#64854a'});
 
 const cross=(a,b,p)=>(b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x);
 function crosses(a,b,c,d){
@@ -91,14 +91,6 @@ function tree(batch,p,{seat=false}={}){
   batch.tube(POND_COLORS.trunk,[p.x,0,p.z],[p.x,trunk.height,p.z],trunk.radius,6);
   const color=willow?POND_COLORS.willow:POND_COLORS.leaves;
   batch.crown(color,[p.x,height,p.z],[radius*2,willow?2.3:2.5,radius*2]);
-  // Layer the skyline, not the collision: the original trunk and walkway stay authoritative.
-  const lean=Math.sin(p.x*.71+p.z*.37);
-  if(!seat) {
-    batch.crown(POND_COLORS.canopyAccent,[p.x+radius*.32*lean,height+.72,p.z+radius*.25],
-      [radius*1.65,willow?2.05:2.15,radius*1.52]);
-    batch.crown(color,[p.x-radius*.47*lean,height+.35,p.z-radius*.34],
-      [radius*1.64,willow?1.8:2.10,radius*1.46]);
-  }
   if(willow)for(let i=0;i<8;i++){
     const a=i*Math.PI/4,x=p.x+Math.cos(a)*radius*.73,z=p.z+Math.sin(a)*radius*.73;
     // Coarse hanging lobes survive distance/quality changes with the silhouette.

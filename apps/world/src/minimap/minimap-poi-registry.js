@@ -54,7 +54,6 @@ function copyDefinition(raw) {
   return Object.freeze({
     poiId: raw.poiId,
     title: raw.title.trim(),
-    ...(Array.isArray(raw.searchAliases) ? { searchAliases: Object.freeze(raw.searchAliases.filter(alias => typeof alias === "string" && alias.trim()).map(alias => alias.trim())) } : {}),
     kind: raw.kind,
     sourceRef: Object.freeze(cloneRef(raw.sourceRef)),
     placeZoneId: raw.placeZoneId ?? null,

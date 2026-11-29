@@ -1,7 +1,7 @@
 // 비룡탑 + 울림돌 + 광장 mesh detail, emitted into the facility FacilityMeshBatch per render tier.
 // BASE  (always resident, LOD2): platform, column, lower pillars and the full dragon silhouette —
 //        wings and tail stay at every distance because the dragon is the landmark's identity.
-// NEAR  (LOD1): dragon legs, echo stones, benches, plaza walkway.
+// NEAR  (LOD1): lintel ring, dragon legs, echo stones, benches, plaza walkway.
 // DETAIL(LOD0): horns, whiskers, spine fins, claws, eyes, stone seams, plaque.
 import {
   BIRYONG_AXIS, BIRYONG_BENCHES, BIRYONG_CENTER, BIRYONG_DRAGON_BASE_Y, BIRYONG_LOWER_PILLARS,
@@ -9,9 +9,9 @@ import {
   ECHO_STONE_SIZE, ECHO_STONES
 } from './biryong-layout.js';
 
-const granite = '#d8d9d7', graniteDark = '#b7bab8', graniteEdge = '#e2e3e0';
+const granite = '#d9d4c6', graniteDark = '#bdb6a4', graniteEdge = '#ebe7dc';
 const bronze = '#857b55', bronzeLight = '#a19667', bronzeDark = '#5f5a3e';
-const echoStone = '#a6a9a6', echoStoneTop = '#c4c7c2', paving = '#c6c9c7', seam = '#a3a7a3';
+const echoStone = '#aaa493', echoStoneTop = '#c3bdac', paving = '#cdc4b0', seam = '#a79f8b';
 const benchWood = '#8a6a4b', benchFrame = '#565c5f', eye = '#20231f';
 
 const { toEcho: f, lateral: s } = BIRYONG_AXIS;
@@ -19,12 +19,7 @@ const C = BIRYONG_CENTER;
 // Dragon frame: u forward (toward the echo park / main lawn), y absolute, v to its left side.
 const D = (u, y, v = 0) => [C.x + f.x * u + s.x * v, y, C.z + f.z * u + s.z * v];
 const at = (p, y) => [p.x, y, p.z];
-// Photo survey p.24 shows flat faces and upright piers. Keep the corners inset
-// from the existing circular movement bounds; the layout module is unchanged.
-const columnWidth = BIRYONG_MAIN_PILLAR.topRadius * Math.SQRT2;
-const pillarYaw = -Math.atan2(f.z, f.x) * 180 / Math.PI;
-const squareAt = (batch, color, y, width, height) =>
-  batch.box(color, at(C,y), [width,height,width], pillarYaw);
+const lerp = (a, b, t) => a + (b - a) * t;
 
 function doubleTriangle(batch, color, a, b, c) {
   batch.triangle(color, a, b, c);
@@ -42,21 +37,23 @@ function platform(batch) {
 
 function column(batch) {
   const y0 = BIRYONG_PLATFORM.height;
-  const { baseRadius, height, capitalHeight } = BIRYONG_MAIN_PILLAR;
-  squareAt(batch, granite, y0 + height / 2, columnWidth, height);
-  squareAt(batch, graniteDark, y0 + .23, baseRadius * 1.25, .46);
-  squareAt(batch, graniteEdge, y0 + height + capitalHeight / 2, columnWidth + .12, capitalHeight);
+  const { baseRadius, topRadius, height, capitalHeight } = BIRYONG_MAIN_PILLAR;
+  batch.tube(graniteDark, at(C, y0), at(C, y0 + 0.7), baseRadius + 0.26, 10);
+  const segments = 5;
+  for (let i = 0; i < segments; i++) {
+    const t0 = i / segments, t1 = (i + 1) / segments;
+    batch.tube(i % 2 ? granite : graniteEdge, at(C, y0 + height * t0), at(C, y0 + height * t1), lerp(baseRadius, topRadius, (t0 + t1) / 2), 10);
+  }
+  batch.tube(graniteEdge, at(C, y0 + height), at(C, y0 + height + capitalHeight), topRadius + 0.3, 10);
 }
 
 function lowerPillars(batch) {
   const y0 = BIRYONG_PLATFORM.height;
   for (const p of BIRYONG_LOWER_PILLARS) {
-    const a = p.angle * Math.PI / 180;
-    const width = p.radius * 1.25;
-    const atFoot = (y) => [C.x + Math.cos(a) * p.distance, y, C.z + Math.sin(a) * p.distance];
-    // The cap finishes at the same height as the tier's collider.
-    batch.box(granite, atFoot(y0 + p.height / 2), [width, p.height, width], pillarYaw);
-    batch.box(graniteDark, atFoot(y0 + .135), [width + .012, .27, width + .012], pillarYaw);
+    const a = p.angle * Math.PI / 180, dx = Math.cos(a), dz = Math.sin(a);
+    const foot = [C.x + dx * p.distance, y0, C.z + dz * p.distance];
+    const head = [C.x + dx * (p.distance - 0.55), y0 + p.height, C.z + dz * (p.distance - 0.55)];
+    batch.tube(graniteDark, foot, head, p.radius, 8);
   }
 }
 
@@ -133,10 +130,16 @@ function dragonDetail(batch) {
   }
 }
 
+function lintel(batch) {
+  const y = BIRYONG_PLATFORM.height + BIRYONG_LOWER_PILLARS[0].height;
+  batch.tube(granite, at(C, y - 0.12), at(C, y + 0.12), 1.12, 10);
+}
+
 function columnSeams(batch) {
-  const y0 = BIRYONG_PLATFORM.height, { height } = BIRYONG_MAIN_PILLAR;
+  const y0 = BIRYONG_PLATFORM.height, { baseRadius, topRadius, height } = BIRYONG_MAIN_PILLAR;
   for (let i = 1; i < 10; i++) {
-    squareAt(batch, seam, y0 + height * i / 10, columnWidth + .005, .014);
+    const t = i / 10;
+    batch.tube(seam, at(C, y0 + height * t - 0.02), at(C, y0 + height * t + 0.02), lerp(baseRadius, topRadius, t) + 0.012, 10);
   }
   // Step nosings.
   const { stepCount, footRadius, height: h } = BIRYONG_PLATFORM;
@@ -150,24 +153,13 @@ function columnSeams(batch) {
   batch.box('#50544f', [plaque[0] + f.x * 0.07, 0.42, plaque[2] + f.z * 0.07], [0.02, 0.36, 0.64], -Math.atan2(s.z, s.x) * 180 / Math.PI);
 }
 
-function echoStones(batch) {
-  const {width, depth} = ECHO_STONE_SIZE;
+function echoStones(batch, detail) {
   for (const stone of ECHO_STONES) {
-    // p.22: low gray blocks, with chipped/sloping facets rather than raised lids.
-    const low = stone.height * .82;
-    const t = stone.yaw * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
-    const point = (x, y, z) => [stone.x + x*c + z*s, y, stone.z - x*s + z*c];
-    const corners = [[-1,1],[1,1],[1,-1],[-1,-1]];
-    const highCorner = (stone.index + (stone.side === 'left' ? 0 : 2)) % 4;
-    const bottom = corners.map(([x,z]) => point(x*width/2,low,z*depth/2));
-    const top = corners.map(([x,z],i) =>
-      point(x*width*.41,i === highCorner ? stone.height : stone.height*.93,z*depth*.41));
-    batch.box(echoStone,[stone.x,low/2,stone.z],[width,low,depth],stone.yaw);
-    for(let i=0;i<4;i++){
-      const j=(i+1)%4;
-      batch.quad(echoStone,bottom[i],bottom[j],top[j],top[i]);
+    if (!detail) {
+      batch.box(echoStone, [stone.x, stone.height / 2, stone.z], [ECHO_STONE_SIZE.width, stone.height, ECHO_STONE_SIZE.depth], stone.yaw);
+      continue;
     }
-    batch.quad(echoStoneTop,...top);
+    batch.box(echoStoneTop, [stone.x, stone.height + 0.015, stone.z], [ECHO_STONE_SIZE.width * 0.82, 0.04, ECHO_STONE_SIZE.depth * 0.8], stone.yaw);
   }
 }
 
@@ -201,11 +193,13 @@ export function fillBiryongTower(batch, tier) {
     lowerPillars(batch);
     dragonSilhouette(batch);
   } else if (tier === 'NEAR') {
+    lintel(batch);
     dragonLegs(batch);
-    echoStones(batch);
+    echoStones(batch, false);
     benches(batch);
   } else if (tier === 'DETAIL') {
     dragonDetail(batch);
     columnSeams(batch);
+    echoStones(batch, true);
   }
 }

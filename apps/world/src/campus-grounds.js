@@ -4,7 +4,7 @@ import { polygon,segment,surface } from './campus-render-kit.js';
 import { CENTRAL_LAWN_CANOPY_COLORS, CENTRAL_LAWN_SHRUB_COLOR } from './campus-material-profile.js';
 import { pondWaterMaterial } from './pond-water.js';
 import { CAMPUS_PATH_WIDTHS, roadFrame } from './campus-road-layout.js';
-import { campusReliefHeight, campusReliefNormal, forEachReliefTriangle } from './campus-relief.js';
+import { campusReliefHeight, forEachReliefTriangle } from './campus-relief.js';
 import { FacilityMeshBatch } from './facility-mesh-batch.js';
 import { roadSurface } from './campus-road-geometry.js';
 import { MAIN_GATE_CAMPUS_LINK_IDS, MAIN_GATE_CAMPUS_LINK_LEVELS as L, MAIN_GATE_CENTRAL_POOL_ID, gateCentralPoolRimFaces } from './main-gate-terrain-layout.js';
@@ -74,8 +74,7 @@ export function buildCampusLandforms(root){
   const relief=new FacilityMeshBatch();
   forEachReliefTriangle((way,...tri)=>{
     const lawn=lawnColors['site_'+way], baseY=lawn ? .018 : 0;
-    relief.triangle(lawn??'#8b9274',...tri.map(([x,y,z])=>[x,y+baseY,z]),
-      tri.map(([x,,z])=>campusReliefNormal(x,z)));
+    relief.triangle(lawn??'#8b9274',...tri.map(([x,y,z])=>[x,y+baseY,z]));
   });
   relief.finish(root,'campus_landform',{castShadows:false});
 }

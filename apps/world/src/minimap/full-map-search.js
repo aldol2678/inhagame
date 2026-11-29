@@ -40,7 +40,7 @@ export function createFullMapSearch({ root, documentLike, getPois, onSelect }) {
   const currentResults = () => {
     const query = normalize(input.value);
     return query ? getPois().filter(poi => poi.visible !== false && poi.validPosition !== false &&
-      Number.isFinite(poi.x) && Number.isFinite(poi.z) && [poi.title, ...(poi.searchAliases ?? [])].some(name => normalize(name).includes(query))) : [];
+      Number.isFinite(poi.x) && Number.isFinite(poi.z) && normalize(poi.title).includes(query)) : [];
   };
 
   function select(id) {

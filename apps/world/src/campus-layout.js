@@ -18,7 +18,6 @@ import { BACK_FURNITURE_COLLIDERS, BACK_WALL_COLLIDERS } from './back-furniture-
 import { BACK_ROADSIDE_COLLIDERS } from './back-roadside-layout.js';
 import { AIRCRAFT_COLLIDERS } from './landmark-detail-layout.js';
 import { BIRYONG_COLLIDERS } from './biryong/biryong-layout.js';
-import { HALL_ROCKET_COLLIDER } from './main-hall-memorials.js';
 import { MAIN_GATE_GUESTBOOK_COLLIDER } from './guestbook/guestbook-world.js';
 import { MAIN_GATE_CAMPUS_BIKE_COLLIDER } from './mounts/campus-bike-world.js';
 import { CULTURE_COLLIDERS } from './culture-street-layout.js';
@@ -47,7 +46,6 @@ export const OBSTACLES = Object.freeze([
   ...DORM_1_FENCES,
   ...AIRCRAFT_COLLIDERS,
   ...BIRYONG_COLLIDERS,
-  HALL_ROCKET_COLLIDER,
   ...BACK_GATE_COLLIDERS,
   ...BACKGATE_TRANSIT_COLLIDERS,
   ...BACK_STREET_COLLIDERS,

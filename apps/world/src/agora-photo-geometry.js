@@ -36,17 +36,5 @@ export function fillAgoraPhotoNear(b){
   b.tube('#a1aaa5',p(u,0,height+.84),p(u,run,.84),.035,6);
   for(let i=0;i<=4;i++){const out=i*run/4,y=height*(1-i/4);b.tube('#a1aaa5',p(u,out,y),p(u,out,y+.84),.028,6);}
  }
- // Cantilevered shelter at the end of the existing rail. Its only posts
- // stand on the guarded edge; the stair opening and cross-path stay clear.
- const startU=1.2,endU=4.8,postTop=height+2.18;
- for(const u of [startU+.18,endU-.18]){
-  box(b,'#8c7f6c',u,0,(height+postTop)/2,.10,postTop-height,.10);
-  b.tube('#8c7f6c',p(u,0,postTop-.34),p(u,-.92,postTop+.03),.045,4);
- }
- const lo=p(startU,.13,postTop+.02),hi=p(endU,.13,postTop+.02);
- const farR=p(endU,-1.68,postTop+.27),farL=p(startU,-1.68,postTop+.27);
- b.quad('#487c73',lo,hi,farR,farL);
- b.quad('#487c73',lo,farL,farR,hi);
- b.tube('#8c7f6c',farL,farR,.055,4);
  return b;
 }

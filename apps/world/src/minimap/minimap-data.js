@@ -385,18 +385,6 @@ export const M0_MINIMAP_POI_DEFINITIONS = Object.freeze([
     surfaces: Object.freeze([MAP_SURFACE.MINIMAP, MAP_SURFACE.FULL_MAP])
   }),
   Object.freeze({
-    poiId: "poi.hyunkyung-gym",
-    title: "현경체육관",
-    searchAliases: Object.freeze(["하와이교포기념관"]),
-    kind: "BUILDING",
-    sourceRef: Object.freeze({ type: MINIMAP_SOURCE_TYPE.WORLD_FEATURE, id: "bldg_hawaii" }),
-    placeZoneId: "AREA_EAST_SUPPORT",
-    iconKey: "landmark",
-    priority: 62,
-    labelMode: "NONE",
-    surfaces: Object.freeze([MAP_SURFACE.MINIMAP, MAP_SURFACE.FULL_MAP])
-  }),
-  Object.freeze({
     poiId: "poi.back-gate",
     title: "후문",
     kind: "GATE",

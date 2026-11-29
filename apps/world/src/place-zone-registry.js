@@ -25,7 +25,7 @@ const definitions = [
   ['AREA_INKYUNG_STUDENT_CENTER','인경호·학생회관','C03_CENTRAL',['lmk_inkyung_pond','bldg_07','bldg_c','lmk_pond_gazebo','lmk_biryong_tower'],[]],
   ['AREA_AGORA_6_9','아고라·6·9호관','C01_GATE',['bldg_06','bldg_09','fac_agora_courtyard','lmk_heidegger_forest'],[]],
   ['AREA_HITECH','하이테크센터','C03_CENTRAL',['bldg_hitech'],[]],
-  ['AREA_EAST_SUPPORT','인하드림센터·현경체육관','C03_CENTRAL',['bldg_dream1','bldg_hawaii'],[]],
+  ['AREA_EAST_SUPPORT','인하드림센터·하와이교포기념관','C03_CENTRAL',['bldg_dream1','bldg_hawaii'],[]],
   ['AREA_EAST_ANNEX','인하드림센터 2·3관','C03_CENTRAL',['bldg_dream2','bldg_dream3'],[]],
   ['AREA_LAWSCHOOL','로스쿨관','C01_GATE',['bldg_lawschool'],[]],
   ['AREA_DORM_SOUTH','제1생활관','C01_GATE',['bldg_dorm1'],[]],
