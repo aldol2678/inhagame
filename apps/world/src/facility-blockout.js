@@ -18,6 +18,7 @@ import { buildDorm1EntranceDetail, fillDorm1Facade } from './dorm1-detail-geomet
 import { DORM_1_NAME_SIGN } from './gate-dorm-exterior-layout.js';
 import { buildStreetSigns } from './street-sign-renderer.js';
 import { fillHawaiiParkDressing } from './hawaii-park-geometry.js';
+import { fillHawaiiAscent } from './hawaii-ascent-geometry.js';
 import { fillBiryongTower } from './biryong/biryong-geometry.js';
 import { fillHitechEntry } from './hitech-entry-geometry.js';
 import { fillHitechTower,hitechTowerSigns } from './hitech-tower-geometry.js';
@@ -75,6 +76,7 @@ function court(root,batch,f) {
   }
   if(f.id==='lmk_hawaii_park'){
     buildStreetSigns(root,fillHawaiiParkDressing(batch),'hawaii_park_field_lettering');
+    fillHawaiiAscent(batch);
     return;
   }
   if(f.style==='park'){
