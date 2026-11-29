@@ -1,7 +1,7 @@
 import { FacilityMeshBatch } from './facility-mesh-batch.js';
-import { POND_RING, POND_TREE_SEATING, edgeFrame, pondSeatTrees, pondBankTrees, pondTrunkShape, pondPromenadeCells } from './roadview-layout.js';
+import { POND_RING, POND_TREE_SEATING, roadviewGroundHeight, edgeFrame, pondSeatTrees, pondBankTrees, pondTrunkShape, pondPromenadeCells } from './roadview-layout.js';
 import { fillPavedWalk } from './back-approach-geometry.js';
-import { roadFrame } from './campus-road-layout.js';
+import { distanceToRoad, roadFrame } from './campus-road-layout.js';
 import { STUDENT_BACK_GATE_WALK } from './back-approach-layout.js';
 import { INKYUNG_NORTH_SHORE } from './inkyung-north-shore-layout.js';
 import { polygonOverlap } from './polygon-collision.js';
@@ -10,6 +10,11 @@ import { FISHING_SPOTS,FISHING_SPOT_RADIUS } from './activity/fishing-spots.js';
 import { INKYUNG_DOCK,INKYUNG_WATER_Y } from './mounts/duck-boat-motion.js';
 
 export const POND_COLORS=Object.freeze({stone:'#b8b4a5',bank:'#8c8a7c',path:'#a47e6d',northWalk:'#a79a81',wood:'#776750',trunk:'#6c5942',leaves:'#527745',willow:'#64854a',canopyAccent:'#66834c'});
+
+export const NORTH_SHORE_FINISH_COLORS=Object.freeze({
+  terminal:Object.freeze(['#8b9274','#95967b','#9e987d']),
+  drain:'#535957',drainSlots:'#797970',hedge:'#636e41',hedgeTips:'#7f884d'
+});
 
 const cross=(a,b,p)=>(b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x);
 function crosses(a,b,c,d){
@@ -129,11 +134,53 @@ export function fillPondSurroundingsBase(batch){
   return batch;
 }
 
+function finishNorthShore(batch,walk,masks){
+  const F=NORTH_SHORE_FINISH_COLORS;
+  // A flush slot drain on the paved side of the brick-to-earth transition.
+  // Samples the old ground solver; even the grate bars cannot affect movement.
+  const join=walk.at(-1).frame;
+  function paint(color,a,b,c,d,lift){
+    const ring=[join.at(a,c),join.at(a,d),join.at(b,d),join.at(b,c)];
+    if(!outsideWater(ring))return;
+    batch.quad(color,...ring.map(({x,z})=>[x,roadviewGroundHeight(x,z)+lift,z]));
+  }
+  paint(F.drain,.42,1.58,.60,.79,G.PAINT+.002);
+  for(let i=0;i<12;i++){
+    const u=.456+i*.092;
+    paint(F.drainSlots,u,u+.028,.603,.787,G.PAINT+.003);
+  }
+
+  // Short, broken, knee-high clusters in the dry verge, not on the fishing
+  // stand or the walking strip. Collision and interaction anchors stay put.
+  const bank=walk[1].frame;
+  const trees=[...pondBankTrees(),...pondSeatTrees().map(({center})=>center)];
+  for(const [i,u] of [.67,1.19,1.82,2.45,3.49,3.99,4.65].entries()){
+    const p=bank.at(u,-1.50+.05*Math.sin(i*1.7)),r=.34+.04*Math.cos(i*2.4);
+    if([...walk,...masks].some(s=>distanceToRoad(p,s)<=s.road.width/2+r+.07))continue;
+    const far=(q,clear)=>Math.hypot(p.x-q.x,p.z-q.z)>clear+r;
+    if(!far(INKYUNG_DOCK.shore,2.2)||
+      FISHING_SPOTS.some(({position})=>!far(position,FISHING_SPOT_RADIUS+.12))||
+      trees.some(q=>!far(q,POND_TREE_SEATING.ringRadius+.30))||
+      polygonOverlap(p.x,p.z,POND_RING,r+.17))continue;
+    const y=roadviewGroundHeight(p.x,p.z),h=.31+.09*Math.sin(i*2.2);
+    batch.crown(F.hedge,[p.x,y+h*.4,p.z],[2*r,h,1.65*r]);
+    batch.crown(F.hedgeTips,[p.x+r*.17,y+h*.67,p.z+r*.13],[1.40*r,h*.75,1.12*r]);
+  }
+}
 export function fillPondNorthShore(batch){
   shapedBank(batch,0);
   const trunkRoad=STUDENT_BACK_GATE_WALK;
   const masks=trunkRoad.points.slice(1).map((p,i)=>({frame:roadFrame(trunkRoad.points[i],p),road:trunkRoad}));
-  fillPavedWalk(batch,INKYUNG_NORTH_SHORE,masks,[POND_COLORS.northWalk,POND_COLORS.bank,POND_COLORS.stone],G.PAINT);
+  const route=INKYUNG_NORTH_SHORE;
+  const walk=route.points.slice(1).map((p,i)=>({frame:roadFrame(route.points[i],p),road:route}));
+  // Low-contrast earth at the terminal fades into the surrounding bank.
+  // Color changes on the paved strip only; centerline, width and normal seams
+  // elsewhere remain identical, and the terminal cannot read as a new route.
+  fillPavedWalk(batch,route,masks,[POND_COLORS.northWalk,POND_COLORS.bank,POND_COLORS.stone],G.PAINT,
+    (i,j)=>i===0&&j<3
+      ? [NORTH_SHORE_FINISH_COLORS.terminal[j],NORTH_SHORE_FINISH_COLORS.terminal[Math.max(0,j-1)],null]
+      : null);
+  finishNorthShore(batch,walk,masks);
   return batch;
 }
 

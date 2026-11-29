@@ -1,5 +1,6 @@
 import { FacilityMeshBatch } from './facility-mesh-batch.js';
 import { fillCampusRoadBatch } from './campus-road-geometry.js';
+import { fillHawaiiJunction } from './hawaii-park-geometry.js';
 
 import { buildNorthWalkwayRoads } from './north-walkway-renderer.js';
 import { fillBackGatePaving, fillBackGateStructure } from './back-gate-geometry.js';
@@ -22,6 +23,7 @@ import { fillBackgateTransit, backgateTransitSignRecords } from './transit/backg
 export function buildCampusRoads(root) {
   fillMainGateRoads(new FacilityMeshBatch()).finish(root,'main_gate_dorm1_roads',{castShadows:false});
   fillCampusRoadBatch(new FacilityMeshBatch()).finish(root,'campus_roads',{castShadows:false});
+  fillHawaiiJunction(new FacilityMeshBatch()).finish(root,'hawaii_junction',{castShadows:false});
   buildNorthWalkwayRoads(root);
   fillBackGatePaving(new FacilityMeshBatch()).finish(root,'back_gate_roads',{castShadows:false});
   fillBackGateStructure(new FacilityMeshBatch()).finish(root,'back_gate_structure');

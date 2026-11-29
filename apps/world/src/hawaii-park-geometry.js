@@ -2,6 +2,8 @@
 // existing park lawn near its approach; they are not survey coordinates.
 import {roadviewGroundHeight} from './roadview-layout.js';
 import {streetSign} from './street-sign-layout.js';
+import {roadSegment} from './campus-road-layout.js';
+import {FLAT_GROUND_Y as G} from './flat-ground-surface.js';
 
 export const HAWAII_PARK_DRESSING=Object.freeze({
   stone:Object.freeze({x:-58.4,z:-29.4}),
@@ -32,4 +34,53 @@ export function fillHawaiiParkDressing(batch){
     batch.crown('#798858',[planter.x+dx,y+.24+h*.45,planter.z+dz],[.55,h,.53]);
   }
   return [sign];
+}
+
+// Roadview cues placed on the existing three-arm junction east of the park.
+// These are visual marks, not a change to routes, right of way or height.
+const northArm=roadSegment(481241685,4),lawArm=roadSegment(1098491075,0);
+const corner=northArm.frame;
+const curbPoint=(t,delta=0)=>Object.freeze(corner.at(
+  -.23+5.9*t,2.35+.24*t*t*t+.11*(1-t)**4+delta));
+
+export const HAWAII_JUNCTION=Object.freeze({
+  pedestrianLawn:'site_218220046',
+  arms:Object.freeze([
+    {segment:northArm,u:2.10,length:1.32,tint:false},
+    {segment:lawArm,u:2.42,length:1.15,tint:true}
+  ].map(Object.freeze)),
+  curb:Object.freeze(Array.from({length:11},(_,i)=>Object.freeze({
+    inner:curbPoint(i/10),outer:curbPoint(i/10,.16)
+  }))),
+  shrubs:Object.freeze([
+    [.30,3.13,.74,.28],[1.05,3.28,.91,.37],[1.82,3.21,.59,.25],
+    [3.23,3.27,.78,.34],[4.05,3.38,1.00,.44],[4.91,3.29,.64,.28]
+  ].map(([u,v,w,h],i)=>Object.freeze({
+    ...corner.at(u,v),w,h,d:w*(i%2?.78:.91)
+  })))
+});
+
+export function fillHawaiiJunction(batch){
+  const surface=(q,y)=>[q.x,y,q.z];
+  for(const {segment,u,length,tint} of HAWAII_JUNCTION.arms){
+    const {frame:f,road:r}=segment,lanes=tint?6:8,stripeArea=r.width-.42;
+    for(let i=0;i<lanes;i++){
+      const width=stripeArea/lanes,v0=-stripeArea*.5+(i+.19)*width,v1=v0+.62*width;
+      const u0=u-length*.5,u1=u+length*.5;
+      const p=(x,z)=>surface(f.at(x,z),G.DETAIL);
+      batch.quad(tint&&i%2===0?'#d5b569':'#e6e4d3',p(u0,v0),p(u0,v1),p(u1,v1),p(u1,v0));
+    }
+  }
+  const {curb,shrubs}=HAWAII_JUNCTION;
+  const y=G.DETAIL;
+  for(let i=1;i<curb.length;i++){
+    const a=curb[i-1],b=curb[i];
+    batch.quad(i%3===0?'#bfb9a7':'#cbc8b8',surface(a.inner,y),surface(a.outer,y),
+      surface(b.outer,y),surface(b.inner,y));
+  }
+  for(const [i,{x,z,w,h,d}] of shrubs.entries()){
+    batch.crown(['#617449','#71834d','#637449'][i%3],
+      [x,roadviewGroundHeight(x,z)+h*.49,z],[w,h,d]);
+  }
+  return batch;
 }

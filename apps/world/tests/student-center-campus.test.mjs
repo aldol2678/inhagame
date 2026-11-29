@@ -118,7 +118,7 @@ test('new solid envelope clears fixed campus obstacles and retains the C-buildin
   if(p.minY>=q.maxY||p.maxY<=q.minY||!q.polygon)continue;
   assert.equal(overlap(p.polygon,q.polygon),false,`${p.id} / ${q.id}`);
  }
- const restoredUpperIds=['bldg_05_clock_core','bldg_60th_tower'];
+ const restoredUpperIds=['bldg_05_clock_core','bldg_60th_tower','bldg_hitech_tower'];
  const restored=fixed.filter(p=>restoredUpperIds.includes(p.id));
  assert.deepEqual(restored.map(p=>p.id).sort(),restoredUpperIds);
  assert.ok(restored.every(p=>p.minY>=12),'restored skyline has no ground footprint delta');

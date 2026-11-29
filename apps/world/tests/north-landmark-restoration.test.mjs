@@ -49,7 +49,8 @@ test('pinned ground facilities, previous colliders and approved navigation metad
    geometryAccuracy:'Game navigation anchor; not a surveyed real-world location',center,footprintCenter:{...center}};
  });
  assert.equal(digest(pinned),'d13b6d4ce976693026cd069f626efdf10514ca4ed11b42f08bb832cd17829854');
- assert.equal(digest(FACILITY_COLLIDERS.filter(c=>!['bldg_05_clock_core','bldg_60th_tower'].includes(c.id))),
+ // High-Tech adds only its separately tested upper collider; its ground parts stay pinned.
+ assert.equal(digest(FACILITY_COLLIDERS.filter(c=>!['bldg_05_clock_core','bldg_60th_tower','bldg_hitech_tower'].includes(c.id))),
   '7de36ac06fe915500ba8bf761ce6a0b5bef4793a125bb8ced291c8861fb4b0b7');
  // #201 explicitly promotes two existing geometric connectors to authored PATHs.
  // Geometry/collision stay pinned independently below; this hash includes metadata.

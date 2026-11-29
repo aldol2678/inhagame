@@ -20,6 +20,7 @@ import { buildStreetSigns } from './street-sign-renderer.js';
 import { fillHawaiiParkDressing } from './hawaii-park-geometry.js';
 import { fillBiryongTower } from './biryong/biryong-geometry.js';
 import { fillHitechEntry } from './hitech-entry-geometry.js';
+import { fillHitechTower,hitechTowerSigns } from './hitech-tower-geometry.js';
 
 const stone='#d7d3c7',trim='#ece9df',glass='#396773',darkGlass='#304d65',roof='#6f7775';
 function facade(batch,f,ring,h,style,skipEdges=[]) {
@@ -129,6 +130,14 @@ export function buildCampusFacilities(root,ids,tier='BASE') {
         polygon(group,f.id+'_roof_'+i,part,surface(f.id==='bldg_dorm1'?'#6f9b87':roof),{y:f.height+.02});
       }
       for(const t of towerParts(f)){
+        if(f.id==='bldg_hitech'){
+          if(tier==='BASE'){
+            polygon(group,t.id,t.vertices,surface('#d2cfc6'),{height:t.height-f.height,y:f.height});
+            buildStreetSigns(group,hitechTowerSigns(f,t),'hitech_vertical_wordmark',{textColor:'#254a69'});
+          }
+          if(tier!=='NEAR')fillHitechTower(batch,f,t,tier);
+          continue;
+        }
         if(tier==='BASE')polygon(group,t.id,t.vertices,surface(f.id==='bldg_60th'?NORTH_PHOTO_COLORS.glass:f.id==='bldg_05'?NORTH_PHOTO_COLORS.stone:f.style==='anniversary'?glass:stone),{height:t.height-f.height,y:f.height});
         if(tier==='DETAIL'&&!['bldg_05','bldg_60th'].includes(f.id))facade(batch,{...f,floors:12},t.vertices,t.height,f.style==='anniversary'?'anniversary':'bands');
       }

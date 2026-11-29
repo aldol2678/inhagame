@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POND_RING, roadviewGroundHeight } from '../src/roadview-layout.js';
+import { POND_RING, roadviewGroundHeight, pondSeatTrees, pondBankTrees } from '../src/roadview-layout.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
 import { canOccupy, moveAroundObstacles } from '../src/world-collision.js';
 import { campusNavPolylines, createCampusNavigation } from '../src/navigation/campus-navigation.js';
 import { STUDENT_BACK_GATE_WALK } from '../src/back-approach-layout.js';
-import { FISHING_SPOTS } from '../src/activity/fishing-spots.js';
-import { roadFrame } from '../src/campus-road-layout.js';
+import { FISHING_SPOTS, FISHING_SPOT_RADIUS } from '../src/activity/fishing-spots.js';
+import { distanceToRoad, roadFrame } from '../src/campus-road-layout.js';
 import { SITE_FEATURES } from '../src/basic-campus.js';
 import * as pond from '../src/pond-surroundings-geometry.js';
 import * as grounds from '../src/campus-grounds.js';
@@ -60,4 +60,30 @@ test('central basin gets one blue rim on the existing footprint, and the stone e
   assert.ok(vertices(g.get(colors.hedge)).every(p=>side(p)<-2.8),'planting does not narrow either shoulder');
   assert.ok(stone.every(([x,y,z])=>!polygonOverlap(x,z,pool)&&y<=roadviewGroundHeight(x,z)+.03+1e-7));
   assert.ok(vertices(g.get(colors.rim)).every(([,y])=>y>=0&&y<=.08+1e-7));
+});
+
+
+test('north shore finish feathers the last dirt edge and keeps dressing out of all gameplay clearances',()=>{
+  const route=campusNavPolylines().find(q=>q.id==='inkyung_north_shore');
+  const walk=route.points.slice(1).map((p,i)=>({frame:roadFrame(route.points[i],p)}));
+  const main=STUDENT_BACK_GATE_WALK.points.slice(1).map((p,i)=>({frame:roadFrame(STUDENT_BACK_GATE_WALK.points[i],p)}));
+  const g=mesh(pond.fillPondNorthShore),{terminal,drain,drainSlots,hedge,hedgeTips}=pond.NORTH_SHORE_FINISH_COLORS;
+  const [tip,next]=route.points;
+  const along=([x,,z])=>((x-tip.x)*(next.x-tip.x)+(z-tip.z)*(next.z-tip.z))/walk[0].frame.length;
+  const earth=terminal.flatMap(c=>vertices(g.get(c)));
+  assert.ok(earth.some(p=>Math.abs(along(p))<1e-9),'earth blend reaches the original endpoint');
+  assert.ok(earth.every(p=>along(p)>=-1e-9&&along(p)<2));
+  const drainage=[drain,drainSlots].flatMap(c=>vertices(g.get(c)));
+  assert.ok(drainage.length>=56);
+  assert.ok(drainage.every(([x,y,z])=>distanceToRoad({x,z},walk.at(-1))<.95&&
+    y>roadviewGroundHeight(x,z)&&y<roadviewGroundHeight(x,z)+.035));
+  const planting=[hedge,hedgeTips].flatMap(c=>vertices(g.get(c)));
+  assert.ok(planting.length>110);
+  const trees=[...pondBankTrees(),...pondSeatTrees().map(t=>t.center)];
+  assert.ok(planting.every(([x,y,z])=>y<roadviewGroundHeight(x,z)+.61&&
+    walk.every(s=>distanceToRoad({x,z},s)>.95)&&
+    main.every(s=>distanceToRoad({x,z},s)>STUDENT_BACK_GATE_WALK.width/2)&&
+    FISHING_SPOTS.every(({position:p})=>Math.hypot(x-p.x,z-p.z)>FISHING_SPOT_RADIUS)&&
+    trees.every(p=>Math.hypot(x-p.x,z-p.z)>1)));
+  assert.ok([...earth,...drainage,...planting].every(([x,,z])=>!polygonOverlap(x,z,POND_RING)));
 });

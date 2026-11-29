@@ -74,7 +74,7 @@ export function fillBackApproaches(b){
 export function fillStudentBackGateWalk(batch){
  return fillPavedWalk(batch,STUDENT_BACK_GATE_WALK,STUDENT_BACK_GATE_ROADS,['#aaa69e','#938173','#96938c']);
 }
-export function fillPavedWalk(batch,{points,width},masks,[stone,border,seam],lift=.031){
+export function fillPavedWalk(batch,{points,width},masks,palette,lift=.031,cellPalette=null){
  const lengths=[], normals=[];
  for(let i=1;i<points.length;i++){
   const dx=points[i].x-points[i-1].x,dz=points[i].z-points[i-1].z,len=Math.hypot(dx,dz);
@@ -101,10 +101,11 @@ export function fillPavedWalk(batch,{points,width},masks,[stone,border,seam],lif
   const band=(c,t,u,left,right,lift)=>emit(c,[point(t,left),point(t,right),point(u,right),point(u,left)],lift);
   for(let j=0;j<count;j++){
    const t=j/count,u=(j+1)/count;
+   const [stone,border,seam]=cellPalette?.(i,j,t*lengths[i])??palette;
    band(stone,t,u,-h+.13,h-.13,lift);
    band(border,t,u,-h,-h+.13,lift+.001);
    band(border,t,u,h-.13,h,lift+.001);
-   if(j%4===0)band(seam,t,Math.min(u,t+.07/lengths[i]),-h+.13,h-.13,lift+.003);
+   if(seam&&j%4===0)band(seam,t,Math.min(u,t+.07/lengths[i]),-h+.13,h-.13,lift+.003);
   }
  }
  return batch;

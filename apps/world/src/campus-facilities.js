@@ -1,6 +1,7 @@
 import { geoToWorld } from './geo-coordinates.js';
 import { projectPolygon } from './reality-adapter.js';
 import { photoNorthTowerParts } from './north-landmark-massing.js';
+import { hitechTowerParts } from './hitech-tower-geometry.js';
 
 import data from '../data/reality/campus-facilities.json' with { type: 'json' };
 
@@ -82,6 +83,7 @@ export const FACILITIES = data.features.map(f => {
 // Raised tower volumes are inset inside the source outline; dimensions are visual estimates.
 export function towerParts(f) {
   if(['bldg_05','bldg_60th'].includes(f.id))return photoNorthTowerParts(f);
+  if(f.id==='bldg_hitech')return hitechTowerParts(f);
   if (!['anniversary','hitech'].includes(f.style)) return [];
   const v=f.rings[0], north=[...v].sort((a,b)=>b.z-a.z)[0];
   const center={x:f.center.x*.45+north.x*.55,z:f.center.z*.45+north.z*.55};
