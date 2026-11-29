@@ -1,11 +1,12 @@
 import * as pc from 'playcanvas';
 import {FacilityMeshBatch} from './facility-mesh-batch.js';
 import {surface} from './campus-render-kit.js';
-import {PHOTO_STUDENT_COLORS} from './student-center-palette.js';
-import {fillStudentCenterConnected} from './student-center-connected-geometry.js';
+import {STUDENT_FRONT_COLORS as PHOTO_STUDENT_COLORS} from './student-center-palette.js';
+import {buildStreetSigns} from './street-sign-renderer.js';
+import {fillStudentCenterConnected,studentCenterPlazaSign} from './student-center-connected-geometry.js';
 export {fillStudentCenterConnected};
 const detailMaterials=new WeakMap();
-const materialProfiles=new Map([[PHOTO_STUDENT_COLORS.glass,'glass'],[PHOTO_STUDENT_COLORS.wall,'brick'],[PHOTO_STUDENT_COLORS.trim,'concrete'],[PHOTO_STUDENT_COLORS.stairRed,'paint'],['#596065','metal'],['#6d5845','wood'],['#b5a487','concrete'],['#c7b596','concrete'],['#f2cb5b','paint']]);
+const materialProfiles=new Map([[PHOTO_STUDENT_COLORS.glass,'glass'],[PHOTO_STUDENT_COLORS.wall,'brick'],[PHOTO_STUDENT_COLORS.trim,'concrete'],[PHOTO_STUDENT_COLORS.stairRed,'paint'],[PHOTO_STUDENT_COLORS.foyerGlass,'glass'],[PHOTO_STUDENT_COLORS.landing,'concrete'],[PHOTO_STUDENT_COLORS.fascia,'concrete'],['#596065','metal'],['#6d5845','wood'],['#b5a487','concrete'],['#c7b596','concrete'],['#f2cb5b','paint']]);
 function detailMaterial(source){
  if(!detailMaterials.has(source)){
   const material=source.clone(),top=[PHOTO_STUDENT_COLORS.trim,PHOTO_STUDENT_COLORS.warmWindow].some(c=>source.name.endsWith(c));
@@ -25,5 +26,6 @@ export function buildStudentCenterConnected(root,tier='BASE',options={}){
   const source=profile?surface(color,profile):mesh.material;
   mesh.material=tier==='NEAR'?detailMaterial(source):source;
  }
+ if(tier==='BASE'&&options.view!=='cutaway')buildStreetSigns(group,[studentCenterPlazaSign(options)],'student_center_plaza_lettering',{textColor:'#3a4748',tracking:56});
  return group;
 }

@@ -8,7 +8,7 @@ import { P1A_EAST_ROUTES, isP1AEastQaEnabled } from '../pond-east-access-p1a.js'
 import { CAMPUS_ROADS } from "../campus-road-layout.js";
 import { SITE_FEATURES } from "../basic-campus.js";
 import { BACK_ROADS } from "../back-gate-layout.js";
-import { BACK_APPROACH_ROADS } from "../back-approach-layout.js";
+import { BACK_APPROACH_ROADS, STUDENT_BACK_GATE_WALK } from "../back-approach-layout.js";
 import { INTERIOR_PATHS } from "../market-interior-plan.js";
 import { SIDE_GATE_PATHS } from "../north-side-gate-layout.js";
 import { FIVE_SOUTH_ENTRY_APPROACH, NORTH_LANES, ANNIVERSARY_BACK_GATE_LINKS } from "../north-campus-layout.js";
@@ -59,6 +59,7 @@ export function campusNavPolylines() {
   for (const road of BACK_APPROACH_ROADS) {
     lines.push({ id: road.id, kind: NAV_EDGE_KIND.ROAD, source: "BACK_APPROACH_ROADS", points: road.vertices });
   }
+  lines.push({id:STUDENT_BACK_GATE_WALK.id,kind:NAV_EDGE_KIND.PATH,source:'STUDENT_BACK_GATE_WALK',points:STUDENT_BACK_GATE_WALK.points});
   for (const path of INTERIOR_PATHS) {
     lines.push({ id: path.id, kind: NAV_EDGE_KIND.PATH, source: "INTERIOR_PATHS", points: path.vertices });
   }
@@ -116,6 +117,10 @@ export function canConnectCampusJunction(a, b, context = {}) {
   // at the foot touches the cross-lane; do not route players across the banks.
   if ((fromLineId.startsWith('main_hall_stairs_') || toLineId.startsWith('main_hall_stairs_') ||
        fromLineId===HALL_UPPER_WALK.id || toLineId===HALL_UPPER_WALK.id) &&
+      distance > CAMPUS_NAV_TOLERANCE.merge) return false;
+  // This pavement deliberately ties into the existing gate approach at its node.
+  // Do not let snapping create a second unpaved diagonal near the shore.
+  if ((fromLineId===STUDENT_BACK_GATE_WALK.id || toLineId===STUDENT_BACK_GATE_WALK.id) &&
       distance > CAMPUS_NAV_TOLERANCE.merge) return false;
   const pair = [fromLineId, toLineId].sort().join("|");
   if (BLOCKED_JUNCTION_PAIRS.has(pair)) return false;
