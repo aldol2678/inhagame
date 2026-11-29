@@ -595,7 +595,7 @@
     "src/guestbook/guestbook-renderer.js": "e59d77e5380f0d8da61a9cf856cd2fba97ca5951942becd1553aff784e328ba3",
     "src/guestbook/guestbook-world-label.js": "0f2c52298042ae58d33be32dfbf940866539a309d1a1d99baa1ddbb73545e524",
     "src/guestbook/guestbook-world.js": "4ec68a2e040566e3526316e96aa1d8b83d1c6f242a16b882cd5304173d88d49b",
-    "src/hawaii-ascent-geometry.js": "46767f6e6f55e362c65e60716252a4605c3302df9f6c3c94ddd56786bfc74c3d",
+    "src/hawaii-ascent-geometry.js": "344ad3487074fb0933f7baabce963d0ce239e64474f8f39ab5f1efdb3d20a449",
     "src/hawaii-park-geometry.js": "d5321afe91e4f10f27b7160c870525596fb5c404f008ee2efc2fb42be647de0a",
     "src/heidegger-forest-geometry.js": "b18a440fef0bbe3abe28a112cfb8ad067172c7b97ef4797a9a03310773302e5b",
     "src/hitech-entry-geometry.js": "1117f6390ed41280f235c13d6c8c8cd8f8650d95cf9a5012c9ab432e96963644",

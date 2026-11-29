@@ -1,27 +1,48 @@
-// Game-scale interpretation of the memorial. Fitted to the mapped lawn,
-// not a survey of the artwork's individual bearings or elevations.
-export const HAWAII_ASCENT=Object.freeze({x:-42.8,z:-23.3,radius:5.8,angle:-.48,seedColor:'#c2d2dc'});
+// The two photographed viewing angles establish the shared lean, not its compass
+// bearing. Preserve the reviewed lawn position and keep the heading illustrative.
+import { metersToWorld } from './world-scale.js';
+
+const REFERENCE_HEIGHT_M=10,REFERENCE_DIAMETER_M=1.5;
+
+export const HAWAII_ASCENT=Object.freeze({
+ x:-42.8,z:-23.3,radius:5.8,angle:-.48,stemHeading:.92,plinthTop:.26,seedColor:'#e1e3df'
+});
 
 export function ascentSeeds(park=HAWAII_ASCENT) {
  return [
-  {ring:'inner',r:1.49,count:5,offset:.16,h:[6.25,6.55,6.4,6.68,6.3],w:.40},
-  {ring:'outer',r:3.48,count:7,offset:0,h:[5.85,6.18,6.34,5.92,6.28,6.12,5.79],w:.44}
+  {ring:'inner',r:1.49,count:5,offset:.16,h:[.99,1.03,1.01,1.04,1],w:.98},
+  {ring:'outer',r:3.48,count:7,offset:0,h:[.94,.98,1.01,.95,1,.97,.93],w:1}
  ].flatMap(({ring,r,count,offset,h,w})=>Array.from({length:count},(_,i)=>{
   const a=park.angle+offset+i*2*Math.PI/count;
-  return {ring,x:park.x+Math.cos(a)*r,z:park.z+Math.sin(a)*r,a,height:h[i],width:w,lean:ring==='inner'?.28:.45};
+  const height=metersToWorld(REFERENCE_HEIGHT_M)*h[i],width=metersToWorld(REFERENCE_DIAMETER_M)*w/2;
+  return {ring,x:park.x+Math.cos(a)*r,z:park.z+Math.sin(a)*r,heading:park.stemHeading,
+   height,width,lean:height*(ring==='inner'?.23:.245)};
  }));
 }
 
-const profile=[[0,0],[.055,.48],[.15,.89],[.29,1],[.45,.92],[.62,.70],[.77,.46],[.9,.22],[1,0]];
+// Long straight edges, clipped corners, and a subtle inset on the very top edge.
+export function ascentPlinth(park=HAWAII_ASCENT,inset=0) {
+ const w=4.57-inset,d=4.14-inset,k=.58,c=Math.cos(park.angle),s=Math.sin(park.angle);
+ return [[-w+k,-d],[w-k,-d],[w,-d+k],[w,d-k],[w-k,d],[-w+k,d],[-w,d-k],[-w,-d+k]]
+  .map(([u,v])=>({x:park.x+u*c-v*s,z:park.z+u*s+v*c}));
+}
+
+// Rounded base below 15% of total height; the narrow stem occupies the rest.
+const profile=[
+ [0,0],[.018,.64],[.045,.94],[.073,1],[.104,.89],[.139,.65],[.177,.34],
+ [.223,.19],[.29,.15],[.49,.12],[.74,.095],[.996,.064],[1,0]
+];
+
 function fillSeed(batch,color,s,y) {
- const sides=10;
+ const sides=16,c=Math.cos(s.heading),z=Math.sin(s.heading);
  const ring=profile.map(([h,r],i)=>Array.from({length:sides},(_,j)=>{
-  const phi=j*2*Math.PI/sides+s.a, dx=Math.cos(phi),dz=Math.sin(phi);
+  const phi=j*2*Math.PI/sides+s.heading,dx=Math.cos(phi),dz=Math.sin(phi);
   const [h0,r0]=profile[Math.max(0,i-1)],[h1,r1]=profile[Math.min(profile.length-1,i+1)];
-  const k=(r1-r0)*s.width/((h1-h0)*s.height),ln=Math.hypot(1,k);
+  const k=(r1-r0)*s.width/((h1-h0)*s.height);
+  const dy=-k-s.lean/s.height*(dx*c+dz*z),ln=Math.hypot(1,dy);
   return {
-   p:[s.x+Math.cos(s.a)*s.lean*h*h+dx*s.width*r,y+h*s.height,s.z+Math.sin(s.a)*s.lean*h*h+dz*s.width*r],
-   n:r===0?[0,i===0?-1:1,0]:[dx/ln,-k/ln,dz/ln]
+   p:[s.x+c*s.lean*h+dx*s.width*r,y+h*s.height,s.z+z*s.lean*h+dz*s.width*r],
+   n:r===0?[0,i===0?-1:1,0]:[dx/ln,dy/ln,dz/ln]
   };
  }));
  const tri=(a,b,c)=>batch.triangle(color,a.p,b.p,c.p,[a.n,b.n,c.n]);
@@ -33,20 +54,14 @@ function fillSeed(batch,color,s,y) {
 }
 
 export function fillHawaiiAscent(batch) {
- const p=HAWAII_ASCENT,n=42,y=.047;
- const polar=(r,i,height=y)=>[
-  p.x+Math.cos(p.angle+i*2*Math.PI/n)*r,height,p.z+Math.sin(p.angle+i*2*Math.PI/n)*r
- ];
- const hub=[p.x,y,p.z];
- for(let i=0;i<n;i++){
-  const j=i+1;
-  // Inset paving only; the plaza surface stays practically flush with the lawn.
-  batch.triangle(i%7===0?'#9f9e91':'#aaa89c',hub,polar(p.radius-.27,j),polar(p.radius-.27,i));
-  batch.quad('#767c78',polar(p.radius-.27,i),polar(p.radius-.27,j),polar(p.radius,j),polar(p.radius,i));
+ const p=HAWAII_ASCENT,outer=ascentPlinth(p),inset=ascentPlinth(p,.045),y=p.plinthTop;
+ const at=(q,h)=>[q.x,h,q.z],hub=[p.x,y,p.z];
+ for(let i=0;i<outer.length;i++){
+  const j=(i+1)%outer.length,a=outer[i],b=outer[j],c=inset[i],d=inset[j];
+  batch.quad('#a7aaa2',at(a,.035),at(a,y-.045),at(b,y-.045),at(b,.035));
+  batch.quad('#c1bfb1',at(a,y-.045),at(c,y),at(d,y),at(b,y-.045));
+  batch.triangle('#d7d3c7',hub,at(d,y),at(c,y));
  }
- batch.box('#41484b',[p.x,.24,p.z],[.97,.39,.86],p.angle*180/Math.PI);
- for(const s of ascentSeeds(p)){
-  batch.box('#696e6a',[s.x,y+.057,s.z],[.55,.114,.55],s.a*180/Math.PI);
-  fillSeed(batch,p.seedColor,s,y+.073);
- }
+ batch.box('#41484b',[p.x,y+.105,p.z],[.97,.21,.86],p.angle*180/Math.PI);
+ for(const s of ascentSeeds(p))fillSeed(batch,p.seedColor,s,y);
 }
