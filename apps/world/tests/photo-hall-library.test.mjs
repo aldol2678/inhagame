@@ -138,18 +138,18 @@ test('curved library roof replaces its box within the exact source roof volume',
   for(const tier of ['NEAR','DETAIL'])assert.deepEqual(capture(b=>api.fillPhotoLibraryRoof(b,part,tier)),[]);
 });
 
-test('historical grey canopy soffit tiles the unchanged canopy volume without overlap', {skip:!ready},()=>{
+test('contoured entry canopy tiles the original plan without holes or low obstructions', {skip:!ready},()=>{
   const part=LIBRARY_ROOF_PARTS.find(p=>p.id==='library_entry_canopy');
   const faces=capture(b=>api.fillPhotoLibraryRoof(b,part,'BASE'));
   const underside=faces.filter(f=>normal(f.vertices)[1]<-1e-8);
   assert.ok(underside.length>=16,'grey panel grid');
   assert.ok(underside.some(f=>f.color===JEONGSEOK_ENTRY_COLORS.panel));
-  assert.ok(underside.some(f=>f.color===JEONGSEOK_ENTRY_COLORS.joint));
-  close(underside.reduce((s,f)=>s-normal(f.vertices)[1],0),part.width*part.depth,'soffit has no overlapping panels or gaps');
+  assert.ok(underside.some(f=>f.color===api.PHOTO_HALL_LIBRARY_COLORS.soffitJoint));
+  close(underside.filter(f=>f.color!==api.PHOTO_HALL_LIBRARY_COLORS.soffitJoint).reduce((s,f)=>s-normal(f.vertices)[1],0),part.width*part.depth,'soffit has no overlapping panels or gaps');
   for(const face of faces)for(const p of face.vertices){
     const [u,y,v]=libraryLocal(p);
     assert.ok(Math.abs(u-part.u)<=part.width/2+1e-7&&Math.abs(v-part.v)<=part.depth/2+1e-7);
-    assert.ok(y>=part.y-part.height/2-1e-7&&y<=part.y+part.height/2+1e-7);
+    assert.ok(y>=part.y-part.height/2-.53&&y<=part.y+part.height/2+1e-7);
   }
   assert.deepEqual(capture(b=>api.fillPhotoLibraryRoof(b,LIBRARY_ROOF_PARTS[0],'BASE')),[],'pavilion renderer stays untouched');
 });

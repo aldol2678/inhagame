@@ -15,3 +15,8 @@
 
 ### Front court and balcony clearance
 The April 2026 lower-road Street View capture informed the dusty-rose paving and low planted edge. The reviewed game adaptation uses two chamfered low beds outside the original travel lanes. Render and collision share the bed polygons. The foreground strip and two stair connections sample existing terrain; neither creates a new road or changes grades or the navigation graph. Existing stair flights and the building/door anchors are unchanged. The curved balcony projection increases from 2.2 to 3.6 game units past the landing. Its flatter arc creates usable depth across the center rather than only at the midpoint. Deck support, retaining face, guard mesh and guard collision use the same 16 segments.
+
+## 정석 앞마당 재구성
+- 현장사진 8쪽 정면을 기준으로 독립 분홍 보도 세 조각을 철거했다. 양쪽 계단 발치부터 도로 앞까지 같은 옅은 석재 마당을 깔고, 중앙 보행 방향은 한 톤 밝은 판으로 표시했다. 도로 쪽 분홍빛은 얇은 경계 한 줄로만 남겼다.
+- 화단을 마당 한복판에서 곡면 옹벽 쪽으로 당겼다. 렌더와 충돌은 같은 다각형을 쓰고, 중앙 안내 동선과 양쪽 계단 입구는 비워 뒀다. 포장 사이로 잔디 경사가 솟지 않도록 계단 아래 마당 안쪽의 낮은 둔덕만 평탄화했다. 기존 길찾기·계단 폭·발코니 확장 치수는 유지했다.
+- 현장사진의 넓은 곡면 차양을 재현해, 전면 차양 상단과 기존 깊이는 유지하고 아랫면만 안쪽에서 내려왔다가 바깥 끝에서 올라오는 형태로 만들었다. 새 출입구나 이동 장벽은 추가하지 않았다.

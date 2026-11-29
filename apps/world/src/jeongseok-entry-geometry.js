@@ -1,7 +1,7 @@
 // Historical entrance vocabulary, newly authored procedural geometry only.
 // The photo is a reference, never a shipped texture or a 2026 surveyed plan.
 import { LIBRARY_FRONT, LIBRARY_ROOF_PARTS } from './basic-campus.js';
-import { LIBRARY_ENTRY_HEIGHT } from './library-route-layout.js';
+import { LIBRARY_ENTRY_HEIGHT, LIBRARY_FORECOURT } from './library-route-layout.js';
 import { LIBRARY_APPROACHES, LIBRARY_FRONT_CHEEKS, LIBRARY_FORECOURT_BEDS, roadviewGroundHeight, LIBRARY_BALCONY_HALF, LIBRARY_BALCONY_LIP, librarySideRailStart } from './roadview-layout.js';
 
 export const JEONGSEOK_ENTRY_EVIDENCE = Object.freeze({
@@ -103,7 +103,6 @@ function fillLibraryBalcony(batch,t){
   const point=(u,out,yy)=>{const p=t.frame.at(u,out);return [p.x,yy,p.z];};
   const side=(q,yy)=>point(q.u,q.out,yy);
   const courseColors=['#beb7a8','#c1bbac','#bfb9aa','#c3bdae','#c4beaf'];
-  const toe=t.landing+t.run;
   for(let i=1;i<edge.length;i++){
     const l=edge[i-1],r=edge[i];
     const a=point(l.u,t.landing,y),b=side(l,y),c=side(r,y),d=point(r.u,t.landing,y);
@@ -111,7 +110,6 @@ function fillLibraryBalcony(batch,t){
     if(i===1)batch.triangle('#d8d2c3',a,c,d);
     else if(i===edge.length-1)batch.triangle('#d8d2c3',a,b,c);
     else batch.quad('#d8d2c3',a,b,c,d);
-    batch.quad('#bbb7a9',side(l,.012),point(l.u,toe,.012),point(r.u,toe,.012),side(r,.012));
     for(let row=0;row<5;row++){
       const lo=y*row/5,hi=y*(row+1)/5-.016;
       const wall=(color,a,b)=>batch.quad(color,side(l,a),side(r,a),side(r,b),side(l,b));
@@ -122,11 +120,7 @@ function fillLibraryBalcony(batch,t){
     if(i%2===1||i===edge.length-1)batch.tube('#b1bcb9',side(l,y),side(l,y+.55),.024,6);
     if(i===edge.length-1)batch.tube('#b1bcb9',side(r,y),side(r,y+.55),.024,6);
   }
-  // The old central forecourt link still arrives here; the paving leads across
-  // the foot of both stairs without raising the ground or adding a shortcut.
-  const left=t.inset,right=t.frame.length-t.inset;
-  batch.quad('#bbb7a9',point(left,toe,.012),point(left,toe+.55,.012),
-    point(right,toe+.55,.012),point(right,toe,.012));
+
 }
 
 // Front photograph: a low, open portico runs from each side of the
@@ -191,22 +185,41 @@ function fillLibraryForecourt(batch,t){
     if((q[2]-p[2])*(r[0]-p[0])-(q[0]-p[0])*(r[2]-p[2])<0)corners.reverse();
     batch.quad(color,...corners);
   };
-  const colors=['#b98781','#bd8c85','#c49289'];
-  const pavers=(u0,u1,v0,v1,rows)=>{
-    for(let row=0;row<rows;row++){
-      const a=v0+(v1-v0)*row/rows,b=v0+(v1-v0)*(row+1)/rows;
-      tile('#a6877e',u0,u1,a,b,.052);
-      for(let u=u0-(row%2)*.32,i=0;u<u1;u+=.64,i++){
-        const lo=Math.max(u0,u+.010),hi=Math.min(u1,u+.630);
-        if(hi-lo>.02)tile(colors[(i+2*row)%3],lo,hi,a+.009,b-.009,.057);
+  const colors=['#c5bcb0','#c9c1b5','#c7beb1'];
+  const pavement=(u0,u1,v0,v1,columns,rows)=>{
+    for(let i=0;i<columns;i++){
+      const left=u0+(u1-u0)*i/columns,right=u0+(u1-u0)*(i+1)/columns;
+      for(let row=0;row<rows;row++){
+        const mix=(v,w,t)=>v+(w-v)*t;
+        const start=row/rows,end=(row+1)/rows;
+        const corner=(u,t,offset)=>point(u,mix(v0(u),v1(u),t),offset);
+        const draw=(c,a,b,d,e,h)=>{
+          const corners=[corner(a,d,h),corner(b,d,h),corner(b,e,h),corner(a,e,h)], [p,q,r]=corners;
+          if((q[2]-p[2])*(r[0]-p[0])-(q[0]-p[0])*(r[2]-p[2])<0)corners.reverse();
+          batch.quad(c,...corners);
+        };
+        draw('#aea698',left,right,start,end,.046);
+        const inset=.012,margin=.013;
+        const focus=(left+right)/2;
+        const color=Math.abs(focus)<.77?'#d0c6b5':colors[(i+2*row+(i*row)%2)%3];
+        draw(color,left+inset,right-inset,start+margin,end-margin,.058);
       }
     }
   };
-  // A continuous road-side strip and two links to the existing stair feet.
-  // No new step or floor is introduced; pavers follow the ground profile.
-  pavers(-7.15,7.15,10.60,11.68,4);
-  pavers(-6.58,-4.23,8.55,10.60,9);
-  pavers(4.23,6.58,8.55,10.60,9);
+  // Real frontage reads as one paved apron. Continue the same grid between
+  // flights to the toe of the curved wall, with the central walk one shade lighter.
+  const {stairToe:toe,halfWidth:outer,roadEdge}=LIBRARY_FORECOURT,half=LIBRARY_BALCONY_HALF;
+  const groundEdge=u=>{
+    const ratio=(u+half)/(2*half)*(LIBRARY_BALCONY_LIP.length-1);
+    const i=Math.min(LIBRARY_BALCONY_LIP.length-2,Math.floor(ratio));
+    const a=LIBRARY_BALCONY_LIP[i],b=LIBRARY_BALCONY_LIP[i+1];
+    return a.out+(b.out-a.out)*(ratio-i)+.005;
+  };
+  pavement(-half,half,groundEdge,()=>toe+.035,16,13);
+  pavement(-outer,outer,()=>toe+.035,()=>11.51,24,13);
+  // Rose is a narrow road-side trim, not three separate paths.
+  tile('#b39c8d',-outer,outer,11.51,11.70,.058);
+  tile('#d0c6b5',-outer,outer,11.70,roadEdge,.053);
   for(const bed of LIBRARY_FORECOURT_BEDS){
     const rim=bed.polygon.map(p=>[p.x,bed.maxY,p.z]);
     const center=at(bed.center,bed.v),inner=rim.map(([x,y,z])=>[center.x+(x-center.x)*.88,y-.045,center.z+(z-center.z)*.82]);
@@ -214,18 +227,18 @@ function fillLibraryForecourt(batch,t){
     for(let i=0;i<rim.length;i++){
       const j=(i+1)%rim.length;
       const a=rim[i],b=rim[j],lo=[a[0],bed.ground[i]-.02,a[2]],hi=[b[0],bed.ground[j]-.02,b[2]];
-      batch.quad('#b8b0a0',lo,hi,b,a);
+      batch.quad('#a59d8d',lo,hi,b,a);
       batch.quad('#d2c9b6',a,b,inner[j],inner[i]);
       batch.triangle('#665441',inside,inner[i],inner[j]);
     }
-    const shrubs=['#476446','#57744c','#6b8252'];
+    const shrubs=['#476446','#5a704a','#708057'];
     for(let i=0;i<10;i++){
-      const p=at(bed.center+(i-4.5)*.175,bed.v+Math.sin(i*2.4)*.105);
+      const p=at(bed.center+(i-4.5)*.152,bed.v+Math.sin(i*2.4)*.088);
       const y=bed.maxY-.06,r=.13+(i%3)*.023;
       const top=[p.x,y+.21+(i%3)*.045,p.z];
       const ring=Array.from({length:6},(_,j)=>[p.x+r*Math.cos(j*Math.PI/3),y+.075,p.z+r*Math.sin(j*Math.PI/3)]);
       for(let j=0;j<6;j++)batch.triangle(shrubs[(i+j%2)%3],top,ring[(j+1)%6],ring[j]);
-      if(i%2===0)batch.tube(i%4?'#d4a8af':'#d8c195',top,[top[0],top[1]+.029,top[2]],.047,6);
+      if(i%5===0)batch.tube(i%4?'#d4a8af':'#d8c195',top,[top[0],top[1]+.029,top[2]],.047,6);
     }
   }
 }

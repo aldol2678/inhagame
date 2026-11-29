@@ -205,8 +205,8 @@ export function roadviewGroundHeight(x,z) {
 // masonry and collision, leaving the center path and both stair approaches open.
 const forecourtPoint=(u,v)=>balconyFront.frame.at(balconyCenter+u,v);
 export const LIBRARY_FORECOURT_BEDS=Object.freeze([-1,1].map(side=>{
-  const center=side*2.82,v=9.45;
-  const offsets=[[-.88,-.36],[.88,-.36],[1.02,-.22],[1.02,.22],[.88,.36],[-.88,.36],[-1.02,.22],[-1.02,-.22]];
+  const center=side*2.1,v=6.46;
+  const offsets=[[-.82,-.31],[.82,-.31],[.94,-.20],[.94,.20],[.82,.31],[-.82,.31],[-.94,.20],[-.94,-.20]];
   const polygon=offsets.map(([du,dv])=>forecourtPoint(center+du,v+dv));
   if(polygon.reduce((area,p,i)=>area+p.x*polygon[(i+1)%polygon.length].z-p.z*polygon[(i+1)%polygon.length].x,0)>0)polygon.reverse();
   const ground=polygon.map(p=>roadviewGroundHeight(p.x,p.z));

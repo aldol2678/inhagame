@@ -72,16 +72,6 @@ export function fillPhotoMainHallFacade(batch,tier='DETAIL'){
   return batch;
 }
 
-function librarySlab(batch,color,u0,u1,v0,v1,bottom,top,{openBottom=false}={}){
-  const p=(u,y,v)=>libraryPoint(u,y,v);
-  batch.quad(color,p(u0,top,v0),p(u0,top,v1),p(u1,top,v1),p(u1,top,v0));
-  if(!openBottom)batch.quad(color,p(u0,bottom,v0),p(u1,bottom,v0),p(u1,bottom,v1),p(u0,bottom,v1));
-  batch.quad(color,p(u0,bottom,v0),p(u0,top,v0),p(u1,top,v0),p(u1,bottom,v0));
-  batch.quad(color,p(u0,bottom,v1),p(u1,bottom,v1),p(u1,top,v1),p(u0,top,v1));
-  batch.quad(color,p(u0,bottom,v0),p(u0,bottom,v1),p(u0,top,v1),p(u0,top,v0));
-  batch.quad(color,p(u1,bottom,v0),p(u1,top,v0),p(u1,top,v1),p(u1,bottom,v1));
-}
-
 export function fillPhotoLibraryFront(batch,tier='BASE'){
   if(tier!=='BASE'&&tier!=='DETAIL')return batch;
   const c=PHOTO_HALL_LIBRARY_COLORS;
@@ -177,18 +167,29 @@ export function fillPhotoLibraryRoof(batch,part,tier='BASE'){
     batch.quad(c.trim,p(u0,maxY-thickness,v0),p(u0,maxY-thickness,v1),p(u0,maxY,v1),p(u0,maxY,v0));
     batch.quad(c.trim,p(u1,maxY-thickness,v0),p(u1,maxY,v0),p(u1,maxY,v1),p(u1,maxY-thickness,v1));
   }else if(part.id==='library_entry_canopy'){
-    librarySlab(batch,c.trim,u0,u1,v0,v1,minY,maxY,{openBottom:true});
-    // The historical close-up shows grey soffit panels. Fit them within the
-    // unchanged canopy volume, with each interval owned by exactly one surface.
-    const cuts=(start,end,count)=>{
-      const result=[start];
-      for(let i=1;i<count;i++)result.push(start+(end-start)*i/count-.012,start+(end-start)*i/count+.012);
-      return [...result,end];
-    };
-    const us=cuts(u0,u1,8),vs=cuts(v0,v1,3);
-    for(let i=0;i<us.length-1;i++)for(let j=0;j<vs.length-1;j++){
-      const color=i%2||j%2?JEONGSEOK_ENTRY_COLORS.joint:JEONGSEOK_ENTRY_COLORS.panel;
-      batch.quad(color,p(us[i],minY,vs[j]),p(us[i+1],minY,vs[j]),p(us[i+1],minY,vs[j+1]),p(us[i],minY,vs[j+1]));
+    // Photo p. 8: the metal canopy reads as a deep, curved shell from below.
+    // Keep the top plane and footprint; the underside bows down then rises to
+    // the lip. No new physics or mount/access volume is introduced.
+    const bottom=v=>minY-.52*Math.max(0,Math.sin(Math.PI*(v-v0)/(v1-v0)))**1.65;
+    const n=10,us=Array.from({length:9},(_,i)=>u0+(u1-u0)*i/8);
+    const vs=Array.from({length:n+1},(_,i)=>v0+(v1-v0)*i/n);
+    batch.quad(c.trim,p(u0,maxY,v0),p(u0,maxY,v1),p(u1,maxY,v1),p(u1,maxY,v0));
+    batch.quad(c.trim,p(u0,minY,v0),p(u0,maxY,v0),p(u1,maxY,v0),p(u1,minY,v0));
+    batch.quad(c.trim,p(u0,minY,v1),p(u1,minY,v1),p(u1,maxY,v1),p(u0,maxY,v1));
+    for(let j=0;j<n;j++){
+      const a=vs[j],b=vs[j+1],ya=bottom(a),yb=bottom(b);
+      batch.quad(c.trim,p(u0,ya,a),p(u0,yb,b),p(u0,maxY,b),p(u0,maxY,a));
+      batch.quad(c.trim,p(u1,ya,a),p(u1,maxY,a),p(u1,maxY,b),p(u1,yb,b));
+      for(let i=0;i<us.length-1;i++){
+        const left=us[i],right=us[i+1];
+        const shade=(i+2*j)%7===2?JEONGSEOK_ENTRY_COLORS.panel:c.soffit;
+        batch.quad(shade,p(left,ya,a),p(right,ya,a),p(right,yb,b),p(left,yb,b));
+        if(i>0){
+          // Hairline panel seam on the underside faces the ground.
+          batch.quad(c.soffitJoint,p(left-.009,ya-.009,a),p(left+.009,ya-.009,a),
+            p(left+.009,yb-.009,b),p(left-.009,yb-.009,b));
+        }
+      }
     }
   }
   return batch;
