@@ -44,7 +44,7 @@ test('real movement climbs each side, crosses the upper landing, reaches the bal
     let pos={...p(u,8.5),y:height(u,8.5)+1.15};
     const entity={getLocalPosition:()=>({...pos}),setLocalPosition(x,y,z){pos={x,y,z};},setLocalEulerAngles(){}};
     const player=new PlayerController(entity,{bindInput:false});
-    for(const [a,b] of [[u,.85],[0,1.04],[0,2.82],[0,1.04],[u,.85],[u,8.5]]){
+    for(const [a,b] of [[u,.85],[sign*7.12,1.06],[0,1.06],[0,2.82],[0,1.06],[sign*7.12,1.06],[u,.85],[u,8.5]]){
       const goal=p(a,b);
       for(let i=0;i<500;i++){
         const dx=goal.x-pos.x,dz=goal.z-pos.z,d=Math.hypot(dx,dz);
@@ -55,5 +55,25 @@ test('real movement climbs each side, crosses the upper landing, reaches the bal
       assert.ok(player.grounded);
       assert.ok(Math.abs(pos.y-1.15-roadviewGroundHeight(pos.x,pos.z))<1e-6);
     }
+  }
+});
+
+test('open covered connections reach out from both sides without narrowing the flat walking strip',()=>{
+  const boxes=[];
+  fillLibraryApproaches({box:(...args)=>boxes.push(args),quad(){},triangle(){},tube(){}},[front]);
+  const local=([x,y,z])=>{const q=front.frame.local({x,z});return {u:q.u-front.frame.length/2,v:q.out,y};};
+  const beams=boxes.filter(([color])=>color==='#e3dfd1').map(([,p,s])=>({p:local(p),s}));
+  assert.equal(beams.length,2,'both wings have a continuous pale lintel');
+  for(const side of [-1,1]){
+    const b=beams.find(b=>Math.sign(b.p.u)===side);
+    assert.ok(Math.abs(b.p.u)-b.s[0]/2<3.57 && Math.abs(b.p.u)+b.s[0]/2>9);
+    assert.ok(b.p.y-b.s[1]/2>front.height+1.45);
+  }
+  const piers=boxes.filter(([color])=>color==='#d2cdc0');
+  assert.equal(piers.length,6);
+  for(const [,pos,s] of piers){
+    const q=local(pos);
+    assert.ok(q.v+s[2]/2<1.06-.24,'clear of walking capsule on the upper landing');
+    assert.ok(Math.abs(q.y-s[1]/2-front.height)<1e-8);
   }
 });

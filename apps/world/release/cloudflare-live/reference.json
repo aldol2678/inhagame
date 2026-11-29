@@ -621,7 +621,7 @@
     "src/inventory/inventory-panel.js": "a40c20126b444506ac247b0a31caecc499d89a85bf699954d7dd87ef9f3af14c",
     "src/inventory/inventory-query.css": "92d6ed156f29209eaa06a3119b950deba781efdd1cc8317dba137cd7b9fa5d05",
     "src/jeongseok-candidate-renderer.js": "d153b5d433211fb8765ab94512ec20f42a58c61e205ab533f77ea1738dddcd56",
-    "src/jeongseok-entry-geometry.js": "c5c73cfaa5bd968d63e34e99944cb57c8bbf02adfdb4f770896b77c6f1c0080f",
+    "src/jeongseok-entry-geometry.js": "a2a5a7b9357ba6ab1e868ac21ac9136731a8b5db322735c0576a71e4a39ce24c",
     "src/jeongseok/access-client.js": "10975c8ed3b64707630ad107e4463337dcc433c216ea7d2d60a544d0503e3bd9",
     "src/jeongseok/b1-creative-layout.js": "d860607dfc6e3dd9164183bc5ebb74776ab86797f232f34d45e6968e74ae9643",
     "src/jeongseok/b1-reading-layout.js": "9e5ab171d6bf7d290ae9a97a1395836352fb09450fcfd00a7ba5c103ca21ba60",

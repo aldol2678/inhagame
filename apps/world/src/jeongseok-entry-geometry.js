@@ -129,6 +129,30 @@ function fillLibraryBalcony(batch,t){
     point(right,toe+.55,.012),point(right,toe,.012));
 }
 
+// Front photograph: a low, open portico runs from each side of the
+// curved entrance canopy to the adjacent wing. Keep this lower than the
+// central canopy and leave the existing circulation line in front of its piers.
+function fillLibraryCoveredConnections(box,t){
+  const center=t.frame.length/2,top=t.height+1.75;
+  for(const side of [-1,1]){
+    const u=d=>center+side*d;
+    const inner=3.52,outer=center-.20,length=outer-inner;
+    const middle=u((inner+outer)/2);
+    box('#e3dfd1',middle,.74,top+.105,length,1.66,.21);
+    box('#f0ebde',middle,1.59,top+.176,length,.055,.068);
+    box('#b9b4a8',middle,1.51,top+.015,length,.13,.075);
+    for(const col of [4.28,5.96,7.52]){
+      box('#d2cdc0',u(col),.35,(t.height+top)/2,.32,.36,top-t.height);
+      box('#bdb8ac',u(col),.35,t.height+.055,.38,.42,.11);
+      box('#ccc6b8',u(col),.35,top-.075,.38,.42,.15);
+    }
+    // Flush joints at the change from the curved deck to the existing landing.
+    // Keep the outermost strip free of visual overlays where the older side path meets it.
+    for(const d of [3.98,5.12,6.26,7.40])
+      box('#ada99c',u(d),1.195,t.height+.006,.014,.36,.008);
+  }
+}
+
 // Shared game stair geometry; no engine import, route or collider mutation.
 export function fillLibraryApproaches(batch, approaches = LIBRARY_APPROACHES) {
   for (const t of approaches) {
@@ -139,7 +163,7 @@ export function fillLibraryApproaches(batch, approaches = LIBRARY_APPROACHES) {
     // Outward tread i agrees exactly with libraryStairHeight's floor() intervals.
     const run=t.run/t.steps;
     const front=t.id==='library_front',flightWidth=(width-2*LIBRARY_BALCONY_HALF)/2;
-    if(front)fillLibraryBalcony(batch,t);
+    if(front){fillLibraryBalcony(batch,t);fillLibraryCoveredConnections(box,t);}
     for(let i=0;i<t.steps;i++){
       const top=t.height*(1-i/t.steps);
       const out=t.landing+(i+.5)*run;
