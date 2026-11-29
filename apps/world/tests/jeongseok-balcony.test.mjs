@@ -15,14 +15,14 @@ test('central lookout extends the entrance landing while both side stair runs ke
   assert.equal(height(0,2.9),front.height,'raised central deck');
   for(const u of [-5,5])for(const v of [1,2.1,3.2,4.3,5.4,6.5,7.6])
     assert.ok(Math.abs(height(u,v)-libraryStairHeight(front,v))<1e-7);
-  assert.ok(height(0,4)<front.height,'no raised ground outside the terrace');
+  assert.ok(height(0,5.2)<front.height,'no raised ground outside the terrace');
   assert.equal(height(0,1),front.height,'old front door landing');
 });
 test('the physical lookout guard follows the curved lip and leaves side stairs and entry clear',()=>{
-  assert.ok(hit(0,3.6));
-  assert.ok(!canOccupy({...p(0,3.6),y:front.height+PLAYER_ORIGIN_Y}),'cannot walk through the deck guard');
-  assert.ok(!canOccupy({...p(0,3.6),y:PLAYER_ORIGIN_Y}),'cannot walk through the retaining wall');
-  assert.ok(hit(2.64,2.39));
+  assert.ok(hit(0,5));
+  assert.ok(!canOccupy({...p(0,5),y:front.height+PLAYER_ORIGIN_Y}),'cannot walk through the deck guard');
+  assert.ok(!canOccupy({...p(0,5),y:PLAYER_ORIGIN_Y}),'cannot walk through the retaining wall');
+  assert.ok(hit(2.625,3.8609375));
   for(const [u,v] of [[0,1],[-5,2.9],[5,2.9],[0,2.6],[0,7.9]])
     assert.ok(!hit(u,v),`route point ${u},${v} stays clear`);
 });

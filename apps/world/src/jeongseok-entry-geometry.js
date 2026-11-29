@@ -2,7 +2,7 @@
 // The photo is a reference, never a shipped texture or a 2026 surveyed plan.
 import { LIBRARY_FRONT, LIBRARY_ROOF_PARTS } from './basic-campus.js';
 import { LIBRARY_ENTRY_HEIGHT } from './library-route-layout.js';
-import { LIBRARY_APPROACHES, LIBRARY_FRONT_CHEEKS, LIBRARY_BALCONY_HALF, LIBRARY_BALCONY_LIP, librarySideRailStart } from './roadview-layout.js';
+import { LIBRARY_APPROACHES, LIBRARY_FRONT_CHEEKS, LIBRARY_FORECOURT_BEDS, roadviewGroundHeight, LIBRARY_BALCONY_HALF, LIBRARY_BALCONY_LIP, librarySideRailStart } from './roadview-layout.js';
 
 export const JEONGSEOK_ENTRY_EVIDENCE = Object.freeze({
   source: 'https://tong.visitkorea.or.kr/cms/resource/21/1577421_image2_1.jpg',
@@ -182,6 +182,54 @@ function fillLibraryCheeks(batch,box,t){
   }
 }
 
+function fillLibraryForecourt(batch,t){
+  const at=(u,v)=>t.frame.at(t.frame.length/2+u,v);
+  const point=(u,v,offset)=>{const p=at(u,v);return [p.x,roadviewGroundHeight(p.x,p.z)+offset,p.z];};
+  const tile=(color,a,b,c,d,offset)=>{
+    const corners=[point(a,c,offset),point(b,c,offset),point(b,d,offset),point(a,d,offset)];
+    const [p,q,r]=corners;
+    if((q[2]-p[2])*(r[0]-p[0])-(q[0]-p[0])*(r[2]-p[2])<0)corners.reverse();
+    batch.quad(color,...corners);
+  };
+  const colors=['#b98781','#bd8c85','#c49289'];
+  const pavers=(u0,u1,v0,v1,rows)=>{
+    for(let row=0;row<rows;row++){
+      const a=v0+(v1-v0)*row/rows,b=v0+(v1-v0)*(row+1)/rows;
+      tile('#a6877e',u0,u1,a,b,.052);
+      for(let u=u0-(row%2)*.32,i=0;u<u1;u+=.64,i++){
+        const lo=Math.max(u0,u+.010),hi=Math.min(u1,u+.630);
+        if(hi-lo>.02)tile(colors[(i+2*row)%3],lo,hi,a+.009,b-.009,.057);
+      }
+    }
+  };
+  // A continuous road-side strip and two links to the existing stair feet.
+  // No new step or floor is introduced; pavers follow the ground profile.
+  pavers(-7.15,7.15,10.60,11.68,4);
+  pavers(-6.58,-4.23,8.55,10.60,9);
+  pavers(4.23,6.58,8.55,10.60,9);
+  for(const bed of LIBRARY_FORECOURT_BEDS){
+    const rim=bed.polygon.map(p=>[p.x,bed.maxY,p.z]);
+    const center=at(bed.center,bed.v),inner=rim.map(([x,y,z])=>[center.x+(x-center.x)*.88,y-.045,center.z+(z-center.z)*.82]);
+    const inside=[center.x,bed.maxY-.045,center.z];
+    for(let i=0;i<rim.length;i++){
+      const j=(i+1)%rim.length;
+      const a=rim[i],b=rim[j],lo=[a[0],bed.ground[i]-.02,a[2]],hi=[b[0],bed.ground[j]-.02,b[2]];
+      batch.quad('#b8b0a0',lo,hi,b,a);
+      batch.quad('#d2c9b6',a,b,inner[j],inner[i]);
+      batch.triangle('#665441',inside,inner[i],inner[j]);
+    }
+    const shrubs=['#476446','#57744c','#6b8252'];
+    for(let i=0;i<10;i++){
+      const p=at(bed.center+(i-4.5)*.175,bed.v+Math.sin(i*2.4)*.105);
+      const y=bed.maxY-.06,r=.13+(i%3)*.023;
+      const top=[p.x,y+.21+(i%3)*.045,p.z];
+      const ring=Array.from({length:6},(_,j)=>[p.x+r*Math.cos(j*Math.PI/3),y+.075,p.z+r*Math.sin(j*Math.PI/3)]);
+      for(let j=0;j<6;j++)batch.triangle(shrubs[(i+j%2)%3],top,ring[(j+1)%6],ring[j]);
+      if(i%2===0)batch.tube(i%4?'#d4a8af':'#d8c195',top,[top[0],top[1]+.029,top[2]],.047,6);
+    }
+  }
+}
+
 // Shared game stair geometry; no engine import, route or collider mutation.
 export function fillLibraryApproaches(batch, approaches = LIBRARY_APPROACHES) {
   for (const t of approaches) {
@@ -199,7 +247,7 @@ export function fillLibraryApproaches(batch, approaches = LIBRARY_APPROACHES) {
       if(front)for(const sign of [-1,1])box(stone,center+sign*(LIBRARY_BALCONY_HALF+flightWidth/2),out,top/2,flightWidth,run,top);
       else box(stone,center,out,top/2,width,run,top);
     }
-    if(front){fillLibraryCheeks(batch,box,t);continue;}
+    if(front){fillLibraryCheeks(batch,box,t);fillLibraryForecourt(batch,t);continue;}
     for(const side of [0,1]){
       const u=side?t.frame.length-t.inset/2:t.inset/2;
       box(stone,u,(t.landing+t.run)/2,t.height/2,t.inset,t.landing+t.run,t.height);

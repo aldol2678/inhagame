@@ -11,3 +11,7 @@
 ## 로드뷰 대조: 계단 옆 돌담과 옆 보행로
 - 연결된 PC에서 [정면](https://map.naver.com/p/search/인하대학교%20학생회관?c=17.00,0,0,2,adh&p=GZz7UFiOJUvBKKESeqRi6g,-39.88,10,53.75,Float), [계단 사선](https://map.naver.com/p/search/인하대학교%20학생회관?c=17.00,0,0,2,adh&p=udbU73fz0j1uj0l8ougm9g,-120.09,10,53.75,Float), [옆 보행로](https://map.naver.com/p/search/인하대학교%20학생회관?c=17.00,0,0,2,adh&p=mddtqRf23amRZyyParW-Ag,-120.09,10,53.75,Float)를 대조했다(2026년 4월 촬영). 각 계단 양옆 벽을 세 높이로 나누고 난간 높이와 충돌도 같은 구간에 맞췄다. 석재 줄눈·두겁돌을 무늬와 얇은 돌판으로 모델링했다. 구간 길이와 높이는 실측치가 아니다.
 - 긴 옹벽은 이미 높이가 있는 옆 보행로 `library_upper_walk_1`의 바깥 면에 붙였다. 벽을 길 쪽으로 밀거나 새 길을 만들지 않았다. 계단 중앙, 발코니 바닥, 입구, 후면 계단, 보행로 높이와 길찾기 데이터는 유지했다. 신규 계단 옆 충돌 외 기존 충돌은 동일하다.
+
+
+### Front court and balcony clearance
+The April 2026 lower-road Street View capture informed the dusty-rose paving and low planted edge. The reviewed game adaptation uses two chamfered low beds outside the original travel lanes. Render and collision share the bed polygons. The foreground strip and two stair connections sample existing terrain; neither creates a new road or changes grades or the navigation graph. Existing stair flights and the building/door anchors are unchanged. The curved balcony projection increases from 2.2 to 3.6 game units past the landing. Its flatter arc creates usable depth across the center rather than only at the midpoint. Deck support, retaining face, guard mesh and guard collision use the same 16 segments.

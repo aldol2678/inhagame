@@ -124,9 +124,11 @@ export const LIBRARY_APPROACHES=[
 const balconyFront=LIBRARY_APPROACHES[0];
 export const LIBRARY_BALCONY_HALF=3.5;
 const balconyCenter=balconyFront.frame.length/2;
+// Broaden the lookout outward without taking any width from the two stair flights.
+export const LIBRARY_BALCONY_PROJECTION=3.6;
 export const LIBRARY_BALCONY_LIP=Object.freeze(Array.from({length:17},(_,i)=>{
   const u=(i/8-1)*LIBRARY_BALCONY_HALF;
-  const out=balconyFront.landing+2.2*(1-(u/LIBRARY_BALCONY_HALF)**2);
+  const out=balconyFront.landing+LIBRARY_BALCONY_PROJECTION*(1-(u/LIBRARY_BALCONY_HALF)**4);
   return Object.freeze({u:u+balconyCenter,out});
 }));
 const balconyPoint=({u,out})=>balconyFront.frame.at(u,out);
@@ -199,10 +201,24 @@ export function roadviewGroundHeight(x,z) {
   return height;
 }
 
+// Low game-scale beds reuse the existing ground. The same rings drive the
+// masonry and collision, leaving the center path and both stair approaches open.
+const forecourtPoint=(u,v)=>balconyFront.frame.at(balconyCenter+u,v);
+export const LIBRARY_FORECOURT_BEDS=Object.freeze([-1,1].map(side=>{
+  const center=side*2.82,v=9.45;
+  const offsets=[[-.88,-.36],[.88,-.36],[1.02,-.22],[1.02,.22],[.88,.36],[-.88,.36],[-1.02,.22],[-1.02,-.22]];
+  const polygon=offsets.map(([du,dv])=>forecourtPoint(center+du,v+dv));
+  if(polygon.reduce((area,p,i)=>area+p.x*polygon[(i+1)%polygon.length].z-p.z*polygon[(i+1)%polygon.length].x,0)>0)polygon.reverse();
+  const ground=polygon.map(p=>roadviewGroundHeight(p.x,p.z));
+  return Object.freeze({id:'library_forecourt_bed_'+(side<0?'west':'east'),polygon,ground,center,v,
+    minY:Math.min(...ground)-.02,maxY:Math.max(...ground)+.20});
+}));
+
 export const ROADVIEW_OBSTACLES=[
   ...GAZEBO_COLLIDERS,
   ...POND_TRUNK_COLLIDERS,
   ...balconyGuards,
+  ...LIBRARY_FORECOURT_BEDS,
   ...libraryCheekObstacles,
   ...LIBRARY_APPROACHES.filter(t=>t!==balconyFront).flatMap(t=>[0,t.frame.length-t.inset].flatMap((u,i)=>[
     {id:`${t.id}_side_${i}`,polygon:rectInFrame(t.frame,u,u+t.inset,0,t.landing+t.run),minY:0,maxY:t.height},
