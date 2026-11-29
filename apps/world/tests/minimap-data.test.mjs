@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { BIRYONG_PLAZA_PATHS } from "../src/biryong/biryong-layout.js";
 import { BUILDINGS, SITE_FEATURES } from "../src/basic-campus.js";
 import { FACILITIES } from "../src/campus-facilities.js";
 import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from "../src/campus-road-layout.js";
@@ -75,8 +76,9 @@ test("M0 geometry includes runtime-aligned roads, authored paths, green and wate
     + (LIBRARY_ROUTE_LINES.find(line => line.id === "garden_library_north_link")?.nodes.length ?? 1) - 1;
   assert.equal(geometry.filter(item => item.kind === MINIMAP_GEOMETRY_KIND.ROAD).length, expectedRoadSegments + 1, 'curb-derived gate forecourt is an additional road polygon');
   assert.deepEqual(geometry.find(item => item.id === 'maproad.main_gate_forecourt').rings, [MAIN_GATE_FORECOURT_RING]);
+  const plazaSegments = BIRYONG_PLAZA_PATHS.reduce((sum,p)=>sum+p.points.length-1,0);
   const campusLinkSegments = [STUDENT_BACK_GATE_WALK, IIAC_HITECH_WALK, INKYUNG_NORTH_SHORE].reduce((sum, route) => sum + route.points.length - 1, 0);
-  assert.equal(geometry.filter(item => item.kind === MINIMAP_GEOMETRY_KIND.PATH).length, expectedPathSegments - 3 + 11 + campusLinkSegments, 'three legacy gate segments suppressed; five north lanes, four side-gate paths and two physical joins added');
+  assert.equal(geometry.filter(item => item.kind === MINIMAP_GEOMETRY_KIND.PATH).length, expectedPathSegments - 3 + 11 + campusLinkSegments + plazaSegments, 'three legacy gate segments suppressed; five north lanes, four side-gate paths and two physical joins added');
   assert.ok(ids.has("mappath.garden_library_road_link.0"), "J05 physical walkway is visible on the map");
   assert.ok(ids.has("mappath.garden_library_north_link.0"), "J10 physical walkway is visible on the map");
   assert.ok(ids.has("maproad.anniversary_back_gate_link.0"), "J12/J15 physical bypass is visible on the map");

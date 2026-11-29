@@ -24,7 +24,8 @@ import { LIBRARY_ROUTE_LINES } from "../library-route-layout.js";
 import { MAIN_HALL_WALKWAYS } from "../main-hall-walkway-layout.js";
 import { ANNIVERSARY_BACK_GATE_LINKS } from "../north-campus-layout.js";
 import { SPAWN_ID, SPAWN_STATE, createSpawnRegistry } from "../lobby/spawn-registry.js";
-import { BIRYONG_PLACE_ID, BIRYONG_PLACE_ZONE_ID, ECHO_CENTER } from "../biryong/biryong-layout.js";
+import { stadiumMapRings } from "../sports-detail-geometry.js";
+import { BIRYONG_PLACE_ID, BIRYONG_PLACE_ZONE_ID, BIRYONG_PLAZA_PATHS, ECHO_CENTER } from "../biryong/biryong-layout.js";
 import {
   MAP_DISCOVERY_STATE,
   MAP_GATE_STATE,
@@ -178,6 +179,12 @@ function buildGeometry() {
     addCorridorSegments(add,{id:path.id,vertices:path.points,width:path.width,
       kind:MINIMAP_GEOMETRY_KIND.PATH,source:'CAMPUS_PEDESTRIAN_LINKS',style:'path'});
   }
+  // Match the southeast plaza's existing 3D paving, without adding unbuilt alleys
+  // or marking the navigation graph's inferred junctions as physical paths.
+  for (const path of BIRYONG_PLAZA_PATHS) {
+    addCorridorSegments(add,{id:path.id,vertices:path.points,width:path.width,
+      kind:MINIMAP_GEOMETRY_KIND.PATH,source:'BIRYONG_PLAZA_PATHS',style:'plaza_path'});
+  }
   for (const road of [...BACK_APPROACH_ROADS,...INTERIOR_PATHS]) {
     addCorridorSegments(add, {id:road.id,vertices:road.vertices,width:road.width,
       kind:MINIMAP_GEOMETRY_KIND.ROAD,source:road.estimated?"INTERIOR_PATHS":"BACK_APPROACH_ROADS",style:"road"});
@@ -223,6 +230,10 @@ function buildGeometry() {
         facility.rings,
         facility.style ?? null
       ));
+      if (facility.id === 'fac_stadium') {
+        add(geometryRecord('mapground.stadium_track', MINIMAP_GEOMETRY_KIND.GROUND,
+          'SPORTS_TRACK', stadiumMapRings(facility), 'stadium_track'));
+      }
     }
   }
 

@@ -2804,6 +2804,22 @@ body {
 }
 /* Regional paint travels with Biryong geometry, so campus/room maps keep their
    own palette after a source switch. Opaque fills separate roads from solids. */
+/* Map-only paint; the track remains above the stadium ground with an open centre. */
+.minimap-geometry [data-map-style="stadium_track"],
+.full-map-geometry [data-map-style="stadium_track"] {
+  fill: #a9766e;
+  stroke: #dcaba0;
+  stroke-width: .8;
+  vector-effect: non-scaling-stroke;
+}
+
+.minimap-geometry [data-map-style="plaza_path"],
+.full-map-geometry [data-map-style="plaza_path"] {
+  fill: #849b9a;
+  stroke: rgba(202, 225, 221, .44);
+  stroke-width: .55;
+}
+
 .minimap-geometry [data-map-style="biryong"][data-map-kind="GROUND"],
 .full-map-geometry [data-map-style="biryong"][data-map-kind="GROUND"] {
   fill: #263d40;

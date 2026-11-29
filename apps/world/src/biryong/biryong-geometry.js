@@ -180,7 +180,7 @@ function plaza(batch) {
     for (let i = 1; i < path.points.length; i++) {
       const a = path.points[i - 1], b = path.points[i];
       const len = Math.hypot(b.x - a.x, b.z - a.z);
-      batch.box(paving, [(a.x + b.x) / 2, 0.012, (a.z + b.z) / 2], [len + 0.6, 0.024, 1.3], -Math.atan2(b.z - a.z, b.x - a.x) * 180 / Math.PI);
+      batch.box(paving, [(a.x + b.x) / 2, 0.012, (a.z + b.z) / 2], [len + 0.6, 0.024, path.width], -Math.atan2(b.z - a.z, b.x - a.x) * 180 / Math.PI);
     }
   }
 }
