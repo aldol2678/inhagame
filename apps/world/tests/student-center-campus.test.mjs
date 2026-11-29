@@ -130,7 +130,21 @@ test('new solid envelope clears fixed campus obstacles and retains the C-buildin
  const {IIAC_WAYFINDING_COLLIDER}=await import('../src/back-approach-layout.js');
  const iiac=fixed.filter(p=>p.id===IIAC_WAYFINDING_COLLIDER.id);
  assert.deepEqual(iiac,[IIAC_WAYFINDING_COLLIDER],'one explicitly authorized IIAC wayfinding pole');
- assert.equal(fixed.length-restored.length-trunks.length-plinth.length-iiac.length,854,'all pre-restoration non-student physical obstacles retained');
+ // The segmented Jeongseok walls replace four old solid bands; its balcony and
+ // planters use the same single set of obstacles as the visible scene.
+ const approvedLibraryParts=[
+  ['library_balcony_guard_',16],['library_front_shoulder_',2],['library_front_cheek_',12],
+  ['library_front_handrail_',12],['library_forecourt_bed_',2]
+ ];
+ let addedLibrary=0;
+ for(const [prefix,count] of approvedLibraryParts){
+  const parts=fixed.filter(p=>p.id.startsWith(prefix));
+  assert.equal(parts.length,count,prefix);
+  assert.equal(new Set(parts.map(p=>p.id)).size,count,prefix+' unique');
+  addedLibrary+=parts.length;
+ }
+ assert.ok(!fixed.some(p=>/^library_front_side_(?:rail_)?[01]$/.test(p.id)), 'old four solid bands are removed');
+ assert.equal(fixed.length-restored.length-trunks.length-plinth.length-iiac.length-addedLibrary,854-4,'all other pre-restoration non-student physical obstacles retained');
  const c=fixed.find(p=>p.id==='bldg_c_0');assert.ok(c);
  const distance=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz)));return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz);};
  let gap=Infinity;
