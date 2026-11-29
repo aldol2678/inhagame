@@ -1,11 +1,15 @@
 import { FacilityMeshBatch } from './facility-mesh-batch.js';
 import { POND_RING, POND_TREE_SEATING, edgeFrame, pondSeatTrees, pondBankTrees, pondTrunkShape, pondPromenadeCells } from './roadview-layout.js';
+import { fillPavedWalk } from './back-approach-geometry.js';
+import { roadFrame } from './campus-road-layout.js';
+import { STUDENT_BACK_GATE_WALK } from './back-approach-layout.js';
+import { INKYUNG_NORTH_SHORE } from './inkyung-north-shore-layout.js';
 import { polygonOverlap } from './polygon-collision.js';
 import { FLAT_GROUND_Y as G } from './flat-ground-surface.js';
 import { FISHING_SPOTS,FISHING_SPOT_RADIUS } from './activity/fishing-spots.js';
 import { INKYUNG_DOCK,INKYUNG_WATER_Y } from './mounts/duck-boat-motion.js';
 
-export const POND_COLORS=Object.freeze({stone:'#b8b4a5',bank:'#8c8a7c',path:'#74766f',wood:'#776750',trunk:'#6c5942',leaves:'#527745',willow:'#64854a',canopyAccent:'#66834c'});
+export const POND_COLORS=Object.freeze({stone:'#b8b4a5',bank:'#8c8a7c',path:'#a47e6d',northWalk:'#a79a81',wood:'#776750',trunk:'#6c5942',leaves:'#527745',willow:'#64854a',canopyAccent:'#66834c'});
 
 const cross=(a,b,p)=>(b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x);
 function crosses(a,b,c,d){
@@ -23,7 +27,8 @@ function stoneShore(batch){
     const f=edgeFrame(POND_RING,edge);
     for(let u=.10,index=0;u<f.length-.10;u+=.62,index++){
       const end=Math.min(u+.59,f.length-.10),width=.46+.07*Math.sin(index*2.3+edge);
-      const ring=[f.at(u,.025),f.at(end,.025),f.at(end,width),f.at(u,width)];
+      const capWidth=edge===0?width*.30:width;
+      const ring=[f.at(u,.025),f.at(end,.025),f.at(end,capWidth),f.at(u,capWidth)];
       if(!outsideWater(ring))continue;
       const vertices=ring.map(p=>[p.x,G.EDGE,p.z]);
       const [a,b,c]=vertices;
@@ -34,8 +39,8 @@ function stoneShore(batch){
 }
 // One illustrative section along the existing promenade. This is a dry-side
 // visual profile, not a change to the water plane, collider, or walking grade.
-function shapedBank(batch){
-  const frame=edgeFrame(POND_RING,1),start=frame.length*.22,end=frame.length*.78;
+function shapedBank(batch,edge=1){
+  const frame=edgeFrame(POND_RING,edge),start=frame.length*(edge===0?.01:.22),end=frame.length*(edge===0?.99:.78);
   const n=Math.ceil((end-start)/.66);
   const clear=p=>Math.hypot(p.x-INKYUNG_DOCK.shore.x,p.z-INKYUNG_DOCK.shore.z)>2.2&&
     FISHING_SPOTS.every(({position:q})=>Math.hypot(p.x-q.x,p.z-q.z)>FISHING_SPOT_RADIUS+.46);
@@ -55,22 +60,27 @@ function shapedBank(batch){
     if(!footprint.every(clear)||!outsideWater(footprint))continue;
     for(let j=0;j<3;j++){
       const ring=[a[j],b[j],b[j+1],a[j+1]];
-      if(!outsideWater(ring))continue;
+      if(!outsideWater(ring)||!ring.every(clear))continue;
       const v=ring.map(p=>[p.x,p.y,p.z]);
       const [x,y,z]=v;
       if((y[2]-x[2])*(z[0]-x[0])-(y[0]-x[0])*(z[2]-x[2])<0)v.reverse();
-      batch.quad(POND_COLORS.bank,...v);
+      batch.quad(edge===0&&(i+j)%4===0?POND_COLORS.wood:POND_COLORS.bank,...v);
     }
   }
 }
 function promenade(batch){
   // The canonical pond edge already owns this collision-safe three-metre strip.
   // Render it as the missing lakeside pedestrian road rather than inventing a new surveyed line.
+  const bank=edgeFrame(POND_RING,1);
   for(const ring of pondPromenadeCells()){
+    // The 2026-04 street view distinguishes a brick seating promenade from
+    // the rough buff north path. Pale panels are a stylized repeat, not a survey.
+    const {u,out}=bank.local(ring[0]);
+    const panel=Math.round((u+.5)*2)%6>=2&&Math.round((u+.5)*2)%6<=3&&out>5.2&&out<6.2;
     const vertices=ring.map(p=>[p.x,G.SURFACE,p.z]);
     const [a,b,c]=vertices;
     if((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])<0)vertices.reverse();
-    batch.quad(POND_COLORS.path,...vertices);
+    batch.quad(panel?POND_COLORS.stone:POND_COLORS.path,...vertices);
   }
 }
 function seatRing(batch,center){
@@ -94,6 +104,9 @@ function tree(batch,p,{seat=false}={}){
   // Secondary canopy remains above the published trunk/seat shape.
   const lean=Math.sin(p.x*.71+p.z*.37);
   if(!seat) {
+    // Broaden the existing north-bank canopy without adding another trunk or
+    // changing the fishing approach. All leaf lobes are above avatar clearance.
+    if(p.z>40)batch.crown(POND_COLORS.canopyAccent,[p.x+1.08,height+.28,p.z+1.04],[5.1,2.35,4.5]);
     batch.crown(POND_COLORS.canopyAccent,[p.x+radius*.32*lean,height+.72,p.z+radius*.25],
       [radius*1.65,willow?2.05:2.15,radius*1.52]);
     batch.crown(color,[p.x-radius*.47*lean,height+.35,p.z-radius*.34],
@@ -116,9 +129,18 @@ export function fillPondSurroundingsBase(batch){
   return batch;
 }
 
+export function fillPondNorthShore(batch){
+  shapedBank(batch,0);
+  const trunkRoad=STUDENT_BACK_GATE_WALK;
+  const masks=trunkRoad.points.slice(1).map((p,i)=>({frame:roadFrame(trunkRoad.points[i],p),road:trunkRoad}));
+  fillPavedWalk(batch,INKYUNG_NORTH_SHORE,masks,[POND_COLORS.northWalk,POND_COLORS.bank,POND_COLORS.stone],G.PAINT);
+  return batch;
+}
+
 // Persistent, independent owner: bldg_07's renderer and its LOD cannot suppress
 // these active seats or make the shoreline vanish. No texture, light or collider.
 export function buildPondSurroundingsBase(root){
   const batch=new FacilityMeshBatch();fillPondSurroundingsBase(batch);
   batch.finish(root,'pond_surroundings_base');
+  fillPondNorthShore(new FacilityMeshBatch()).finish(root,'inkyung_north_shore');
 }

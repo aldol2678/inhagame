@@ -10,6 +10,7 @@ import { roadSurface } from './campus-road-geometry.js';
 import { MAIN_GATE_CAMPUS_LINK_IDS, MAIN_GATE_CAMPUS_LINK_LEVELS as L, MAIN_GATE_CENTRAL_POOL_ID, gateCentralPoolRimFaces } from './main-gate-terrain-layout.js';
 
 import { gateGroundOverlaps, fillLegacyGateGround } from './main-gate-surface-ownership.js';
+import { polygonOverlap } from './polygon-collision.js';
 import { MAIN_HALL_WALKWAY_SOURCE_IDS } from './main-hall-walkway-layout.js';
 
 // Muted variations keep the four mapped lawn outlines readable from ground level.
@@ -18,16 +19,48 @@ const lawnColors = {
   site_218221011: '#78915a', site_258995412: '#869b64'
 };
 
-function addPoolRim(batch, points) {
-  for (const face of gateCentralPoolRimFaces(points)) batch.quad('#c8c7b4', ...face);
-  for (let i = 0; i < points.length; i++) {
-    const frame = roadFrame(points[i], points[(i + 1) % points.length]);
-    const count = Math.round(frame.length / 1.7);
-    for (let j = 1; j < count; j++) {
-      roadSurface(batch, '#928e7d', frame, j * frame.length/count - .028,
-        j * frame.length/count + .028, -.146, .146, .085);
-    }
+export const CENTRAL_CANAL_COLORS=Object.freeze({
+  rim:'#397b9b',joint:'#4b8397',path:'#545b57',stone:'#9d998a',stoneDark:'#817e71',hedge:'#687844'
+});
+
+const CANAL_WEST_PATH='site_481241657';
+const CANAL_EAST_PATH='site_258995842';
+const canalPaths=SITE_FEATURES.filter(f=>f.id===CANAL_WEST_PATH||f.id===CANAL_EAST_PATH);
+export function campusPathSurfaceColor(feature,segmentIndex){
+  // The lower path keeps its actual mapped centerline and authored width.
+  return canalPaths.includes(feature)&&segmentIndex===feature.vertices.length-1
+    ? CENTRAL_CANAL_COLORS.path : '#747d7b';
+}
+export function fillCentralCanalFinish(batch,points){
+  const c=CENTRAL_CANAL_COLORS;
+  for(const face of gateCentralPoolRimFaces(points))batch.quad(c.rim,...face);
+  for(let i=0;i<points.length;i++){
+    const frame=roadFrame(points[i],points[(i+1)%points.length]);
+    const count=Math.round(frame.length/2.2);
+    for(let j=1;j<count;j++)roadSurface(batch,c.joint,frame,j*frame.length/count-.021,j*frame.length/count+.021,-.14,.14,.083);
   }
+  // A narrow, dry-side stone facing, not a new retaining height. The photo
+  // confirms the stone/planting material but doesn't survey the wall section.
+  const f=roadFrame(...canalPaths.find(q=>q.id===CANAL_WEST_PATH).vertices.slice(-2));
+  const inside=u=>3.02+.07*Math.sin(u*2.4);
+  const outside=u=>3.54+.09*Math.sin(u*1.8);
+  for(let i=0;i<24;i++){
+    const a=f.length-14+i*.52,b=a+.52;
+    const q=[f.at(a,inside(a)),f.at(a,outside(a)),f.at(b,outside(b)),f.at(b,inside(b))];
+    if(q.some(p=>polygonOverlap(p.x,p.z,points,.2)))continue;
+    const vertices=q.map(p=>[p.x,campusReliefHeight(p.x,p.z)+.027,p.z]);
+    batch.quad(i%4===1?c.stoneDark:c.stone,...vertices);
+  }
+  // Broken low planting on the water side separates grass from the footpath.
+  // Offset is beyond the existing 2.8-WU half-width including shoulders.
+  for(let i=0;i<16;i++){
+    if(i===4||i===11)continue;
+    const p=f.at(f.length-11+i*.55,-3.18);
+    if(polygonOverlap(p.x,p.z,points,.50))continue;
+    batch.crown(c.hedge,[p.x,campusReliefHeight(p.x,p.z)+.115,p.z],
+      [.57,.21+.04*Math.sin(i*2.1),.48]);
+  }
+  return batch;
 }
 
 export function buildCampusGrounds(root) {
@@ -54,12 +87,12 @@ export function buildCampusGrounds(root) {
           continue;
         }
         segment(root,`${feature.id}_sidewalk_${i}`,points[i-1],points[i],width+2.1,surface('#b4b4a8'),.035);
-        segment(root,`${feature.id}_${i}`,points[i-1],points[i],width,surface('#747d7b'),.055);
+        segment(root,`${feature.id}_${i}`,points[i-1],points[i],width,surface(campusPathSurfaceColor(feature,i)),.055);
       }
     } else if(feature.kind==='reflecting_pool') {
       polygon(root,feature.id,points,pondWaterMaterial(pc.Application.getApplication().graphicsDevice),{y:.025});
       if(feature.id===MAIN_GATE_CENTRAL_POOL_ID){
-        addPoolRim(gateBatch, points);
+        fillCentralCanalFinish(gateBatch, points);
       }else for(let i=0;i<points.length;i++)segment(root,`${feature.id}_rim_${i}`,points[i],points[(i+1)%points.length],.3,surface('#c8c7b4'),.04,.08);
     } else {
       polygon(root,feature.id,points,surface(lawnColors[feature.id] ?? '#729451'),{y:.018});
