@@ -48,14 +48,19 @@ for(const t of LIBRARY_APPROACHES)test(`${t.id}: climb, jump, land and return to
     const canopy=LIBRARY_ROOF_PARTS.find(p=>p.id==='library_entry_canopy');
     assert.ok(canopy.y-canopy.height/2>t.height+1.15+1.45,'existing player capsule clears the canopy');
   }
-  const u=t.frame.length/2,a=actor(t.frame.at(u,t.landing+t.run+1));
-  walk(a,t.frame.at(u,t.landing*.8));
-  assert.ok(Math.abs(a.entity.getLocalPosition().y-1.15-t.height)<1e-6);
-  a.controller.jumpQueued=true;a.controller.update(1/60);
-  for(let i=0;i<120;i++)a.controller.update(1/60);
-  assert.ok(a.controller.grounded);assert.ok(Math.abs(a.entity.getLocalPosition().y-1.15-t.height)<1e-6);
-  walk(a,t.frame.at(u,t.landing+t.run+1));
-  assert.equal(a.entity.getLocalPosition().y,1.15);
+  for(const offset of t.id==='library_front'?[-5.4,5.4]:[0]){
+    const u=t.frame.length/2+offset;
+    const foot=t.frame.at(u,t.landing+t.run+(t.id==='library_front'?.5:1));
+    assert.equal(roadviewGroundHeight(foot.x,foot.z),0,'start at the flat pavement below the flight');
+    const a=actor(foot);
+    walk(a,t.frame.at(u,t.landing*.8));
+    assert.ok(Math.abs(a.entity.getLocalPosition().y-1.15-t.height)<1e-6);
+    a.controller.jumpQueued=true;a.controller.update(1/60);
+    for(let i=0;i<120;i++)a.controller.update(1/60);
+    assert.ok(a.controller.grounded);assert.ok(Math.abs(a.entity.getLocalPosition().y-1.15-t.height)<1e-6);
+    walk(a,foot);
+    assert.equal(a.entity.getLocalPosition().y,1.15);
+  }
 });
 test('visible west retaining guard blocks a ground-level shortcut; retired Agora stays absent',()=>{
   const start=AGORA.frame.at(AGORA.stairStart/2,2),end=AGORA.frame.at(AGORA.stairStart/2,-2);

@@ -2,7 +2,7 @@
 // The photo is a reference, never a shipped texture or a 2026 surveyed plan.
 import { LIBRARY_FRONT, LIBRARY_ROOF_PARTS } from './basic-campus.js';
 import { LIBRARY_ENTRY_HEIGHT } from './library-route-layout.js';
-import { LIBRARY_APPROACHES, librarySideRailStart } from './roadview-layout.js';
+import { LIBRARY_APPROACHES, LIBRARY_BALCONY_HALF, LIBRARY_BALCONY_LIP, librarySideRailStart } from './roadview-layout.js';
 
 export const JEONGSEOK_ENTRY_EVIDENCE = Object.freeze({
   source: 'https://tong.visitkorea.or.kr/cms/resource/21/1577421_image2_1.jpg',
@@ -98,6 +98,37 @@ export function fillJeongseokEntry(batch,tier='BASE'){
   return batch;
 }
 
+function fillLibraryBalcony(batch,t){
+  const edge=LIBRARY_BALCONY_LIP,y=t.height;
+  const point=(u,out,yy)=>{const p=t.frame.at(u,out);return [p.x,yy,p.z];};
+  const side=(q,yy)=>point(q.u,q.out,yy);
+  const courseColors=['#beb7a8','#c1bbac','#bfb9aa','#c3bdae','#c4beaf'];
+  const toe=t.landing+t.run;
+  for(let i=1;i<edge.length;i++){
+    const l=edge[i-1],r=edge[i];
+    const a=point(l.u,t.landing,y),b=side(l,y),c=side(r,y),d=point(r.u,t.landing,y);
+    // End wedges have one shared corner, not a zero-area triangle.
+    if(i===1)batch.triangle('#d8d2c3',a,c,d);
+    else if(i===edge.length-1)batch.triangle('#d8d2c3',a,b,c);
+    else batch.quad('#d8d2c3',a,b,c,d);
+    batch.quad('#bbb7a9',side(l,.012),point(l.u,toe,.012),point(r.u,toe,.012),side(r,.012));
+    for(let row=0;row<5;row++){
+      const lo=y*row/5,hi=y*(row+1)/5-.016;
+      const wall=(color,a,b)=>batch.quad(color,side(l,a),side(r,a),side(r,b),side(l,b));
+      wall(courseColors[(row+i%3)%5],lo,hi);
+      wall('#aaa395',hi,y*(row+1)/5);
+    }
+    for(const offset of [.16,.34,.52])batch.tube('#c3cbc9',side(l,y+offset),side(r,y+offset),offset===.52?.026:.015,6);
+    if(i%2===1||i===edge.length-1)batch.tube('#b1bcb9',side(l,y),side(l,y+.55),.024,6);
+    if(i===edge.length-1)batch.tube('#b1bcb9',side(r,y),side(r,y+.55),.024,6);
+  }
+  // The old central forecourt link still arrives here; the paving leads across
+  // the foot of both stairs without raising the ground or adding a shortcut.
+  const left=t.inset,right=t.frame.length-t.inset;
+  batch.quad('#bbb7a9',point(left,toe,.012),point(left,toe+.55,.012),
+    point(right,toe+.55,.012),point(right,toe,.012));
+}
+
 // Shared game stair geometry; no engine import, route or collider mutation.
 export function fillLibraryApproaches(batch, approaches = LIBRARY_APPROACHES) {
   for (const t of approaches) {
@@ -107,9 +138,13 @@ export function fillLibraryApproaches(batch, approaches = LIBRARY_APPROACHES) {
     box(stone,center,t.landing/2,t.height/2,width,t.landing,t.height);
     // Outward tread i agrees exactly with libraryStairHeight's floor() intervals.
     const run=t.run/t.steps;
+    const front=t.id==='library_front',flightWidth=(width-2*LIBRARY_BALCONY_HALF)/2;
+    if(front)fillLibraryBalcony(batch,t);
     for(let i=0;i<t.steps;i++){
       const top=t.height*(1-i/t.steps);
-      box(stone,center,t.landing+(i+.5)*run,top/2,width,run,top);
+      const out=t.landing+(i+.5)*run;
+      if(front)for(const sign of [-1,1])box(stone,center+sign*(LIBRARY_BALCONY_HALF+flightWidth/2),out,top/2,flightWidth,run,top);
+      else box(stone,center,out,top/2,width,run,top);
     }
     for(const side of [0,1]){
       const u=side?t.frame.length-t.inset/2:t.inset/2;

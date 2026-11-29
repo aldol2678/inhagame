@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {LIBRARY_APPROACHES, ROADVIEW_OBSTACLES, roadviewGroundHeight, libraryStairHeight} from '../src/roadview-layout.js';
+import {fillLibraryApproaches} from '../src/jeongseok-entry-geometry.js';
+import {canOccupy} from '../src/world-collision.js';
+import {PLAYER_ORIGIN_Y} from '../src/player-dimensions.js';
+import {PlayerController} from '../src/player-controller.js';
+import {polygonOverlap} from '../src/polygon-collision.js';
+
+const front=LIBRARY_APPROACHES[0];
+const p=(u,v)=>front.frame.at(front.frame.length/2+u,v);
+const height=(u,v)=>{const a=p(u,v);return roadviewGroundHeight(a.x,a.z);};
+const hit=(u,v)=>{const a=p(u,v);return ROADVIEW_OBSTACLES.filter(o=>o.id.startsWith('library_balcony_')).some(o=>polygonOverlap(a.x,a.z,o.polygon,.08));};
+test('central lookout extends the entrance landing while both side stair runs keep the original grades',()=>{
+  assert.equal(height(0,2.9),front.height,'raised central deck');
+  for(const u of [-5,5])for(const v of [1,2.1,3.2,4.3,5.4,6.5,7.6])
+    assert.ok(Math.abs(height(u,v)-libraryStairHeight(front,v))<1e-7);
+  assert.ok(height(0,4)<front.height,'no raised ground outside the terrace');
+  assert.equal(height(0,1),front.height,'old front door landing');
+});
+test('the physical lookout guard follows the curved lip and leaves side stairs and entry clear',()=>{
+  assert.ok(hit(0,3.6));
+  assert.ok(!canOccupy({...p(0,3.6),y:front.height+PLAYER_ORIGIN_Y}),'cannot walk through the deck guard');
+  assert.ok(!canOccupy({...p(0,3.6),y:PLAYER_ORIGIN_Y}),'cannot walk through the retaining wall');
+  assert.ok(hit(2.64,2.39));
+  for(const [u,v] of [[0,1],[-5,2.9],[5,2.9],[0,2.6],[0,7.9]])
+    assert.ok(!hit(u,v),`route point ${u},${v} stays clear`);
+});
+test('front terrace draws a deck, retaining courses and a rail; rear entrance still uses the old batch',()=>{
+  const capture=approaches=>{let quads=[],tubes=[];fillLibraryApproaches({box(){},quad:(color,...points)=>quads.push({color,points}),triangle:(color,...points)=>quads.push({color,points}),tube:(...args)=>tubes.push(args)},approaches);return {quads,tubes};};
+  const {quads,tubes}=capture([front]);
+  assert.ok(quads.length>=30);
+  assert.ok(quads.every(q=>q.points.flat().every(Number.isFinite)));
+  assert.ok(quads.some(q=>q.points.every(p=>Math.abs(p[1]-front.height)<1e-8)));
+  assert.ok(tubes.some(t=>t[1][1]>front.height+.42));
+  assert.equal(capture([LIBRARY_APPROACHES[1]]).quads.length,0);
+});
+
+test('real movement climbs each side, crosses the upper landing, reaches the balcony and returns',()=>{
+  globalThis.window={addEventListener(){}};
+  globalThis.document={getElementById(){return null;}};
+  for(const sign of [-1,1]){
+    const u=sign*5.4;
+    let pos={...p(u,8.5),y:height(u,8.5)+1.15};
+    const entity={getLocalPosition:()=>({...pos}),setLocalPosition(x,y,z){pos={x,y,z};},setLocalEulerAngles(){}};
+    const player=new PlayerController(entity,{bindInput:false});
+    for(const [a,b] of [[u,.85],[0,1.04],[0,2.82],[0,1.04],[u,.85],[u,8.5]]){
+      const goal=p(a,b);
+      for(let i=0;i<500;i++){
+        const dx=goal.x-pos.x,dz=goal.z-pos.z,d=Math.hypot(dx,dz);
+        if(d<.08)break;
+        player.setAssistedMovement({x:dx,z:dz});player.update(Math.min(1/60,d/7),0);
+      }
+      assert.ok(Math.hypot(goal.x-pos.x,goal.z-pos.z)<.08,`reached ${a},${b}: ${JSON.stringify(front.frame.local(pos))}`);
+      assert.ok(player.grounded);
+      assert.ok(Math.abs(pos.y-1.15-roadviewGroundHeight(pos.x,pos.z))<1e-6);
+    }
+  }
+});

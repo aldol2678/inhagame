@@ -119,14 +119,42 @@ export const LIBRARY_APPROACHES=[
   {id:'library_front',frame:edgeFrame(libraryRing,6),height:LIBRARY_ENTRY_HEIGHT,...LIBRARY_FRONT_STAIR,steps:22},
   {id:'library_rear',frame:edgeFrame(libraryRing,13),height:.30,landing:1.1,run:1.2,steps:3,inset:.55}
 ];
+// October field photos pp. 8, 25–27: the entrance landing projects between
+// two side stairs as a low, rounded lookout. These offsets are game units, not a survey.
+const balconyFront=LIBRARY_APPROACHES[0];
+export const LIBRARY_BALCONY_HALF=3.5;
+const balconyCenter=balconyFront.frame.length/2;
+export const LIBRARY_BALCONY_LIP=Object.freeze(Array.from({length:17},(_,i)=>{
+  const u=(i/8-1)*LIBRARY_BALCONY_HALF;
+  const out=balconyFront.landing+2.2*(1-(u/LIBRARY_BALCONY_HALF)**2);
+  return Object.freeze({u:u+balconyCenter,out});
+}));
+const balconyPoint=({u,out})=>balconyFront.frame.at(u,out);
+const balconyGuards=LIBRARY_BALCONY_LIP.slice(1).map((b,i)=>{
+  const a=LIBRARY_BALCONY_LIP[i],p=balconyPoint(a),q=balconyPoint(b);
+  const len=Math.hypot(q.x-p.x,q.z-p.z),dx=(q.z-p.z)/len*.052,dz=(p.x-q.x)/len*.052;
+  return {id:`library_balcony_guard_${i}`,polygon:[
+    {x:p.x+dx,z:p.z+dz},{x:q.x+dx,z:q.z+dz},{x:q.x-dx,z:q.z-dz},{x:p.x-dx,z:p.z-dz}
+  ],minY:0,maxY:balconyFront.height+.56};
+});
+function libraryBalconyLipAt(u){
+  const left=balconyCenter-LIBRARY_BALCONY_HALF;
+  const t=(u-left)/(2*LIBRARY_BALCONY_HALF)*16;
+  const i=Math.max(0,Math.min(15,Math.floor(t))),a=LIBRARY_BALCONY_LIP[i],b=LIBRARY_BALCONY_LIP[i+1];
+  return a.out+(b.out-a.out)*(t-i);
+}
 export function libraryStairHeight(t,out){
   return stairTreadHeight(t,out);
 }
 export const librarySideRailStart=(t,side)=>t.id==='library_front'?(side===0?4:t.landing):0;
 export function libraryApproachHeight(x,z){
   for(const t of LIBRARY_APPROACHES){const q=t.frame.local({x,z});
-    if(q.u>=t.inset&&q.u<=t.frame.length-t.inset&&q.out>=0&&q.out<=t.landing+t.run)
+    if(q.u>=t.inset&&q.u<=t.frame.length-t.inset&&q.out>=0&&q.out<=t.landing+t.run){
+      if(t===balconyFront&&Math.abs(q.u-balconyCenter)<LIBRARY_BALCONY_HALF) {
+        return q.out<=libraryBalconyLipAt(q.u)+1e-7?t.height:0;
+      }
       return libraryStairHeight(t,q.out);
+    }
   }
   return 0;
 }
@@ -148,6 +176,7 @@ export function roadviewGroundHeight(x,z) {
 export const ROADVIEW_OBSTACLES=[
   ...GAZEBO_COLLIDERS,
   ...POND_TRUNK_COLLIDERS,
+  ...balconyGuards,
   ...LIBRARY_APPROACHES.flatMap(t=>[0,t.frame.length-t.inset].flatMap((u,i)=>[
     {id:`${t.id}_side_${i}`,polygon:rectInFrame(t.frame,u,u+t.inset,0,t.landing+t.run),minY:0,maxY:t.height},
     {id:`${t.id}_side_rail_${i}`,polygon:rectInFrame(t.frame,u,u+t.inset,librarySideRailStart(t,i),t.landing+t.run),minY:t.height,maxY:t.height+.45}
