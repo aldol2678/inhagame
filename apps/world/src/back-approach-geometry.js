@@ -1,7 +1,9 @@
-import { BACK_APPROACH_SEGMENTS, BACK_APPROACH_ROADS, STUDENT_BACK_GATE_WALK, STUDENT_BACK_GATE_ROADS } from './back-approach-layout.js';
+import { roadFrame } from './campus-road-layout.js';
+import { BACK_APPROACH_SEGMENTS, BACK_APPROACH_ROADS, STUDENT_BACK_GATE_WALK, STUDENT_BACK_GATE_ROADS, IIAC_HITECH_WALK, IIAC_HITECH_EXISTING_ROADS, IIAC_WAYFINDING, IIAC_WAYFINDING_COLLIDER } from './back-approach-layout.js';
 import { approachSurface, subtractRoadFootprint } from './back-approach-surface.js';
 import { FLAT_GROUND_Y as G } from './flat-ground-surface.js';
 
+import { streetSign } from './street-sign-layout.js';
 import { roadviewGroundHeight } from './roadview-layout.js';
 
 const asphalt='#747d7b',edge='#b4b4a8',yellow='#d8b453';
@@ -58,6 +60,10 @@ export function fillBackApproaches(b){
     }
   }
   fillStudentBackGateWalk(b);
+  fillPavedWalk(b,IIAC_HITECH_WALK,[
+   ...IIAC_HITECH_EXISTING_ROADS,
+   ...STUDENT_BACK_GATE_WALK.points.slice(1).map((q,i)=>({frame:roadFrame(STUDENT_BACK_GATE_WALK.points[i],q),road:STUDENT_BACK_GATE_WALK}))
+  ],['#bcb7aa','#a48a73','#9e998d']);
   return b;
 }
 
@@ -66,7 +72,10 @@ export function fillBackApproaches(b){
 // One continuous mitered strip, sampled against the existing ground. Grade
 // belongs to the terrain solver; ceramic seams and edge strips are paint only.
 export function fillStudentBackGateWalk(batch){
- const {points,width}=STUDENT_BACK_GATE_WALK, lengths=[], normals=[];
+ return fillPavedWalk(batch,STUDENT_BACK_GATE_WALK,STUDENT_BACK_GATE_ROADS,['#aaa69e','#938173','#96938c']);
+}
+function fillPavedWalk(batch,{points,width},masks,[stone,border,seam]){
+ const lengths=[], normals=[];
  for(let i=1;i<points.length;i++){
   const dx=points[i].x-points[i-1].x,dz=points[i].z-points[i-1].z,len=Math.hypot(dx,dz);
   lengths.push(len);normals.push({x:-dz/len,z:dx/len});
@@ -76,7 +85,7 @@ export function fillStudentBackGateWalk(batch){
    return {x:(p.x+q.x)*scale,z:(p.z+q.z)*scale};
  });
  function emit(color,ring,lift){
-  const pieces=STUDENT_BACK_GATE_ROADS.reduce((polys,road)=>polys.flatMap(poly=>subtractRoadFootprint(poly,road)),[ring]);
+  const pieces=masks.reduce((polys,road)=>polys.flatMap(poly=>subtractRoadFootprint(poly,road)),[ring]);
   for(const poly of pieces){
    const pp=poly.map(p=>[p.x,roadviewGroundHeight(p.x,p.z)+lift,p.z]);
    for(let i=1;i<pp.length-1;i++){
@@ -92,11 +101,24 @@ export function fillStudentBackGateWalk(batch){
   const band=(c,t,u,left,right,lift)=>emit(c,[point(t,left),point(t,right),point(u,right),point(u,left)],lift);
   for(let j=0;j<count;j++){
    const t=j/count,u=(j+1)/count;
-   band('#aaa69e',t,u,-h+.13,h-.13,.031);
-   band('#938173',t,u,-h,-h+.13,.032);
-   band('#938173',t,u,h-.13,h,.032);
-   if(j%4===0)band('#96938c',t,Math.min(u,t+.07/lengths[i]),-h+.13,h-.13,.034);
+   band(stone,t,u,-h+.13,h-.13,.031);
+   band(border,t,u,-h,-h+.13,.032);
+   band(border,t,u,h-.13,h,.032);
+   if(j%4===0)band(seam,t,Math.min(u,t+.07/lengths[i]),-h+.13,h-.13,.034);
   }
  }
  return batch;
+}
+
+
+export function fillIIACWayfinding(b){
+ const {x,z,radius}=IIAC_WAYFINDING;
+ b.tube('#58616a',[x,IIAC_WAYFINDING_COLLIDER.minY,z],[x,IIAC_WAYFINDING_COLLIDER.maxY,z],radius,8);
+ b.box('#254854',[x,1.40,z-.14],[2.34,.42,.09],0);
+ return b;
+}
+export function iiacWayfindingRecords(){
+ const {x,z}=IIAC_WAYFINDING;
+ return [streetSign({id:'iiac_wayfinding_panel',label:'↑ 후문    하이테크센터 →',center:{x,z:z-.188},
+  outward:{x:0,z:-1},width:2.15,bottom:1.25,top:1.55})];
 }

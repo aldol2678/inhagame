@@ -127,7 +127,10 @@ test('new solid envelope clears fixed campus obstacles and retains the C-buildin
  const {HALL_ROCKET_COLLIDER}=await import('../src/main-hall-memorials.js');
  const plinth=fixed.filter(p=>p.id==='hall_ita7cr');
  assert.deepEqual(plinth,[HALL_ROCKET_COLLIDER],'exactly one new memorial collider, at the rocket plinth');
- assert.equal(fixed.length-restored.length-trunks.length-plinth.length,854,'all pre-restoration non-student physical obstacles retained');
+ const {IIAC_WAYFINDING_COLLIDER}=await import('../src/back-approach-layout.js');
+ const iiac=fixed.filter(p=>p.id===IIAC_WAYFINDING_COLLIDER.id);
+ assert.deepEqual(iiac,[IIAC_WAYFINDING_COLLIDER],'one explicitly authorized IIAC wayfinding pole');
+ assert.equal(fixed.length-restored.length-trunks.length-plinth.length-iiac.length,854,'all pre-restoration non-student physical obstacles retained');
  const c=fixed.find(p=>p.id==='bldg_c_0');assert.ok(c);
  const distance=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz)));return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz);};
  let gap=Infinity;

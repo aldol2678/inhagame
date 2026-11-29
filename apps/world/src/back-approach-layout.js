@@ -43,3 +43,24 @@ export const STUDENT_BACK_GATE_WALK = Object.freeze({
   {...BACK_GATE}
  ].map(Object.freeze))
 });
+
+// The side branch reads as the park frontage rather than replacing the
+// verified northbound road. Heights and the existing building stay untouched.
+const hitechAccess=BACK_SEGMENTS.find(s=>s.id==='back_216916382_0');
+export const IIAC_HITECH_WALK=Object.freeze({
+ id:'iiac_hitech_entrance_walk',width:2.32,
+ points:Object.freeze([
+  STUDENT_BACK_GATE_WALK.points[4],
+  ...[{x:148,z:58},{x:152.4,z:55.5},{x:157.1,z:56.1},{x:160.8,z:60.9},{x:161,z:68},
+   hitechAccess.frame.at(0),{x:161.15,z:75.95}].map(Object.freeze)
+ ])
+});
+export const IIAC_HITECH_EXISTING_ROADS=Object.freeze([hitechAccess]);
+// World marker outside both pavements, placed for pedestrians approaching north.
+export const IIAC_WAYFINDING=Object.freeze({id:'iiac_park_wayfinding_pole',x:147.28,z:55.83,radius:.10});
+const {id,x,z,radius}=IIAC_WAYFINDING;
+export const IIAC_WAYFINDING_COLLIDER=Object.freeze({
+ id,minY:0,maxY:1.55,polygon:Object.freeze(Array.from({length:8},(_,i)=>{
+  const a=i*Math.PI/4;return Object.freeze({x:x+radius*Math.cos(a),z:z+radius*Math.sin(a)});
+ }))
+});
