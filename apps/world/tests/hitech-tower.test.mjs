@@ -1,10 +1,13 @@
+import './helpers/use-vendored-playcanvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACILITIES,FACILITY_COLLIDERS,towerParts } from '../src/campus-facilities.js';
 import { HITECH_TOWER,fillHitechTower,hitechTowerSigns } from '../src/hitech-tower-geometry.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
 import { canOccupy,resolveHeight } from '../src/world-collision.js';
-import { FacilityMeshBatch } from '../src/facility-mesh-batch.js';
+
+// Resolve the runtime modules after the test loader has registered.
+const { FacilityMeshBatch } = await import('../src/facility-mesh-batch.js');
 
 const f=FACILITIES.find(f=>f.id==='bldg_hitech');
 test('High-Tech uses one attached upper slab and the same upper collision volume, with original ground footprint',()=>{

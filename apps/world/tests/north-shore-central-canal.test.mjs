@@ -1,3 +1,4 @@
+import './helpers/use-vendored-playcanvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POND_RING, roadviewGroundHeight, pondSeatTrees, pondBankTrees } from '../src/roadview-layout.js';
@@ -8,9 +9,11 @@ import { STUDENT_BACK_GATE_WALK } from '../src/back-approach-layout.js';
 import { FISHING_SPOTS, FISHING_SPOT_RADIUS } from '../src/activity/fishing-spots.js';
 import { distanceToRoad, roadFrame } from '../src/campus-road-layout.js';
 import { SITE_FEATURES } from '../src/basic-campus.js';
-import * as pond from '../src/pond-surroundings-geometry.js';
-import * as grounds from '../src/campus-grounds.js';
-import { FacilityMeshBatch } from '../src/facility-mesh-batch.js';
+
+// Resolve the runtime modules after the test loader has registered.
+const pond = await import('../src/pond-surroundings-geometry.js');
+const grounds = await import('../src/campus-grounds.js');
+const { FacilityMeshBatch } = await import('../src/facility-mesh-batch.js');
 const mesh=(fn,...args)=>{const b=new FacilityMeshBatch();fn(b,...args);return b.groups;};
 const vertices=(g)=>Array.from({length:g.positions.length/3},(_,i)=>g.positions.slice(i*3,i*3+3));
 test('north shore visibly meets the existing back-gate route and remains walkable both ways',()=>{

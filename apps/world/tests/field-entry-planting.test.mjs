@@ -1,13 +1,16 @@
+import './helpers/use-vendored-playcanvas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACILITIES } from '../src/campus-facilities.js';
 import { HITECH_ENTRY, fillHitechEntry } from '../src/hitech-entry-geometry.js';
 import { MAIN_HALL_APPROACH as H, HALL_STAIR_FLIGHTS, hallApproachHeight, hallPoint } from '../src/main-hall-approach.js';
-import { HALL_TOPIARY, fillHallStairs } from '../src/main-hall-stairs.js';
-import { FacilityMeshBatch } from '../src/facility-mesh-batch.js';
 import { IIAC_HITECH_WALK } from '../src/back-approach-layout.js';
 import { distanceToRoad,roadFrame } from '../src/campus-road-layout.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
+
+// Resolve the runtime modules after the test loader has registered.
+const { HALL_TOPIARY, fillHallStairs } = await import('../src/main-hall-stairs.js');
+const { FacilityMeshBatch } = await import('../src/facility-mesh-batch.js');
 
 test('High-Tech portico faces IIAC and reaches the existing forecourt, without obstructing its walk',()=>{
  const facility=FACILITIES.find(f=>f.id==='bldg_hitech'), batch=new FacilityMeshBatch();
