@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { BUILDINGS, SITE_FEATURES } from "../src/basic-campus.js";
 import { FACILITIES } from "../src/campus-facilities.js";
 import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from "../src/campus-road-layout.js";
-import { BACK_APPROACH_ROADS } from "../src/back-approach-layout.js";
+import { INKYUNG_NORTH_SHORE } from "../src/inkyung-north-shore-layout.js";
+import { BACK_APPROACH_ROADS, IIAC_HITECH_WALK, STUDENT_BACK_GATE_WALK } from "../src/back-approach-layout.js";
 import { INTERIOR_PATHS } from "../src/market-interior-plan.js";
 import { GATE_DORM_ROADS, GATE_DORM_PATHS, GATE_DORM_CROSSINGS } from '../src/main-gate-road-layout.js';
 import { GARDEN_LIBRARY_ROAD_LINK } from "../src/library-garden-layout.js";
@@ -74,7 +75,8 @@ test("M0 geometry includes runtime-aligned roads, authored paths, green and wate
     + (LIBRARY_ROUTE_LINES.find(line => line.id === "garden_library_north_link")?.nodes.length ?? 1) - 1;
   assert.equal(geometry.filter(item => item.kind === MINIMAP_GEOMETRY_KIND.ROAD).length, expectedRoadSegments + 1, 'curb-derived gate forecourt is an additional road polygon');
   assert.deepEqual(geometry.find(item => item.id === 'maproad.main_gate_forecourt').rings, [MAIN_GATE_FORECOURT_RING]);
-  assert.equal(geometry.filter(item => item.kind === MINIMAP_GEOMETRY_KIND.PATH).length, expectedPathSegments - 3 + 11, 'three legacy gate segments suppressed; five north lanes, four side-gate paths and two physical joins added');
+  const campusLinkSegments = [STUDENT_BACK_GATE_WALK, IIAC_HITECH_WALK, INKYUNG_NORTH_SHORE].reduce((sum, route) => sum + route.points.length - 1, 0);
+  assert.equal(geometry.filter(item => item.kind === MINIMAP_GEOMETRY_KIND.PATH).length, expectedPathSegments - 3 + 11 + campusLinkSegments, 'three legacy gate segments suppressed; five north lanes, four side-gate paths and two physical joins added');
   assert.ok(ids.has("mappath.garden_library_road_link.0"), "J05 physical walkway is visible on the map");
   assert.ok(ids.has("mappath.garden_library_north_link.0"), "J10 physical walkway is visible on the map");
   assert.ok(ids.has("maproad.anniversary_back_gate_link.0"), "J12/J15 physical bypass is visible on the map");
@@ -225,4 +227,21 @@ test('the gym POI resolves from the existing facility and keeps both names', asy
   assert.deepEqual(poi.searchAliases,record.searchAliases);
   assert.ok(Number.isFinite(poi.x) && Number.isFinite(poi.z));
   assert.equal(poi.presentation,MAP_POI_PRESENTATION.NORMAL);
+});
+
+
+test("map draws all three campus paths using their existing centers and widths", () => {
+  const geometry = byId(createMiniMapDataSource().geometry());
+  for (const route of [STUDENT_BACK_GATE_WALK, IIAC_HITECH_WALK, INKYUNG_NORTH_SHORE]) {
+    for(let i=1;i<route.points.length;i++){
+      const id = `mappath.${route.id}.${i-1}`;
+      const record=geometry.get(id);
+      assert.ok(record,id);
+      assert.equal(record.kind,MINIMAP_GEOMETRY_KIND.PATH);
+      const [ring]=record.rings;
+      const {x,z}=centre(ring),a=route.points[i-1],b=route.points[i];
+      assert.ok(Math.hypot(x-(a.x+b.x)/2,z-(a.z+b.z)/2)<1e-7,id);
+      assert.ok(Math.abs(Math.hypot(ring[0].x-ring[3].x,ring[0].z-ring[3].z)-route.width)<1e-7,id);
+    }
+  }
 });

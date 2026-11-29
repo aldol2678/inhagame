@@ -6,6 +6,8 @@ import { HALL_FOUNDATION_HEIGHT, MAIN_HALL_APPROACH as hall, HALL_STAIR_FLIGHTS 
 import { campusReliefHeight, forEachReliefTriangle } from '../src/campus-relief.js';
 import { HALL_ENTRY_WALK } from '../src/main-hall-walkway-layout.js';
 import { AGORA, roadviewGroundHeight as ground } from '../src/roadview-layout.js';
+import { IIAC_HITECH_WALK } from '../src/back-approach-layout.js';
+import { INKYUNG_NORTH_SHORE } from '../src/inkyung-north-shore-layout.js';
 import { NORTH_APPROACHES } from '../src/north-campus-layout.js';
 import { campusNavPolylines, isCampusSegmentClear } from '../src/navigation/campus-navigation.js';
 import { PlayerController } from '../src/player-controller.js';
@@ -71,9 +73,21 @@ test('landform triangles and grounding coincide throughout the campus and tie in
     assert.ok((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])>0);
   });
   assert.ok(ways.size>=10 && triangles>500);
+  // Only these two paths intentionally drape over the relief mesh; do not
+  // relax the flat-approach check for any other existing route.
+  const draped=new Set([IIAC_HITECH_WALK.id,INKYUNG_NORTH_SHORE.id]);
   for(const line of campusNavPolylines())for(let k=1;k<line.points.length;k++){
-    const a=line.points[k-1],b=line.points[k],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z));
-    for(let i=0;i<=n;i++)close(campusReliefHeight(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n),0,line.id);
+    const a=line.points[k-1],b=line.points[k],distance=Math.hypot(b.x-a.x,b.z-a.z);
+    const n=Math.ceil(distance/(draped.has(line.id)?.10:1));
+    let previous;
+    for(let i=0;i<=n;i++){
+      const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n,y=campusReliefHeight(x,z);
+      if(!draped.has(line.id)){close(y,0,line.id);continue;}
+      close(ground(x,z),y,line.id+' follows the rendered relief');
+      assert.ok(Math.abs(y)<=.20,line.id+' modest relief');
+      if(previous!==undefined)assert.ok(Math.abs(y-previous)<=.08*distance/n+1e-6,line.id+' no abrupt grade break');
+      previous=y;
+    }
   }
   for(const e of SPORTS_SIDE_ENTRIES){const p=e.frame.at(e.u,-e.run-.2);close(ground(p.x,p.z),SPORTS_FLOOR);}
   for(const e of GARDEN_ENTRANCES){const p=e.frame.at(e.u,e.run+.2);close(ground(p.x,p.z),GARDEN_FLOOR);}

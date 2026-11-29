@@ -11,7 +11,8 @@ import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from "../campus-road-layout.js";
 import { LANDMARKS, WORLD_BOUNDS } from "../campus-layout.js";
 import { geoToWorld } from "../geo-coordinates.js";
 import { getCanonicalLandmark, projectPolygon } from "../reality-adapter.js";
-import { BACK_APPROACH_ROADS } from "../back-approach-layout.js";
+import { INKYUNG_NORTH_SHORE } from "../inkyung-north-shore-layout.js";
+import { BACK_APPROACH_ROADS, IIAC_HITECH_WALK, STUDENT_BACK_GATE_WALK } from "../back-approach-layout.js";
 import { CULTURE_BUILDINGS } from "../culture-street-layout.js";
 import { MARKET_MAP_BUILDINGS } from "../back-market-layout.js";
 import { INTERIOR_BUILDINGS } from "../market-interior-layout.js";
@@ -172,6 +173,11 @@ function buildGeometry() {
     kind:MINIMAP_GEOMETRY_KIND.PATH,source:'SIDE_GATE_PATHS',style:'path'
   });
 
+  // Draw the same three paths the campus navigation graph and terrain use.
+  for(const path of [STUDENT_BACK_GATE_WALK,IIAC_HITECH_WALK,INKYUNG_NORTH_SHORE]){
+    addCorridorSegments(add,{id:path.id,vertices:path.points,width:path.width,
+      kind:MINIMAP_GEOMETRY_KIND.PATH,source:'CAMPUS_PEDESTRIAN_LINKS',style:'path'});
+  }
   for (const road of [...BACK_APPROACH_ROADS,...INTERIOR_PATHS]) {
     addCorridorSegments(add, {id:road.id,vertices:road.vertices,width:road.width,
       kind:MINIMAP_GEOMETRY_KIND.ROAD,source:road.estimated?"INTERIOR_PATHS":"BACK_APPROACH_ROADS",style:"road"});

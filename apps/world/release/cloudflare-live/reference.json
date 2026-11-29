@@ -718,7 +718,7 @@
     "src/minimap/full-map-presentation.js": "a25d092431b5526ffd3b1e322d4d3861195e0b55f7c72378643327ff75810280",
     "src/minimap/full-map-search.js": "30698c079d8d93e188bdc80a874ecc6369455029c8f3b907c3fd2067436ae2dd",
     "src/minimap/minimap-controller.js": "b13bcb123a724e692aa2bd90c3f8a1702393596af76ec0f0bda5089c14bf6e1b",
-    "src/minimap/minimap-data.js": "1fbbc0e58330f0887a42adcfca14e796b74cdf47f9826550679801ec250898f9",
+    "src/minimap/minimap-data.js": "a68b4fa4792ebe379101f16515a6fb29f18eda833bb24d5eb4acfcd8c39714ef",
     "src/minimap/minimap-model.js": "c1864a119eca6bfa873c788e9330334b2e18b9896476dd804b77b9612bdc6621",
     "src/minimap/minimap-poi-registry.js": "16086c384f741038911a6101f09d8a4f3bed7e59027567fce83a05e3fe1075b7",
     "src/minimap/minimap-renderer.js": "57d51fba441418a2eb08d77533b0d54d05f931117026eac6634baad6c00681bb",

@@ -18,6 +18,9 @@ const { POND_RING, POND_TREE_SEATING, pondSeatTrees, pondBankTrees, roadviewGrou
 const { SEAT_ANCHORS, SEAT_TOP_Y }=await import('../src/seat-anchors.js');
 const { FISHING_SPOTS, FISHING_SPOT_RADIUS }=await import('../src/activity/fishing-spots.js');
 const { polygonOverlap }=await import('../src/polygon-collision.js');
+const { campusReliefHeight }=await import('../src/campus-relief.js');
+const { PLAYER_ORIGIN_Y }=await import('../src/player-dimensions.js');
+const { PlayerController }=await import('../src/player-controller.js');
 const { canOccupy }=await import('../src/world-collision.js');
 
 const triangles=batch=>[...batch.groups.entries()].flatMap(([color,g])=>Array.from({length:g.indices.length/3},(_,i)=>({color,v:g.indices.slice(i*3,i*3+3).map(n=>g.positions.slice(n*3,n*3+3))})));
@@ -59,7 +62,12 @@ test('fishing banks remain clear and base geometry is finite and bounded',()=>{
     for(const p of v)if(p[1]>.03&&p[1]<2)for(const spot of FISHING_SPOTS)
       assert.ok(Math.hypot(p[0]-spot.position.x,p[2]-spot.position.z)>FISHING_SPOT_RADIUS+.25,'fishing approach stays clear of props');
   }
-  for(const spot of FISHING_SPOTS){assert.ok(canOccupy({...spot.position,y:1.15}));assert.equal(roadviewGroundHeight(spot.position.x,spot.position.z),0);}
+  for(const {position:{x,z},label} of FISHING_SPOTS){
+    const grade=roadviewGroundHeight(x,z);
+    assert.equal(grade,campusReliefHeight(x,z),label+' uses the campus ground');
+    assert.ok(Math.abs(grade)<=.02,label+' bank stays close to level');
+    assert.ok(canOccupy({x,z,y:grade+PLAYER_ORIGIN_Y}),label+' is clear at actual grade');
+  }
   assert.equal(POND_TREE_SEATING.slabs,8);assert.equal(pondBankTrees().filter(t=>t.heroWillow).length,1);
 });
 
@@ -68,4 +76,28 @@ test('pond canopy adds a multi-tone upper crown without moving the trunk or drop
  const canopy=tris.filter(t=>t.color===pond.POND_COLORS.canopyAccent);
  assert.ok(canopy.length>=24);
  assert.ok(canopy.every(t=>t.v.every(p=>p[1]>2.1)));
+});
+
+
+test('walking onto either fishing stand follows the real ground without blocking',()=>{
+  globalThis.window={addEventListener(){}};
+  globalThis.document={getElementById(){return null;}};
+  for(const {position:target,facingYaw,label} of FISHING_SPOTS){
+    const x=target.x-.70*Math.sin(facingYaw),z=target.z+.70*Math.cos(facingYaw);
+    const p={x,z,y:roadviewGroundHeight(x,z)+PLAYER_ORIGIN_Y};
+    const controller=new PlayerController({
+      getLocalPosition:()=>({...p}),
+      setLocalPosition:(x,y,z)=>Object.assign(p,{x,y,z}),
+      setLocalEulerAngles(){}
+    },{bindInput:false});
+    for(let i=0;i<80;i++){
+      const dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz);
+      if(d<.035)break;
+      controller.setAssistedMovement({x:dx,z:dz});
+      controller.update(Math.min(1/60,d/7));
+      assert.ok(controller.grounded,label);
+      assert.ok(Math.abs(p.y-PLAYER_ORIGIN_Y-roadviewGroundHeight(p.x,p.z))<1e-6,label);
+    }
+    assert.ok(Math.hypot(p.x-target.x,p.z-target.z)<.035,label);
+  }
 });
