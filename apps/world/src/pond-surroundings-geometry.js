@@ -2,8 +2,10 @@ import { FacilityMeshBatch } from './facility-mesh-batch.js';
 import { POND_RING, POND_TREE_SEATING, edgeFrame, pondSeatTrees, pondBankTrees, pondTrunkShape, pondPromenadeCells } from './roadview-layout.js';
 import { polygonOverlap } from './polygon-collision.js';
 import { FLAT_GROUND_Y as G } from './flat-ground-surface.js';
+import { FISHING_SPOTS,FISHING_SPOT_RADIUS } from './activity/fishing-spots.js';
+import { INKYUNG_DOCK,INKYUNG_WATER_Y } from './mounts/duck-boat-motion.js';
 
-export const POND_COLORS=Object.freeze({stone:'#b8b4a5',path:'#74766f',wood:'#776750',trunk:'#6c5942',leaves:'#527745',willow:'#64854a'});
+export const POND_COLORS=Object.freeze({stone:'#b8b4a5',bank:'#8c8a7c',path:'#74766f',wood:'#776750',trunk:'#6c5942',leaves:'#527745',willow:'#64854a',canopyAccent:'#66834c'});
 
 const cross=(a,b,p)=>(b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x);
 function crosses(a,b,c,d){
@@ -27,6 +29,37 @@ function stoneShore(batch){
       const [a,b,c]=vertices;
       if((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])<0)vertices.reverse();
       batch.quad(POND_COLORS.stone,...vertices);
+    }
+  }
+}
+// One illustrative section along the existing promenade. This is a dry-side
+// visual profile, not a change to the water plane, collider, or walking grade.
+function shapedBank(batch){
+  const frame=edgeFrame(POND_RING,1),start=frame.length*.22,end=frame.length*.78;
+  const n=Math.ceil((end-start)/.66);
+  const clear=p=>Math.hypot(p.x-INKYUNG_DOCK.shore.x,p.z-INKYUNG_DOCK.shore.z)>2.2&&
+    FISHING_SPOTS.every(({position:q})=>Math.hypot(p.x-q.x,p.z-q.z)>FISHING_SPOT_RADIUS+.46);
+  const point=(i,t)=>{
+    const u=start+(end-start)*i/n, fade=Math.min(1,i/3,(n-i)/3);
+    const crest=.035+fade*(.173+.034*Math.sin(i*1.83));
+    return [
+      {...frame.at(u,.036),y:INKYUNG_WATER_Y+.004},
+      {...frame.at(u,.17+.028*Math.sin(i*2.5)),y:.035+fade*(.069+.024*Math.cos(i*1.67))},
+      {...frame.at(u,.37+.059*Math.cos(i*1.4)),y:crest},
+      {...frame.at(u,.79+.075*Math.sin(i*.9)),y:G.EDGE+.002},
+    ][t];
+  };
+  for(let i=0;i<n;i++){
+    const a=[0,1,2,3].map(j=>point(i,j)),b=[0,1,2,3].map(j=>point(i+1,j));
+    const footprint=[a[0],b[0],b[3],a[3]];
+    if(!footprint.every(clear)||!outsideWater(footprint))continue;
+    for(let j=0;j<3;j++){
+      const ring=[a[j],b[j],b[j+1],a[j+1]];
+      if(!outsideWater(ring))continue;
+      const v=ring.map(p=>[p.x,p.y,p.z]);
+      const [x,y,z]=v;
+      if((y[2]-x[2])*(z[0]-x[0])-(y[0]-x[0])*(z[2]-x[2])<0)v.reverse();
+      batch.quad(POND_COLORS.bank,...v);
     }
   }
 }
@@ -58,6 +91,14 @@ function tree(batch,p,{seat=false}={}){
   batch.tube(POND_COLORS.trunk,[p.x,0,p.z],[p.x,trunk.height,p.z],trunk.radius,6);
   const color=willow?POND_COLORS.willow:POND_COLORS.leaves;
   batch.crown(color,[p.x,height,p.z],[radius*2,willow?2.3:2.5,radius*2]);
+  // Secondary canopy remains above the published trunk/seat shape.
+  const lean=Math.sin(p.x*.71+p.z*.37);
+  if(!seat) {
+    batch.crown(POND_COLORS.canopyAccent,[p.x+radius*.32*lean,height+.72,p.z+radius*.25],
+      [radius*1.65,willow?2.05:2.15,radius*1.52]);
+    batch.crown(color,[p.x-radius*.47*lean,height+.35,p.z-radius*.34],
+      [radius*1.64,willow?1.8:2.10,radius*1.46]);
+  }
   if(willow)for(let i=0;i<8;i++){
     const a=i*Math.PI/4,x=p.x+Math.cos(a)*radius*.73,z=p.z+Math.sin(a)*radius*.73;
     // Coarse hanging lobes survive distance/quality changes with the silhouette.
@@ -68,6 +109,7 @@ function tree(batch,p,{seat=false}={}){
 
 export function fillPondSurroundingsBase(batch){
   stoneShore(batch);
+  shapedBank(batch);
   promenade(batch);
   for(const {center} of pondSeatTrees()){seatRing(batch,center);tree(batch,center,{seat:true});}
   for(const p of pondBankTrees())tree(batch,p);

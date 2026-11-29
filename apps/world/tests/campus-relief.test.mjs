@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fillHallStairs } from '../src/main-hall-stairs.js';
 import { FacilityMeshBatch } from '../src/facility-mesh-batch.js';
-import { HALL_FOUNDATION_HEIGHT, MAIN_HALL_APPROACH as hall } from '../src/main-hall-approach.js';
+import { HALL_FOUNDATION_HEIGHT, MAIN_HALL_APPROACH as hall, HALL_STAIR_FLIGHTS } from '../src/main-hall-approach.js';
 import { campusReliefHeight, forEachReliefTriangle } from '../src/campus-relief.js';
 import { HALL_ENTRY_WALK } from '../src/main-hall-walkway-layout.js';
 import { AGORA, roadviewGroundHeight as ground } from '../src/roadview-layout.js';
@@ -18,7 +18,7 @@ const at=(side,out)=>hall.frame.at(hall.frame.length/2+side,out);
 test('every upward stone tread and planted bank triangle supports the player at its face',()=>{
   const batch=fillHallStairs(new FacilityMeshBatch());
   const heights=new Set();
-  for(const color of ['#d2cfc2','#bcb7a7','#84905e']){
+  for(const color of ['#d2cfc2','#84905e','#706d60','#8a8172','#989081']){
     const {positions,indices,normals}=batch.groups.get(color);
     for(let i=0;i<indices.length;i+=3){
       const tri=indices.slice(i,i+3).map(k=>positions.slice(3*k,3*k+3));
@@ -41,11 +41,11 @@ test('every upward stone tread and planted bank triangle supports the player at 
 test('walk up, jump on the landing, then descend without losing ground contact',()=>{
   globalThis.window={addEventListener(){}};
   globalThis.document={getElementById(){return null;}};
-  let p={...at(0,hall.landing+hall.run+1),y:1.15};
+  let p={...at(HALL_STAIR_FLIGHTS[0].u,hall.landing+hall.run+1),y:1.15};
   const entity={getLocalPosition:()=>({...p}),setLocalPosition(x,y,z){p={x,y,z};},setLocalEulerAngles(){}};
   const controller=new PlayerController(entity,{bindInput:false});
   const walk=out=>{
-    const to=at(0,out);
+    const to=at(HALL_STAIR_FLIGHTS[0].u,out);
     for(let i=0;i<400;i++){
       const dx=to.x-p.x,dz=to.z-p.z,d=Math.hypot(dx,dz);
       if(d<.08){controller.clearAssistedMovement();return;}

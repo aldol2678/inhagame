@@ -6,14 +6,14 @@
 import { WALKWAY_LINKS } from '../north-walkway-layout.js';
 import { P1A_EAST_ROUTES, isP1AEastQaEnabled } from '../pond-east-access-p1a.js';
 import { CAMPUS_ROADS } from "../campus-road-layout.js";
-import { SITE_FEATURES, MAIN_ENTRANCE } from "../basic-campus.js";
+import { SITE_FEATURES } from "../basic-campus.js";
 import { BACK_ROADS } from "../back-gate-layout.js";
 import { BACK_APPROACH_ROADS } from "../back-approach-layout.js";
 import { INTERIOR_PATHS } from "../market-interior-plan.js";
 import { SIDE_GATE_PATHS } from "../north-side-gate-layout.js";
 import { FIVE_SOUTH_ENTRY_APPROACH, NORTH_LANES, ANNIVERSARY_BACK_GATE_LINKS } from "../north-campus-layout.js";
 import { LIBRARY_ROUTE_LINES } from "../library-route-layout.js";
-import { HALL_ENTRY_WALK, MAIN_HALL_WALKWAYS } from "../main-hall-walkway-layout.js";
+import { HALL_ENTRY_WALKS, HALL_UPPER_WALK, MAIN_HALL_WALKWAYS } from "../main-hall-walkway-layout.js";
 import { GARDEN_LIBRARY_PATHS } from "../library-garden-layout.js";
 import { DORM_1_CAMPUS_RETURN } from "../dorm1-layout.js";
 import { studentCenterFrontPoint } from "../student-center-front.js";
@@ -50,7 +50,9 @@ export function campusNavPolylines() {
   for (const path of MAIN_HALL_WALKWAYS) {
     lines.push({id:path.id,kind:NAV_EDGE_KIND.PATH,source:'MAIN_HALL_WALKWAYS',points:path.points});
   }
-  lines.push({id:'main_hall_entry_walk',kind:NAV_EDGE_KIND.PATH,source:'MAIN_HALL_APPROACH',points:HALL_ENTRY_WALK});
+  for(const path of [...HALL_ENTRY_WALKS,HALL_UPPER_WALK]){
+    lines.push({id:path.id,kind:NAV_EDGE_KIND.PATH,source:'MAIN_HALL_APPROACH',points:path.points});
+  }
   for (const road of BACK_ROADS) {
     lines.push({ id: `back_gate_${road.osmWayId}`, kind: NAV_EDGE_KIND.ROAD, source: "BACK_ROADS", points: road.vertices });
   }
@@ -112,7 +114,8 @@ export function canConnectCampusJunction(a, b, context = {}) {
   const { fromLineId = "", toLineId = "", distance = 0 } = context;
   // The top landing is a dead end at the facade. Only the exact junction
   // at the foot touches the cross-lane; do not route players across the banks.
-  if ((fromLineId === 'main_hall_entry_walk' || toLineId === 'main_hall_entry_walk') &&
+  if ((fromLineId.startsWith('main_hall_stairs_') || toLineId.startsWith('main_hall_stairs_') ||
+       fromLineId===HALL_UPPER_WALK.id || toLineId===HALL_UPPER_WALK.id) &&
       distance > CAMPUS_NAV_TOLERANCE.merge) return false;
   const pair = [fromLineId, toLineId].sort().join("|");
   if (BLOCKED_JUNCTION_PAIRS.has(pair)) return false;
@@ -144,7 +147,7 @@ export function campusNavGraph() {
 const libraryFront = LIBRARY_ROUTE_LINES.find(line => line.id === "library_front_link")?.nodes?.[0] ?? null;
 const studentCenterFront = studentCenterFrontPoint();
 const POI_APPROACH = Object.freeze({
-  "poi.main-hall": Object.freeze({ x: MAIN_ENTRANCE.x, z: MAIN_ENTRANCE.z, arrivalRadius: 6 }),
+  "poi.main-hall": Object.freeze({ ...HALL_UPPER_WALK.points[1], arrivalRadius: 2.2 }),
   "poi.building-5": Object.freeze({
     x: FIVE_SOUTH_ENTRY_APPROACH.x, z: FIVE_SOUTH_ENTRY_APPROACH.z,
     arrivalRadius: 5, markerAtApproach: true

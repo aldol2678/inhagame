@@ -17,6 +17,7 @@ import { fillNorthPhotoTower,fillFivePhotoEntry,fillAgoraEnclosingFacade,NORTH_P
 import { buildDorm1EntranceDetail, fillDorm1Facade } from './dorm1-detail-geometry.js';
 import { DORM_1_NAME_SIGN } from './gate-dorm-exterior-layout.js';
 import { buildStreetSigns } from './street-sign-renderer.js';
+import { fillHawaiiParkDressing } from './hawaii-park-geometry.js';
 import { fillBiryongTower } from './biryong/biryong-geometry.js';
 
 const stone='#d7d3c7',trim='#ece9df',glass='#396773',darkGlass='#304d65',roof='#6f7775';
@@ -68,6 +69,10 @@ function court(root,batch,f) {
   if(f.style==='agora'){
     // The mapped green terrace, supported stair opening and photographed cross-path.
     buildAgoraStructure(root,batch);
+    return;
+  }
+  if(f.id==='lmk_hawaii_park'){
+    buildStreetSigns(root,fillHawaiiParkDressing(batch),'hawaii_park_field_lettering');
     return;
   }
   if(f.style==='park'){

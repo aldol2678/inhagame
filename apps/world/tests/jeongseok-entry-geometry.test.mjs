@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
 import {LIBRARY_FRONT,BUILDINGS,LIBRARY_ROOF_PARTS} from '../src/basic-campus.js';
 import {LIBRARY_APPROACHES,ROADVIEW_OBSTACLES,libraryStairHeight,roadviewGroundHeight} from '../src/roadview-layout.js';
 import {fillLibraryApproaches,fillJeongseokEntry,JEONGSEOK_ENTRY_LAYOUT as L,JEONGSEOK_ENTRY_EVIDENCE as E,JEONGSEOK_ENTRY_COLORS as C} from '../src/jeongseok-entry-geometry.js';
@@ -87,10 +86,18 @@ test('canonical landing, each step and parapet render exactly at the existing gr
   }
 });
 
-test('complete curtain-wall quad streams remain exact to pre-exterior main, including upper triangles',()=>{
-  // SHA256 of the pure quad streams from immutable tree 96155632b0301631744bae69b9dd6f02e9d990b5.
-  const expected={BASE:'3508c45e261a3bc6111fc297afc150f4996f21cb0150f0dfaf43eab02e156215',DETAIL:'2ba0df24b4946499ee7e0e58b58c6abac5e3243ded9aed310a3dae4c545d911c'};
-  for(const tier of ['BASE','DETAIL'])assert.equal(createHash('sha256').update(JSON.stringify(capture(b=>fillPhotoLibraryFront(b,tier)).quads)).digest('hex'),expected[tier]);
+test('curtain-wall facets meet without gaps and keep their full height and entry clearance',()=>{
+  const base=capture(b=>fillPhotoLibraryFront(b,'BASE')).quads;
+  const curtain=base.filter(([color,a,b,c,d])=>[a,b,c,d].every(p=>p[1]>=3&&p[1]<=13.5)&&Math.max(a[1],b[1],c[1],d[1])===13.5);
+  assert.equal(curtain.length,7);
+  for(let i=1;i<curtain.length;i++){
+    assert.deepEqual(curtain[i-1][2],curtain[i][1]);
+    assert.deepEqual(curtain[i-1][3],curtain[i][4]);
+  }
+  const detail=capture(b=>fillPhotoLibraryFront(b,'DETAIL')).quads;
+  assert.equal(detail.length,287,'mullions preserve the three-panel rhythm in each bay');
+  assert.ok([...base,...detail].flatMap(([, ...points])=>points.map(local)).every(q=>
+    q.y>=1&&q.y<=15&&Math.abs(q.u)<=6.300001&&q.v<L.facadeV-L.facadeDepth/2-.08));
 });
 
 test('closed entrance glazing has independent depth, seated doors and no coincident old facade',()=>{

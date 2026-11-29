@@ -81,7 +81,10 @@ test('new matching-tree geometry is finite and bounded with clear upper trunks',
 });
 test('all existing seats and non-target facilities remain byte-equivalent to the grove baseline',()=>{
  assert.equal(hash(SEAT_ANCHORS.filter(s=>!s.id.startsWith('SEAT_MATCHING_TREE_'))),'7a6f1faefbcc35b1c5e91078c88c03c4a83d1c4ef620914485f148c852fce106');
- assert.equal(hash(FACILITIES.filter(f=>f.id!=='lmk_matching_tree')),'3a867a698b919ded3c9b5f7153d5d642a47acd8eb60807314c5ad0f3bde7640f');
+ const gym=FACILITIES.find(f=>f.id==='bldg_hawaii');
+ assert.equal(gym.name,'현경체육관');
+ const normalized=FACILITIES.filter(f=>f.id!=='lmk_matching_tree').map(f=>f===gym?{...f,name:'하와이교포기념관'}:f);
+ assert.equal(hash(normalized),'3a867a698b919ded3c9b5f7153d5d642a47acd8eb60807314c5ad0f3bde7640f');
 });
 test('paired branch seats reuse guest/member pose and occupancy with clean account turnover',async()=>{
  const [first,second]=anchors(),world=createRealtimeWorld();

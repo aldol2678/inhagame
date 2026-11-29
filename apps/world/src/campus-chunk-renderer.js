@@ -18,6 +18,18 @@ import { buildP1AEastQaSurface } from './pond-east-access-p1a-render.js';
 import { buildMainHallWalkways } from './main-hall-walkway-geometry.js';
 import { createCampusContactShading } from './campus-contact-shading.js';
 
+import { FacilityMeshBatch } from './facility-mesh-batch.js';
+import { fillHallMemorials } from './main-hall-memorials.js';
+import { buildStreetSigns } from './street-sign-renderer.js';
+
+function buildHallLawnMemorials(base) {
+  const batch=new FacilityMeshBatch();
+  fillHallMemorials(batch,'BASE');
+  const signs=fillHallMemorials(batch,'DETAIL');
+  batch.finish(base,'hall_lawn_memorials');
+  buildStreetSigns(base,signs,'hall_lawn_memorial_letters');
+}
+
 const count=root=>1+root.children.reduce((sum,c)=>sum+count(c),0);
 export class CampusChunkRenderer {
   constructor(app,parent,registry,environmentSignals={}) {
@@ -27,7 +39,7 @@ export class CampusChunkRenderer {
     const base=new pc.Entity('CampusBase');parent.addChild(base);this.base=base;
     buildCampusTerrain(base,WORLD_BOUNDS);
     buildCampusGrounds(base);buildCampusLandforms(base);buildCampusRoads(base);buildGateBlockout(base);this.pondWeather=buildCentralBlockout(base,app,environmentSignals);buildPondShore(base);
-    buildPondSurroundingsBase(base);buildMainHallWalkways(base);
+    buildPondSurroundingsBase(base);buildMainHallWalkways(base);buildHallLawnMemorials(base);
     // QA-only extension from the independent P1A road evidence. Never replace existing pond/seats/Agora.
     if (isP1AEastQaEnabled()) buildP1AEastQaSurface(base);
     buildLibraryGardenBase(base);

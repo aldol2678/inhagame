@@ -1,5 +1,5 @@
-import { MAIN_HALL_APPROACH } from './main-hall-approach.js';
-import { MAIN_ENTRANCE, SITE_FEATURES } from './basic-campus.js';
+import { MAIN_HALL_APPROACH, HALL_STAIR_FLIGHTS, hallPoint } from './main-hall-approach.js';
+import { SITE_FEATURES } from './basic-campus.js';
 import { CAMPUS_PATH_WIDTHS, roadFrame } from './campus-road-layout.js';
 import { nearestPolylinePoint } from './library-garden-layout.js';
 
@@ -17,10 +17,15 @@ export const MAIN_HALL_WALKWAYS=Object.freeze(MAIN_HALL_WALKWAY_SOURCE_IDS.slice
     points,width:CAMPUS_PATH_WIDTHS[sourceId]||3.5,frame:roadFrame(...points)});
 }));
 
-// Keep the existing quest/POI anchor on the climb. Extend the walk network from
-// the transverse OSM lane through that anchor onto the level, walkable landing.
-const {frame,landing}=MAIN_HALL_APPROACH;
-export const HALL_ENTRY_WALK = Object.freeze([
-  nearestPolylinePoint(MAIN_ENTRANCE,across.vertices),
-  {x:MAIN_ENTRANCE.x,z:MAIN_ENTRANCE.z},frame.at(frame.length/2,landing*.75)
-]);
+// Each flight joins the existing cross-lane exactly. Both reach the same
+// raised forecourt; the central planted terrace is not a navigation shortcut.
+const {landing}=MAIN_HALL_APPROACH;
+export const HALL_ENTRY_WALKS=Object.freeze(HALL_STAIR_FLIGHTS.map(({id,u})=>{
+ const top=hallPoint(u,landing*.65);
+ const foot=nearestPolylinePoint(hallPoint(u,9.6),across.vertices);
+ return Object.freeze({id:'main_hall_stairs_'+id,points:Object.freeze([foot,top])});
+}));
+export const HALL_UPPER_WALK=Object.freeze({id:'main_hall_upper_walk',points:Object.freeze([
+ HALL_ENTRY_WALKS[0].points.at(-1),hallPoint(0,landing*.65),HALL_ENTRY_WALKS[1].points.at(-1)
+])});
+export const HALL_ENTRY_WALK=HALL_ENTRY_WALKS[0].points;

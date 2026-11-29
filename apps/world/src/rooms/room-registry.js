@@ -57,7 +57,7 @@ export const MCM_2026_VENUE_ENTRANCE = Object.freeze({
 export const RETURN_ANCHORS = Object.freeze({
   MAIN_HALL_ROOM_EXIT_RETURN: Object.freeze({
     id: "MAIN_HALL_ROOM_EXIT_RETURN",
-    position: Object.freeze({ ...hallFront(0, -3.2), y: 1.15 }),
+    position: Object.freeze({ ...hallFront(0, -6.8), y: 1.15 }),
     yaw: facing(-HALL_FRONT.inward.x, -HALL_FRONT.inward.z)
   }),
   [DORM_1_CAMPUS_RETURN.id]: DORM_1_CAMPUS_RETURN,
