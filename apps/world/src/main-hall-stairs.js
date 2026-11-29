@@ -3,6 +3,29 @@ import { FacilityMeshBatch } from './facility-mesh-batch.js';
 import { MAIN_HALL_APPROACH as H, HALL_STAIR_FLIGHTS as flights,
   HALL_TERRACE_PROFILE as profile, hallPoint, hallApproachHeight } from './main-hall-approach.js';
 
+// Clipped round evergreens in small, uneven groups; all stay on the
+// existing center shelves. No changes to stair or support geometry.
+export const HALL_TOPIARY=Object.freeze([
+ [-4.95,2.59,.48,.92],[-3.94,2.83,.54,1.31],[-2.93,2.53,.38,.66],
+ [-1.22,4.20,.39,.61],[-.32,4.34,.52,.98],[.81,4.29,.40,.57],
+ [2.22,2.69,.47,1.08],[3.35,2.71,.58,1.43],[4.49,2.51,.42,.73],[4.83,4.23,.38,.54]
+].map(([u,v,r,h])=>Object.freeze({u,v,r,h})));
+const greens=['#52683f','#5e7448','#6b7e4d'];
+function topiaryLobe(batch,color,center,s,phase){
+ const [x,y,z]=center,[w,h,d]=s;
+ const levels=[-.76,-.34,.18,.61,.86],radii=[.60,.93,1,.79,.47];
+ const rings=levels.map((t,j)=>Array.from({length:10},(_,i)=>{
+   const a=i*Math.PI/5+phase, r=radii[j]*(1+.06*Math.sin(a*3+phase));
+   return [x+w*r*Math.cos(a),y+h*t,z+d*r*Math.sin(a)];
+ }));
+ for(let i=0;i<10;i++){
+   const j=(i+1)%10;
+   batch.triangle(color,[x,y-h,z],rings[0][i],rings[0][j]);
+   for(let k=1;k<rings.length;k++)batch.quad(color,rings[k-1][i],rings[k][i],rings[k][j],rings[k-1][j]);
+   batch.triangle(color,[x,y+h,z],rings.at(-1)[j],rings.at(-1)[i]);
+ }
+}
+
 export function fillHallStairs(batch) {
   const p=(u,v,y)=>{const q=hallPoint(u,v);return [q.x,y,q.z];};
   const tri=(mat,a,b,c)=>{
@@ -36,8 +59,12 @@ export function fillHallStairs(batch) {
           (j>0&&j<count?.19*Math.sin(j*1.91+k+t*2.7):0);
         for(let j=0;j<count;j++){
           const a=edge(j,0),b=edge(j+1,0),c=edge(j+1,1),d=edge(j,1);
-          const mat=stone[(j*7+k)%stone.length];
-          top(mat,p(a,v,y),p(b,v,y),p(c,w,z),p(d,w,z));
+          const frac=i=>.38+.17*Math.sin(i*1.63+k*.69)+.06*Math.cos(i*2.8);
+          const join=(l,r,i)=>{const t=frac(i);return p(l+(r-l)*t,v+(w-v)*t,y+(z-y)*t);};
+          const A=join(a,d,j),B=join(b,c,j+1);
+          const mat=([0,1,4,8,9,13,18,19].includes((j+k*3)%count))?grass:stone[(j*7+k+(j%4===0?1:0))%stone.length];
+          top(grass,p(a,v,y),p(b,v,y),B,A);
+          top(mat,A,B,p(c,w,z),p(d,w,z));
         }
       }
     }
@@ -61,9 +88,16 @@ export function fillHallStairs(batch) {
       batch.quad('#827969',...corners.reverse());
     }
   }
-  for(const [j,u] of [-4.5,-2.7,-.7,1.55,3.8,4.75].entries()){
-    const v=j%3===0?2.62:4.23,q=hallPoint(u,v),y=hallApproachHeight(q.x,q.z);
-    batch.crown(j%2?'#65784d':'#617148',[q.x,y+.19,q.z],[j%2?.86:1.06,.44,.72]);
+  for(const [i,{u,v,r,h}] of HALL_TOPIARY.entries()){
+    const {x,z}=hallPoint(u,v),y=hallApproachHeight(x,z),tall=h>.96,lean=(i%2?1:-1)*r*.15;
+    batch.tube('#746551',[x,y-.035,z],[x+lean,y+h*.71,z],r*.12,5);
+    topiaryLobe(batch,greens[i%3],[x,y+h*.40,z],[r,h*.33,r*.84],i*.5);
+    if(tall){
+      topiaryLobe(batch,greens[(i+2)%3],[x+lean,y+h*.78,z],[r*.70,h*.25,r*.68],i*.5+.22);
+      topiaryLobe(batch,greens[(i+1)%3],[x-lean*1.65,y+h*.51,z+r*.19],[r*.63,h*.22,r*.64],i*.5+.53);
+    }else{
+      topiaryLobe(batch,greens[(i+1)%3],[x+lean,y+h*.64,z],[r*.77,h*.30,r*.76],i*.5+.33);
+    }
   }
   return batch;
 }

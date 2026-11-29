@@ -42,16 +42,19 @@ test('three stone bands sit on the shared middle terrace, separated from the sid
   assert.ok(v.length>120,'missing terraced stone courses');
   const f=H.frame;
   const [west,east]=HALL_STAIR_FLIGHTS;
-  const rows=new Set();
+  const bands=[[H.landing,2.06],[3.16,3.86],[4.8,5.52]].map(([start,foot])=>({start,foot,tops:new Set(),hasFoot:false}));
   for(const [x,y,z] of v){
     const {u,out}=f.local({x,z}),side=u-f.length/2;
     assert.ok(side>=west.u+west.width/2-1e-8&&side<=east.u-east.width/2+1e-8);
     assert.ok(out>=H.landing-1e-8&&out<=H.landing+H.run+1e-8);
     if(side>west.u+west.width/2+.001&&side<east.u-east.width/2-.001)
       assert.ok(Math.abs(y-hallApproachHeight(x,z))<1e-6,'stone shares the terrace support');
-    rows.add(out.toFixed(4));
+    const band=bands.find(q=>out>q.start+.01&&out<=q.foot+1e-8);
+    assert.ok(band,'stone remains on the existing slope face below the grass');
+    if(Math.abs(out-band.foot)<1e-8)band.hasFoot=true;
+    else band.tops.add(out.toFixed(4));
   }
-  assert.equal(rows.size,6,'three stepped stone bands, each with distinct top and bottom');
+  assert.ok(bands.every(({hasFoot,tops})=>hasFoot&&tops.size>5),'all three bands keep their original foot and gain an irregular grass edge');
   assert.equal(H.steps,15);
   const upper=f.at(f.length/2,1),foot=f.at(f.length/2,7);
   assert.equal(roadviewGroundHeight(upper.x,upper.z),1.35);
