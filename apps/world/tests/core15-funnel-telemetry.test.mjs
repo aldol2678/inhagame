@@ -181,8 +181,11 @@ test("METRIC-1 main wiring observes milestones without changing gameplay authori
     "Inkyung arrival starts the first living activity");
   assert.match(main, /core15Funnel\?\.observePlayerEncounter\(getMapSocialMarkers\(\), pos\)/,
     "player encounter reuses filtered same-zone map positions without storing an identity");
-  assert.match(main, /firstPlayerMovement = true;\s*core15Funnel\?\.firstMove\(\);/,
-    "existing movement gate owns the first-move milestone");
+  const firstMoveBlock = main.match(/^  if \(!inside && !npcTestMode && !firstPlayerMovement && \(\(pos\.x-spawn\.x\)\*\*2\+\(pos\.z-spawn\.z\)\*\*2\) > 4\) \{\r?\n([\s\S]*?)^  \}/m)?.[1];
+  assert.ok(firstMoveBlock, "first movement still requires two world units of outdoor displacement");
+  assert.match(firstMoveBlock,
+    /^    firstPlayerMovement = true;\s*(?:\/\/[^\r\n]*\r?\n\s*)?const whenIdle = [^\r\n]+;\s*whenIdle\(\(\) => \{[^\r\n}]*\}, \{ timeout: \d+ \}\);\s*core15Funnel\?\.firstMove\(\);/m,
+    "the one-shot movement gate records the milestone immediately, outside the idle callback");
   assert.match(main, /onQuestStateChange: progress => \{[\s\S]*?firstGoalSeen\(\)[\s\S]*?questStarted\(\)[\s\S]*?nextGoalSeen\(\)/,
     "authoritative quest status observes first-goal, quest-start and next-goal presentation");
   assert.match(main, /firstCampusReward[\s\S]*?core15Funnel\?\.firstReward\(\)[\s\S]*?mcmEventUi\.showReward\([\s\S]*?core15Funnel\?\.rewardSeen\(\)/,
