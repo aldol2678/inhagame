@@ -104,7 +104,7 @@ function ridingHelicopter(player) {
   return player.mountKind === CAMPUS_HELICOPTER_ID;
 }
 
-export function createCharacter(app, player, { assetShadow = null, assetCanary = null, assetCanarySubjectKey = null } = {}) {
+export function createCharacter(app, player, { assetShadow = null, assetCanary = null, assetCanarySubjectKey = null, deferDragon = false } = {}) {
   // Independently authored QA cuboids; no original mascot fallback recipe.
   const duck = new pc.Entity("Public_QA_Avatar");
   player.addChild(duck);
@@ -133,7 +133,7 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
   let cameraOccluded = false;
   // Character pose/status follows the duck; the carrier settles independently.
   let modelState = "loading";
-  let dragonModelState = "loading";
+  let dragonModelState = deferDragon ? "idle" : "loading";
   let annyongiRiderAnchor = null;
   let annyongiPitch = 0;
   let flightWings = false;
@@ -335,54 +335,68 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
     if (!disposed) { positionDuck(mountedNow); syncCameraVisibility(); }
     console.warn("Campus duck GLB unavailable; primitive fallback remains active:", error);
   });
-  const dragonReady = loadModel("/assets/annyongi-flight-v1.glb").then(loadedDragon => {
-    if (disposed) { releaseInstances(dragonInstances); return; }
-    const wings = [-1, 1].map(side => loadedDragon?.findByName?.(side < 0 ? "DragonWing_L" : "DragonWing_R"));
-    if (wings.some(node => !node)) throw new Error("Campus carrier GLB wing pivots are missing");
-    loadedDragon.name = "Annyongi_GLB_Visual";
-    player.addChild(loadedDragon);
-    dragonVisual = loadedDragon;
-    activeDragonWings = wings;
-    dragonModelState = "glb";
-    flightHead = loadedDragon.findByName?.('FlightHeadPivot');
-    flightWings = !!loadedDragon.findByName?.('FlightWing_L') && !!loadedDragon.findByName?.('FlightWing_R');
-    if (flightWings) {
-      privateFill = acquireAnnyongiFill(app);
-      for (const component of loadedDragon.findComponents('render')) for (const instance of component.meshInstances) {
-        if (instance.morphInstance && ['Tail', 'TailCloud'].includes(instance.node.name)) tailMorphs.push(instance.morphInstance);
-        const source = instance.material;
-        if (!readabilityMaterials.has(source)) {
-          // Keep every authored PBR/alpha/texture/vertex-color property. An
-          // instance owns its clone, but lighting changes never rewrite it.
-          readabilityMaterials.set(source, source.clone());
+  let dragonLoad = null;
+  function loadDragon() {
+    if (disposed) return Promise.resolve("disposed");
+    if (dragonLoad) return dragonLoad;
+    dragonModelState = "loading";
+    dragonLoad = loadModel("/assets/annyongi-flight-v1.glb").then(loadedDragon => {
+      if (disposed) { releaseInstances(dragonInstances); return "disposed"; }
+      const wings = [-1, 1].map(side => loadedDragon?.findByName?.(side < 0 ? "DragonWing_L" : "DragonWing_R"));
+      if (wings.some(node => !node)) throw new Error("Campus carrier GLB wing pivots are missing");
+      loadedDragon.name = "Annyongi_GLB_Visual";
+      player.addChild(loadedDragon);
+      dragonVisual = loadedDragon;
+      activeDragonWings = wings;
+      dragonModelState = "glb";
+      flightHead = loadedDragon.findByName?.('FlightHeadPivot');
+      flightWings = !!loadedDragon.findByName?.('FlightWing_L') && !!loadedDragon.findByName?.('FlightWing_R');
+      if (flightWings) {
+        privateFill = acquireAnnyongiFill(app);
+        for (const component of loadedDragon.findComponents('render')) for (const instance of component.meshInstances) {
+          if (instance.morphInstance && ['Tail', 'TailCloud'].includes(instance.node.name)) tailMorphs.push(instance.morphInstance);
+          const source = instance.material;
+          if (!readabilityMaterials.has(source)) {
+            // Keep every authored PBR/alpha/texture/vertex-color property. An
+            // instance owns its clone, but lighting changes never rewrite it.
+            readabilityMaterials.set(source, source.clone());
+          }
+          instance.material = readabilityMaterials.get(source);
+          instance.mask |= ANNYONGI_LIGHT_MASK;
         }
-        instance.material = readabilityMaterials.get(source);
-        instance.mask |= ANNYONGI_LIGHT_MASK;
+        loadedDragon.once('destroy', () => {
+          privateFill?.release();privateFill = null;
+          for (const material of readabilityMaterials.values()) material.destroy();
+          readabilityMaterials.clear();
+        });
+        updateReadability();
       }
-      loadedDragon.once('destroy', () => {
-        privateFill?.release();privateFill = null;
-        for (const material of readabilityMaterials.values()) material.destroy();
-        readabilityMaterials.clear();
-      });
-      updateReadability();
-    }
-    const anchor = loadedDragon.findByName?.("RiderAnchor")?.getLocalPosition?.();
-    annyongiRiderAnchor = anchor ? { y: anchor.y, z: anchor.z } : null;
-    positionDuck(mountedNow);
-    showMountVisuals();
-    dragon.enabled = false;
-  }).catch(error => {
-    releaseInstances(dragonInstances);
-    dragonModelState = "fallback";
-    flightWings = false;
-    annyongiRiderAnchor = null;
-    dragonVisual = dragon;
-    activeDragonWings = dragonWings;
-    if (!disposed) showMountVisuals();
-    console.warn("Campus carrier GLB unavailable; primitive fallback remains active:", error);
-  });
-  // Wait for both handled outcomes without letting either suppress a good sibling.
-  const ready = Promise.all([duckReady, dragonReady]).then(() => modelState);
+      const anchor = loadedDragon.findByName?.("RiderAnchor")?.getLocalPosition?.();
+      annyongiRiderAnchor = anchor ? { y: anchor.y, z: anchor.z } : null;
+      positionDuck(mountedNow);
+      showMountVisuals();
+      dragon.enabled = false;
+      return dragonModelState;
+    }).catch(error => {
+      if (disposed) return "disposed";
+      releaseInstances(dragonInstances);
+      dragonModelState = "fallback";
+      flightWings = false;
+      annyongiRiderAnchor = null;
+      dragonVisual = dragon;
+      activeDragonWings = dragonWings;
+      if (!disposed) showMountVisuals();
+      console.warn("Campus carrier GLB unavailable; primitive fallback remains active:", error);
+      return dragonModelState;
+    });
+    return dragonLoad;
+  }
+  // Preserve eager readiness for existing standalone consumers.
+  const ready = deferDragon
+    ? duckReady.then(() => modelState)
+    : Promise.all([duckReady, loadDragon()]).then(() => modelState);
+  const fliesOnDragon = mounted => mounted && !ridingBike(player) && !ridingHelicopter(player)
+    && ![CAMPUS_KICKBOARD_ID, CAMPUS_KART_ID, DUCK_BOAT_ID, CAMPUS_SHUTTLE_ID, CAMPUS_BALLOON_ID].includes(player.mountKind);
   return {
     // Render AABBs are world-space and include the authored rider seat and full vehicle.
     // Bounds remain readable in first person; visibility must not decide photo support.
@@ -407,6 +421,7 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
     },
     dragon,
     ready,
+    loadDragon,
     get modelState() { return modelState; },
     get dragonModelState() { return dragonModelState; },
     get nameplateHeight() { return nameplateHeight; },
@@ -456,7 +471,7 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
       elapsed += dt;
       const bike = ridingBike(player);
       const helicopter = ridingHelicopter(player);
-      const fly = mounted && !bike && !helicopter && ![CAMPUS_KICKBOARD_ID, CAMPUS_KART_ID, DUCK_BOAT_ID, CAMPUS_SHUTTLE_ID, CAMPUS_BALLOON_ID].includes(player.mountKind);
+      const fly = fliesOnDragon(mounted);
       const attitude = helicopter && player.flightAttitude
         ? player.flightAttitude : { pitch: 0, roll: 0 };
       // Derive visual motion from the existing transform, for local and remote avatars.
@@ -543,6 +558,7 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
     },
     setMounted(mounted) {
       mountedNow = mounted;
+      if (dragonModelState === "idle" && fliesOnDragon(mounted)) void loadDragon();
       showMountVisuals();
     }
   };

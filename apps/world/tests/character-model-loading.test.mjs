@@ -52,9 +52,9 @@ const createCharacter = new Function('deps', `const {${[
   attachRiderHelicopter: player => ({ root: makeChild(player, 'helicopter'), update() {} }), ...prototypes
 });
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function fixture({ canary = false, waitOptimized = null, preflightThrows = false } = {}) {
-  const pending = new Map(), instances = [], assets = [];
-  const app = { assets: { loadFromUrl(url, _kind, callback) { pending.set(url, callback); }, remove() {} } };
+function fixture({ canary = false, waitOptimized = null, preflightThrows = false, deferDragon = false } = {}) {
+  const pending = new Map(), instances = [], assets = [], requests = [];
+  const app = { assets: { loadFromUrl(url, _kind, callback) { requests.push(url); pending.set(url, callback); }, remove() {} } };
   function asset(kind, { badPivot = false, throws = false } = {}) {
     const result = { resource: { instantiateRenderEntity() {
       if (throws) throw new Error('injected instantiate failure');
@@ -69,8 +69,8 @@ function fixture({ canary = false, waitOptimized = null, preflightThrows = false
     shadow: { optimizedUrlFor: () => '/optimized/duck.glb', observeResource: async () => { if (preflightThrows) throw new Error('injected preflight failure'); return { status: ASSET_OPTIMIZATION_SHADOW_STATUS.MATCH }; } },
     optimizedLoader: async () => { if (waitOptimized) await waitOptimized; return asset('duck'); }
   }) : null;
-  const character = createCharacter(app, player, { assetCanary: owner, assetCanarySubjectKey: 'test-subject' });
-  return { app, player, character, instances, assets,
+  const character = createCharacter(app, player, { assetCanary: owner, assetCanarySubjectKey: 'test-subject', deferDragon });
+  return { app, player, character, instances, assets, requests,
     success(kind, options) { pending.get(URLS[kind])(null, asset(kind, options)); },
     fail(kind, missing = false) { pending.get(URLS[kind])(missing ? null : new Error(`injected ${kind} failure`), missing ? {} : null); }
   };
@@ -218,4 +218,49 @@ test('canary preflight rejection releases its already-created canonical and pres
   const f = fixture({ canary: true, preflightThrows: true });
   f.success('duck'); f.success('dragon'); await f.character.ready;
   assert.equal(f.character.modelState, 'fallback'); assert.ok(visual(f, 'dragon')); assertOwned(f);
+});
+
+test('deferred carrier is not requested or awaited by walking avatar readiness', async () => {
+  const f = fixture({ deferDragon: true });
+  assert.deepEqual(f.requests, [URLS.duck]);
+  f.success('duck');
+  assert.equal(await f.character.ready, 'glb');
+  assert.deepEqual(f.requests, [URLS.duck]);
+  f.player.mountKind = 'bike';
+  f.character.setMounted(true);
+  assert.deepEqual(f.requests, [URLS.duck]);
+  f.character.setMounted(false);
+  f.player.mountKind = 'annyongi';
+  f.character.setMounted(true);
+  const started = f.character.loadDragon();
+  assert.equal(f.character.loadDragon(), started, 'mount and idle share one request');
+  assert.deepEqual(f.requests, [URLS.duck, URLS.dragon]);
+  assert.equal(fallback(f, 'dragon').enabled, true);
+  f.success('dragon');
+  assert.equal(await started, 'glb');
+  assert.equal(visual(f, 'dragon').enabled, true);
+  assert.equal(fallback(f, 'dragon').enabled, false);
+  f.character.setMounted(false);
+  assert.equal(visual(f, 'dragon').enabled, false);
+});
+
+test('a deferred carrier failure or late reply cannot disturb the walking avatar', async () => {
+  const f = fixture({ deferDragon: true });
+  assert.deepEqual(f.requests, [URLS.duck]);
+  f.success('duck');
+  await f.character.ready;
+  const started = f.character.loadDragon();
+  f.fail('dragon');
+  assert.equal(await started, 'fallback');
+  assert.equal(visual(f, 'duck').enabled, true);
+  f.character.setMounted(true);
+  assert.equal(fallback(f, 'dragon').enabled, true);
+  assert.deepEqual(f.requests, [URLS.duck, URLS.dragon]);
+  const g = fixture({ deferDragon: true });
+  const late = g.character.loadDragon();
+  g.player.destroy();
+  g.success('duck'); g.success('dragon');
+  await Promise.all([g.character.ready, late]);
+  assertOwned(g);
+  assert.deepEqual(g.player.children, []);
 });

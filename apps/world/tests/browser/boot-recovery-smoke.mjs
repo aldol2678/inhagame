@@ -91,7 +91,7 @@ try {
     assert.equal((await status(page)).focus, 'world-lobby', 'natural recovery transfers loader-owned focus to the lobby');
     console.log('PASS early rejection + entry stall + natural recovery'); await page.close();
   }
-  for (const model of ['induck-v3.glb', 'annyongi-flight-v1.glb']) {
+  for (const model of ['induck-v3.glb']) {
     const page = await smoke.context.newPage();
     await page.route(`**/assets/${model}`, route => route.fulfill({ status: 404, body: 'missing test model' }));
     await page.goto(url, { waitUntil: 'domcontentloaded' });

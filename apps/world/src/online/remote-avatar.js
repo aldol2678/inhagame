@@ -27,7 +27,7 @@ export function createRemoteAvatarFactory({ app, parent, camera, canvas, doc = d
     const entity = new pc.Entity(`RemotePlayer_${initial.sessionId}`);
     entity.tags.add("remote-player");
     parent.addChild(entity);
-    const character = createCharacter(app, entity);
+    const character = createCharacter(app, entity, { deferDragon: true });
     const equipmentSource = createRemoteEquipmentSource({ sessionId: initial.sessionId });
     equipmentSource.set(initial.equipment);
     const equipment = createEquipmentProjection({

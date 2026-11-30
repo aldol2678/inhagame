@@ -775,7 +775,8 @@ orbit.yaw=spawn.yaw;
 const character = createCharacter(app, player, {
   assetShadow: assetOptimizationShadow,
   assetCanary: assetProductionCanary.canary,
-  assetCanarySubjectKey: assetProductionCanary.subjectKey
+  assetCanarySubjectKey: assetProductionCanary.subjectKey,
+  deferDragon: true
 });
 let assetCanaryRemoteStateCurrent = assetCanaryRemoteState;
 const unbindAssetCanaryRemote = assetCanaryRemoteControl.subscribe(next => {
@@ -3908,6 +3909,9 @@ app.on("update", (dt) => {
   transportActions.refresh();
   if (!inside && !npcTestMode && !firstPlayerMovement && ((pos.x-spawn.x)**2+(pos.z-spawn.z)**2) > 4) {
     firstPlayerMovement = true;
+    // Walking is already working; prioritize the model immediately if a player mounts sooner.
+    const whenIdle = globalThis.requestIdleCallback ?? (fn => setTimeout(fn, 0));
+    whenIdle(() => { if (character.dragonModelState === "idle") void character.loadDragon(); }, { timeout: 1500 });
     core15Funnel?.firstMove();
     window.InhaGameEntry?.play();
   }
@@ -4113,7 +4117,7 @@ window.addEventListener("pagehide", event => {
 });
 
 streaming.update(1, player.getLocalPosition());
-// Essential readiness is granted only after the required character models settle.
+// Essential readiness is granted only after the walking model settles.
 minimapReady = true;
 minimap?.update({ force: true });
 if (roomPreviewStart) rooms.enter("ROOM_CLUBHOUSE_01");
@@ -4147,8 +4151,8 @@ worldLoading?.setPhase("ASSETS");
 await waitForWorldRender({
   app,
   ready: character.ready.then(() => {
-    if (character.modelState !== "glb" || character.dragonModelState !== "glb") {
-      throw Object.assign(new Error("Required character model unavailable"), { code: "ASSET_LOAD_FAILED" });
+    if (character.modelState !== "glb") {
+      throw Object.assign(new Error("Required walking character model unavailable"), { code: "ASSET_LOAD_FAILED" });
     }
     worldLoading?.setEssentialReady(true);
     worldLoading?.setPhase("RENDERING");

@@ -74,15 +74,17 @@ for(const time of (process.env.ANNYONGI_TIMES || 'day,night').split(',')) for(co
  const page=await smoke.context.newPage();const fatal=smoke.watch(page);
  await page.goto(smoke.origin+'/campus/?envTime='+time+'&envWeather=clear',{waitUntil:'domcontentloaded',timeout:TIMEOUT_MS});
  await Promise.race([page.waitForFunction(()=>window.__INHAGAME_P0__?.getStatus?.().loading?.finished,null,{timeout:TIMEOUT_MS}),fatal]);
- await page.waitForFunction(()=>window.__INHAGAME_P0__.player.findByName('Annyongi_GLB_Visual'));
+ const initial = await page.evaluate(() => window.__INHAGAME_P0__.character.dragonModelState);
+ assert.equal(initial, 'idle', 'campus rendered without starting the carrier');
  const setup=await page.evaluate(()=>{
   const d=window.__INHAGAME_P0__,c=d.controller;
   // Exercise existing mount action in a clear synthetic test location, never grant an account item.
   d.player.setLocalPosition(15,c.groundY,10);c.grounded=true;c.velocityY=0;c.toggleMount();d.app.fire('update',.016);
   d.orbit.yaw=.6;d.orbit.pitch=.20; // Keep the shipping camera's default zoom.
-  return {mounted:c.mounted,mountId:c.mountId,renderer:d.getStatus().renderer,model:d.player.findByName('Annyongi_GLB_Visual').enabled};
+  return {mounted:c.mounted,mountId:c.mountId,renderer:d.getStatus().renderer,model:d.character.dragonModelState};
  });
- assert.equal(setup.mounted,true);assert.equal(setup.mountId,'annyongi');assert.equal(setup.model,true);
+ assert.equal(setup.mounted,true);assert.equal(setup.mountId,'annyongi');assert.equal(setup.model,'loading');
+ await page.waitForFunction(()=>window.__INHAGAME_P0__.player.findByName('Annyongi_GLB_Visual')?.enabled);
  await page.waitForFunction(()=>window.__INHAGAME_P0__.app.frame>10);
  await screenshot(page,`${output}/${name}-campus-mounted.png`);
  const before=await page.evaluate(()=>window.__INHAGAME_P0__.player.getLocalPosition().y);
