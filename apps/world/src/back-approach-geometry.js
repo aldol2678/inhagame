@@ -1,3 +1,4 @@
+import { fillWayfindingModel } from './campus-props/placed-props.js';
 import { roadFrame } from './campus-road-layout.js';
 import { BACK_APPROACH_SEGMENTS, BACK_APPROACH_ROADS, STUDENT_BACK_GATE_WALK, STUDENT_BACK_GATE_ROADS, IIAC_HITECH_WALK, IIAC_HITECH_EXISTING_ROADS, IIAC_WAYFINDING, IIAC_WAYFINDING_COLLIDER } from './back-approach-layout.js';
 import { approachSurface, subtractRoadFootprint } from './back-approach-surface.js';
@@ -113,9 +114,8 @@ export function fillPavedWalk(batch,{points,width},masks,palette,lift=.031,cellP
 
 
 export function fillIIACWayfinding(b){
- const {x,z,radius}=IIAC_WAYFINDING;
- b.tube('#58616a',[x,IIAC_WAYFINDING_COLLIDER.minY,z],[x,IIAC_WAYFINDING_COLLIDER.maxY,z],radius,8);
- b.box('#254854',[x,1.40,z-.14],[2.34,.42,.09],0);
+ const {x,z}=IIAC_WAYFINDING;
+ fillWayfindingModel(b,{x,y:IIAC_WAYFINDING_COLLIDER.minY,z},IIAC_WAYFINDING_COLLIDER.maxY);
  return b;
 }
 export function iiacWayfindingRecords(){

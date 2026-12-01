@@ -44,8 +44,8 @@ test('park stone and planter are in the park and do not sit on existing routes',
  }
  const b=record(); const signs=fillHawaiiParkDressing(b,f);
  assert.equal(signs.length,1); assert.equal(signs[0].label,'하와이-인하 공원');
- assert.ok(b.calls.filter(([shape])=>shape==='quad').length>=32);
- assert.ok(b.calls.length<100);
+ assert.ok(b.calls.filter(([shape])=>shape==='triangle').length===240);
+ assert.ok(b.calls.length===242);
  const renderer=readFileSync(new URL('../src/facility-blockout.js',import.meta.url),'utf8');
  assert.match(renderer,/case|f\.id==='lmk_hawaii_park'/);
  assert.equal(JSON.stringify({AGORA,ROADVIEW_OBSTACLES,FACILITY_COLLIDERS}),before);

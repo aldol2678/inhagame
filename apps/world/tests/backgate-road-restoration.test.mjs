@@ -79,9 +79,19 @@ test('street and culture paints are flat upward details rather than a second cop
 
 test('side gate restores open rail bars and noticeboard while solid bodies retain collider envelopes',()=>{
   const ops=record(fillNorthSideGate);assert.ok(ops.every(q=>!['#598f91','#d9eeee','#758b89'].includes(q.args[0])));
-  for(const q of SIDE_GATE_BOXES.filter(q=>!q.id.includes('railing'))){
+  for(const q of SIDE_GATE_BOXES.filter(q=>!q.id.includes('railing')&&!q.id.includes('bollard'))){
     const p=SIDE_GATE_FRAME.at(q.u,q.v);
     assert.ok(ops.some(o=>o.kind==='box'&&close(o.args[1][0],p.x)&&close(o.args[1][2],p.z)&&close(o.args[1][1],(q.minY+q.maxY)/2)&&close(o.args[2][0],q.w)&&close(o.args[2][1],q.maxY-q.minY)&&close(o.args[2][2],q.d)),q.id);
+  }
+  for(const q of SIDE_GATE_BOXES.filter(q=>q.id.includes('bollard'))){
+    const inside=p=>{
+      const [u,v]=local(SIDE_GATE_FRAME,p);
+      return Math.abs(u-q.u)<=q.w/2+1e-7 && Math.abs(v-q.v)<=q.d/2+1e-7 && p[1]>=q.minY && p[1]<=q.maxY;
+    };
+    const faces=ops.filter(o=>o.kind==='triangle'&&o.args.slice(1).every(inside));
+    assert.equal(faces.length,28,q.id+' uses the bounded far shell');
+    assert.deepEqual([...new Set(faces.map(o=>o.args[0]))].sort(),['#505b5b','#d8b453']);
+    assert.equal(Math.max(...faces.flatMap(o=>o.args.slice(1).map(p=>p[1]))),q.maxY);
   }
   assert.ok(ops.filter(q=>q.kind==='tube').length>=12,'side gate has open railing bars');
   assert.ok(ops.filter(q=>q.kind==='box'&&q.args[2][0]<.5&&q.args[2][1]<.4).length>=12,'neutral noticeboard panels');

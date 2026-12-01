@@ -1,3 +1,4 @@
+import { fillBackBenchModel } from './campus-props/placed-props.js';
 import { BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_BENCH_SEAT } from './back-furniture-layout.js';
 import { roadSurface } from './campus-road-geometry.js';
 const stone='#b4b4a8',wood='#8d6848',dark='#505b5b',soil='#6c5942',green='#527447';
@@ -31,13 +32,7 @@ export function fillBackFurnitureBase(b){
     }else if(q.kind==='bench'){
       // A level recess behind the through sidewalk; seat faces the street.
       roadSurface(b,stone,q.frame,-.85,.85,-.55,1.65,.10);
-      for(const u of [-.38,.38]){
-        box(b,q,dark,u,0,.2,.065,.22,.36);
-        box(b,q,dark,u,-.18,.43,.045,.37,.05);
-      }
-      for(let v=-.15;v<=.15;v+=.1)box(b,q,wood,0,v,BACK_BENCH_SEAT.centerY,1.1,BACK_BENCH_SEAT.slatHeight,.08);
-      for(const y of [.46,.57])box(b,q,wood,0,-.20,y,1.1,.075,.05);
-      for(const u of [-.51,.51])box(b,q,dark,u,0,.46,.035,.035,.4);
+      fillBackBenchModel(b,{...q.frame.at(0),y:.10,yaw:q.frame.yaw*Math.PI/180},BACK_BENCH_SEAT,wood,dark);
     }else{
       box(b,q,stone,0,0,.24,1.1,.28,.55);
       box(b,q,soil,0,0,.385,.94,.025,.40);
@@ -55,7 +50,6 @@ export function fillBackFurnitureDetail(b,ids){
       }
       for(const v of [-.56,.56])for(let u=-.5;u<.6;u+=.25)box(b,q,'#90958d',u,v,.112,.012,.01,.12);
     }else if(q.kind==='bench'){
-      for(const u of [-.38,.38])for(const y of [.46,.57])box(b,q,dark,u,-.23,y,.025,.025,.015);
       for(let u=-.8;u<.9;u+=.4)roadSurface(b,'#929992',q.frame,u,u+.014,-.55,1.65,.105);
     }else{
       for(let i=0;i<5;i++)b.crown(i%2?'#d2bf81':'#b98088',point(q,-.4+i*.2,.04,.57),[.09,.07,.09]);

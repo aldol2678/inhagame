@@ -1,3 +1,4 @@
+import { fillHawaiiPlanterModel } from './campus-props/placed-props.js';
 // Photo-informed, illustrative dressing. Positions are fitted inside the
 // existing park lawn near its approach; they are not survey coordinates.
 import {roadviewGroundHeight} from './roadview-layout.js';
@@ -22,17 +23,7 @@ export function fillHawaiiParkDressing(batch){
     bottom:ground+.63,top:ground+.85});
 
   const y=roadviewGroundHeight(planter.x,planter.z)+.04;
-  const ring=(i,r,h)=>[planter.x+Math.cos(i*Math.PI/8)*r,y+h,planter.z+Math.sin(i*Math.PI/8)*r];
-  for(let i=0;i<16;i++){
-    const j=i+1;
-    batch.quad('#a19d8e',ring(i,1.60,0),ring(i,1.60,.31),ring(j,1.60,.31),ring(j,1.60,0));
-    batch.quad('#c0baaa',ring(i,1.60,.31),ring(i,1.37,.31),ring(j,1.37,.31),ring(j,1.60,.31));
-    batch.quad('#8d8674',ring(j,1.37,.22),ring(j,1.37,.31),ring(i,1.37,.31),ring(i,1.37,.22));
-    batch.triangle('#686c48',[planter.x,y+.22,planter.z],ring(j,1.37,.22),ring(i,1.37,.22));
-  }
-  for(const [dx,dz,h] of [[-.62,.20,.18],[-.24,-.47,.21],[.14,.39,.20],[.55,-.28,.23],[.68,.32,.15]]){
-    batch.crown('#798858',[planter.x+dx,y+.24+h*.45,planter.z+dz],[.55,h,.53]);
-  }
+  fillHawaiiPlanterModel(batch,{...planter,y});
   return [sign];
 }
 
