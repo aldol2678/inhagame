@@ -1,8 +1,11 @@
+import {buildCrowdMidAvatar} from './npc-crowd-mid-avatar.mjs';
+import { crowdOptions, EXTRA_CROWD_VISUALS, rankCrowdDetails, crowdMidEligible } from './campus-crowd-spike.mjs';
 import * as pc from 'playcanvas';
 const settings=new URLSearchParams(globalThis.location?.search??'');
 // Generated silhouettes are normal; the explicit legacy switch is useful for visual QA.
 export const NPC_MODELS_GENERATED=settings.get('npcModels')!=='legacy';
 const ENABLED=NPC_MODELS_GENERATED;
+const crowd=crowdOptions();
 const paths='/assets/npcs/refresh-72/';
 const count=5, radius=11, releaseRadius=16;
 let runtime=null;
@@ -14,7 +17,9 @@ export function registerNpcRefresh(visual){
  const record={id:actor.id,visual,primitives,asset:null,node:null,clip:null,pending:false,fallback:false,failed:false,last:null};
  entries.set(avatar,record);
  avatar.once('destroy',()=>{entries.delete(avatar);restore(record);});
- visual.refreshPose=(moving,legacyPose=false,{activity,seatPoint,goal,speaking,sitting}={})=>{
+ visual.refreshPose=(moving,legacyPose=false,{activity,seatPoint,goal,speaking,sitting,bob}={})=>{
+  record.speaking=speaking;record.sitting=sitting;
+  if(record.mid?.shadow && Number.isFinite(bob)) record.mid.shadow.setLocalPosition(0,.02-bob/visual.worldScale,0);
   record.moving=moving;
   record.seatPoint=seatPoint??null;
   record.special=null;
@@ -32,18 +37,32 @@ export function registerNpcRefresh(visual){
  return visual;
 }
 function deleteAsset(app,asset){if(asset){asset.unload();app.assets.remove(asset);}}
-function hide(record,active){
- if(active&&!record.original){record.original=record.primitives.map(c=>c.enabled);record.primitives.forEach(c=>{c.enabled=false;});}
- if(!active&&record.original){record.primitives.forEach((c,i)=>{c.enabled=record.original[i];});record.original=null;}
+function hide(record,active,mid=false){
+ if((active||mid)&&!record.original){
+  record.original=record.primitives.map(c=>c.enabled);
+  record.primitives.forEach(c=>{c.enabled=false;});
+ }
+ if(!active&&!mid&&record.original){
+  record.primitives.forEach((c,i)=>{c.enabled=record.original[i];});
+  record.original=null;
+ }
  if(record.node)record.node.enabled=active;
+ if(record.mid&&record.isMid!==mid)record.mid.setEnabled(mid);
+ if(crowd?.mid && record.isMid!==mid) {
+  if(mid) {
+   record.identityEnabled=record.visual.identityMarker.enabled;
+   record.visual.identityMarker.enabled=false;
+  } else if(record.isMid) record.visual.identityMarker.enabled=record.identityEnabled;
+  record.isMid=mid;
+ }
 }
 function restore(record){
  hide(record,false);
  record.node?.destroy();record.node=null;record.clip=null;record.sockets=null;record.seatContact=null;
- if(record.asset){deleteAsset(runtime.app,record.asset);record.asset=null;}
+ if(record.asset){if(crowd)runtime.evictions++;deleteAsset(runtime.app,record.asset);record.asset=null;}
 }
 async function load(record,file){
- const {app}=runtime;record.pending=true;let newNode=null;
+ const {app}=runtime;record.pending=true;if(crowd)runtime.loads++;let newNode=null;
  const asset=new pc.Asset('NPC refresh '+record.id,'container',{url:paths+file});app.assets.add(asset);
  try{
   await new Promise((res,rej)=>{asset.once('load',res);asset.once('error',rej);app.assets.load(asset);});
@@ -75,12 +94,14 @@ async function load(record,file){
 }
 export function startNpcRefresh(app,player){
  if(!ENABLED||runtime)return;
- runtime={app,manifest:new Map(),ready:false,error:null};let elapsed=0;
+ runtime={app,manifest:new Map(),ready:false,error:null,loads:0,evictions:0};let elapsed=0;
  void fetch(paths+'manifest.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();}).then(rows=>{
   if(!Array.isArray(rows)||rows.length!==63)throw Error('invalid generated roster');
   // The retired event is not in the roster; Jeongseok uses its own room-local loader.
   runtime.manifest=new Map(rows.filter(r=>r.kind!=='daily'&&r.kind!=='event'&&r.id!=='JEONGSEOK_LOBBY_GUIDE_01'&&
-   typeof r.id==='string'&&/^[A-Za-z0-9_-]+[.]glb$/.test(r.file)).map(r=>[r.id,r.file]));runtime.ready=true;
+   typeof r.id==='string'&&/^[A-Za-z0-9_-]+[.]glb$/.test(r.file)).map(r=>[r.id,r.file]));
+  if(crowd?.expanded) for(const [id,file] of Object.entries(EXTRA_CROWD_VISUALS)) runtime.manifest.set(id,file);
+  runtime.ready=true;
  }).catch(e=>runtime.error=String(e));
  app.on('update',dt=>{
   if(!runtime.ready)return;
@@ -94,16 +115,30 @@ export function startNpcRefresh(app,player){
    r.inferredWalk=step>interval*.1&&step<1.0;
    if(runtime.manifest.has(r.id)&&a.enabled&&!r.failed&&dist<(r.node?releaseRadius:radius))rank.push([dist,r]);
    r.keep=false;
+   if(crowd?.mid)r.distance=dist;
   }
-  rank.sort((x,y)=>x[0]-y[0]);rank.slice(0,count).forEach(([,r])=>{r.keep=true;});
+  // Preserve the original ranking outside the isolated comparison. A clear proximity win
+  // still displaces a resident in sticky mode; the count and distance caps never change.
+  const keep=crowd?.sticky ? rankCrowdDetails(rank,count,2) : rank.sort((x,y)=>x[0]-y[0]).slice(0,count);
+  for(const [,r] of keep)r.keep=true;
   for(const r of entries.values())if(!r.keep&&r.node)restore(r);
+  let buildsLeft=3;
   let occupied=[...entries.values()].filter(r=>r.node||r.pending).length;
   for(const r of entries.values()){
-   if(!r.keep)continue;
-   if(!r.node&&!r.pending&&occupied<count){occupied++;void load(r,runtime.manifest.get(r.id));}
-   if(!r.node)continue;
-   hide(r,!r.fallback);
-   if(r.fallback)continue;
+   if(!crowd?.mid&&!r.keep)continue;
+   if(r.keep&&!r.node&&!r.pending&&occupied<count){occupied++;void load(r,runtime.manifest.get(r.id));}
+   const detail=Boolean(r.keep&&r.node&&!r.fallback);
+   const mid=Boolean(crowd?.mid && !r.midFailed && crowdMidEligible({
+    visible:r.visual.avatar.enabled,detail,speaking:r.speaking,sitting:r.sitting,
+    distance:r.distance,wasMid:r.isMid
+   }));
+   if(mid&&!r.mid&&buildsLeft>0){
+    buildsLeft--;
+    try {r.mid=buildCrowdMidAvatar(app.graphicsDevice,r.visual,r.primitives);}
+    catch(error){r.midFailed=String(error);}
+   }
+   if(crowd?.mid || r.node)hide(r,detail,mid&&Boolean(r.mid));
+   if(!detail)continue;
    const clip=r.special??((r.moving??r.inferredWalk)?'Walk_In_Place':'Idle_Breathe');
    if(r.clip!==clip){
     r.node.setLocalPosition(0,0,0);
@@ -119,6 +154,8 @@ export function startNpcRefresh(app,player){
  });
  globalThis.__INHA_NPC_REFRESH_QA__=Object.freeze({status:()=>({
   manifests:runtime.manifest.size,ready:runtime.ready,error:runtime.error,
-  registered:[...entries.values()].map(r=>({id:r.id,visible:!!r.node?.enabled,ready:!!r.node,failed:r.failed,legacy:r.fallback,clip:r.clip})),maxResident:count
+  registered:[...entries.values()].map(r=>({id:r.id,...(crowd ? {pending:r.pending,mid:Boolean(r.isMid),midFailed:r.midFailed??null,
+   legacyDraws:r.primitives.filter(c=>c.enabled || r.original?.[r.primitives.indexOf(c)]).length,
+   midDraws:r.mid?.draws??0,midTriangles:r.mid?.triangles??0,midShadowCasters:r.mid?.shadowCasters??null} : {}),visible:!!r.node?.enabled,ready:!!r.node,failed:r.failed,legacy:r.fallback,clip:r.clip})),maxResident:count,...(crowd ? {loads:runtime.loads,evictions:runtime.evictions,sceneDrawCalls:app.stats?.drawCalls?.total??null} : {})
  })});
 }

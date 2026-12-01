@@ -1,3 +1,4 @@
+import { crowdOptions, inCrowdNeighborhood, crowdPlazaSlots } from './campus-crowd-spike.mjs';
 import { createDialogueIcon, dialogueIconFor } from './campus-dialogue-icons.mjs';
 import * as pc from 'playcanvas';
 import { WALK_SHAPE } from '../src/player-dimensions.js';
@@ -5,7 +6,7 @@ import { studentCenterVendor, applyStudentVendorPlacement } from '../src/shop/st
 import { roadviewGroundHeight } from '../src/roadview-layout.js';
 import { findSeat, SEAT_TOP_Y } from '../src/seat-anchors.js';
 import { metersToWorld } from '../src/world-scale.js';
-import { PERIODS, PULSE_PERIODS, PERIOD_SECONDS, CYCLE_SECONDS, periodAt, snapshotForPeriod, validateDevCandidate, inspectionPointFor } from './dev-runtime-state.mjs';
+import { PERIODS, PULSE_PERIODS, PERIOD_SECONDS, CYCLE_SECONDS, periodAt, snapshotForPeriod, validateDevCandidate, inspectionPointFor, positionAt, safeDwell } from './dev-runtime-state.mjs';
 import { appearanceFor } from './dev-appearance.mjs';
 import { createHumanAvatar } from './dev-human-avatar.mjs';
 import { createNpcExpressionController, NPC_EXPRESSION_NAMES } from './npc-expression-controller.mjs';
@@ -193,7 +194,9 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
     socialBehaviorPreview = false;
   }
   // CORE-15: the base 20 carries both first-walk quest NPCs; the campus expansion is optional.
+  const crowd = crowdOptions();
   const { batch, roster, hash, expansion: populationExpansion } = await loadNpcPopulation({
+    crowdSpike: Boolean(crowd?.expanded),
     onExpansionError: error => console.warn('Campus NPC expansion unavailable; continuing with the base roster:', error)
   });
   worldClock = sharedSchedulePreview ? (worldClock ?? createNpcWorldClock()) : null;
@@ -206,6 +209,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
   }
   let sharedFrameNow = worldClock?.now() ?? null;
   const panel = addPanel(production, externalContextAction);
+  if (crowd) panel.querySelector(".minor").textContent = `로컬 실험 · NPC ${batch.npcs.length}명`;
   let browserStorage = null;
   try { browserStorage = aiPilot ? sessionStorage : localStorage; } catch { /* Session-only memory. */ }
   const memory = createNpcMemory(batch, hash, browserStorage);
@@ -1295,6 +1299,32 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
       point:{x:point.x+canvasRect.left,y:point.y+canvasRect.top,visible:inFront &&
         point.x>=0 && point.y>=0 && point.x<=canvasRect.width && point.y<=canvasRect.height},obstacles:observedObstacles });
   }
+  // Same 20-NPC stress scene on all builds. Include both new IDs in the 50 variants.
+  const testIds = crowd?.fixture && batch.npcs.length >= 48 ? [
+    ...(crowd.expanded ? ['INKYUNG-NPC-050','INKYUNG-NPC-049'] : ['INKYUNG-NPC-030','INKYUNG-NPC-029']),
+    ...first.actors.slice(30,48).map(actor => actor.id).reverse()
+  ] : [];
+  const plaza = testIds.length ? crowdPlazaSlots(positionAt('life_student_center',0),
+    p=>safeDwell(p)&&navigator.walkable(p)) : [];
+  const testSlots = new Map(testIds.map((id,i)=>[id,{...plaza[i],phase:i}]));
+  let crowdTime = 0, crowdCost = 0, chunkDrawn = 0, movementUpdates = 0;
+  if (crowd) globalThis.__INHA_CROWD_SPIKE__ = Object.freeze({
+    status: () => ({ mode: crowd.mode, count: batch.npcs.length, fixture: testIds.length,
+      chunkDrawn, movementUpdates, npcMs: crowdCost, pending: startupDeferred.size,
+      player: {x:player.getLocalPosition().x,z:player.getLocalPosition().z},
+      fixtureWithin12: testIds.filter(id=>{
+        const p=avatars.get(id).motion.position, q=player.getLocalPosition();
+        return p && Math.hypot(p.x-q.x,p.z-q.z)<=12;
+      }).length,
+      ids: [...avatars.values()].filter(v=>v.avatar.enabled).map(v=>v.actor.id) }),
+    focus: (dx = 0) => {
+      if (!crowd.fixture || !Number.isFinite(dx) || Math.abs(dx) > 90) return false;
+      const {x,z} = positionAt('life_student_center', 0);
+      player.setLocalPosition(x + dx, WALK_SHAPE.footOffset + roadviewGroundHeight(x + dx,z - 3), z - 3);
+      orbit.yaw = Math.atan2(dx, 3); orbit.pitch = .26; orbit.distance = 6;
+      return true;
+    }
+  });
   function update(dt) {
     if (isSimulationHeld() || !stepStartup()) return;
     sharedAuthority.update();
@@ -1331,13 +1361,46 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
         if (!position || Math.hypot(position.x - playerPos.x, position.z - playerPos.z) > NPC_CONVERSATION_RELEASE_RADIUS) closeConversation(false);
       }
     }
+    const startedCrowd = crowd ? performance.now() : 0;
+    if (crowd) { crowdTime += dt; chunkDrawn = 0; movementUpdates = 0; }
     for (const visual of avatars.values()) {
       const actor = visual.actor, motion = visual.motion;
+      const stress = testSlots.get(actor.id);
+      const alwaysNear = activeConversation?.id === actor.id ||
+        observedFrame?.members.includes(actor.id) || actor.id === MAIN_NPC_ID || actor.id === QUEST_NPC_ID;
+      const near = !crowd?.chunked || !playerPos || alwaysNear ||
+        inCrowdNeighborhood(motion.position, playerPos, visual.crowdNear);
+      // Only the absolute shared clock can be sampled sparsely with no lost dt.
+      // Stateful local controllers, and authority/vendor actors, keep their normal cadence.
+      if (!stress && crowd?.chunked && worldClock && !near && visual.crowdNext > crowdTime &&
+          !assignedVendor(actor.id) && !sharedAuthorityEnabled) continue;
       advanceMotion(visual, running ? dt : 0);
+      if (crowd) movementUpdates++;
+      if (stress) {
+        const phase = crowdTime * 1.4 + stress.phase;
+        const t = (1 + Math.sin(phase)) * .5;
+        motion.position = {x:stress.a.x+(stress.b.x-stress.a.x)*t, z:stress.a.z+(stress.b.z-stress.a.z)*t};
+        motion.heading = Math.atan2(stress.b.x-stress.a.x, stress.b.z-stress.a.z)*180/Math.PI +
+          (Math.cos(phase)<0 ? 180 : 0);
+        motion.moving = stress.a !== stress.b && activeConversation?.id !== actor.id;
+        visual.seat = null; visual.avatar.enabled = true;
+      }
+      if (crowd?.chunked && playerPos) {
+        const show = alwaysNear || inCrowdNeighborhood(motion.position, playerPos, visual.crowdNear);
+        visual.crowdNext = crowdTime + .24;
+        if (!show) {
+          visual.avatar.enabled = false;
+          if (visual.crowdNear !== false) visual.activityProps.update(null);
+          visual.crowdNear = false;
+          continue;
+        }
+        visual.crowdNear = true;
+      }
       if (!motion.position || socialPreviewFastForward) {
         visual.activityProps.update(null);
         continue;
       }
+      if (crowd) chunkDrawn++;
       const moving = motion.moving;
       const purposeful = purposefulRoster.get(actor.id);
       const behavior = purposeful?.behavior;
@@ -1358,7 +1421,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
       }
       const generatedSocket=visual.refreshPose?.(moving,
         sitting || (!moving && ['READING','COFFEE','EATING','PHONE','PHOTO','MUSIC','RESTING'].includes(purposefulActivity)),
-        {activity:purposefulActivity,seatPoint,goal:purposefulState?.currentGoal,speaking,sitting});
+        {activity:purposefulActivity,seatPoint,goal:purposefulState?.currentGoal,speaking,sitting,bob});
       visual.activityProps.update(purposefulActivity, { moving, sitting, visible: visual.avatar.enabled, generatedSocket });
       const activityPose = purposefulActivityPose(purposefulActivity, { phase, motionEnergy, sitting });
       const c04SeatPosition = sitting && actor.id === 'INKYUNG-NPC-010' && visual.seat.id === 'SEAT_INKYUNG_TREE_1_A'
@@ -1388,6 +1451,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
         ? Math.atan2(playerPos.x - motion.position.x, playerPos.z - motion.position.z) * 180 / Math.PI : activityHeading;
       visual.avatar.setLocalEulerAngles(0, facing, 0);
     }
+    if (crowd) crowdCost = performance.now() - startedCrowd;
     const socialMotionState = socialMotion.tick(running ? dt : 0, activeConversation?.id);
     const socialChanged = socialNg1?.update(running ? dt : 0) ?? false;
     if (socialNg15Bridge && socialNg1) {
