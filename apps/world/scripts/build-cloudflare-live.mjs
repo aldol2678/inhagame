@@ -66,6 +66,13 @@ try {
     writeFileSync(path, compiled);
     revisions['/' + name] = '/' + name + '?v=' + sha256(compiled).slice(0, 12);
   }
+  // Changed prop owners must not reuse four-hour cached modules from the
+  // prior release. Map the reviewed graph to content-addressed URLs.
+  for (const name of reference.versionedModules ?? []) {
+    assert.match(name, /^src\/[a-z0-9/_.-]+\.m?js$/);
+    assert.ok(files.includes(name), 'Missing versioned campus module: ' + name);
+    revisions['/' + name] = '/' + name + '?v=' + sha256(readFileSync(join(stage, name))).slice(0, 12);
+  }
   html = html.replace(/(<script type="importmap">)([\s\S]*?)(<\/script>)/, (_, start, body, end) => {
     const map = JSON.parse(body);
     Object.assign(map.imports, revisions);
