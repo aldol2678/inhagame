@@ -22,3 +22,12 @@ reference.json의 files는 공개 경로와 리뷰한 SHA-256을 담는다. 비�
 - 운영 빌드는 엔진의 동일 출처 주소와 해시, 시작 스크립트·지도 모듈의 버전 URL을 검사한다. 초기 지도 모듈과 의존성이 동기적으로 초기화돼야 출력 폴더가 만들어진다.
 - `iPad campus entry / webkit`은 PR의 운영 빌드에서 외부 요청과 원본 지도 JSON 요청을 차단한 채 실패 이벤트를 발생시킨다. 첫 렌더와 로비 해제 뒤 ‘정문에서 시작’을 터치해 입장하고, 별도의 모듈 실패에서는 원래 오류가 보이고 다시 시도 버튼으로 입장되는지 검사한다. 아이패드 실기기 제보는 별도로 확인한다.
 - `production-delivery`는 main 반영 후 공식 주소의 캠퍼스 HTML과 시작 파일을 배포 명세의 SHA-256과 비교한다. 같은 검사는 `node apps/world/scripts/check-campus-delivery.mjs`로 실행할 수 있다. 불일치하면 출력에 표시된 URL의 Pages 응답과 공식 도메인 응답을 비교하고 해당 URL에 매칭되는 Worker 경로부터 확인한다.
+
+## 나무 접지 그림자 갱신
+
+정문·정석 주변 두 렌더 구역의 나무 접지 그림자는 기존 좌표·절단 규칙으로 계산한 데이터를 사용한다. 나무 위치, 지면 높이, 도로·수면 등 지도 원본을 고친 후에는 다음 명령으로 정적 데이터를 다시 만든다.
+
+    node apps/world/scripts/bake-campus-tree-contacts.mjs
+    node apps/world/scripts/bake-campus-tree-contacts.mjs --check
+
+운영용 정적 빌드는 최종 지도 입력으로 그림자를 다시 계산해 저장된 데이터와 일치하는지 검사한다. 불일치하면 배포 폴더를 만들지 않는다. 재생성 후 빌드 결과에 맞춰 공개 파일 해시를 갱신하고 `verify-cloudflare-live.mjs`를 실행한다. 인게임 품질 설정, 날씨, 페이드와 그림자 리소스 해제는 기존 동작을 유지한다.

@@ -30,7 +30,7 @@ function build(name) {
   return Object.fromEntries(paths.map(p => [p, sha(join(out, p))]));
 }
 try {
-  const inputs = new Set([...paths.map(source), buildScript, 'scripts/campus-boot-assets.mjs', release + '/reference.json', release + '/campus.patch']);
+  const inputs = new Set([...paths.map(source), buildScript, 'scripts/campus-boot-assets.mjs', 'scripts/bake-campus-tree-contacts.mjs', release + '/reference.json', release + '/campus.patch']);
   for (const name of inputs) {
     mkdirSync(dirname(join(clean, name)), { recursive: true });
     copyFileSync(join(world, name), join(clean, name));
@@ -60,6 +60,13 @@ try {
     assert.throws(() => execFileSync(process.execPath, [join(clean, buildScript), out], { stdio: 'pipe' }), pattern);
     assert.ok(!readdirSync(scratch).includes(name), 'Rejected build created a release');
   };
+  const relief = join(clean, source('src/campus-relief.js'));
+  const originalRelief = readFileSync(relief, 'utf8');
+  const marker = 'export function campusReliefHeight(x,z){';
+  assert.ok(originalRelief.includes(marker), 'Campus relief probe is no longer valid');
+  writeFileSync(relief, originalRelief.replace(marker, marker + 'return .123;'));
+  mustRejectBuild('stale-tree-contact-bake', /Stale campus tree contact bake/);
+  writeFileSync(relief, originalRelief);
   const patch = join(clean, release, 'campus.patch');
   const savedPatch = readFileSync(patch, 'utf8');
   writeFileSync(patch, savedPatch.replace(/(\+ *"playcanvas": ")\/vendor\//, '$1https://cdn.invalid/vendor/'));
@@ -67,7 +74,7 @@ try {
   writeFileSync(patch, savedPatch);
   appendFileSync(join(clean, source('src/basic-campus.js')), '\nawait Promise.resolve();\n');
   mustRejectBuild('async-geometry', /ERR_REQUIRE_ASYNC_MODULE/);
-  console.log('PASS: exact reference, identical rebuild, isolated changes, versioned geometry, external-engine and async-geometry rejection');
+  console.log('PASS: exact reference, identical rebuild, isolated changes, versioned geometry, stale tree contact bake, external-engine and async-geometry rejection');
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

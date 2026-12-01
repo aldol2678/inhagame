@@ -13,6 +13,12 @@ try {
     const d=window.__INHAGAME_P0__,qa=window.__INHAGAME_CONTACT_SHADING__;
     d.app.autoRender=false;
     const pc=await import('playcanvas'),kit=await import('/src/campus-render-kit.js');
+    const { RENDER_CHUNKS }=await import('/src/render-chunk-registry.js');
+    const { bakedCampusTreeContactGeometry }=await import('/src/campus-contact-shading-baked.js');
+    const bakeHits=['RC_0_0','RC_-1_-1'].map(id=>{
+      const chunk=RENDER_CHUNKS.find(c=>c.id===id);
+      return bakedCampusTreeContactGeometry(chunk)===bakedCampusTreeContactGeometry(chunk);
+    });
     const move=p=>{d.player.setLocalPosition(p.x,1.1,p.z);for(let i=0;i<8;i++)d.streaming.update(.3,p);};
     move({x:0,z:0});
     const cache=kit.campusMaterialCacheStatus().materialCount;
@@ -39,9 +45,10 @@ try {
     const stable=baseMesh===base.render.meshInstances[0].mesh && baseMaterial===base.render.meshInstances[0].material;
     const sharedMaterialStable=cache===kit.campusMaterialCacheStatus().materialCount;
     window.__P7C_BASE_REFS__={mesh:baseMesh,material:baseMaterial};
-    return {before,low,high,off,snapshots,stable,sharedMaterialStable,material,
+    return {before,bakeHits,low,high,off,snapshots,stable,sharedMaterialStable,material,
       finite:positions.every(Number.isFinite),alphaRange:[Math.min(...colors.filter((_,i)=>i%4===3)),Math.max(...colors.filter((_,i)=>i%4===3))]};
   });
+  assert.deepEqual(result.bakeHits,[true,true],'both real browser chunks use the bake');
   assert.equal(result.before.meshes,3);assert.equal(result.before.activeMeshes,3);
   assert.ok(result.before.triangles>0 && result.before.triangles<=result.before.budget.totalTriangles);
   assert.ok(result.before.bufferBytes>0 && result.before.bufferBytes<=result.before.budget.bufferBytes);

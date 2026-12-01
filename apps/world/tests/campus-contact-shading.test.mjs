@@ -91,3 +91,24 @@ test('latest main hall connectors and pond promenade do not overlap pilot contac
     assert.equal(overlap.triangles,0,'existing ground ownership is preserved');
   }
 });
+
+test('checked-in tree contacts exactly match both current chunks and fall back on stale placements',async()=>{
+  const { bakedCampusTreeContactGeometry }=await import('../src/campus-contact-shading-baked.js');
+  const { CONTACT_CHUNK_IDS }=await import('../src/campus-contact-shading-layout.js');
+  const unknown=RENDER_CHUNKS.find(chunk=>!CONTACT_CHUNK_IDS.includes(chunk.id));
+  assert.equal(bakedCampusTreeContactGeometry(unknown),null);
+  for(const id of CONTACT_CHUNK_IDS){
+    const chunk=RENDER_CHUNKS.find(chunk=>chunk.id===id);
+    const expected=campusTreeContactGeometry(chunk);
+    const baked=bakedCampusTreeContactGeometry(chunk);
+    assert.deepEqual(baked,expected,id);
+    assert.strictEqual(bakedCampusTreeContactGeometry(chunk),baked,'reuse within a map revision');
+    const drifted={...chunk,trees:chunk.trees.map(tree=>({...tree,x:tree.x+1e-12,z:tree.z-1e-12}))};
+    assert.strictEqual(bakedCampusTreeContactGeometry(drifted),baked,'ignore browser-level float noise');
+    const trees=chunk.trees.map((tree,i)=>i===0?{...tree,x:tree.x+.25}:tree);
+    assert.deepEqual(trees.map(tree=>tree.id),chunk.trees.map(tree=>tree.id));
+    const moved={...chunk,trees};
+    assert.notDeepEqual(campusTreeContactGeometry(moved),expected);
+    assert.deepEqual(bakedCampusTreeContactGeometry(moved),campusTreeContactGeometry(moved));
+  }
+});

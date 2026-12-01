@@ -92,6 +92,9 @@ try {
   const requireGeometry = createRequire(entry);
   for (const path of geometry) requireGeometry(join(stage, path.slice(1)));
 
+  // Recompute against the exact release inputs (including overrides and the campus patch).
+  // The browser only reads the resulting baked data; it never executes this check.
+  execFileSync(process.execPath, [join(world, 'scripts/bake-campus-tree-contacts.mjs'), '--check', stage], { stdio: 'inherit' });
   writeFileSync(entry, html);
   renameSync(stage, output);
   console.log('Built ' + files.length + ' static files at ' + output);

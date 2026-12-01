@@ -1,5 +1,6 @@
 import * as pc from 'playcanvas';
-import { campusBaseContactGeometry,campusTreeContactGeometry,CONTACT_BUDGET } from './campus-contact-shading-layout.js';
+import { campusBaseContactGeometry,CONTACT_BUDGET } from './campus-contact-shading-layout.js';
+import { bakedCampusTreeContactGeometry } from './campus-contact-shading-baked.js';
 import { contactVisibility } from './campus-contact-shading-geometry.js';
 
 export function createCampusContactShading({app,base,getGraphicsTier=()=> 'medium',getSnowAccumulation=()=>0,enabled=true}) {
@@ -38,7 +39,7 @@ export function createCampusContactShading({app,base,getGraphicsTier=()=> 'mediu
   update();
   return {
     addTrees(root,chunk) {
-      const entry=add(root,`campus_contact_${chunk.id}`,campusTreeContactGeometry(chunk),true);
+      const entry=add(root,`campus_contact_${chunk.id}`,bakedCampusTreeContactGeometry(chunk),true);
       if(!entry)return null;
       apply(entry);
       return fade=>{entry.fade=fade;apply(entry);};
