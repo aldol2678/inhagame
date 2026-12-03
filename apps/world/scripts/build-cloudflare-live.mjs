@@ -69,7 +69,7 @@ try {
   // Changed prop owners must not reuse four-hour cached modules from the
   // prior release. Map the reviewed graph to content-addressed URLs.
   for (const name of reference.versionedModules ?? []) {
-    assert.match(name, /^src\/[a-z0-9/_.-]+\.m?js$/);
+    assert.match(name, /^(?:src|npc-factory)\/[a-z0-9/_.-]+\.m?js$/);
     assert.ok(files.includes(name), 'Missing versioned campus module: ' + name);
     revisions['/' + name] = '/' + name + '?v=' + sha256(readFileSync(join(stage, name))).slice(0, 12);
   }

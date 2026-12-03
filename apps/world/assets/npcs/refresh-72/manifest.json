@@ -889,7 +889,7 @@
     "source": "npc-factory/data/expansion/CAMPUS-28-P2A.json",
     "file": "INKYUNG_NPC_026.glb",
     "bytes": 1062808,
-    "sha256": "8d8e62246958bb9bc312c737aea5ae327a76d82300cd8d27d7f14274c11cd5c0",
+    "sha256": "b10498962c968425deae7c17378052b7f12da0f1537cfd559ebb96f7b0f90ccf",
     "joints": 20,
     "animations": [
       "Idle_Breathe",

@@ -126,10 +126,14 @@ export function validateCampusExpansionManifest(manifest) {
   return manifest;
 }
 
-export function buildCampusExpansion(manifest) {
+export function buildCampusExpansion(manifest, { crowdSpike = false } = {}) {
   validateCampusExpansionManifest(manifest);
-  const npcs = manifest.npcs.map(buildNpc);
-  const roster = manifest.npcs.map(buildRosterEntry);
+  const specs = crowdSpike ? [...manifest.npcs,
+    { ...manifest.npcs[0], npc_id: 'INKYUNG-NPC-049', name: '하이든', residence: 'dorm_2' },
+    { ...manifest.npcs[1], npc_id: 'INKYUNG-NPC-050', name: '한새봄', residence: 'commuter' }
+  ] : manifest.npcs;
+  const npcs = specs.map(buildNpc);
+  const roster = specs.map(buildRosterEntry);
   return {
     batch: {
       batch_id: 'CAMPUS-28-P2A',
@@ -146,8 +150,8 @@ export function buildCampusExpansion(manifest) {
   };
 }
 
-export function mergeCampusPopulation(baseBatch, baseRoster, expansionManifest) {
-  const expansion = buildCampusExpansion(expansionManifest);
+export function mergeCampusPopulation(baseBatch, baseRoster, expansionManifest, options) {
+  const expansion = buildCampusExpansion(expansionManifest, options);
   const ids = new Set(baseBatch.npcs.map(npc => npc.npc_id));
   if (expansion.batch.npcs.some(npc => ids.has(npc.npc_id))) throw new Error('Campus expansion collides with base NPC ids');
   const combinedRoster = {
@@ -156,7 +160,7 @@ export function mergeCampusPopulation(baseBatch, baseRoster, expansionManifest) 
     npcs: [...baseRoster.npcs, ...expansion.roster.npcs]
   };
   const combinedBatch = {
-    batch_id: 'INKYUNG-48-P2A',
+    batch_id: options?.crowdSpike ? 'INKYUNG-50-SPIKE' : 'INKYUNG-48-P2A',
     schema_version: '0.2',
     zone: 'CAMPUS',
     npc_count: baseBatch.npcs.length + expansion.batch.npcs.length,
