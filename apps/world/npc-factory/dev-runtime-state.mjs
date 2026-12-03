@@ -107,12 +107,15 @@ export function periodAt(seconds) {
   return PULSE_PERIODS[Math.floor(((seconds % CYCLE_SECONDS) + CYCLE_SECONDS) % CYCLE_SECONDS / PERIOD_SECONDS)];
 }
 
-export function validateDevCandidate(batch) {
+const allowedCrowdBatches = new WeakSet();
+export function validateDevCandidate(batch, { crowdSpike = false } = {}) {
   const base20 = batch?.batch_id === 'INKYUNG-20-A' && batch?.schema_version === '0.1' &&
     batch?.zone === 'C04_INKYUNG' && batch?.npc_count === 20 && batch?.npcs?.length === 20;
   const campus48 = batch?.batch_id === 'INKYUNG-48-P2A' && batch?.schema_version === '0.2' &&
     batch?.zone === 'CAMPUS' && batch?.npc_count === 48 && batch?.npcs?.length === 48;
-  if (!base20 && !campus48) {
+  const campus50 = (crowdSpike || allowedCrowdBatches.has(batch)) && batch?.batch_id === 'INKYUNG-50-SPIKE' && batch?.schema_version === '0.2' &&
+    batch?.zone === 'CAMPUS' && batch?.npc_count === 50 && batch?.npcs?.length === 50;
+  if (!base20 && !campus48 && !campus50) {
     throw new Error('NPC runtime candidate identity/count mismatch');
   }
   const ids = new Set();
@@ -131,6 +134,7 @@ export function validateDevCandidate(batch) {
       }
     }
   }
+  if (campus50 && crowdSpike) allowedCrowdBatches.add(batch);
   return batch;
 }
 
