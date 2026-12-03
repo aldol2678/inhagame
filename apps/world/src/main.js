@@ -32,8 +32,6 @@ import { createBiryongPerformanceMonitor } from './biryong/biryong-performance-m
 import { resolveEnvironmentRuntimeTime, resolveEnvironmentRuntimeWeather } from './environment/environment-clock.js';
 import { createEnvironmentWorldTime } from './environment/environment-world-time.js';
 import { createWorldTimeHud } from './hud/world-time-hud.js';
-import { isNpcCrowdPreviewHost } from '../npc-factory/campus-crowd-spike.mjs';
-import { worldTimePayload } from '../npc-factory/npc-world-time-contract.mjs';
 import { createNpcWorldClock } from '../npc-factory/npc-world-clock.mjs';
 import { createNightStreetLights } from './environment/night-street-lights.js';
 import { createTrafficSignals } from './traffic-signal-renderer.js';
@@ -240,8 +238,7 @@ const worldLoading = getWorldLoading();
 worldLoading?.setPhase("BOOT");
 const startupParams = new URLSearchParams(location.search);
 const editorWorldRequested = startupParams.get('editorWorld') === '1';
-const crowdBranchPreview = isNpcCrowdPreviewHost(location.hostname);
-const previewHost = crowdBranchPreview || location.hostname.endsWith('.vercel.app') || ['localhost','127.0.0.1'].includes(location.hostname);
+const previewHost = location.hostname.endsWith('.vercel.app') || ['localhost','127.0.0.1'].includes(location.hostname);
 const roomPreviewStart = previewHost &&
   (startupParams.get('start') === 'club-room' || location.hash === '#club-room-preview');
 const dormLobbyPreviewStart = previewHost && startupParams.get('start') === 'dorm-lobby';
@@ -265,7 +262,7 @@ const npcRecastRuntimeShadowMode = npcProductionMode && startupParams.get('recas
 const npcPreviewMode = location.hostname.endsWith('.vercel.app') &&
   startupParams.get('npcTest') === 'a-r1';
 // Production shares server time and deterministic NPC routes across clients.
-const npcSharedScheduleMode = crowdBranchPreview || npcProductionMode || (previewHost && startupParams.get('npcSync') === 'ng2');
+const npcSharedScheduleMode = npcProductionMode || (previewHost && startupParams.get('npcSync') === 'ng2');
 const npcRosterPreviewMode = previewHost && startupParams.get('campusLife') === 'roster';
 const npcSocialPreviewLevel = previewHost ? startupParams.get('npcSocial') : null;
 const npcObservedConversationPreview = previewHost && startupParams.get('npcConversation') === 'p0';
@@ -395,10 +392,7 @@ const environment = createEnvironmentDirector({
 });
 // Production sky/light follows the shared INHA WORLD clock. Preview hosts keep
 // manual envTime controls deterministic for QA and never infer from local time.
-// Pages preview has no operational world-time API; use an isolated guest clock.
-const worldClock = crowdBranchPreview ? createNpcWorldClock({
-  fetcher: async () => Response.json(worldTimePayload())
-}) : previewHost ? null : createNpcWorldClock();
+const worldClock = previewHost ? null : createNpcWorldClock();
 const environmentWorldTime = createEnvironmentWorldTime({
   environment,
   clock: worldClock,
