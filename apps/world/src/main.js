@@ -2764,7 +2764,11 @@ if (previewHost && startupParams.get('look') === 'anime') {
   import('./anime-canal/start.js').then(({ startAnimeCanal }) => startAnimeCanal({
     app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams,
     isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong && !lobbyWorld.active,
-    getSnowAccumulation: () => snowWeatherEffects.getAccumulation()
+    getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
+    screenMaps: {
+      get: () => ({ minimap, fullMap, source: campusMapDataSource, guide: campusNavigation }),
+      set: next => { ({ minimap, source: campusMapDataSource, guide: campusNavigation } = next); }
+    }
   })).catch(error => console.warn('Anime canal look unavailable:', error));
 }
 const inkyungSideEvent = createInkyungMechanicalDuckEvent();

@@ -1,6 +1,6 @@
 import { triangulatePolygon } from '../reality-adapter.js';
 import { besides, moved, wallFrom } from './building-shapes.js';
-import { drape } from './drape.js';
+import { drapeSteps } from './drape.js';
 import { GRASS_CARE, KIND } from './ground-kinds.js';
 import { strokesOf } from './lettering.js';
 
@@ -232,24 +232,26 @@ export class Sheets {
     inner.forEach((a, k) => { const n = (k + 1) % inner.length; this.lay(paint, y, [a, inner[n], outer[n], a, outer[n], outer[k]]); });
   }
 
-  /** The scene with the sheets laid on top: today's faces first, the sheets from `laid` on. */
-  over({ faces, ...scene }) {
-    const sheets = drape(this.corners, this.tags), count = faces.count + sheets.tags.length;
+  /** The scene with the sheets laid on top: today's faces first, the sheets from `laid` on. In steps. */
+  *overSteps({ faces, ...scene }) {
+    const sheets = yield* drapeSteps(this.corners, this.tags), count = faces.count + sheets.tags.length;
     const corners = new Float32Array(count * 9), tags = new Uint16Array(count), normals = new Float32Array(count * 3);
     corners.set(faces.corners); corners.set(sheets.corners, faces.count * 9);
     tags.set(faces.tags); tags.set(sheets.tags, faces.count);
     normals.set(faces.normals); normals.set(sheets.normals, faces.count * 3);
-    return { ...scene, paints: this.paints, faces: cutOut({ count, corners, tags, normals, laid: faces.count }, this.holes) };
+    yield;
+    return { ...scene, paints: this.paints, faces: yield* cutOut({ count, corners, tags, normals, laid: faces.count }, this.holes) };
   }
 }
 
 /** The faces in their order, cut along some convex rings one after the other: what lies inside is left out, or gets the paint `will` where it had `was`; null takes just that paint away. */
-function cutOut(faces, holes) {
+function* cutOut(faces, holes) {
   if (!holes.length) return faces;
   const boxes = holes.map(({ ring }) => { const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; });
   const list = [];                                      // whole faces by number, cut ones as [number, paint, three corners]
   let laid = 0;
   for (let t = 0; t < faces.count; t++) {
+    if (t % 2500 === 2499) yield;
     if (t === faces.laid) laid = list.length;
     const c = faces.corners.subarray(t * 9, t * 9 + 9), [x0, x1, z0, z1] = [Math.min(c[0], c[3], c[6]), Math.max(c[0], c[3], c[6]), Math.min(c[2], c[5], c[8]), Math.max(c[2], c[5], c[8])];
     let pieces = null;
@@ -268,11 +270,13 @@ function cutOut(faces, holes) {
     if (!pieces) list.push(t);
     else for (const { tag, piece } of pieces) for (let k = 2; k < piece.length; k++) list.push([t, tag, piece[0], piece[k - 1], piece[k]]);
   }
+  yield;
   const count = list.length, corners = new Float32Array(count * 9), tags = new Uint16Array(count), normals = new Float32Array(count * 3);
-  list.forEach((face, i) => {
+  for (const [i, face] of list.entries()) {
+    if (i % 8000 === 7999) yield;
     const whole = typeof face === 'number', from = whole ? face : face[0];
     corners.set(whole ? faces.corners.subarray(from * 9, from * 9 + 9) : face.slice(2).flat(), i * 9);
     tags[i] = whole ? faces.tags[from] : face[1]; normals.set(faces.normals.subarray(from * 3, from * 3 + 3), i * 3);
-  });
+  }
   return { count, corners, tags, normals, laid: faces.count === faces.laid ? count : laid };
 }

@@ -17,8 +17,16 @@ const HUMPS = {
   }
 };
 
-/** Takes loose triangles (x, y, z of three corners, one tag each); returns them lying on the lawn, with their outward sides. */
-export function drape(corners, tags) {
+const PART = 1500;                     // triangles done at a time
+/** Takes loose triangles (x, y, z of three corners, one tag each); returns them lying on the lawn, with their outward sides. In steps. */
+export function* drapeSteps(corners, tags) {
+  const parts = [];
+  for (let t = 0; t < tags.length; t += PART) { parts.push(drapePart(corners.slice(t * 9, (t + PART) * 9), tags.slice(t, t + PART))); yield; }
+  const joined = (kind, name) => { const out = new kind(parts.reduce((sum, part) => sum + part[name].length, 0)); let at = 0; for (const part of parts) { out.set(part[name], at); at += part[name].length; } return out; };
+  return { corners: joined(Float32Array, 'corners'), tags: joined(Uint16Array, 'tags'), normals: joined(Float32Array, 'normals') };
+}
+
+function drapePart(corners, tags) {
   const count = tags.length * 3, places = new Float64Array(count * 2), tag = new Float32Array(count);
   for (let k = 0; k < count; k++) { places[k * 2] = corners[k * 3]; places[k * 2 + 1] = corners[k * 3 + 2]; tag[k] = tags[Math.floor(k / 3)]; }
   const whole = { streams: [{ data: Float32Array.from(corners), size: 3 }, { data: tag, size: 1 }], indices: Uint32Array.from({ length: count }, (_, k) => k), places };

@@ -1,0 +1,181 @@
+import { OBSTACLES, WORLD_BOUNDS } from '../campus-layout.js';
+import { campusNavGraphData, createCampusNavigation } from '../navigation/campus-navigation.js';
+import { NAV_EDGE_KIND, createNavGraph, largestNavComponent } from '../navigation/nav-graph.js';
+import { polygonOverlap } from '../polygon-collision.js';
+import { atlasWays } from './atlas.js';
+import { addedSolids } from './solids.js';
+import { finish } from './steps.js';
+
+// Where the guide of the map may lead while the look is on: every path it knows
+// today, joined with the real streets around the campus. The game's own network is
+// taken as it is; nothing in it is moved or left out.
+
+const CELL = 16, MEET = .6;            // squares of the ground, and how near two lines lie that are meant to touch
+const RIM = 1, CLEAR = .3;             // how far a street keeps from the edge of the world, and a walker from a wall
+const JOIN = 6;                        // a street that ends this near to another one, with nothing in between, leads on to it
+const BRIDGE = 40;                     // streets that meet only outside the world are joined over open ground, this far at most
+
+const spot = ([x, z]) => ({ x, z });
+const away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** The nearest place on a line from a to b: how far along, and how far off. */
+function foot(p, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))), at = { x: a.x + dx * t, z: a.z + dz * t };
+  return { t, at, off: away(p, at) };
+}
+/** Where two lines cross each other, as shares of both, or null. */
+function crossing(a, b, c, d) {
+  const ux = b.x - a.x, uz = b.z - a.z, vx = d.x - c.x, vz = d.z - c.z, turn = ux * vz - uz * vx;
+  if (Math.abs(turn) < 1e-9) return null;
+  const t = ((c.x - a.x) * vz - (c.z - a.z) * vx) / turn, s = ((c.x - a.x) * uz - (c.z - a.z) * ux) / turn;
+  return t > 0 && t < 1 && s > 0 && s < 1 ? { t, s, at: { x: a.x + ux * t, z: a.z + uz * t } } : null;
+}
+
+/** Things found again by where they lie. */
+function squares() {
+  const cells = new Map(), over = (x0, x1, z0, z1, visit) => { for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) visit(`${i} ${j}`); };
+  return {
+    put(thing, x0, x1, z0, z1) { over(x0, x1, z0, z1, key => { if (cells.has(key)) cells.get(key).push(thing); else cells.set(key, [thing]); }); },
+    near(x0, x1, z0, z1) { const found = new Set(); over(x0, x1, z0, z1, key => { for (const thing of cells.get(key) ?? []) found.add(thing); }); return found; }
+  };
+}
+
+/** Whether something solid stands at a place: walls and houses of today's campus and of the look, not kerbs. */
+function* solidPlaces() {
+  const all = squares();
+  let n = 0;
+  for (const { polygon, minY = 0, maxY = 0 } of [...OBSTACLES, ...addedSolids()]) {
+    if (!(polygon?.length > 2) || maxY < 1.2 || minY > .5) continue;
+    const xs = polygon.map(p => p.x), zs = polygon.map(p => p.z);
+    all.put(polygon, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs));
+    if (++n % 400 === 0) yield;
+  }
+  const blocked = ({ x, z }, reach = 0) => { for (const polygon of all.near(x - reach, x + reach, z - reach, z + reach)) if (polygonOverlap(x, z, polygon, reach)) return true; return false; };
+  return { blocked, clear(a, b) { for (let k = 0, many = Math.ceil(away(a, b) / .5) || 1; k <= many; k++) if (blocked({ x: a.x + (b.x - a.x) * k / many, z: a.z + (b.z - a.z) * k / many }, CLEAR)) return false; return true; } };
+}
+
+/** The parts of a line inside the world. */
+function inside(points) {
+  const { minX, maxX, minZ, maxZ } = WORLD_BOUNDS, parts = [];
+  for (let i = 1, open = null; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], dx = b.x - a.x, dz = b.z - a.z;
+    let from = 0, to = 1;
+    for (const [d, low, high] of [[dx, minX + RIM - a.x, maxX - RIM - a.x], [dz, minZ + RIM - a.z, maxZ - RIM - a.z]]) {
+      if (!d) { if (low > 0 || high < 0) to = -1; continue; }
+      from = Math.max(from, Math.min(low / d, high / d)); to = Math.min(to, Math.max(low / d, high / d));
+    }
+    if (to <= from) { open = null; continue; }
+    if (!open || from) parts.push(open = [{ x: a.x + dx * from, z: a.z + dz * from }]);
+    open.push({ x: a.x + dx * to, z: a.z + dz * to });
+    if (to < 1) open = null;
+  }
+  return parts;
+}
+
+/** The joined network in the form of nav-graph.js. */
+export function* guideGraphSteps() {
+  const today = campusNavGraphData(), solid = yield* solidPlaces();
+  yield;
+  const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares();
+  for (const node of nodes) at.put(node, node.x, node.x, node.z, node.z);
+  const nodeAt = p => {
+    let best = null, least = MEET;
+    for (const node of at.near(p.x - MEET, p.x + MEET, p.z - MEET, p.z + MEET)) if (away(node, p) < least) { least = away(node, p); best = node; }
+    if (!best) { best = { id: `r${nodes.length}`, x: p.x, z: p.z }; nodes.push(best); at.put(best, p.x, p.x, p.z, p.z); }
+    return best;
+  };
+  const addLine = (a, b, more) => { const line = { a, b, cuts: [], ...more }; lines.push(line); all.put(line, Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.z, b.z), Math.max(a.z, b.z)); return line; };
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  for (const { a, b, ...edge } of today.edges) addLine(byId.get(a), byId.get(b), { edge });
+
+  // A street shares a node with every line it crosses or touches.
+  const ends = [];
+  const touch = (line, node) => { const { t, off } = foot(node, line.a, line.b); if (off < MEET && node !== line.a && node !== line.b) line.cuts.push([t, node]); };
+  const lay = (a, b, edge) => {
+    if (a === b) return;
+    const met = all.near(Math.min(a.x, b.x) - MEET, Math.max(a.x, b.x) + MEET, Math.min(a.z, b.z) - MEET, Math.max(a.z, b.z) + MEET), line = addLine(a, b, { edge });
+    for (const other of met) {
+      for (const node of [a, b]) touch(other, node);
+      for (const node of [other.a, other.b]) touch(line, node);
+      const hit = crossing(a, b, other.a, other.b);
+      if (hit) { const node = nodeAt(hit.at); if (node !== a && node !== b) line.cuts.push([hit.t, node]); if (node !== other.a && node !== other.b) other.cuts.push([hit.s, node]); }
+    }
+  };
+  for (const [n, { kind, own, points }] of atlasWays().entries()) {
+    if (own || kind === 'express') continue;
+    const edge = { kind: kind === 'walk' || kind === 'promenade' ? NAV_EDGE_KIND.PATH : NAV_EDGE_KIND.ROAD, source: 'ANIME_ATLAS', lineId: `atlas_${n}` };
+    for (const part of inside(points.map(spot))) {
+      const chain = part.map(nodeAt);
+      for (let i = 1; i < chain.length; i++) lay(chain[i - 1], chain[i], edge);
+      ends.push([chain[0], edge.lineId], [chain.at(-1), edge.lineId]);
+    }
+    if (n % 16 === 15) yield;
+  }
+  yield;
+
+  // Streets of the open map end where the game's own ways begin; close those gaps.
+  const met = new Map();
+  for (const { a, b } of lines) for (const node of [a, b]) met.set(node, (met.get(node) ?? 0) + 1);
+  for (const { cuts } of lines) for (const [, node] of cuts) met.set(node, (met.get(node) ?? 0) + 2);
+  for (const [end, lineId] of ends) {
+    if (met.get(end) !== 1) continue;
+    let best = null;
+    for (const line of all.near(end.x - JOIN, end.x + JOIN, end.z - JOIN, end.z + JOIN)) {
+      if (line.a === end || line.b === end || line.edge.lineId === lineId) continue;
+      const hit = foot(end, line.a, line.b);
+      if (hit.off <= JOIN && !(best?.hit.off <= hit.off) && solid.clear(end, hit.at)) best = { line, hit };
+    }
+    if (!best) continue;
+    const node = nodeAt(best.hit.at);
+    touch(best.line, node);
+    addLine(end, node, { edge: { kind: NAV_EDGE_KIND.CONNECTOR, source: 'JUNCTION', lineId: `junction.${lineId}` } });
+  }
+  yield;
+
+  const edges = [], known = new Set(), group = new Map(nodes.map(node => [node, node]));
+  const groupOf = node => { let top = node; while (group.get(top) !== top) top = group.get(top); while (group.get(node) !== top) { const next = group.get(node); group.set(node, top); node = next; } return top; };
+  const addEdge = (from, to, edge) => {
+    const pair = [from.id, to.id].sort().join(' ');
+    if (from === to || known.has(pair)) return;
+    known.add(pair);
+    group.set(groupOf(from), groupOf(to));
+    edges.push({ ...edge, id: `e${edges.length}`, a: from.id, b: to.id });
+  };
+  for (const node of nodes) if (!group.has(node)) group.set(node, node);
+  for (const [n, { a, b, cuts, edge }] of lines.entries()) {
+    if (n % 60 === 59) yield;
+    const row = [a, ...cuts.sort(([s], [t]) => s - t).map(([, node]) => node), b];
+    for (let i = 1; i < row.length; i++) if (edge.source !== 'ANIME_ATLAS' || solid.clear(row[i - 1], row[i])) addEdge(row[i - 1], row[i], edge);
+  }
+  yield;
+
+  // What still lies apart meets the rest outside the world. Nobody is led across the motorway.
+  const motorway = atlasWays().filter(({ kind }) => kind === 'express').map(({ points }) => points.map(spot)), used = new Set(edges.flatMap(({ a, b }) => [a, b])), sizes = new Map();
+  for (const node of nodes) sizes.set(groupOf(node), (sizes.get(groupOf(node)) ?? 0) + 1);
+  const most = Math.max(...sizes.values()), bridges = [];
+  for (const node of nodes) {
+    if (!used.has(node.id) || sizes.get(groupOf(node)) === most) continue;
+    for (const other of at.near(node.x - BRIDGE, node.x + BRIDGE, node.z - BRIDGE, node.z + BRIDGE)) if (used.has(other.id) && groupOf(other) !== groupOf(node) && away(node, other) <= BRIDGE) bridges.push([away(node, other), node, other]);
+  }
+  yield;
+  for (const [, a, b] of bridges.sort(([p], [q]) => p - q)) {
+    if (groupOf(a) === groupOf(b) || motorway.some(line => line.some((q, i) => i && crossing(a, b, line[i - 1], q))) || !solid.clear(a, b)) continue;
+    addEdge(a, b, { kind: NAV_EDGE_KIND.CONNECTOR, source: 'JUNCTION', lineId: 'bridge.atlas' });
+  }
+  yield;
+  return { data: largestNavComponent({ schema: today.schema, nodes, edges }), blocked: solid.blocked };
+}
+
+/** The guide of the campus over the joined network. A place inside one of the added houses is no goal. */
+export function* guideSteps() {
+  const { data, blocked } = yield* guideGraphSteps(), guide = createCampusNavigation({ graph: createNavGraph(data) });
+  const { minX, maxX, minZ, maxZ } = WORLD_BOUNDS;
+  return Object.freeze({
+    ...guide,
+    mapPointTarget(point, space) {
+      const answer = guide.mapPointTarget(point, space);
+      if (answer.reason === 'BLOCKED' && !(point.x > minX && point.x < maxX && point.z > minZ && point.z < maxZ)) return Object.freeze({ supported: false, reason: 'OFF_NETWORK' });
+      return answer.supported && blocked(point) ? Object.freeze({ supported: false, reason: 'BLOCKED' }) : answer;
+    }
+  });
+}
+export const createGuide = () => finish(guideSteps());

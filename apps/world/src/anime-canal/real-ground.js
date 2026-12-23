@@ -35,7 +35,7 @@ function layIn(s, paint, ring, y, spare = null) {
 }
 
 /** Outside the middle of the campus the ground is paved. */
-function quarters(s) {
+function* quarters(s) {
   const lowest = CORE.reduce((k, [, z], i) => z < CORE[k][1] ? i : k, 0), highest = CORE.reduce((k, [, z], i) => z > CORE[k][1] ? i : k, 0), [x0, z0, x1, z1] = FRAME;
   const chain = (from, to) => { const out = []; for (let i = from; ; i = (i + 1) % CORE.length) { out.push(CORE[i]); if (i === to) return out; } };
   s.repaint([[x0, z0], [CORE[lowest][0], z0], ...chain(lowest, highest), [CORE[highest][0], z1], [x0, z1]], PAINT.wild, PAINT.quarter);
@@ -43,14 +43,14 @@ function quarters(s) {
 }
 
 /** The game's own alleys behind the shops are guesses that join no street: they turn into the yards they cross. */
-function yards(s) { for (const { polygon } of INTERIOR_GROUNDS) s.repaint(polygon.map(({ x, z }) => [x, z]), PAINT.road, PAINT.tiles); }
+function* yards(s) { for (const { polygon } of INTERIOR_GROUNDS) s.repaint(polygon.map(({ x, z }) => [x, z]), PAINT.road, PAINT.tiles); }
 
 const GROUNDS = Object.freeze({ pitch: PAINT.sand, parking: PAINT.lot, construction: PAINT.soil, playground: PAINT.rose });
 /** Greens, sports grounds, car parks and building sites. */
-function greens(s) {
+function* greens(s) {
   const { greens: list, grounds } = realMap(), core = trianglesOf(CORE);
   for (const { use, ring } of grounds) if (GROUNDS[use]) layIn(s, GROUNDS[use], ring, LOW.ground);
-  for (const { dense, ring } of list) layIn(s, dense > .58 ? PAINT.wild : PAINT.lawn, ring, LOW.green, core);
+  for (const { dense, ring } of list) { yield; layIn(s, dense > .58 ? PAINT.wild : PAINT.lawn, ring, LOW.green, core); }
 }
 
 /** Every place where streets meet, with their arms in turn around it. */
@@ -73,9 +73,10 @@ const stationsOf = points => points.reduce((out, p, i) => { out.push(i ? out[i -
 const besides = ([from, to], breaks) => breaks.reduce((parts, [a, b]) => parts.flatMap(([p, q]) => b <= p || a >= q ? [[p, q]] : [[p, a], [b, q]].filter(([u, v]) => v - u > .8)), [[from, to]]);
 
 /** Lays something and cuts off what sticks out of the frame. */
-function inFrame(s, lay) {
+function* inFrame(s, lay) {
   const from = s.tags.length;
-  lay();
+  yield* lay(s);
+  yield;
   const corners = s.corners.splice(from * 9), tags = s.tags.splice(from), [x0, z0, x1, z1] = FRAME;
   tags.forEach((tag, t) => {
     const c = corners.slice(t * 9, t * 9 + 9), points = [0, 3, 6].map(k => c.slice(k, k + 3)), out = points.some(([x, , z]) => x < x0 || x > x1 || z < z0 || z > z1), inner = out ? parted(points, BOX)?.inner : points;
@@ -84,10 +85,11 @@ function inFrame(s, lay) {
 }
 
 /** Asphalt, pavement and lane markings of all streets the game does not have. */
-const streets = s => inFrame(s, () => layStreets(s));
-function layStreets(s) {
+const streets = s => inFrame(s, layStreets);
+function* layStreets(s) {
   const meeting = crossings(), at = new Map(meeting.map(place => [place.at.join(), place]));
-  for (const street of realMap().streets) {
+  for (const [n, street] of realMap().streets.entries()) {
+    if (n % 32 === 31) yield;
     const { kind, wide, walk, points, open } = street, { paint, y } = LOOK[kind], half = wide / 2;
     if (!open.length) continue;
     const stations = stationsOf(points), others = points.flatMap((p, i) => (at.get(p.join())?.arms ?? []).filter(arm => arm.street !== street).map(arm => ({ s: stations[i], half: arm.half, big: BIG.has(arm.street.kind) })));
@@ -108,6 +110,7 @@ function layStreets(s) {
       else mark(1.2, true, line => dashes(line, 0));
     }
   }
+  yield;
   corners(s, meeting);
 }
 const beside = (points, out) => points.map((p, i) => {
@@ -154,4 +157,5 @@ function onOpen({ points, open }, [x, z]) {
   return false;
 }
 
+/** Each of them lays its part in steps. */
 export const REAL_ZONES = Object.freeze({ quarters, yards, greens, streets });

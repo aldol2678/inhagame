@@ -269,7 +269,7 @@ export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, g
 export function* roadSteps(scene, { real = true } = {}) {
   const sheets = new Sheets(scene);
   for (const zone of Object.values(ROAD_ZONES)) { zone(sheets); yield; }
-  if (real) for (const zone of Object.values(REAL_ZONES)) { zone(sheets); yield; }
-  return sheets.over(scene);
+  if (real) for (const zone of Object.values(REAL_ZONES)) { yield* zone(sheets); yield; }
+  return yield* sheets.overSteps(scene);
 }
 export const layRoads = (scene, options) => finish(roadSteps(scene, options));
