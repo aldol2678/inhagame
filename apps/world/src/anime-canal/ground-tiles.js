@@ -12,6 +12,9 @@ const TOP = .62, BOTTOM = -.95;    // what reaches higher or deeper is no ground
 const THIN = .075;                 // the sides of thinner slabs cannot be seen
 const LEVEL = .55;                 // this share of a piece has to be level
 
+// The planted bank between the flights of 본관's stairs lies higher than other ground.
+const BANK = /^hall_grand_stair_(84905e|706d60|8a8172|989081)$/, BANK_GRASS = 'campus-material-neutral:#84905e';
+
 const isCanalHedge = name => !!name?.endsWith(CENTRAL_CANAL_COLORS.hedge);
 
 /** The top-level group a drawn part belongs to. */
@@ -56,9 +59,10 @@ export function collectGround(base) {
     if (!entity.render) return;
     for (const instance of entity.render.meshInstances) {
       const { center: c, halfExtents: h } = instance.aabb;
-      if (c.y + h.y > TOP || c.y - h.y < BOTTOM) continue;
+      const bank = BANK.test(entity.name);
+      if (!bank && (c.y + h.y > TOP || c.y - h.y < BOTTOM)) continue;
       if (isCanalHedge(instance.material?.name)) { hedges.push(instance); continue; }
-      const paint = groundPaint(instance.material?.name, groupOf(entity, base));
+      const paint = groundPaint(bank ? BANK_GRASS : instance.material?.name, groupOf(entity, base));
       if (!paint || instance.mesh.primitive[0].type !== pc.PRIMITIVE_TRIANGLES) continue;
       const read = readTriangles(instance), thin = h.y * 2 < THIN;
       let level = 0, all = 0;
@@ -67,7 +71,7 @@ export function collectGround(base) {
         all += size;
         if (n[1] > size * .8) level += size;
       }
-      if (!all || level < all * (thin ? .3 : LEVEL)) continue;
+      if (!all || (!bank && level < all * (thin ? .3 : LEVEL))) continue;
       const key = `${paint.kind}:${paint.paint}`;
       if (!known.has(key)) { known.set(key, paints.length); paints.push(paint); }
       const tag = known.get(key);

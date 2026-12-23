@@ -47,7 +47,8 @@ export async function createAnimeCanal({
   const lift = createLift({ app, camera, getPlayerPosition }), field = lift?.field ?? null, groundAt = field?.heightAt;
   const plants = growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA), letter => letter.charCodeAt(0))));
   const scene = collectGround(chunkRenderer.base);
-  const maps = createPaintedMaps({ app, scene, plants, prisms: buildingOutlines(), field });
+  const buildings = createAnimeBuildings({ app });
+  const maps = createPaintedMaps({ app, scene, plants, prisms: buildingOutlines(buildings.blocks), field });
   const ground = createAnimeGround({ app, base: chunkRenderer.base, scene, field });
   const plan = townPlan(), town = createAnimeTown({ app, groundAt, plan });
   const trees = createAnimeTrees({ app, plants: [...plants, ...plan.plants], groundAt: groundAt && ((x, z) => landHeight(x, z, groundAt)) });
@@ -55,7 +56,6 @@ export async function createAnimeCanal({
   const planting = createAnimePlanting({ app, material: trees.material, groundAt });
   const grass = createAnimeGrass({ app });
   const lamps = createAnimeLamps({ app, groundAt });
-  const buildings = createAnimeBuildings({ app });
   const facades = createAnimeFacades({ base: chunkRenderer.base, streamed: chunkRenderer.parent, covered: ground.covers, isDrawnAnew });
   const parts = [ground, town, trees, water, planting, grass, lamps, buildings, facades];
   const oldSky = app.root.findByName('EnvironmentSkyVisuals');

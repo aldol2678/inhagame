@@ -53,6 +53,31 @@ const TABLE = {
   sixty_grey: window({ pier: 0, glass: .05, side: 0, sill: 0, head: 0, panes: [2, 1], line: .035, frame: '#c3c8c7', pane: '#66767a', lit: .3, blind: .06 }),
   sixty_base: window({ pier: .06, glass: .4, side: 0, sill: .05, head: .2, panes: [2, 1], line: .035, frame: '#7f898c', pane: '#2c4247', lit: .6, blind: 0 }),
 
+  // --- 본관: pale stone; deep windows behind the columns, glass grids in the two blocks beside them
+  hall_deep: window({ pier: .13, glass: .3, side: .02, sill: .74, head: .13, panes: [3, 1], line: .045, frame: '#e3e8e3', pane: '#3d7f7b', blind: .34 }),
+  hall_grid: window({ pier: 0, glass: .3, side: 0, sill: 0, head: 0, panes: [4, 9], line: .05, frame: '#e2e9e4', pane: '#3c8283', lit: .42, blind: .12 }),
+  hall_wing: window({ pier: .27, panel: .13, glass: .25, side: .03, sill: .86, head: .12, panes: [2, 1], line: .045, fill: '#cfc8bb', frame: '#dfe5e0', pane: '#44706f', blind: .3 }),
+  hall_ribbon: window({ pier: .06, glass: .34, side: 0, sill: .98, head: .1, panes: [4, 1], line: .035, frame: '#7e8987', pane: '#37464a' }),
+  hall_door: window({ pier: .04, glass: .05, side: 0, sill: .06, head: .12, panes: [2, 1], line: .045, frame: '#eef0ec', pane: '#2f5f63', lit: .7, blind: 0 }),
+  hall_strip: window({ pier: .05, glass: .3, side: 0, sill: 0, head: 0, panes: [2, 3], line: .04, frame: '#8fa7a2', pane: '#2f5d5d', lit: .4, blind: 0 }),
+
+  // --- 정석학술정보관: cream stone, green glass with white fins
+  lib_window: window({ pier: .4, glass: .17, side: .04, sill: .86, head: .52, panes: [2, 1], line: .05, frame: '#c9c2b3', pane: '#3f9580', blind: .3 }),
+  lib_glass: window({ pier: 0, band: .13, glass: .05, side: 0, sill: 0, head: 0, panes: [2, 3], line: .032, frame: '#a9d6c8', pane: '#1c6f69', lit: .45, blind: 0 }),
+  lib_light: window({ pier: 0, band: .12, glass: .05, side: 0, sill: 0, head: 0, panes: [3, 2], line: .032, frame: '#c4e6da', pane: '#3f9c8a', lit: .45, blind: 0 }),
+  lib_cap: window({ pier: 0, band: .1, glass: .04, side: 0, sill: 0, head: 0, panes: [3, 1], line: .035, frame: '#2b7f75', pane: '#33ab9b', lit: .3, blind: 0 }),
+  lib_terrace: window({ pier: 0, band: 1.02, glass: .5, side: 0, sill: 0, head: 0, panes: [6, 1], line: .03, frame: '#41504f', pane: '#264644', mirror: .7, lit: .4, blind: 0 }),
+  lib_lobby: window({ pier: .12, glass: .16, side: 0, sill: .05, head: .2, panes: [2, 2], line: .04, frame: '#aeb8b4', pane: '#2b5753', lit: .75, blind: 0 }),
+  lib_small: window({ pier: .3, glass: .16, side: 0, sill: 1.05, head: .75, panes: [1, 1], frame: '#8c918b', pane: '#3b5753', blind: 0 }),
+
+  // --- 학생회관: long bands of green glass between broad cream parapets
+  stu_strip: window({ pier: .035, glass: .2, side: 0, sill: .62, head: .22, panes: [2, 1], line: .045, frame: '#dce9e2', pane: '#3f8d80', lit: .5, blind: .12 }),
+  stu_soft: window({ pier: .035, glass: .2, side: 0, sill: .62, head: .22, panes: [2, 1], line: .045, frame: '#eceaf2', pane: '#7f86a6', lit: .5, blind: .5 }),
+  stu_small: window({ pier: .42, glass: .17, side: .02, sill: .8, head: .5, panes: [2, 1], line: .045, frame: '#dce6e0', pane: '#3f8579', blind: .24 }),
+  stu_lobby: window({ pier: .1, glass: .1, side: 0, sill: .06, head: .16, panes: [2, 1], line: .04, frame: '#cdd8d1', pane: '#2c5c58', lit: .8, blind: 0 }),
+  stu_slit: window({ pier: .02, glass: .14, side: 0, sill: .3, head: .3, panes: [1, 2], line: .035, frame: '#a9bdb6', pane: '#33605c', blind: 0 }),
+  stu_tower: window({ pier: .04, glass: .12, side: 0, sill: .1, head: .12, panes: [2, 1], line: .04, frame: '#c6d6cf', pane: '#336a66', lit: .5, blind: 0 }),
+
   // --- 6·9호관
   six_arch: window({ pier: .15, glass: .55, side: 0, sill: .02, head: .02, arch: 1, panes: [5, 11], line: .035, frame: '#4c443c', pane: '#2d2825', mirror: .55, lit: .3, blind: 0 }),
   six_bars: window({ pier: .02, glass: .14, side: 0, sill: 0, head: 0, panes: [4, 3], line: .035, frame: '#4c443c', pane: '#2d2825', mirror: .55, lit: .3, blind: 0 }),

@@ -142,6 +142,7 @@ export function hall5(s, { rings }) {
   const tower = block(street, [middle - 2.1, middle + 2.1], [-4.2, .14]);
   for (const wall of wallsOf(tower)) s.front(wall, [21, 23.6, wall.index ? H : 0], white, wall.index ? glazed(20.8) : [[.95], [-.95, [[3.75, {}], [20.8, { ...stair, floors: 11 }]]], [0]]);
   s.level([tower], 23.6, { color: '#e3e5e4' });
+  s.shades([tower], 23.6);
   s.box(street, [middle - 1.5, middle + 1.5], [-3.6, -.5], [23.6, 24.6], white);
   s.clock(wallsOf(tower)[0], 2.1, 22.2, .98);
   keep(s, fillFivePhotoEntry);
@@ -152,6 +153,7 @@ export function hall5(s, { rings }) {
   for (const wall of wallsOf(back)) s.front(wall, [17, 18.2, H], white, [[1.3], [3.3, [[17, stair]]], [4.4], [6.4, [[17, stair]]], [0]]);
   s.front(partOf(W(17), 0, 7.6, .1), [H, H], white, [[1.3], [3.3, [[3, {}], [H, { ...stair, floors: 5 }]]], [4.4], [6.4, [[3, {}], [H, { ...stair, floors: 5 }]]], [0]]);
   s.level([back], 18.2, { color: '#e3e5e4' });
+  s.shades([back], 18.2);
   s.box(W(17), [1.9, 5.7], [-5.7, -1.8], [18.2, 20.2], white);
   s.number(partOf(W(17), 0, 7.6, -1.8), 3.3, 18.75, 1.1, 5);
 }
@@ -198,6 +200,7 @@ export function hall60(s, { rings: [ring] }) {
     s.band(wall, [[.45, H], [.45, T - turn], ...arc(turn + .1, T - turn - .1, turn - .35, 180, 90), ...arc(long - turn - .1, T - turn - .1, turn - .35, 90, 0), [long - .45, H]], .45, [-.12, .05], metal);
   }
   const deep = 10.35;
+  s.shades([block(front, [0, long], [-deep, 0])], T);
   for (const end of [wallFrom(front.at(long), front.at(long, -deep)), wallFrom(front.at(0, -deep), front.at(0))]) s.front(end, [T - turn, T - turn, H], { ...metal, style: 'seam' }, [[3.3, { ...metal, style: 'seam', bay: .55 }], [7, { ...glass, style: 'sixty', bays: 2, tall: 1.5 }, -.1], [0, { ...metal, style: 'seam', bay: .55 }]]);
   s.sheet(front, crown.slice(1, -1), [-deep, 0], { color: '#c3c8cb' });
   s.box(front, [4, 21], [-7.6, -3], [T, T + 1.3], { color: '#d9dcdc', lid: { color: '#c9cdce' } });

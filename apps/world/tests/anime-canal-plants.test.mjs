@@ -11,6 +11,7 @@ import { insideRing } from '../src/anime-canal/campus-map.js';
 import { beyond, LAND, landHeight, townPlan } from '../src/anime-canal/town-plan.js';
 import { BUILDINGS } from '../src/basic-campus.js';
 import { campusReliefHeight } from '../src/campus-relief.js';
+import { hallApproachHeight } from '../src/main-hall-approach.js';
 import { MATCHING_TREE } from '../src/matching-tree-layout.js';
 import { WALKWAY_COLORS } from '../src/north-walkway-layout.js';
 
@@ -34,7 +35,7 @@ test('every plant stands on the ground of the game, in a colour and shape of our
   const rings = BUILDINGS.map(({ vertices }) => vertices);
   for (const { kind, colour, x, z, y, size } of plants) {
     assert.ok(PLANT_SHAPES[kind] && ANIME_CANAL_LEAVES[colour] && size > .2 && size < 2.5, `${kind} ${colour} ${size}`);
-    assert.equal(y, campusReliefHeight(x, z));
+    assert.equal(y, Math.max(campusReliefHeight(x, z), hallApproachHeight(x, z)));
     assert.equal(beyond(x, z), 0, 'on the terrain');
     assert.ok(!rings.some(ring => insideRing(x, z, ring)), `${kind} at ${x}, ${z} stands in a house`);
   }

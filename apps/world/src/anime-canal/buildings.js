@@ -41,9 +41,11 @@ export function createAnimeBuildings({ app }) {
   addChunks(material, BUILDING_CHUNKS);
   material.update();
   let triangles = 0;
+  const blocks = {};
   const meshes = PLANNED.map(id => {
     const shell = drawHouse(id), mesh = meshOf(device, shell.finish()), entity = new pc.Entity(`anime_${id}`), instance = new pc.MeshInstance(mesh, material);
     triangles += shell.triangles;
+    blocks[id] = shell.blocks;
     instance.setParameter('uAcLevel', LIFT_HOUSES[id] ?? 0);
     entity.addComponent('render', { type: 'asset', castShadows: true, receiveShadows: true, meshInstances: [instance] });
     root.addChild(entity);
@@ -53,12 +55,17 @@ export function createAnimeBuildings({ app }) {
   // Today's shells: bodies, roofs, towers and the window boxes that stream in. The
   // permanent small parts of a house are steps and paths, except for the tower windows of 하이테크센터.
   // The lettering of its tower goes with the tower, which stands elsewhere here.
+  // 본관, 정석 and 학생회관 are drawn by code of their own today, with names of their own. The foundation, stairs and ways
+  // of the first two stay, and so does the lettering of the third. Today's lit windows hang before today's walls.
+  const own = /^bldg_(01|jungseok)(_roof|_windows_.*)?$|^hall_(candidate_.*|facade_[0-9a-f]{6})$|^library_(upper_pavilion|(photo|west)_.*)$|^student_connected_|^environment_night_windows_/;
   const shells = PLANNED.map(id => ({ shell: new RegExp(`^${id}_(body|roof)_|^${id}_(tower|clock_core)$`), boxes: `${id}_details_`, permanent: id === 'bldg_hitech' ? null : id }));
   const lettering = 'hitech_vertical_wordmark';
   return {
+    /** The bodies of every house, for the shade on the ground. */
+    blocks,
     status: () => ({ houses: meshes.length, triangles }),
     /** Whether a part of today's campus is drawn here instead, streamed parts too. */
-    replaces: ({ name, parent }) => name.startsWith(lettering) || shells.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
+    replaces: ({ name, parent }) => name.startsWith(lettering) || own.test(name) || shells.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
     setPolicy({ lite }) {
       if (material.getDefine('AC_LITE') === lite) return;
       material.setDefine('AC_LITE', lite);

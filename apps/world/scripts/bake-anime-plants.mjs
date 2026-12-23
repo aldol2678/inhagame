@@ -12,10 +12,10 @@ const { pc, app } = await nullApp();
 const load = async names => Object.assign({}, ...await Promise.all(names.map(name => import(`../src/${name}.js`))));
 const {
   MATCHING_TREE, SITE_FEATURES, BUILDINGS, FACILITIES, CAMPUS_ROADS, BACK_ROADS, BACK_TREES, BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_ROADSIDE_ASSETS, WALKWAY_PROPS, NORTH_LANES, FIVE_FRONT_TREES, GATE_DORM_CORRIDORS,
-  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry,
+  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, LIBRARY_APPROACHES, LIBRARY_FORECOURT, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry,
   KIND, collectGround, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps, insideRing, campusLamps, buildingOutlines, PLANT_SHAPES, HEDGE_LENGTH, packPlants, unpackPlants, canalPool
 } = await load(['matching-tree-layout', 'basic-campus', 'campus-facilities', 'campus-road-layout', 'back-gate-layout', 'back-furniture-layout', 'back-roadside-layout', 'north-campus-layout', 'main-gate-road-layout',
-  'library-garden-layout', 'north-walkway-layout', 'campus-layout', 'roadview-layout', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
+  'library-garden-layout', 'north-walkway-layout', 'campus-layout', 'roadview-layout', 'library-route-layout', 'campus-relief', 'main-hall-approach', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
   'anime-canal/ground-tiles', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list']);
 const OUT = new URL('../src/anime-canal/plant-data.js', import.meta.url);
 
@@ -176,15 +176,16 @@ const report = new Map(), note = (name, why) => { const row = report.get(name) ?
 
 // First what is exact, then rows, then groves in what is left.
 for (const [name, mix, grow = 1] of tables.swaps) for (const [i, { x, z, radius }] of piecesOf(name).entries()) {
+  if (planted.near(x, z).some(other => Math.hypot(other.x - x, other.z - z) < .08)) { note(`swap ${name}`, 'twice'); continue; }   // one shrub in two colours
   const options = parse(mix), { kind, colour } = options[i % options.length];
-  planted.add({ kind, colour, x, z, size: radius / PLANT_SHAPES[kind].crown.radius * grow, yaw: random() * Math.PI * 2 });
+  planted.add({ exact: true, kind, colour, x, z, size: radius / PLANT_SHAPES[kind].crown.radius * grow, yaw: random() * Math.PI * 2 });
   note(`swap ${name}`, 'ok');
 }
 for (const { mix, places, size, exact = false, tight = false } of tables.singles) for (const [i, place] of places.entries()) {
   const options = parse(mix), pick = exact ? { ...options[i % options.length], weight: 1 } : null;
   const plant = grown(pick ? [pick] : options, size, place.yaw === undefined ? { x: place.x, z: place.z } : place), why = exact ? null : trouble(plant, { tight });
   if (why) { note(`single ${mix.slice(0, 40)}`, why); continue; }
-  planted.add(plant); note(`single ${mix.slice(0, 40)}`, 'ok');
+  planted.add({ ...plant, exact }); note(`single ${mix.slice(0, 40)}`, 'ok');
 }
 for (const { mix, along, offset, gap, size, start = gap / 2, tight = false, foot, stations } of tables.rows) {
   const options = parse(mix), line = lineOf(along), wide = Array.isArray(offset) ? offset : [offset, offset], hedge = options[0].kind === 'hedge', name = `row ${along.road ?? ''} ${mix.slice(0, 32)} ${offset}`;
@@ -215,6 +216,17 @@ for (const { mix, ring, gap, size, inset = 0, clear = 0 } of tables.groves) {
     own.push(plant); planted.add(plant); note(name, 'ok');
   }
   if (!own.length) note(name, 'none');
+}
+// Nothing new grows on stairs, terraces and the paving before the library. What stands there on purpose comes last.
+const library = LIBRARY_APPROACHES[0].frame, chosen = new Set(planted.all.filter(plant => plant.exact));
+const onSteps = ({ x, z }) => {
+  const { u, out } = library.local({ x, z });
+  return roadviewGroundHeight(x, z) - campusReliefHeight(x, z) > .04 || (Math.abs(u - library.length / 2) < LIBRARY_FORECOURT.halfWidth + 1 && out > -1 && out < LIBRARY_FORECOURT.roadEdge);
+};
+planted.all = planted.all.filter(plant => chosen.has(plant) || !onSteps(plant) || (note('on steps', plant.kind), false));
+for (const { mix, u, out, size, along = false } of tables.bank) {
+  const [option] = parse(mix), a = hallPoint(0, 0), b = hallPoint(1, 0);
+  planted.add({ ...grown([option], [size, size], hallPoint(u, out)), size, ...along && { yaw: Math.atan2(b.z - a.z, b.x - a.x) } });
 }
 
 // ------------------------------------------------------------------ writing --

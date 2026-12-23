@@ -81,6 +81,7 @@ export function hitech(s, { rings: [ring], ...facility }) {
   s.wall(west, T, LID, slits); s.wall(east, T, LID, slits); s.wall(back, T, LID, slits);
   s.word(end, 5.75, 28.9, 1.75, '인하대학교', { step: [0, -2.05], wide: .15 });
   const cover = { color: '#d7dad6', end: '#efece2', style: 'plain', segments: 8 };
+  s.shades([foot], LID);
   s.vault(west, [-.5, 16.7], [-10.7, 1.1], LID, 1.15, cover);
   s.level([block(west, [-.5, 16.7], [-10.7, 1.1])], LID, { up: false, color: '#c9c6bc', open: .6 });
   // The entrance in the corner between tower and wing, and the one people know from the road side.

@@ -94,7 +94,14 @@ const bytes = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
 export class Shell {
   position = []; normal = []; color = []; cell = []; span = []; index = [];
+  /** The bodies that throw a shadow: {ring, height above the ground}. */
+  blocks = [];
+  /** `floor` is how high the floor of the house lies above the ground it stands on. */
+  constructor({ floor = 0 } = {}) { this.floor = floor; }
   get triangles() { return this.index.length / 3; }
+
+  /** Notes a body for the shade that is painted on the ground. Flat roofs do this by themselves. */
+  shades(rings, height) { for (const ring of rings.length > 1 ? partitionCourtyard(rings) : rings) this.blocks.push({ ring, height: height + this.floor }); }
 
   /**
    * One convex face with one normal, or with one for every corner. `cells` are
@@ -108,11 +115,11 @@ export class Shell {
     const first = this.position.length / 3, level = Math.abs(ny) > .7, kind = styleId(style) + 128 * (many[0] + 256 * many[1]), rgb = bytes(color);
     const flat = Math.hypot(nx, nz) || 1, along = [-nz / flat, nx / flat];
     corners.forEach(([x, y, z], i) => {
-      this.position.push(x, y, z);
+      this.position.push(x, y + this.floor, z);
       this.normal.push(...normals[i]);
       this.color.push(...rgb, Math.round((Array.isArray(open) ? open[i] : open) * 255));
       this.cell.push(...(cells?.[i] ?? (level ? [x / size[0], z / size[1]] : [(x * along[0] + z * along[1]) / size[0], y / size[1]])), ...size);
-      this.span.push(top, eave, seed, kind);
+      this.span.push(top === TOP ? TOP : top + this.floor, eave, seed, kind);
     });
     for (let k = 2; k < corners.length; k++) this.index.push(first, first + k - 1, first + k);
   }
@@ -201,6 +208,7 @@ export class Shell {
    */
   roof(rings, y, { color, rim = .45, wide = .26, cap = '#efece4', style = 'roof', shade = .9 }) {
     const inside = [], up = () => [0, 1, 0];
+    this.shades(rings, y + rim);
     rings.forEach((ring, k) => {
       const hole = k > 0, outer = moved(ring, 0, { hole }), edge = moved(ring, -wide, { hole });
       const inner = moved(ring, -wide - shade, { hole }), fits = keepsShape(outer, inner), inwards = (p, q) => { const { out } = wallFrom(p, q); return [-out.x, 0, -out.z]; };
@@ -321,6 +329,15 @@ export class Shell {
     this.sheet(wall, [...right].reverse(), [back, out], look);
   }
 
+  /** A plate that follows a line in the plane of a wall, `half` as thick, from `v0` to `v1`: its top, its underside and its rim. */
+  plate(wall, points, half, [v0, v1], { top, under, rim }) {
+    const [left, right] = besides(points, half), { x, z } = wall.out, end = points.length - 1, place = ([u, y], v) => { const p = wall.at(u, v); return [p.x, y, p.z]; };
+    this.sheet(wall, left, [v0, v1], top);
+    this.sheet(wall, [...right].reverse(), [v0, v1], under);
+    for (const [v, side] of [[v0, -1], [v1, 1]]) for (let i = 1; i <= end; i++) this.face([place(right[i - 1], v), place(right[i], v), place(left[i], v), place(left[i - 1], v)], [x * side, 0, z * side], rim);
+    for (const [i, side] of [[0, -1], [end, 1]]) this.face([place(right[i], v0), place(right[i], v1), place(left[i], v1), place(left[i], v0)], [wall.along.x * side, 0, wall.along.z * side], rim);
+  }
+
   /** A house number on a wall, `high` tall, its lower left corner at `u`, `y`. */
   number(wall, u, y, high, digit, { color = '#5b6468', wide = .15, out = .06 } = {}) {
     const [left, right] = besides(strokesOf(digit).map(([a, b]) => [u + a * high, y + b * high]), wide * high / 2);
@@ -356,6 +373,20 @@ export class Shell {
     const lean = p => { const n = [p[0] - x, p[1] - y - radius * .3, p[2] - z], long = Math.hypot(...n); return n.map(v => v / long); };
     const put = (...corners) => this.face(corners, corners.map(lean), look);
     for (let j = 0; j < 2; j++) for (let k = 0; k < 6; k++) { const a = rows[j], b = rows[j + 1], q = (k + 1) % 6; put(a[k], a[q], b[k]); put(a[q], b[q], b[k]); }
+    put(...rows[2]);
+  }
+
+  /** A boulder with flat, uneven sides, half sunk into the ground at height `y`. */
+  rock({ x, z }, y, radius, color, seed) {
+    const any = k => { const v = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }, look = { color };
+    const ring = (r, high, row) => Array.from({ length: 5 }, (_, k) => { const a = (k + any(row * 11 + k) * .55) * Math.PI * .4, d = r * (.84 + any(row * 17 + k) * .3); return [x + Math.cos(a) * d, y + high + any(row * 5 + k) * radius * .16, z + Math.sin(a) * d]; });
+    const rows = [ring(radius, -radius * .5, 0), ring(radius * .96, radius * .34, 1), ring(radius * .5, radius * .74, 2)];
+    const put = (...p) => {
+      const [u, v] = [p[1], p[2]].map(q => q.map((n, i) => n - p[0][i])), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const long = Math.hypot(...n) * Math.sign(n[0] * (p[0][0] - x) + n[1] * (p[0][1] - y + radius * .4) + n[2] * (p[0][2] - z)) || 1;
+      this.face(p, n.map(a => a / long), look);
+    };
+    for (let j = 0; j < 2; j++) for (let k = 0; k < 5; k++) { const a = rows[j], b = rows[j + 1], q = (k + 1) % 5; put(a[k], a[q], b[q]); put(a[k], b[q], b[k]); }
     put(...rows[2]);
   }
 
