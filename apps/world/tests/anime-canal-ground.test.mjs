@@ -5,16 +5,17 @@ import { CANAL_FRAME } from '../src/anime-canal/pool-frame.js';
 import { PLANT_DATA } from '../src/anime-canal/plant-data.js';
 import { cloudsOf, growPlants, unpackPlants } from '../src/anime-canal/plant-list.js';
 import { SITE_FEATURES } from '../src/basic-campus.js';
+import { ON_PAVING } from '../scripts/anime-plant-tables.mjs';
 
 // The real campus on the engine's null device: what is ground, and what the shaders are told about it.
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
-const [{ KIND, collectGround, groundTiles, paintBytes }, { createAnimeGround }, { CAMPUS_FRAME, CAMPUS_MAP, GRASS_CODE, campusLamps, paintCampusMap }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }] =
-  await Promise.all([load('ground-tiles'), load('ground'), load('campus-map'), load('lift'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js')]);
+const [{ KIND, collectGround, groundTiles, paintBytes }, { layRoads }, { createAnimeGround }, { CAMPUS_FRAME, CAMPUS_MAP, GRASS_CODE, campusLamps, paintCampusMap }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }] =
+  await Promise.all([load('ground-tiles'), load('road-plan'), load('ground'), load('campus-map'), load('lift'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js')]);
 const campus = new pc.Entity('CampusCoordinateFrame'), registry = new RenderChunkRegistry();
 campus.setLocalScale(1, 1, -1);
 app.root.addChild(campus);
-const { base } = new CampusChunkRenderer(app, campus, registry), scene = collectGround(base);
+const { base } = new CampusChunkRenderer(app, campus, registry), scene = layRoads(collectGround(base));
 const plants = growPlants(unpackPlants(Uint8Array.from(Buffer.from(PLANT_DATA, 'base64'))));
 const map = paintCampusMap({ ...scene, plants });
 const read = (x, z) => {
@@ -78,7 +79,12 @@ test('the campus map knows grass, water, paths and lamp light', () => {
 });
 
 test('no trunk stands on a road, and leaves over a road hang above the heads', () => {
-  for (const plant of plants) {
+  const potted = ({ kind, x, z }) => (kind === 'ball' || kind === 'hedge') && Object.values(ON_PAVING).some(([ax, az, bx, bz]) => {
+    const long = Math.hypot(bx - ax, bz - az), u = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long;
+    return u > -1 && u < long + 1 && Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / long < 1;
+  });
+  assert.ok(plants.filter(potted).length > 20, 'pots and clipped hedges that stand on the paving on purpose');
+  for (const plant of plants.filter(plant => !potted(plant))) {
     const { kind, x, y, z } = plant;
     assert.ok(read(x, z)[0] > 128, `${kind} at ${x}, ${z}`);
     if (kind === 'ball') continue;                    // a hand's breadth over the kerb

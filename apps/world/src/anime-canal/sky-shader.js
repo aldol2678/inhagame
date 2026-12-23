@@ -161,16 +161,18 @@ fn acSky(d: vec3f) -> vec3f {
 }
 `;
 
-// The dome: one box around the camera, pushed to the far plane.
+// The dome: one triangle over the whole picture at the far plane. (A box around the
+// camera has corners that pass through the plane of the camera, where they project
+// to nowhere.) Each corner asks the projection which way it looks.
 export const SKY_VERTEX_GLSL = `
 attribute vec3 vertex_position;
-uniform mat4 matrix_viewProjection;
-uniform vec3 view_position;
+uniform mat4 matrix_projection;
+uniform mat4 matrix_viewInverse;
 varying vec3 vDirection;
 void main(void) {
-  vDirection = vertex_position;
-  vec4 place = matrix_viewProjection * vec4(view_position + vertex_position, 1.0);
-  gl_Position = vec4(place.xy, place.w * .999999, place.w);
+  vec2 ray = (vertex_position.xy + matrix_projection[2].xy) / vec2(matrix_projection[0][0], matrix_projection[1][1]);
+  vDirection = (matrix_viewInverse * vec4(ray, -1.0, 0.0)).xyz;
+  gl_Position = vec4(vertex_position.xy, .999999, 1.0);
 }`;
 
 export const SKY_FRAGMENT_GLSL = `
@@ -199,15 +201,15 @@ void main(void) {
 
 export const SKY_VERTEX_WGSL = `
 attribute vertex_position: vec3f;
-uniform matrix_viewProjection: mat4x4f;
-uniform view_position: vec3f;
+uniform matrix_projection: mat4x4f;
+uniform matrix_viewInverse: mat4x4f;
 varying vDirection: vec3f;
 @vertex
 fn vertexMain(input: VertexInput) -> VertexOutput {
   var output: VertexOutput;
-  output.vDirection = input.vertex_position;
-  let place = uniform.matrix_viewProjection * vec4f(uniform.view_position + input.vertex_position, 1.0);
-  output.position = vec4f(place.xy, place.w * .999999, place.w);
+  let ray = (input.vertex_position.xy + uniform.matrix_projection[2].xy) / vec2f(uniform.matrix_projection[0][0], uniform.matrix_projection[1][1]);
+  output.vDirection = (uniform.matrix_viewInverse * vec4f(ray, -1.0, 0.0)).xyz;
+  output.position = vec4f(input.vertex_position.xy, .999999, 1.0);
   return output;
 }`;
 

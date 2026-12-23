@@ -30,7 +30,7 @@ row(KIND.brick, {
   '#897b70': '#b39e8c', '#d6c6ad': '#ead8b6'
 });
 row(KIND.court, {
-  '#6c9290': '#74b7a8', '#598f91': '#66b0b0', '#b46e5d': '#da8267', '#659ab4': '#73b3d6', '#528b78': '#63b08e', '#bc9571': '#dea271'
+  '#6c9290': '#7cc49a', '#598f91': '#5fae86', '#b46e5d': '#da8267', '#659ab4': '#73b3d6', '#528b78': '#63b08e', '#bc9571': '#dea271'
 });
 row(KIND.soil, { '#b5a187': '#cfb182', '#8b7962': '#ab8d68' });
 row(KIND.marking, {
@@ -43,14 +43,19 @@ row(KIND.stone, { '#9d998a': '#8d897a', '#817e71': '#8d897a' });
 
 /** Benches, traffic lights, stands and houses share these colours but are no ground. */
 const NO_GROUND = /furniture|signals|memorial|gazebo|aircraft|helicopter|stadium_stands|editor_walls|booth|^bldg_/;
-// Only the pavements of the old paths are bordered by lawn that may grow over them.
-const BORDERED = /^site_\w+_sidewalk_/;
+// The old paths lie on a wider pale band. The real lanes have none: lawn runs up to their kerb.
+const BANDS = /^(site_\w+_sidewalk_|main_gate_campus_ground_links)/;
+// Those paths are thick slabs; the others are thin sheets that meet and cross at one level.
+const SLABS = Object.freeze([[/^site_\w+_sidewalk_/, .01], [/^site_\d+_\d+$/, .025]]);
 
 /** Kind and paint for a material of today's campus, or null when it is not part of the ground. */
 export function groundPaint(materialName, group = '') {
   const hex = /^campus-material-.*(#[0-9a-f]{6})$/i.exec(materialName ?? '')?.[1].toLowerCase(), found = TABLE.get(hex);
   if (!found || NO_GROUND.test(group)) return null;
-  if (found.kind === KIND.plaza && BORDERED.test(group)) return { ...found, kind: KIND.paving };
+  if (found.kind === KIND.plaza && BANDS.test(group)) return { kind: KIND.grass, paint: LAWN };
   // The same green lies on the sports field and in the park beside the library.
   return found.paint === TURF && !/stadium/.test(group) ? { ...found, paint: LAWN } : found;
 }
+
+/** The level at which a slab of the old paths is drawn, or null where today's height stays. */
+export const slabLevel = (group = '') => SLABS.find(([name]) => name.test(group))?.[1] ?? null;

@@ -44,7 +44,7 @@ export function hall9(s, { rings: [ring] }) {
   s.front(W(6), tops, white, [[.35], [-.35, arches(8, H)], [0]]);
   s.front(W(4), tops, white, [[.35], [-.35, arches(10, H)], [0]]);
   s.front(W(7), tops, white, [[.35], [-.35, arches(7, H)], [0]]);
-  s.box(W(7), [12.2, 15.3], [.04, 1.6], [2.5, 2.85], { color: '#9ea6a6', under: true });
+  s.box(W(7), [12.2, 15.3], [.04, 1.6], [4.1, 4.45], { color: '#9ea6a6', under: true });      // above the terrace people stand on
   streetEnd(s, W(5), H, 9, 5.6);
   s.front(W(1), tops, white, [[.35], [-.35, arches(7, H)], [0]]);
   s.front(W(3), tops, white, [[1], [-1, { style: 'six_back', bays: 4, floors: 4 }], [0]]);

@@ -7,7 +7,7 @@ import {
   glColor, gl2, glNumber as n, LIT_AMBIENT_GLSL, LIT_AMBIENT_WGSL, LIT_DIFFUSE_GLSL, LIT_DIFFUSE_WGSL, LIT_GLSL, LIT_WGSL, PLAN_GLSL, PLAN_WGSL,
   wgColor, wg2, wgTexture
 } from './shader-common.js';
-import { GRASS_COLOR_GLSL, GRASS_COLOR_WGSL } from './ground-shader.js';
+import { LAWN_GLSL, LAWN_WGSL } from './ground-shader.js';
 
 // Leaves, bark, hedge, flowers, lamps and grass tufts. Leaf cards turn to the
 // camera (AC_CARDS); lamps share the instancing but stay rigid. The fourth free
@@ -221,12 +221,12 @@ vec3 getNormal() { return vec3(0.0, 1.0, 0.0); }
 const TUFT_ALBEDO_GLSL = `
 uniform vec3 material_diffuse;
 float acSun = 1.0;
-${GRASS_COLOR_GLSL}
+${LAWN_GLSL}
 void getAlbedo() {
   vec2 p = vAcBlade.zw;
   vec4 plan = texture2D(uAcPlan, acPlanUv(p));
   float wash = texture2D(uAcPaint, p * .0178).r;
-  float patchTone = texture2D(uAcPaint, p * .071 + vec2(.31, .77)).r;
+  float patchTone = texture2D(uAcPaint, acPatch(p)).r;
   vec3 color = acGrass(p, .5, wash, patchTone, vAcCare < .5 ? ${CARE_GLSL[0]} : ${CARE_GLSL[1]});
   color *= mix(vec3(.78, .88, .84), vec3(1.16, 1.12, .92), vAcBlade.x) * (.92 + vAcBlade.y * .16);
   float shade = smoothstep(.36, .64, acShadeAt(p, vec2(0.0), 1.0 / gl_FragCoord.w));
@@ -458,12 +458,12 @@ fn getNormal() -> vec3f { return vec3f(0.0, 1.0, 0.0); }
 const TUFT_ALBEDO_WGSL = `
 uniform material_diffuse: vec3f;
 var<private> acSun: f32 = 1.0;
-${GRASS_COLOR_WGSL}
+${LAWN_WGSL}
 fn getAlbedo() {
   let p = vAcBlade.zw;
   let plan = textureSample(uAcPlan, uAcPlanSampler, acPlanUv(p));
   let wash = textureSample(uAcPaint, uAcPaintSampler, p * .0178).r;
-  let patchTone = textureSample(uAcPaint, uAcPaintSampler, p * .071 + vec2f(.31, .77)).r;
+  let patchTone = textureSample(uAcPaint, uAcPaintSampler, acPatch(p)).r;
   var color = acGrass(p, .5, wash, patchTone, select(${CARE_WGSL[1]}, ${CARE_WGSL[0]}, vAcCare < .5));
   color = color * mix(vec3f(.78, .88, .84), vec3f(1.16, 1.12, .92), vAcBlade.x) * (.92 + vAcBlade.y * .16);
   let shade = smoothstep(.36, .64, acShadeAt(p, vec2f(0.0), 1.0 / pcPosition.w));

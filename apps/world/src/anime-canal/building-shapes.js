@@ -60,7 +60,7 @@ export const arc = (u, y, radius, from, to, steps = 6) => Array.from({ length: s
 });
 
 /** Two lines beside a line in the plane of a wall, `half` away from it, with mitred corners. */
-function besides(points, half) {
+export function besides(points, half) {
   const shift = points.map((p, i) => {
     const a = points[i - 1] ?? p, b = points[i + 1] ?? p, before = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, after = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
     const d = [(p[0] - a[0]) / before + (b[0] - p[0]) / after, (p[1] - a[1]) / before + (b[1] - p[1]) / after], long = Math.hypot(...d) || 1;

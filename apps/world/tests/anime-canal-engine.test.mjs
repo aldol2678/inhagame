@@ -136,8 +136,8 @@ test('a building that streams in takes the new look in the same frame, also when
 });
 
 test('WebGL2 and WebGPU shaders use the same inputs and helpers, on chunks the pinned engine has', async () => {
-  const [plant, ground, facade, sky, water, town] = await Promise.all(['plant-shader', 'ground-shader', 'facade-shader', 'sky-shader', 'water-shader', 'town-shader'].map(load));
-  const chunked = { leaf: plant.LEAF_CHUNKS, lamp: plant.LAMP_CHUNKS, tuft: plant.TUFT_CHUNKS, ground: ground.GROUND_CHUNKS, facade: facade.FACADE_CHUNKS, land: town.LAND_CHUNKS, houses: town.HOUSE_CHUNKS };
+  const [plant, ground, facade, sky, water, town, building] = await Promise.all(['plant-shader', 'ground-shader', 'facade-shader', 'sky-shader', 'water-shader', 'town-shader', 'building-shader'].map(load));
+  const chunked = { leaf: plant.LEAF_CHUNKS, lamp: plant.LAMP_CHUNKS, tuft: plant.TUFT_CHUNKS, ground: ground.GROUND_CHUNKS, facade: facade.FACADE_CHUNKS, land: town.LAND_CHUNKS, houses: town.HOUSE_CHUNKS, buildings: building.BUILDING_CHUNKS };
   const whole = {
     sky: [sky.SKY_VERTEX_GLSL + sky.SKY_FRAGMENT_GLSL, sky.SKY_VERTEX_WGSL + sky.SKY_FRAGMENT_WGSL],
     water: [water.WATER_VERTEX_GLSL + water.WATER_FRAGMENT_GLSL, water.WATER_VERTEX_WGSL + water.WATER_FRAGMENT_WGSL],

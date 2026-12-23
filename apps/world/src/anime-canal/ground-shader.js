@@ -1,6 +1,5 @@
-import { FACILITIES } from '../campus-facilities.js';
-import { sportsFrame } from '../sports-detail-geometry.js';
 import { SLOPE_RANGE } from './campus-map.js';
+import { GRASS_GLSL, GRASS_WGSL } from './grass-shader.js';
 import { GRASS_CARE } from './ground-kinds.js';
 import { ANIME_CANAL_SURFACES as C } from './palette.js';
 import { CANAL_FRAME } from './pool-frame.js';
@@ -12,37 +11,22 @@ import {
 // function. What a surface is and its colour come with the vertices; where it
 // lies and how it slopes come from the painted maps.
 
-// The sports field is mown across its length, in bands of four units.
-const MOWN = (() => {
-  const { at } = sportsFrame(FACILITIES.find(({ id }) => id === 'fac_stadium')), a = at(0, 0), b = at(1, 0), long = Math.hypot(b.x - a.x, b.z - a.z) * 8;
-  return [(b.x - a.x) / long, (b.z - a.z) / long];
-})();
-const LAWN_TONE = GRASS_CARE[1][0];
-
 /** Sunlit against shaded side of a slope, 1 on level ground, from the relief map. */
-export const GRASS_COLOR_GLSL = `
+export const LAWN_GLSL = `
 uniform sampler2D uAcRelief;
+${GRASS_GLSL}
 float acSlope(vec4 dip) {
   vec2 lean = (dip.xy * 2.007874 - 1.0) * ${n(SLOPE_RANGE)};
   vec3 key = vec3(uAcKeyDir.x, uAcKeyDir.y, -uAcKeyDir.z);
   float gain = (dot(normalize(vec3(-lean.x, 1.0, -lean.y)), key) - key.y) / max(key.y, .22);
   return clamp(1.0 + gain * 1.6, .42, 1.26);
 }
-vec3 acGrass(vec2 p, float dab, float wash, float patchTone, vec3 care) {
-  float tone = wash * .58 + patchTone * .42 + (care.x - ${n(LAWN_TONE)}) * .9;
-  vec3 color = mix(${glColor(C.grassDeep)}, ${glColor(C.grassMid)}, smoothstep(.22, .50, tone));
-  color = mix(color, ${glColor(C.grassSun)}, smoothstep(.44, .70, tone));
-  color = mix(color, ${glColor(C.grassDry)}, smoothstep(.56, .84, patchTone) * care.y);
-  float band = smoothstep(.47, .53, abs(fract(dot(p, ${gl2(...MOWN)})) * 2.0 - 1.0));
-  color = mix(color, ${glColor(C.turf)} * (.84 + band * .22 + wash * .12), care.z);
-  return color * (.88 + dab * .26);
-}
 `;
 
 const ALBEDO_GLSL = `
 float acSun = 1.0;      // painted sunlight that reaches this point
 
-${GRASS_COLOR_GLSL}
+${LAWN_GLSL}
 
 float acJoint(vec2 cell, vec2 pixel) {     // 1 on the lines of a grid, fading where a cell gets as small as a pixel
   vec2 line = abs(fract(cell) - .5);
@@ -59,7 +43,7 @@ void getAlbedo() {
   vec4 plan = texture2D(uAcPlan, uv);
   vec4 dip = texture2D(uAcRelief, uv);
   float wash = texture2D(uAcPaint, p * .0178).r;
-  float patchTone = texture2D(uAcPaint, p * .071 + vec2(.31, .77)).r;
+  float patchTone = texture2D(uAcPaint, acPatch(p)).r;
   vec4 near = texture2D(uAcPaint, p * .27);
   float dab = near.g;
 #ifdef AC_LITE
@@ -146,6 +130,7 @@ void getAlbedo() {
   float shade = acShadeAt(p, vec2(dab - .5, fine - .5) * .0034, away);
   shade = smoothstep(.36, .64, shade + (dab - .5) * .18);
   acSun = lit * (1.0 - shade * uAcLight.x);
+  color = mix(color, color * vec3(1.15, 1.02, .82), shade * uAcLight.x * (1.0 - isGrass));      // stone and asphalt mirror less of the blue sky
   acOpen = 1.0 - plan.g * .42;
   acExtraLight = uAcLampColor * plan.a * uAcLight.z;
 
@@ -160,29 +145,21 @@ float acKeyLight(vec3 normal, float facing) { return acSun * smoothstep(-.02, .0
 float acOtherLight() { return .28; }
 `;
 
-export const GRASS_COLOR_WGSL = `
+export const LAWN_WGSL = `
 ${wgTexture('uAcRelief')}
+${GRASS_WGSL}
 fn acSlope(dip: vec4f) -> f32 {
   let lean = (dip.xy * 2.007874 - 1.0) * ${n(SLOPE_RANGE)};
   let key = vec3f(uniform.uAcKeyDir.x, uniform.uAcKeyDir.y, -uniform.uAcKeyDir.z);
   let gain = (dot(normalize(vec3f(-lean.x, 1.0, -lean.y)), key) - key.y) / max(key.y, .22);
   return clamp(1.0 + gain * 1.6, .42, 1.26);
 }
-fn acGrass(p: vec2f, dab: f32, wash: f32, patchTone: f32, care: vec3f) -> vec3f {
-  let tone = wash * .58 + patchTone * .42 + (care.x - ${n(LAWN_TONE)}) * .9;
-  var color = mix(${wgColor(C.grassDeep)}, ${wgColor(C.grassMid)}, smoothstep(.22, .50, tone));
-  color = mix(color, ${wgColor(C.grassSun)}, smoothstep(.44, .70, tone));
-  color = mix(color, ${wgColor(C.grassDry)}, smoothstep(.56, .84, patchTone) * care.y);
-  let band = smoothstep(.47, .53, abs(fract(dot(p, ${wg2(...MOWN)})) * 2.0 - 1.0));
-  color = mix(color, ${wgColor(C.turf)} * (.84 + band * .22 + wash * .12), care.z);
-  return color * (.88 + dab * .26);
-}
 `;
 
 const ALBEDO_WGSL = `
 var<private> acSun: f32 = 1.0;
 
-${GRASS_COLOR_WGSL}
+${LAWN_WGSL}
 
 fn acJoint(cell: vec2f, pixel: vec2f) -> f32 {
   let line = abs(fract(cell) - .5);
@@ -199,7 +176,7 @@ fn getAlbedo() {
   let plan = textureSample(uAcPlan, uAcPlanSampler, uv);
   let dip = textureSample(uAcRelief, uAcReliefSampler, uv);
   let wash = textureSample(uAcPaint, uAcPaintSampler, p * .0178).r;
-  let patchTone = textureSample(uAcPaint, uAcPaintSampler, p * .071 + vec2f(.31, .77)).r;
+  let patchTone = textureSample(uAcPaint, uAcPaintSampler, acPatch(p)).r;
   let near = textureSample(uAcPaint, uAcPaintSampler, p * .27);
   let dab = near.g;
 #ifdef AC_LITE
@@ -286,6 +263,7 @@ fn getAlbedo() {
   var shade = acShadeAt(p, vec2f(dab - .5, fine - .5) * .0034, away);
   shade = smoothstep(.36, .64, shade + (dab - .5) * .18);
   acSun = lit * (1.0 - shade * uniform.uAcLight.x);
+  color = mix(color, color * vec3f(1.15, 1.02, .82), shade * uniform.uAcLight.x * (1.0 - isGrass));
   acOpen = 1.0 - plan.g * .42;
   acExtraLight = uniform.uAcLampColor * plan.a * uniform.uAcLight.z;
 

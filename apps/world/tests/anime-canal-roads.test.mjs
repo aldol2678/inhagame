@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { nullApp } from './helpers/anime-canal-app.mjs';
+import { campusReliefHeight } from '../src/campus-relief.js';
+import { roadviewGroundHeight } from '../src/roadview-layout.js';
+import { strokesOf } from '../src/anime-canal/lettering.js';
+
+// The sheets the anime look lays over today's ground: roads, lots, beds, paint and letters.
+const { pc, app } = await nullApp();
+const load = name => import(`../src/anime-canal/${name}.js`);
+const [{ KIND, collectGround }, { layRoads, ROAD_ZONES }, { Sheets, PAINT, LEVEL }, { CAMPUS_FRAME, CAMPUS_MAP, GRASS_CODE, paintCampusMap }, { createAnimeSky }, { SKY_VERTEX_GLSL, SKY_VERTEX_WGSL }, { CampusChunkRenderer }, { RenderChunkRegistry }] =
+  await Promise.all([load('ground-tiles'), load('road-plan'), load('road-tools'), load('campus-map'), load('sky'), load('sky-shader'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js')]);
+const campus = new pc.Entity('CampusCoordinateFrame');
+campus.setLocalScale(1, 1, -1);
+app.root.addChild(campus);
+const EDGE = { minX: CAMPUS_FRAME.minX, maxX: CAMPUS_FRAME.minX + CAMPUS_FRAME.width, minZ: CAMPUS_FRAME.minZ, maxZ: CAMPUS_FRAME.minZ + CAMPUS_FRAME.depth };
+const { base } = new CampusChunkRenderer(app, campus, new RenderChunkRegistry()), today = collectGround(base), scene = layRoads(today);
+
+test('every part of the road plan lays something, and today\'s ground stays below it', () => {
+  for (const [name, zone] of Object.entries(ROAD_ZONES)) {
+    const sheets = new Sheets(today);
+    zone(sheets);
+    assert.ok(sheets.tags.length > 6, `${name}: ${sheets.tags.length} triangles`);
+    assert.ok(sheets.corners.every(Number.isFinite), name);
+  }
+  assert.ok(scene.faces.count > today.faces.count + 4000);
+  assert.deepEqual(scene.faces.corners.subarray(0, 900), today.faces.corners.subarray(0, 900), 'today\'s faces come first, unchanged');
+  assert.equal(scene.pieces, today.pieces);
+});
+
+test('the sheets lie flat on the ground that people walk on', () => {
+  const highest = Math.max(...Object.values(LEVEL));
+  for (let t = today.faces.count; t < scene.faces.count; t++) {
+    const corners = scene.faces.corners.subarray(t * 9, t * 9 + 9), normal = scene.faces.normals.subarray(t * 3, t * 3 + 3);
+    assert.ok(normal[1] > .9, `sheet ${t} leans: ${normal}`);
+    for (let k = 0; k < 9; k += 3) {
+      const [x, y, z] = corners.subarray(k, k + 3), above = y - campusReliefHeight(x, z);
+      assert.ok(above > -.001 && above < highest + .001, `${above} above the lawn at ${x}, ${z}`);
+      assert.ok(x >= EDGE.minX && x <= EDGE.maxX && z >= EDGE.minZ && z <= EDGE.maxZ, `${x}, ${z}`);
+    }
+  }
+});
+
+test('no sheet runs through a stair or a terrace', () => {
+  for (let t = today.faces.count; t < scene.faces.count; t++) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = scene.faces.corners.subarray(t * 9, t * 9 + 9), x = (ax + bx + cx) / 3, z = (az + bz + cz) / 3;
+    // The plaza goes on below the steps of the dragon's column, the yard below those at the door of 60주년기념관.
+    if ([[108.7, -14.8, 5.6], [54, 75, 3]].some(([u, v, r]) => Math.hypot(x - u, z - v) < r)) continue;
+    assert.ok(roadviewGroundHeight(x, z) - (ay + by + cy) / 3 < .12, `buried at ${x.toFixed(1)}, ${z.toFixed(1)}: ${roadviewGroundHeight(x, z)}`);
+  }
+});
+
+test('the ground reaches the edge of the campus on every side', () => {
+  const map = paintCampusMap({ ...scene, plants: [] }), kind = (x, z) => {
+    const i = Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step), j = Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step);
+    return map[(j * CAMPUS_MAP.columns + i) * 4 + 2];
+  };
+  for (let t = .02; t < 1; t += .05) {
+    const x = EDGE.minX + CAMPUS_FRAME.width * t, z = EDGE.minZ + CAMPUS_FRAME.depth * t;
+    for (const [u, v] of [[x, EDGE.minZ + 1], [x, EDGE.maxZ - 1], [EDGE.minX + 1, z], [EDGE.maxX - 1, z]]) assert.ok(kind(u, v) >= GRASS_CODE.first, `bare at ${u}, ${v}`);
+  }
+});
+
+test('words on the road are complete, or an error', () => {
+  for (const sign of '일방통행출구일단정지천천히진입금지소방차전용20119') {
+    const strokes = strokesOf(sign);
+    assert.ok(strokes.length && strokes.every(stroke => stroke.length > 1 && stroke.every(([x, y]) => x > -.2 && x < 1.2 && y > -.2 && y < 1.4)), sign);
+  }
+  for (const sign of '?A8와') assert.throws(() => strokesOf(sign), /No strokes for/, sign);
+  const sheets = new Sheets(today);
+  sheets.word('일방/통행', [0, 0], [0, 5]);
+  assert.ok(sheets.tags.length > 30);
+  assert.throws(() => sheets.word('일방?', [0, 0], [0, 5]), /No strokes for/);
+  assert.ok(Object.values(PAINT).every(({ kind }) => Object.values(KIND).includes(kind)));
+});
+
+test('the sky is one triangle over the whole picture, whichever way the camera looks', () => {
+  const sky = createAnimeSky({ app }), [{ mesh }] = sky.entity.render.meshInstances, corners = [], indices = [];
+  mesh.getPositions(corners); mesh.getIndices(indices);
+  assert.equal(indices.length, 3);
+  const inside = (x, y) => [0, 1, 2].every(k => { const [a, b] = [k, (k + 1) % 3].map(i => corners.slice(i * 3, i * 3 + 2)); return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0; });
+  for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) assert.ok(inside(x, y), `${x}, ${y}`);
+  // A box around the camera broke when one of its corners lay in the plane of the camera.
+  for (const text of [SKY_VERTEX_GLSL, SKY_VERTEX_WGSL]) assert.ok(!text.includes('matrix_viewProjection') && text.includes('matrix_viewInverse'));
+  sky.destroy();
+});

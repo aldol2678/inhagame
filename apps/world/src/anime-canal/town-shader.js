@@ -2,6 +2,8 @@ import { ANIME_CANAL_LEAVES as L, ANIME_CANAL_SURFACES as C } from './palette.js
 import {
   glColor, gl2, glNumber as n, LIT_AMBIENT_GLSL, LIT_AMBIENT_WGSL, LIT_DIFFUSE_GLSL, LIT_DIFFUSE_WGSL, LIT_GLSL, LIT_WGSL, wgColor, wg2
 } from './shader-common.js';
+import { GRASS_GLSL, GRASS_WGSL } from './grass-shader.js';
+import { GRASS_CARE } from './ground-kinds.js';
 import { LAND, STREETS } from './town-plan.js';
 
 // The land around the campus: streets, lots, roofs and woods. Near the campus it
@@ -10,11 +12,12 @@ import { LAND, STREETS } from './town-plan.js';
 
 const CENTER = [(LAND.minX + LAND.maxX) / 2, (LAND.minZ + LAND.maxZ) / 2], HALF = [(LAND.maxX - LAND.minX) / 2, (LAND.maxZ - LAND.minZ) / 2];
 const FLOOR = '#c3bdae', FLOOR_WARM = '#d3cab6', STREET = '#a5a6a8', WOOD_DEEP = '#3f7a4d';
+const MEADOW = GRASS_CARE[0].map(n).join(', ');      // as wild as the edge of the campus
 const ROOFS = ['#7fb593', '#c4c5c2', '#c46f55', '#6a9bc4', '#efebe0', '#b0a99c'];
 
 /** `foot` is the size of a pixel on the ground; the paint gets plainer as it grows. Needs uAcPaint and acFall. */
 export const LAND_GLSL = `
-float acLot(vec2 cell) { return fract(sin(dot(mod(cell, 97.0), vec2(12.9898, 78.233))) * 43758.5453); }
+${GRASS_GLSL}float acLot(vec2 cell) { return fract(sin(dot(mod(cell, 97.0), vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 acLand(vec2 p, float foot) {
   vec2 over = abs(p - ${gl2(...CENTER)}) - ${gl2(...HALF)};
   float away = length(max(over, 0.0));
@@ -40,13 +43,14 @@ vec3 acLand(vec2 p, float foot) {
   color *= mix(vec3(1.0), vec3(.62, .68, .80), smoothstep(${n(LAND.reach - 40)}, ${n(LAND.reach + 60)}, away));      // from afar one sees the shaded walls between the roofs
   float wood = smoothstep(.57, .63, broad + (dab - .5) * .10) * smoothstep(20.0, 70.0, away);
   color = mix(color, mix(${glColor(WOOD_DEEP)}, ${glColor(L.leaf)}, smoothstep(.30, .75, dab)), wood);
-  vec3 meadow = mix(${glColor(C.grassDeep)}, ${glColor(C.grassMid)}, smoothstep(.25, .65, wash));
+  if (away > 20.0) return color;
+  vec3 meadow = acGrass(p, .5, wash, texture2DLod(uAcPaint, acPatch(p), log2(max(foot * 15.0, 1.0))).r, vec3(${MEADOW}));
   return mix(meadow, color, smoothstep(4.0, 11.0, away + (dab - .5) * 7.0));
 }
 `;
 
 export const LAND_WGSL = `
-fn acLot(cell: vec2f) -> f32 { return fract(sin(dot(cell - 97.0 * floor(cell / 97.0), vec2f(12.9898, 78.233))) * 43758.5453); }
+${GRASS_WGSL}fn acLot(cell: vec2f) -> f32 { return fract(sin(dot(cell - 97.0 * floor(cell / 97.0), vec2f(12.9898, 78.233))) * 43758.5453); }
 fn acLand(p: vec2f, foot: f32) -> vec3f {
   let over = abs(p - ${wg2(...CENTER)}) - ${wg2(...HALF)};
   let away = length(max(over, vec2f(0.0)));
@@ -75,7 +79,8 @@ fn acLand(p: vec2f, foot: f32) -> vec3f {
   color = color * mix(vec3f(1.0), vec3f(.62, .68, .80), smoothstep(${n(LAND.reach - 40)}, ${n(LAND.reach + 60)}, away));
   let wood = smoothstep(.57, .63, broad + (dab - .5) * .10) * smoothstep(20.0, 70.0, away);
   color = mix(color, mix(${wgColor(WOOD_DEEP)}, ${wgColor(L.leaf)}, smoothstep(.30, .75, dab)), wood);
-  let meadow = mix(${wgColor(C.grassDeep)}, ${wgColor(C.grassMid)}, smoothstep(.25, .65, wash));
+  if (away > 20.0) { return color; }
+  let meadow = acGrass(p, .5, wash, textureSampleLevel(uAcPaint, uAcPaintSampler, acPatch(p), log2(max(foot * 15.0, 1.0))).r, vec3f(${MEADOW}));
   return mix(meadow, color, smoothstep(4.0, 11.0, away + (dab - .5) * 7.0));
 }
 `;

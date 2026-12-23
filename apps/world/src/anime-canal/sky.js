@@ -1,7 +1,7 @@
 import * as pc from 'playcanvas';
 import { SKY_FRAGMENT_GLSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_GLSL, SKY_VERTEX_WGSL } from './sky-shader.js';
 
-/** One box around the camera, drawn after the campus so hidden sky costs nothing. */
+/** One triangle behind everything, drawn after the campus so hidden sky costs nothing. */
 export function createAnimeSky({ app }) {
   const device = app.graphicsDevice;
   const material = new pc.ShaderMaterial({
@@ -15,10 +15,7 @@ export function createAnimeSky({ app }) {
   material.depthWrite = false;
   material.blendType = pc.BLEND_NONE;
   material.update();
-  const s = 200;
-  const corners = [-s, -s, -s, s, -s, -s, s, s, -s, -s, s, -s, -s, -s, s, s, -s, s, s, s, s, -s, s, s];
-  const indices = [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 0, 3, 7, 0, 7, 4, 1, 5, 6, 1, 6, 2];
-  const mesh = pc.createMesh(device, corners, { indices });
+  const mesh = pc.createMesh(device, [-1, -1, 0, 3, -1, 0, -1, 3, 0], { indices: [0, 1, 2] });
   const instance = new pc.MeshInstance(mesh, material);
   instance.cull = false;
   const entity = new pc.Entity('AnimeCanalSky');

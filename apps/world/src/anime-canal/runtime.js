@@ -3,6 +3,7 @@ import { createAnimeCanalTextures, fetchAnimeCanalPictures } from './textures.js
 import { createAnimeLightRig } from './light-rig.js';
 import { createAnimeSky } from './sky.js';
 import { collectGround } from './ground-tiles.js';
+import { layRoads } from './road-plan.js';
 import { createAnimeGround } from './ground.js';
 import { createPaintedMaps } from './painted-maps.js';
 import { buildingOutlines } from './building-outlines.js';
@@ -46,7 +47,7 @@ export async function createAnimeCanal({
   const sky = createAnimeSky({ app });
   const lift = createLift({ app, camera, getPlayerPosition }), field = lift?.field ?? null, groundAt = field?.heightAt;
   const plants = growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA), letter => letter.charCodeAt(0))));
-  const scene = collectGround(chunkRenderer.base);
+  const scene = layRoads(collectGround(chunkRenderer.base));
   const buildings = createAnimeBuildings({ app });
   const maps = createPaintedMaps({ app, scene, plants, prisms: buildingOutlines(buildings.blocks), field });
   const ground = createAnimeGround({ app, base: chunkRenderer.base, scene, field });

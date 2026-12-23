@@ -1,6 +1,6 @@
 import * as pc from 'playcanvas';
 import { CENTRAL_CANAL_COLORS } from '../campus-grounds.js';
-import { groundPaint, KIND } from './ground-kinds.js';
+import { groundPaint, KIND, slabLevel } from './ground-kinds.js';
 import { cutTriangles } from './lift-cut.js';
 
 // Today's ground is some hundred and fifty flat pieces, each with a mesh and a
@@ -62,7 +62,7 @@ export function collectGround(base) {
       const bank = BANK.test(entity.name);
       if (!bank && (c.y + h.y > TOP || c.y - h.y < BOTTOM)) continue;
       if (isCanalHedge(instance.material?.name)) { hedges.push(instance); continue; }
-      const paint = groundPaint(bank ? BANK_GRASS : instance.material?.name, groupOf(entity, base));
+      const group = groupOf(entity, base), paint = groundPaint(bank ? BANK_GRASS : instance.material?.name, group);
       if (!paint || instance.mesh.primitive[0].type !== pc.PRIMITIVE_TRIANGLES) continue;
       const read = readTriangles(instance), thin = h.y * 2 < THIN;
       let level = 0, all = 0;
@@ -74,11 +74,11 @@ export function collectGround(base) {
       if (!all || (!bank && level < all * (thin ? .3 : LEVEL))) continue;
       const key = `${paint.kind}:${paint.paint}`;
       if (!known.has(key)) { known.set(key, paints.length); paints.push(paint); }
-      const tag = known.get(key);
+      const tag = known.get(key), flat = slabLevel(group);
       for (let t = 0; t < read.count; t++) {
         const n = read.normals.subarray(t * 3, t * 3 + 3), size = Math.hypot(n[0], n[1], n[2]);
         if (size < 1e-7 || n[1] < -size * .5 || (thin && n[1] < size * .5)) continue;
-        for (let k = 0; k < 9; k++) corners.push(read.corners[t * 9 + k]);
+        for (let k = 0; k < 9; k++) corners.push(flat !== null && k % 3 === 1 ? flat : read.corners[t * 9 + k]);
         for (let k = 0; k < 3; k++) normals.push(n[k] / size);
         tags.push(tag);
       }

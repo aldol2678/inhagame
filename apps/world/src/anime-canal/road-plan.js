@@ -1,0 +1,225 @@
+import { SITE_FEATURES } from '../basic-campus.js';
+import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from '../campus-road-layout.js';
+import { CAMPUS_FRAME } from './campus-map.js';
+import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
+
+// Where asphalt, parking bays, crossings and road lettering lie on the real
+// campus, read by eye from aerial photographs and brought onto the roads of the
+// game. Only lettering that could be read is written. Where the game's roads or
+// houses stand differently, the pattern follows the game. Sheets are paint: they
+// change nothing about where one can walk.
+
+const WEST = [[3.4, -74.38], [18.07, -45.13], [36.76, -12.2]], EAST = [[14.08, -80.18], [30.48, -50.05], [48.1, -17.66]];
+const LIBRARY = [[19.57, 42.27], [5, 14.95], [4.41, 13.79], [-16.99, -25.3], [-25.64, -39.68], [-27.22, -45.04]];
+const GATE_LANE = [[-34.78, -49.3], [-25.83, -54.86], [-19.75, -57.74], [-16.26, -62.95], [-2.99, -84.97]];
+
+/** Lawn between the edge of today's terrain and the land beyond the campus. */
+function borders(s, terrain = [-181, -180, 308, 229.53]) {
+  const { minX, minZ, width, depth } = CAMPUS_FRAME, maxX = minX + width, maxZ = minZ + depth, [x0, z0, x1, z1] = terrain;
+  for (const [a, b, c, d] of [[minX, minZ, x0, maxZ], [x1, minZ, maxX, maxZ], [x0, minZ, x1, z0], [x0, z1, x1, maxZ]]) s.area(PAINT.wild, [[a, b], [c, b], [c, d], [a, d]], 0);
+}
+
+/** Straight pieces of a lane leave a wedge open where it turns; a round sheet below them fills it. */
+function bends(s) {
+  const lanes = [...SITE_FEATURES.filter(({ kind }) => kind === 'path').map(({ id, vertices }) => ({ width: CAMPUS_PATH_WIDTHS[id], vertices })), ...CAMPUS_ROADS];
+  for (const { width = 3.5, vertices } of lanes) for (const { x, z } of vertices.slice(1, -1)) s.area(PAINT.road, curve([x, z], width / 2, 0, 337.5, 15), .017);
+}
+
+/** Both roads along the canal: a lane, slanting bays on the outside, rounded islands at the cross lanes. */
+function canalRoads(s) {
+  const CAR = { deep: 2.8, pitch: 1.615 }, LEAN = 1.68;
+  for (const [road, side] of [[WEST, -1], [EAST, 1]]) {
+    s.strip(PAINT.lane, road, -1.75 * side, 2.6 * side);
+    s.strip(PAINT.lot, road, 2.6 * side, 5.35 * side);
+  }
+  const [w1, w2, e1, e2] = [along(WEST[0], WEST[1]), along(WEST[1], WEST[2]), along(EAST[0], EAST[1]), along(EAST[1], EAST[2])];
+  // The kerb lies behind the cars, on their left as they are listed.
+  s.bays(w1.at(1.6, -5.35), w1.at(30.8, -5.35), { ...CAR, lean: -LEAN });
+  s.bays(w2.at(7.6, -5.35), w2.at(36.2, -5.35), { ...CAR, lean: -LEAN });
+  s.bays(e1.at(30.6, 5.35), e1.at(-1.2, 5.35), { ...CAR, lean: -LEAN });
+  s.bays(e2.at(35.6, 5.35), e2.at(4.2, 5.35), { ...CAR, lean: -LEAN });
+  const cap = (f, side, from, to) => s.area(PAINT.lattice, [f.at(from, 5.35 * side), ...Array.from({ length: 7 }, (_, k) => {
+    const a = k * Math.PI / 12; return f.at(from + Math.sin(a) * (to - from), (5.35 - Math.cos(a) * 2.8) * side);
+  })], LEVEL.paving);
+  cap(w1, -1, 30.9, 33.6); cap(w2, -1, 7.2, 3.4); cap(e1, 1, 31.2, 33.4); cap(e2, 1, 3.8, 1.4);
+
+  // Between the pool and the red half-moon of the main gate.
+  s.area(PAINT.lane, [[-1.38, -71.98], [-2.3, -73.81], [17.58, -84.95], [18.78, -82.74], [12.54, -79.34], [13.38, -77.8], [5.74, -73.6], [4.96, -75.16]]);
+  s.word('일방/통행', w1.at(14.6, -.5), w1.at(20, -.5)); s.arrow(w1.at(16.9, -.4), w1.at(19.5, -.4));
+  s.word('일방/통행', e1.at(18.8, .5), e1.at(0, .5)); s.arrow(e1.at(16.4, .4), e1.at(13.8, .4));
+  s.arrow(w1.at(27.4, -.4), w1.at(30.2, -.4), { bend: -1 }); s.arrow(e2.at(16.6, .4), e2.at(14, .4));
+  s.arrow(w2.at(15, -.4), w2.at(17.6, -.4)); s.arrow(w2.at(29, -.4), w2.at(31.6, -.4)); s.arrow(e2.at(31, .4), e2.at(28.4, .4));
+  const gate = along(EAST[0], WEST[0]);
+  s.word('출구', gate.at(7.9), gate.at(12)); s.arrow(gate.at(9.4), gate.at(11.9));
+  s.word('출구', e1.at(3.5, .5), e1.at(0, .5)); s.arrow(e1.at(2.2, .5), e1.at(-.4, .5));
+
+  // Pale slabs carry both roads on to the front of the main hall.
+  s.strip(PAINT.slab, [WEST[2], w2.at(w2.length + 6.5)], -3.3, 1.75, LEVEL.paving);
+  s.strip(PAINT.slab, [EAST[2], e2.at(e2.length + 5.8)], -1.75, 3.3, LEVEL.paving);
+}
+
+/** The main gate: a red half-moon for people on foot, crossings on both sides of it. */
+function gateSquare(s) {
+  const f = along([-4.9, -72.36], [17.6, -84.97]), n = 16;
+  const bow = Array.from({ length: n + 1 }, (_, k) => { const t = k / n; return f.at(f.length * t, 2 + 2.75 * (1 - (2 * t - 1) ** 2)); });
+  s.area(PAINT.red, [f.at(0), ...bow, f.at(f.length)], LEVEL.paving);
+  s.line([f.at(.3), f.at(f.length - .3)], { width: .16 }); s.line(bow, { width: .16 });
+  const lane = along(GATE_LANE[3], GATE_LANE[4]);
+  s.zebra(lane.at(19.7, 2.4), lane.at(19.7, -2.4), 1.35);
+  s.line([lane.at(21.1, .2), lane.at(21.1, 1.75)], { width: .24 });
+  s.word('일단/정지', lane.at(23.4, .95), lane.at(0, .95), { size: .66, high: 1 });
+  s.zebra([13.25, -89.7], [12.77, -85.9], 1.8);
+  s.word('일방/통행', [8.4, -88.8], [12, -88.4]); s.arrow([10, -88.6], [12, -88.35]);
+  s.arrow([1.4, -93.8], [2.5, -91.8], { bend: 1 }); s.arrow([3.3, -94.9], [4.4, -92.9], { bend: 1 });
+}
+
+/** The road between the library and the lawns, and the fork at its southern end. */
+function libraryRoad(s) {
+  s.strip(PAINT.red, LIBRARY, 1.75, 2.95, LEVEL.paving);
+  s.line(beside(LIBRARY, 1.78), { width: .1 }); s.line(beside(LIBRARY, 2.92), { width: .1, paint: PAINT.kerb });
+  const main = along(LIBRARY[2], LIBRARY[3]), fork = along(GATE_LANE[0], GATE_LANE[1]), down = along([-26.57, -46.49], [-22.17, -53.98]);
+  s.limit(20, main.at(38.6, .1), main.at(50, .1)); s.word('천천히', main.at(36.4, .1), main.at(50, .1), { size: .7 });
+  s.strip(PAINT.road, [main.at(16), main.at(34)], -2.9, -1.6);
+  s.bays(main.at(16.6, -2.85), main.at(33.4, -2.85), { deep: 1.2, pitch: 3 });
+  // The planted island in the fork, with a cobbled way through it.
+  s.bed(rounded([[-27.97, -47.31], [-31.1, -49.1], [-24.5, -53.1]], .7), PAINT.soil);
+  s.strip(PAINT.cobble, [[-29.35, -48.15], [-26.35, -51.95]], -.42, .42, LEVEL.fill);
+  s.word('진입/금지', down.at(7.3), down.at(0), { size: .74, high: 1.05 }); s.arrow(down.at(5.4), down.at(2.9), { crossed: true });
+  s.word('일방/통행', fork.at(9.6), fork.at(0), { size: .8 }); s.arrow(fork.at(7.6), fork.at(5.1));
+  s.limit(20, fork.at(3.2), fork.at(0), { radius: .8 });
+  const lawns = along(LIBRARY[3], WEST[1]);
+  s.arrow(lawns.at(4), lawns.at(6.6), { crossed: true }); s.arrow(lawns.at(21.8), lawns.at(19.2)); s.arrow(lawns.at(35.6), lawns.at(33));
+}
+
+/** The road in front of the main hall, the east road beside its lawn, and the stone plaza at the flying dragon tower. */
+function hallFront(s) {
+  const f = along([5, 14.95], [88, -31.61]);
+  s.strip(PAINT.road, [f.at(1.4), f.at(f.length)], -3.25, 1.6);
+  s.area(PAINT.road, rounded([f.at(19, -3), f.at(33.2, -3), f.at(33.2, -6.4), f.at(19, -6.4)], .6));
+  s.bays(f.at(20, -6.35), f.at(33, -6.35), { blue: [-1, -2] });
+  s.area(PAINT.road, rounded([f.at(63.9, -3), f.at(94, -3), f.at(94, -5.7), f.at(63.9, -5.7)], .6));
+  s.bays(f.at(88.2, 1.6), f.at(66, 1.6));
+  s.line([f.at(79, -5.4), f.at(92, -5.4)], { paint: PAINT.yellow, width: .14 });
+  const ring = along([89.24, -29.38], [104.03, -1.22]), low = along([66.1, -69.9], [88, -31.61]);
+  s.hump(low.at(39, -1.75), low.at(39, 1.75));
+  s.limit(20, ring.at(20.4), ring.at(30)); s.arrow(ring.at(23.2), ring.at(25.8), { crossed: true });
+  s.zebra(ring.at(29, -1.9), ring.at(29, 1.9), 1.5);
+  s.area(PAINT.cobble, rounded([[102.7, -9.5], [113.3, -9.8], [109.8, -17], [107.5, -21.6], [104.9, -27.2], [102.7, -26.3], [103.6, -21.8], [100.3, -17.4]], .5), LEVEL.paving);
+}
+
+/** Behind the main hall: bays along the upper road, the lot below the bank, and the stone stairs between them. */
+function hallBack(s) {
+  const r = along([68.03, 18.15], [99.5, 1.71]), q = along([20.75, 41.74], [58.38, 23.47]);
+  s.strip(PAINT.road, [[57.7, 23.8], [68.7, 17.8]], -1.9, 1.9);
+  s.strip(PAINT.lot, [r.at(-1.2), r.at(21.2)], -4.7, -1.75, LEVEL.lot);
+  s.bays(r.at(-.9, -4.65), r.at(20.9, -4.65), { deep: 2.6, pitch: 1.3, blue: [0] });
+  s.strip(PAINT.red, [r.at(-10.6), r.at(33)], 1.9, 2.9, LEVEL.paving);
+  s.fire([r.at(7.4, -1.45), r.at(13.6, -1.45), r.at(13.6, 1.45), r.at(7.4, 1.45)], r.at(30, 0));
+  s.limit(20, r.at(18.6), r.at(30));
+  s.area(PAINT.lot, rounded([q.at(15.4, -1.6), q.at(41.4, -1.6), q.at(41.4, -8.1), q.at(17, -8.1)], .8));
+  s.bays(q.at(17.8, -8.05), q.at(40.6, -8.05), { deep: 2.6, pitch: 1.3, blue: [-1] });
+  s.steps([68.4, 33.2], [63.3, 25.2], 5.6);
+}
+
+/** The road, yard and lots around the engineering buildings north of the main hall. */
+function engineering(s) {
+  const west = along([71.17, 36.9], [41.06, 52.69]), east = along([99.43, 20.89], [71.17, 36.9]), lane = along([43.5, 52.4], [76.9, 111]);
+  s.strip(PAINT.road, [west.at(0), west.at(33)], -2.75, -1.6); s.strip(PAINT.road, [west.at(0), west.at(31)], 1.6, 3.2);
+  s.bays(west.at(6.4, -2.7), west.at(30.6, -2.7), { deep: 1.1, pitch: 3 });
+  s.strip(PAINT.road, [east.at(5), east.at(28)], -2.75, -1.6); s.bays(east.at(6, -2.7), east.at(27.2, -2.7), { deep: 1.1, pitch: 3 });
+  s.strip(PAINT.road, [east.at(8.4), east.at(21)], 1.6, 3.85); s.bays(east.at(20.4, 3.8), east.at(9.2, 3.8), { deep: 2.1, blue: [0, 1] });
+  s.strip(PAINT.concrete, [east.at(21.8), east.at(32.4)], 1.7, 3.9, LEVEL.lot);
+  s.fire([west.at(16.8, -.55), west.at(10.4, -.55), west.at(10.4, 2.35), west.at(16.8, 2.35)], west.at(0, .9));
+  s.zebra(lane.at(2.5, -1.5), lane.at(2.5, 1.5), 1.3); s.arrow(lane.at(6.4), lane.at(4), { crossed: true });
+
+  // The yard: asphalt everywhere, with two gardens and a concrete lot in the middle.
+  s.area(PAINT.yard, [lane.at(4, 1.2), [60, 50], [96, 33], [111, 57], [125.5, 85], [118, 87], [92, 101.5], [80, 104.5], lane.at(62, 1.2)]);
+  s.bed(rounded([[57.9, 78.4], [59.2, 81], [72.4, 80.2], [80.6, 77.9], [82.2, 75.9], [75.2, 62.6], [73.2, 61.3], [58.2, 69.5], [61.9, 76.4]], .7));
+  s.area(PAINT.concrete, rounded([[67.4, 78.3], [72.7, 78.8], [71.8, 76.5], [66.9, 68.4], [62.5, 70.5]], .4), LEVEL.fill);
+  s.bays([63.2, 71.4], [67.3, 78.2], { deep: 2.3, pitch: 1.25 });
+  s.fire([[52.5, 71.4], [55.1, 76.6], [57.7, 75.3], [55.1, 70.1]], [58.4, 82]);
+  s.bays([61.9, 76.9], [58.3, 70.3], { deep: 2.5, pitch: 1.24 });
+  s.bays([75.6, 62.9], [82.2, 75.4], { deep: 2.45, pitch: 1.25, blue: [4] });
+  s.bays([81.4, 88.3], [92, 82.3], { deep: 2.5, pitch: 1.25, blue: [-1] });
+  s.bays([87.9, 73.6], [80.2, 60], { deep: 1.25, pitch: 3, front: true });
+  s.arrow([66.4, 82.7], [64, 83.7]); s.arrow([70.3, 81.7], [67.9, 82.4], { crossed: true });
+  s.bays([94, 80.2], [99.2, 89.9], { deep: 2.5, pitch: 1.25, blue: [1] });
+  s.bays([101.7, 76.7], [107, 86.6], { deep: 2.45, pitch: 1.25 }); s.bays([107, 86.6], [101.7, 76.7], { deep: 2.45, pitch: 1.25 });
+  s.bed(rounded([[112.9, 71.3], [118.2, 81.2], [120.7, 80.4], [115.1, 70.1]], .5));
+  s.bays([117.4, 81.3], [112.6, 72.4], { deep: 2.5, pitch: 1.25, blue: [-1] });
+  s.fire([[96.4, 78.4], [101.6, 75.8], [100.3, 73.2], [95.1, 75.8]], [99.6, 84]);
+}
+
+/** The lot of the evening school, reached over a crossing from the ring road. */
+function eveningLot(s) {
+  s.area(PAINT.lot, [[45.5, -95.2], [50.1, -95.2], [50.1, -86.6], [53.5, -86.6], [53.5, -95.2], [57.3, -97.2], [66, -100.3], [60.6, -112.6], [56.5, -113], [46, -109], [40.2, -106.5], [41.6, -100.8]]);
+  s.zebra([50.2, -92.4], [53.4, -92.4], 1.5);
+  s.bed(rounded([[47.6, -99.2], [62.4, -105.8], [62.1, -106.5], [47.3, -99.9]], .3));
+  s.bays([62.3, -105.6], [48.4, -99.4], { deep: 2.4 }); s.bays([48.2, -100.5], [62, -106.6], { deep: 2.4 });
+  s.bays([57.6, -97.4], [65.6, -100.3], { deep: 2.4, blue: [0] });
+  s.bays([41.8, -101.6], [44.9, -95.7], { deep: 2.4 });
+}
+
+/** West of the library: bays on both sides of the road, and the two small football pitches. */
+function libraryWest(s) {
+  const k = along([-29.81, 42.28], [-70.42, -28.45]), bend = along([-25.16, 50.4], [-29.81, 42.28]);
+  s.strip(PAINT.lot, [k.at(1.6), k.at(78.6)], 1.6, 4.4); s.bays(k.at(78, 4.35), k.at(2.2, 4.35), { deep: 2.6 });
+  for (const [from, to] of [[4, 11.6], [15, 22.6], [26, 33.6]]) {
+    s.area(PAINT.lot, rounded([k.at(from - .5, -1.6), k.at(from - .1, -4.4), k.at(to + .1, -4.4), k.at(to + .5, -1.6)], .3));
+    s.bays(k.at(from, -4.35), k.at(to, -4.35), { deep: 2.6, blue: from === 4 ? [0, 1] : [] });
+  }
+  s.hump(bend.at(5.6, -1.75), bend.at(5.6, 1.75));
+  s.limit(20, k.at(9.6, .9), k.at(30, .9)); s.word('천천히', k.at(7.4, .9), k.at(30, .9), { size: .6 });
+  const pitch = (a, b, c, d) => {
+    const at = (u, v) => { const p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], q = [d[0] + (c[0] - d[0]) * u, d[1] + (c[1] - d[1]) * u]; return [p[0] + (q[0] - p[0]) * v, p[1] + (q[1] - p[1]) * v]; };
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]), wide = Math.hypot(d[0] - a[0], d[1] - a[1]), m = .55, box = (u, v) => at(m / long + (1 - 2 * m / long) * u, m / wide + (1 - 2 * m / wide) * v);
+    s.area(PAINT.green, [a, b, c, d], LEVEL.lot);
+    s.outline([box(0, 0), box(1, 0), box(1, 1), box(0, 1)]); s.line([box(.5, 0), box(.5, 1)]);
+    const round = (cu, r, from, to) => s.line(Array.from({ length: 13 }, (_, n) => { const g = (from + (to - from) * n / 12) * Math.PI / 180; return box(cu + Math.cos(g) * r / long, .5 + Math.sin(g) * r / wide); }));
+    round(.5, 1.5, 0, 360); round(0, 2.6, -90, 90); round(1, 2.6, 90, 270);
+  };
+  pitch([-38.6, 47.1], [-51.4, 53.3], [-45.7, 65.1], [-32.9, 58.9]);
+  pitch([-69.4, 19.6], [-53.7, 50.7], [-46, 46.8], [-61.7, 15.7]);
+}
+
+/** Where five roads meet south of 5호관. */
+function junction(s) {
+  s.area(PAINT.road, rounded([[10.4, 46.4], [16.4, 39.6], [21.8, 39.3], [41.6, 50.5], [40.8, 54.4], [31, 58.8], [23, 58], [14.4, 55.8]], 1));
+  s.zebra([10.9, 45.7], [12.7, 49.3], 1.5); s.zebra([15.9, 40.7], [19.4, 38.9], 1.5); s.zebra([25.9, 42.3], [24.3, 45.4], 1.5); s.zebra([12.4, 54], [15.6, 54.8], 1.5);
+  s.zebra([24.3, 38], [26, 41.2], 1.5);
+}
+
+/** The square before the student hall and the lane that runs on behind it. */
+function studentSquare(s) {
+  const road = [[134.04, -14.43], [152, -22.5], [165, -28.2]], f = along(road[0], road[1]), old = along([119.68, -8.07], [134.04, -14.43]);
+  s.area(PAINT.yard, [[124.7, -8.4], [133.7, 10.4], [137, 14], [142, 6], [143, -10.6], [140, -14.6], old.at(old.length, -1.7), old.at(5.6, -1.7)]);
+  s.line([old.at(6, -2.1), old.at(old.length + 5.4, -2.1)], { paint: PAINT.yellow, width: .14 });
+  s.strip(PAINT.road, [old.at(old.length - .6), ...road.slice(1)], -1.9, 1.9);
+  s.area(PAINT.yard, rounded([f.at(3.4, 1.6), f.at(18, 1.6), [151.4, -32.6], [144.6, -41.4], [134.2, -38], [132.2, -32.6]], .8));
+  for (const [x, z, r] of [[142, -31.4, 1.9], [146.6, -26.2, 1.1], [137.4, -35, 1.1]]) s.bed(curve([x, z], r, 0, 337.5, 15));
+  s.fire([f.at(1.4, -1.5), f.at(7.4, -1.5), f.at(7.4, 1.5), f.at(1.4, 1.5)], f.at(20)); s.limit(20, f.at(10), f.at(20));
+  s.arrow(f.at(15.4), f.at(12.8), { crossed: true });
+  s.area(PAINT.red, [[121.3, -11.2], [133.7, -16.8], [136, -20.8], [128, -16.6], [123.4, -19]], LEVEL.paving);
+  // Behind the house: a service lane with a long place for the fire brigade.
+  const rear = [[151.2, -21.6], [155.2, -12], [161.9, 1.4], [168.9, 5.2], [172.4, 13]], r = along(rear[1], rear[2]);
+  s.strip(PAINT.yard, rear, -1.55, 1.55); s.zebra([152.6, -20.6], [155.2, -21.8], 1.4);
+  s.fire([r.at(.8, -1.15), r.at(9.6, -1.15), r.at(9.6, 1.15), r.at(.8, 1.15)], r.at(20), { size: .5, high: .74, band: .34 });
+  s.strip(PAINT.red, [f.at(19.6), road[1], road[2]], -2.95, -1.95, LEVEL.paving);
+}
+
+/** The lot between the gym and the road under the plane trees. */
+function gymLot(s) {
+  const m = along([81.9, -76.71], [103.08, -37.2]), n = along([103.08, -37.2], [119.68, -8.07]);
+  s.area(PAINT.lot, rounded([m.at(33, 1.5), [111.6, -50.6], [114.4, -47.2], [119.1, -38.3], [119.8, -33.6], [116.8, -31.8], n.at(5.6, 1.5), m.at(m.length, 1.5)], .5));
+  s.bays([118.7, -38.4], [114, -47.1], { blue: [0] });
+  s.zebra(m.at(39, -1.9), m.at(39, 1.9), 1.7);
+}
+
+export const ROAD_ZONES = Object.freeze({ borders, bends, canalRoads, gateSquare, libraryRoad, hallFront, hallBack, engineering, eveningLot, libraryWest, junction, studentSquare, gymLot });
+
+/** Lays all of it over the ground that collectGround() found. */
+export function layRoads(scene) {
+  const sheets = new Sheets(scene);
+  for (const zone of Object.values(ROAD_ZONES)) zone(sheets);
+  return sheets.over(scene);
+}
