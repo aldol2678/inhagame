@@ -95,19 +95,26 @@ test('a building that streams in takes the new look in the same frame, also when
     return { chunk, glass, tree: tree.entity.render };
   };
   const first = stream('RC_1_1');
-  let open = false;
-  const look = await createAnimeCanal({
+  const { scope, buffers } = app.graphicsDevice;
+  const made = () => [scope.resolve('uAcClouds').value ? 1 : 0, scope.resolve('uAcZone').value ? 1 : 0, buffers.size, app.root.children.length];
+  let open = false, look = null;
+  const before = made();
+  createAnimeCanal({
     app, chunkRenderer: { base, parent }, registry: { chunks: [] }, camera, lightEntity: sun,
     environment: {
       copyVisualLightingState: out => Object.assign(out, { sunColor: [1, .95, .85], sunEuler: [48, 35, 0], ambientColor: [.5, .55, .6], sunIntensity: 1.2, shadowIntensity: .5, exposure: 1 }),
       copyVisualAtmosphereState: out => Object.assign(out, { clearColor: [.5, .7, .9], fogColor: [.7, .8, .9], fogType: 'none', fogStart: 0, fogEnd: 900, rainIntensity: 0, snowIntensity: 0, cloudCover: 0 })
     },
     mayStart: () => open, getPlayerPosition: () => ZONE.center, getGraphicsTier: () => 'very_low', fetchImpl: async () => ({ ok: true, blob: async () => null })
-  });
-  const frame = () => app.fire('update', .016), dressed = ({ glass, tree }) => [chunks(glass) > 0, tree.layers.length === 0];
-  frame(); look.setEnabled(true);
-  assert.deepEqual(dressed(first), [false, false], 'today\'s campus draws first');
-  open = true; frame();
+  }).then(value => { look = value; });
+  const frame = () => app.fire('update', .016), settle = () => new Promise(resolve => setImmediate(resolve)), dressed = ({ glass, tree }) => [chunks(glass) > 0, tree.layers.length === 0];
+  for (let i = 0; i < 3; i++) { await settle(); frame(); }
+  await settle();
+  assert.equal(look, null);
+  assert.deepEqual(made(), before, 'only downloads until today\'s campus has drawn');
+  open = true; frame(); await settle();
+  assert.ok(made().every((count, i) => count > before[i]), `${before} -> ${made()}`);
+  frame();
   assert.deepEqual(dressed(first), [true, true]);
   first.chunk.destroy();
   const second = stream('RC_2_1');   // as many chunks and layers as before

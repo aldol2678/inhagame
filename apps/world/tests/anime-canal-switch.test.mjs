@@ -59,8 +59,21 @@ test('the look never costs a slow device its first picture', async () => {
     return answers;
   };
   assert.deepEqual(await visit(4000), [false, false, false, false, true, true, true], 'a quick device starts it behind the loading screen');
-  assert.deepEqual(await visit(16000), [false, false, false, false, false, false, true], 'a slow one opens the world first');
+  assert.deepEqual(await visit(11000), [false, false, false, false, false, false, true], 'a slow one opens the world first');
   assert.deepEqual(await visit(4000, async () => { throw new Error('device lost'); }), [false, false, false, false, false, false, true]);
+});
+
+test('a page that slept, failed or was left after its first picture does not start the look on an old answer', async () => {
+  const loading = { finished: false, failed: false, cancelled: false, essentialReady: true, elapsedMs: 8000 };
+  const mayStart = createStartGate(() => loading, async () => { loading.elapsedMs = 9_999; });
+  mayStart(); mayStart();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(mayStart(), true, 'in time');
+  const later = change => { Object.assign(loading, change); return mayStart(); };
+  assert.equal(later({ elapsedMs: 55_000 }), false, 'too little of the minute is left');
+  assert.equal(later({ elapsedMs: 9_999, failed: true }), false);
+  assert.equal(later({ failed: false, cancelled: true }), false);
+  assert.equal(later({ cancelled: false, elapsedMs: 55_000, finished: true }), true, 'the world is open');
 });
 
 test('the look covers the canal and is gone before the next district', () => {

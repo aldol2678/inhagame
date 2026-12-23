@@ -1,5 +1,5 @@
 import { ANIME_CANAL_ZONE, animeCanalTierPolicy, animeCanalWeight } from './policy.js';
-import { loadAnimeCanalTextures } from './textures.js';
+import { createAnimeCanalTextures, fetchAnimeCanalPictures } from './textures.js';
 import { createAnimeLightRig } from './light-rig.js';
 import { createAnimeSky } from './sky.js';
 import { createAnimeGround } from './ground.js';
@@ -25,7 +25,10 @@ export async function createAnimeCanal({
   isOutdoors = () => true, getSnowAccumulation = () => 0, mayStart = () => true, tiers = null, fetchImpl
 }) {
   const device = app.graphicsDevice, { scope } = device;
-  const textures = await loadAnimeCanalTextures(device, fetchImpl ? { fetchImpl } : {});
+  const pictures = await fetchAnimeCanalPictures({ fetchImpl });
+  // So far the look has only downloaded. What costs the device time comes after today's first picture.
+  while (!mayStart()) await new Promise(resolve => app.once('update', resolve));
+  const textures = createAnimeCanalTextures(device, pictures);
   scope.resolve('uAcClouds').setValue(textures.clouds);
   scope.resolve('uAcSkyline').setValue(textures.skyline);
   scope.resolve('uAcPaint').setValue(textures.paint);
@@ -43,9 +46,9 @@ export async function createAnimeCanal({
   const facades = createAnimeFacades({ base: chunkRenderer.base, streamed: chunkRenderer.parent, zoneRect: ANIME_CANAL_ZONE.map });
   const parts = [ground, pines, water, planting, grass, lamps, facades];
   const oldSky = app.root.findByName('EnvironmentSkyVisuals');
-  let requested = true, started = false, running = false, weight = 0, time = 0, destroyed = false;
+  let requested = true, running = false, weight = 0, time = 0, destroyed = false;
 
-  const allowed = () => started && requested && (!tiers || tiers.includes(getGraphicsTier()));
+  const allowed = () => requested && (!tiers || tiers.includes(getGraphicsTier()));
 
   // Buildings and today's trees are rebuilt whenever a chunk streams in. Both are
   // seen to in the same frame, so today's look never shows for a moment. Moving
@@ -83,7 +86,6 @@ export async function createAnimeCanal({
 
   function update(dt) {
     if (destroyed) return;
-    started ||= mayStart();
     setRunning(allowed());
     if (!running) return;
     time = (time + Math.max(0, Math.min(dt, .1))) % 3600;

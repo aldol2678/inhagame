@@ -34,8 +34,10 @@ export function animeCanalWeight(position, zone = ANIME_CANAL_ZONE) {
 
 // The world gives up when its first picture takes a minute, and the look must
 // never be the reason. So today's campus draws first; if a device needs this long
-// for that, the world opens as it does today and the look follows.
-const QUICK_START_MS = 15_000;
+// for that, the world opens as it does today and the look follows. The first frame
+// of the look was seen to take up to one and a half times as long as today's first
+// picture, so ten seconds leave room even if the device drops to half its speed.
+const QUICK_START_MS = 10_000;
 
 /**
  * Returns a question to ask once per frame until the answer is yes: may the look
@@ -43,12 +45,13 @@ const QUICK_START_MS = 15_000;
  * `drawn` settles when the graphics chip has finished what it was given so far.
  */
 export function createStartGate(getLoading, drawn = async () => {}) {
-  let frames = 0, quick = false;
+  let frames = 0, seen = false;
   return () => {
     const loading = getLoading();
-    if (!loading || loading.finished || quick) return true;
+    if (!loading || loading.finished) return true;
     // The second time, one frame with everything essential in it is on its way.
-    if (loading.essentialReady && ++frames === 2) drawn().then(() => { quick = getLoading().elapsedMs < QUICK_START_MS; }, () => {});
-    return false;
+    if (loading.essentialReady && ++frames === 2) drawn().then(() => { seen = true; }, () => {});
+    // The clock is read anew each time: a page may sleep between its first picture and the next question.
+    return seen && !loading.failed && !loading.cancelled && loading.elapsedMs < QUICK_START_MS;
   };
 }
