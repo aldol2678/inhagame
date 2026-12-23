@@ -30,10 +30,18 @@ const out = resolve(outArg || join(here, 'dist'));
 mkdirSync(out, { recursive: true });
 const targets = [
   { name: '5ho-gwan-game-v02.9', shell: 'shell-v02.9.html', main: 'game-v02.9.js', modules: ['kit.js', 'room532.js', 'courtyard.js'] },
+  {
+    name: '5ho-gwan-b1-world-v01', shell: 'shell-world.html', main: 'b1.js', modules: ['kit.js', 'world-core.js'], title: '5호관 B1: 중앙계단에서 소강당 125호 문 앞까지',
+    intro: '현장 사진 43~51번과 B1 피난계획도를 맞춰 만든 미리보기입니다. 게임과는 아직 연결하지 않았습니다. 방 안쪽은 미확인이라 문을 닫아 두었고, 높이와 물건 크기는 모식입니다.',
+  },
+  {
+    name: '5ho-gwan-1f-atrium-v01', shell: 'shell-world.html', main: 'atrium.js', modules: ['kit.js', 'world-core.js'], title: '5남관 1층 아트리움',
+    intro: '현장 사진 52~55번으로 만든 미리보기입니다. 156호 쪽과 163~167호 쪽은 안내판에서 서로 반대 방향이라 두 구역으로 나눴습니다. 두 곳을 잇는 길, 방위, 층수는 미확인이고 길이와 높이는 모식입니다.',
+  },
 ];
 for (const t of targets) {
   const game = fill(src(t.main).replace('%%MODULES%%', () => t.modules.map(src).join('\n\n'))) + '\n';
-  const page = src(t.shell).replace('%%VENDOR%%', () => vendor).replace('%%GAME%%', () => game) + '\n';
+  const page = src(t.shell).replaceAll('%%TITLE%%', t.title || '').replace('%%INTRO%%', t.intro || '').replace('%%VENDOR%%', () => vendor).replace('%%GAME%%', () => game) + '\n';
   if (/%%\w+/.test(page.slice(page.indexOf(game)))) throw new Error('채우지 않은 자리표시자가 남았습니다');
   writeFileSync(join(out, `${t.name}.game.js`), game);
   writeFileSync(join(out, `${t.name}.html`), page);
