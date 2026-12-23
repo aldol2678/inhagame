@@ -1,0 +1,122 @@
+// What the walls, windows and roofs of the campus are made of. One row per
+// style; the vertex shader reads the row and hands it on. Lengths are campus
+// units (about two metres), counted inside one bay of one floor.
+
+export const KIND = Object.freeze({ wall: 0, window: 1, roof: 2, seam: 3, solar: 4, pane: 5 });
+
+/**
+ * A window: `pier` half the width of the upright between two bays, `band` the
+ * strip above every floor, both in the plane of the wall; `panel` how far the
+ * wall between them lies back, `glass` how far the window does. `side`, `sill`
+ * and `head` keep the opening off the panel's edges. `arch` 1 rounds its top.
+ * `panes` counts the panes, `line` is half the width of a bar between them.
+ * `mirror` 0 leaves the glass out: an open gallery with a railing up to the sill.
+ * `lit` is the share of rooms with light at night, `blind` of those with a blind.
+ */
+const WINDOW = Object.freeze({
+  kind: KIND.window, pier: .14, band: 0, panel: 0, glass: .16, side: .2, sill: .85, head: .4, arch: 0,
+  panes: [2, 1], line: .04, mirror: 1, fill: null, frame: '#eef0ec', pane: '#2f6672', lit: .34, blind: .28
+});
+const window = values => Object.freeze({ ...WINDOW, ...values });
+const surface = (kind, values = {}) => Object.freeze({ ...WINDOW, kind, line: 0, lit: 0, blind: 0, ...values });
+
+const TABLE = {
+  // --- plain things: `line` draws the joints between slabs, `fill` colours them
+  plain: surface(KIND.wall),
+  slabs: surface(KIND.wall, { line: .02, fill: '#8f9090' }),
+  roof: surface(KIND.roof),
+  seam: surface(KIND.seam, { line: .035 }),
+  solar: surface(KIND.solar, { line: .03, frame: '#8fa3b8' }),
+  pane: surface(KIND.pane, { pane: '#33606b' }),
+  skylight: window({ pier: .03, glass: .01, side: 0, sill: .03, head: .03, panes: [1, 2], line: .02, frame: '#e6eeec', pane: '#5c9a96', lit: 0, blind: 0 }),
+
+  // --- 2호관
+  two_fins: window({ pier: .13, panel: .24, glass: .34, side: .1, sill: .98, head: .1, panes: [3, 2], line: .035, fill: '#8d8a80', frame: '#e6e6df', pane: '#4f7d84' }),
+  two_base: window({ pier: .3, glass: .3, side: .12, sill: .75, head: .55, panes: [5, 1], fill: '#dcd8cd', frame: '#6f7a7c', pane: '#33505a' }),
+  two_slab: window({ pier: .5, glass: .22, side: .18, sill: .55, head: .55, panes: [2, 1], frame: '#e9ebe7', pane: '#2f5660' }),
+  two_grid: window({ pier: .1, band: .16, panel: .3, glass: .38, side: .06, sill: .72, head: .1, panes: [3, 1], fill: '#c9c4bb', frame: '#eceae3', pane: '#4b6f78' }),
+  two_slot: window({ pier: .5, glass: .16, side: .1, sill: .5, head: .3, panes: [1, 2], frame: '#dfe3e0', pane: '#3b6268' }),
+  two_tall: window({ pier: .12, glass: .18, side: .06, sill: .25, head: .2, panes: [2, 3], line: .035, frame: '#cfd6d6', pane: '#2e4f58' }),
+  two_door: window({ pier: .12, glass: .5, side: .05, sill: .02, head: .1, panes: [2, 1], frame: '#4c585c', pane: '#26373e', blind: 0 }),
+  two_brown: window({ pier: .24, band: .1, panel: .1, glass: .2, side: .1, sill: .95, head: .35, panes: [2, 1], fill: '#b98a7c', frame: '#dcdcd6', pane: '#34525a' }),
+  two_north: window({ pier: .22, glass: .16, side: .1, sill: .72, head: .42, panes: [3, 1], frame: '#e6ebe7', pane: '#35756f' }),
+
+  // --- 5호관
+  five_row: window({ pier: .46, panel: .14, glass: .3, side: .04, sill: .72, head: .2, panes: [4, 1], line: .03, fill: '#e6e8e6', frame: '#dfe7e4', pane: '#3a666a' }),
+  five_arch: window({ pier: .5, glass: .28, side: 0, sill: .3, head: .22, arch: 1, panes: [6, 3], line: .03, frame: '#dfe7e4', pane: '#3d787a', lit: .2, blind: 0 }),
+  five_wing: window({ pier: .3, panel: .24, glass: .36, side: .05, sill: .82, head: .2, panes: [3, 1], line: .035, fill: '#cfccc3', frame: '#e3e7e4', pane: '#3a6266' }),
+  five_stair: window({ pier: .05, glass: .12, side: 0, sill: .05, head: .05, panes: [4, 1], line: .035, frame: '#7d726a', pane: '#3b322f', lit: .5, blind: 0 }),
+  five_small: window({ pier: .5, glass: .16, side: .1, sill: .8, head: .6, panes: [2, 1], frame: '#e3e7e4', pane: '#3a5458' }),
+
+  // --- 60주년기념관
+  sixty: window({ pier: 0, glass: .05, side: 0, sill: 0, head: 0, panes: [2, 1], line: .035, frame: '#b9d2cf', pane: '#2b8d89', lit: .3, blind: .06 }),
+  sixty_grey: window({ pier: 0, glass: .05, side: 0, sill: 0, head: 0, panes: [2, 1], line: .035, frame: '#c3c8c7', pane: '#66767a', lit: .3, blind: .06 }),
+  sixty_base: window({ pier: .06, glass: .4, side: 0, sill: .05, head: .2, panes: [2, 1], line: .035, frame: '#7f898c', pane: '#2c4247', lit: .6, blind: 0 }),
+
+  // --- 6·9호관
+  six_arch: window({ pier: .15, glass: .55, side: 0, sill: .02, head: .02, arch: 1, panes: [5, 11], line: .035, frame: '#4c443c', pane: '#2d2825', mirror: .55, lit: .3, blind: 0 }),
+  six_bars: window({ pier: .02, glass: .14, side: 0, sill: 0, head: 0, panes: [4, 3], line: .035, frame: '#4c443c', pane: '#2d2825', mirror: .55, lit: .3, blind: 0 }),
+  six_back: window({ pier: .5, glass: .16, side: .1, sill: .8, head: .5, panes: [3, 1], frame: '#dfe3e0', pane: '#3a4a4e' }),
+
+  // --- 하이테크센터: `band` and `fill` are the two tones of its stone
+  tech_stone: window({ pier: 0, band: .62, glass: 0, side: 99, sill: 0, head: 0, line: 0, fill: '#e9e4d9', lit: 0, blind: 0 }),
+  tech_wing: window({ pier: .24, glass: .2, side: .02, sill: .82, head: .34, panes: [4, 1], line: .045, frame: '#dfe7e4', pane: '#358983', blind: .4 }),
+  tech_tower: window({ pier: .36, glass: .2, side: .02, sill: .62, head: .3, panes: [4, 1], line: .06, frame: '#e6e6de', pane: '#358983', blind: .34 }),
+  tech_small: window({ pier: .28, glass: .12, side: 0, sill: .9, head: .55, panes: [1, 1], frame: '#6d7672', pane: '#33504f', blind: 0 }),
+  tech_strip: window({ pier: .03, glass: .1, side: 0, sill: 0, head: .03, panes: [3, 2], line: .03, frame: '#8fb0aa', pane: '#255f5c', lit: .4, blind: 0 }),
+  tech_louvre: window({ pier: .06, glass: .3, side: 0, sill: 0, head: .1, panes: [1, 1], line: .01, frame: '#aeb4b3', pane: '#8b9493', mirror: .1, lit: 0, blind: 0 }),
+
+  // --- 서호관
+  west_pink: window({ pier: 0, band: .13, panel: .1, glass: .24, side: .26, sill: .8, head: .36, panes: [2, 2], line: .035, fill: '#dcbcae', frame: '#cfd8d4', pane: '#2f7f7a', blind: .42 }),
+  west_strip: window({ pier: .04, glass: .16, side: 0, sill: 0, head: 0, panes: [3, 1], line: .03, frame: '#a8cfc6', pane: '#2b7a70', lit: .4, blind: 0 }),
+  west_gable: window({ pier: .3, glass: .16, side: .1, sill: .8, head: .6, panes: [2, 1], frame: '#8b8c86', pane: '#2f5a58' }),
+
+  // --- 김현태 인하드림센터 and the other two
+  dream: window({ pier: .44, band: .1, panel: .05, glass: .18, side: .02, sill: .3, head: .12, panes: [1, 2], line: .03, fill: '#dcd7cb', frame: '#3d555c', pane: '#205a66', blind: .1 }),
+  dream_strip: window({ pier: 0, glass: .1, side: 0, sill: 0, head: 0, panes: [2, 1], line: .04, frame: '#4d6a72', pane: '#1f4d5a', lit: .5, blind: 0 }),
+  dream_plain: window({ pier: .36, glass: .16, side: .06, sill: .85, head: .42, panes: [2, 1], frame: '#e3e6e2', pane: '#3b7078' }),
+
+  // --- 현경체육관
+  gym_front: window({ pier: .13, glass: .35, side: 0, sill: 0, head: .1, panes: [3, 1], line: .035, frame: '#3b4146', pane: '#33424a', lit: .8, blind: 0 }),
+  gym_side: window({ pier: .16, panel: .14, glass: .14, side: 99, sill: 0, head: 0, line: 0, fill: '#d8d4c9', lit: 0, blind: 0 }),
+
+  // --- 로스쿨관, 평생교육관, 학군단, C호관: white walls
+  law: window({ pier: .34, glass: .18, side: .04, sill: .8, head: .46, panes: [2, 1], frame: '#e3eae6', pane: '#35716f' }),
+  law_glass: window({ pier: .03, glass: .06, side: 0, sill: 0, head: 0, panes: [2, 2], line: .03, frame: '#cfe0da', pane: '#2b7d72', lit: .5, blind: .05 }),
+  ribbon: window({ pier: .12, glass: .22, side: .02, sill: .82, head: .5, panes: [4, 1], line: .04, frame: '#6f7c80', pane: '#30434a' }),
+  small: window({ pier: .4, glass: .16, side: .08, sill: .8, head: .5, panes: [2, 1], frame: '#e3e6e4', pane: '#3d565c' }),
+
+  // --- 나빌레관: open galleries before pale yellow walls
+  gallery: window({ pier: .16, band: .42, glass: 1.1, side: 0, sill: .52, head: 0, panes: [1, 1], line: 0, mirror: 0, frame: '#a3b2ba', pane: '#eee2ae', lit: 0, blind: 0 }),
+
+  // --- 제1·2생활관
+  dorm: window({ pier: .5, glass: .16, side: .02, sill: .78, head: .62, panes: [2, 2], line: .045, frame: '#f2f4f2', pane: '#47636c', blind: .45 }),
+  dorm_stair: window({ pier: .02, glass: .08, side: 0, sill: .22, head: .04, panes: [3, 1], line: .035, frame: '#e7efee', pane: '#6fa3a6', lit: .6, blind: 0 }),
+  dorm_tall: window({ pier: .56, glass: .16, side: .02, sill: .72, head: .52, panes: [2, 2], line: .05, frame: '#f4f4f0', pane: '#3f6d74', blind: .45 }),
+  dorm_bands: window({ pier: 0, band: .3, glass: .12, side: 0, sill: 0, head: 0, panes: [4, 1], line: .025, frame: '#7fb0ac', pane: '#2c6f6c', lit: .5, blind: 0 }),
+
+  // --- 4호관
+  four: window({ pier: .2, glass: .18, side: .08, sill: .75, head: .45, panes: [3, 1], frame: '#dfe4e4', pane: '#2f5460' }),
+  four_bars: window({ pier: .22, glass: .2, side: .04, sill: .55, head: .3, panes: [8, 2], line: .03, frame: '#8a9296', pane: '#3b4a50' }),
+  four_small: window({ pier: .5, glass: .12, side: .2, sill: .62, head: .52, panes: [2, 1], frame: '#dfe2e0', pane: '#3a5058' }),
+  four_dark: window({ pier: .06, glass: .2, side: 0, sill: .35, head: .25, panes: [2, 1], fill: '#6d7577', frame: '#56636a', pane: '#22424f' })
+};
+
+export const STYLES = Object.freeze(TABLE);
+const NAMES = Object.keys(TABLE), IDS = new Map(NAMES.map((name, i) => [name, i]));
+if (NAMES.length > 128) throw new Error('The shader counts up to 128 styles');
+export const styleId = name => { const id = IDS.get(name); if (id === undefined) throw new Error(`No such building style: ${name}`); return id; };
+
+/** Six texels per style; the order is that of vAcMake0 to vAcMake5 in building-shader.js. */
+export const STYLE_TEXELS = 6;
+const linear = hex => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+export function stylePixels() {
+  return Float32Array.from(Object.values(TABLE).flatMap(({ kind, pier, band, panel, glass, side, sill, head, arch, panes, line, mirror, fill, frame, pane, lit, blind }) => [
+    pier, panel, glass, kind,
+    side, sill, head, arch,
+    ...panes, line, mirror,
+    ...(fill ? linear(fill) : [-1, -1, -1]), lit,
+    ...linear(frame), blind,
+    ...linear(pane), band
+  ]));
+}

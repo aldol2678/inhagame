@@ -1,0 +1,70 @@
+import * as pc from 'playcanvas';
+import { BUILDING_CHUNKS } from './building-shader.js';
+import { drawHouse, PLANNED } from './building-plans.js';
+import { stylePixels, STYLES, STYLE_TEXELS } from './building-styles.js';
+import { LIFT_HOUSES } from './lift-data.js';
+import { addChunks } from './shader-common.js';
+
+function meshOf(device, { count, position, normal, color, cell, span, index }) {
+  const mesh = new pc.Mesh(device);
+  mesh.setVertexStream(pc.SEMANTIC_POSITION, position, 3, count);
+  mesh.setVertexStream(pc.SEMANTIC_NORMAL, normal, 4, count, pc.TYPE_INT8, true);
+  mesh.setColors32(color, 4, count);
+  mesh.setVertexStream(pc.SEMANTIC_ATTR11, cell, 4, count);
+  mesh.setVertexStream(pc.SEMANTIC_ATTR12, span, 4, count);
+  mesh.setIndices(index);
+  mesh.update();
+  return mesh;
+}
+
+/**
+ * The houses of the campus, one mesh each. Today's shells stay where they are
+ * and only leave the picture while the look runs; walls to bump into, doors and
+ * signs are theirs.
+ */
+export function createAnimeBuildings({ app }) {
+  const device = app.graphicsDevice, root = new pc.Entity('AnimeBuildings'), material = new pc.StandardMaterial();
+  root.enabled = false;
+  app.root.addChild(root);
+  const styles = new pc.Texture(device, {
+    name: 'anime-building-styles', width: STYLE_TEXELS, height: Object.keys(STYLES).length, format: pc.PIXELFORMAT_RGBA32F, mipmaps: false,
+    minFilter: pc.FILTER_NEAREST, magFilter: pc.FILTER_NEAREST, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [stylePixels()]
+  });
+  device.scope.resolve('uAcStyles').setValue(styles);
+  material.name = 'anime-buildings';
+  material.specular.set(0, 0, 0);
+  material.gloss = 0;
+  material.diffuseVertexColor = true;
+  material.vertexColorGamma = true;
+  material.setAttribute('aAcCell', pc.SEMANTIC_ATTR11);
+  material.setAttribute('aAcSpan', pc.SEMANTIC_ATTR12);
+  addChunks(material, BUILDING_CHUNKS);
+  material.update();
+  let triangles = 0;
+  const meshes = PLANNED.map(id => {
+    const shell = drawHouse(id), mesh = meshOf(device, shell.finish()), entity = new pc.Entity(`anime_${id}`), instance = new pc.MeshInstance(mesh, material);
+    triangles += shell.triangles;
+    instance.setParameter('uAcLevel', LIFT_HOUSES[id] ?? 0);
+    entity.addComponent('render', { type: 'asset', castShadows: true, receiveShadows: true, meshInstances: [instance] });
+    root.addChild(entity);
+    return mesh;
+  });
+
+  // Today's shells: bodies, roofs, towers and the window boxes that stream in. The
+  // permanent small parts of a house are steps and paths, except for the tower windows of 하이테크센터.
+  // The lettering of its tower goes with the tower, which stands elsewhere here.
+  const shells = PLANNED.map(id => ({ shell: new RegExp(`^${id}_(body|roof)_|^${id}_(tower|clock_core)$`), boxes: `${id}_details_`, permanent: id === 'bldg_hitech' ? null : id }));
+  const lettering = 'hitech_vertical_wordmark';
+  return {
+    status: () => ({ houses: meshes.length, triangles }),
+    /** Whether a part of today's campus is drawn here instead, streamed parts too. */
+    replaces: ({ name, parent }) => name.startsWith(lettering) || shells.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
+    setPolicy({ lite }) {
+      if (material.getDefine('AC_LITE') === lite) return;
+      material.setDefine('AC_LITE', lite);
+      material.update();
+    },
+    setActive(active) { root.enabled = active; },
+    destroy() { root.destroy(); for (const mesh of meshes) mesh.destroy(); material.destroy(); styles.destroy(); }
+  };
+}

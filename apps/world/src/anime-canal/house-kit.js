@@ -1,0 +1,21 @@
+import { FacilityMeshBatch } from '../facility-mesh-batch.js';
+import { wallsOf } from './building-shapes.js';
+
+// Shared by the plans of the houses. The outlines are today's, so walls, doors
+// and routes stay where they are; heights, bays, colours and roofs follow
+// photographs. Lengths are campus units, `y` counts from the floor of the house.
+
+export const WHITE = '#f1f3f4', MINT = '#86d3ae', LIME = '#b9de93', PALE = '#e9e8e3', METAL = '#b9c1c7', FOOT = '#c9c6bc', LEAF = '#6d9a4c';
+/** How far the walls rise above a flat roof. */
+export const RIM = .45;
+const GLASS = new Set(['#467e89', '#29494f', '#4b6669', '#496f7a', '#b4d0cb', '#548d99']);
+
+/** Entrances, lamps and benches that people already know: drawn by today's functions, in the look's own material, up to a height. */
+export function keep(s, fill, recolor = {}, high = Infinity) {
+  const batch = new FacilityMeshBatch();
+  fill(batch);
+  s.take(batch.groups, { glass: GLASS, recolor, high });
+}
+
+/** The walls of a ring by the number of their edge in the campus data. */
+export const wallsBy = (ring, hole = false) => { const walls = wallsOf(ring, { hole }); return index => walls.find(wall => wall.index === index); };

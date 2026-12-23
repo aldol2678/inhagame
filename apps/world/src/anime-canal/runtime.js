@@ -15,6 +15,7 @@ import { landHeight, townPlan } from './town-plan.js';
 import { createAnimeWater } from './water.js';
 import { createAnimeGrass, createAnimePlanting } from './plants.js';
 import { createAnimeLamps } from './lamps.js';
+import { createAnimeBuildings } from './buildings.js';
 import { createAnimeFacades } from './facades.js';
 import { viewOf } from './view-cull.js';
 import { hideFromCamera } from './hide.js';
@@ -54,32 +55,34 @@ export async function createAnimeCanal({
   const planting = createAnimePlanting({ app, material: trees.material, groundAt });
   const grass = createAnimeGrass({ app });
   const lamps = createAnimeLamps({ app, groundAt });
-  const facades = createAnimeFacades({ base: chunkRenderer.base, streamed: chunkRenderer.parent, covered: ground.covers });
-  const parts = [ground, town, trees, water, planting, grass, lamps, facades];
+  const buildings = createAnimeBuildings({ app });
+  const facades = createAnimeFacades({ base: chunkRenderer.base, streamed: chunkRenderer.parent, covered: ground.covers, isDrawnAnew });
+  const parts = [ground, town, trees, water, planting, grass, lamps, buildings, facades];
   const oldSky = app.root.findByName('EnvironmentSkyVisuals');
   let requested = true, running = false, weight = 0, time = 0, destroyed = false;
 
+  function isDrawnAnew(entity) { return isOldPlant(entity.name) || buildings.replaces(entity); }
   const allowed = () => requested && (!tiers || tiers.includes(getGraphicsTier()));
 
   // Buildings and today's trees are rebuilt whenever a chunk streams in. Both are
   // seen to in the same frame, so today's look never shows for a moment. Moving
-  // the trees to no layer leaves their own state alone.
+  // what is drawn anew to no layer leaves its own state alone.
   const hidden = new Map(), layers = createLayerWatch(chunkRenderer.parent);
   function takeOverLayers() {
     if (!layers.changed()) return;
-    lift?.prune();
-    lift?.add(chunkRenderer.base, ground.covers);
-    for (const chunk of chunkRenderer.parent.children) if (chunk.name?.startsWith('RC_')) lift?.add(chunk);
-    facades.scan();
     for (const entity of hidden.keys()) if (!entity.parent) hidden.delete(entity);   // streamed out
     for (const chunk of chunkRenderer.parent.children) {
       if (!chunk.name) continue;
       chunk.forEach(entity => {
-        if (entity.render && !hidden.has(entity) && isOldPlant(entity.name)) hidden.set(entity, hideFromCamera(entity.render));
+        if (entity.render && !hidden.has(entity) && isDrawnAnew(entity)) hidden.set(entity, hideFromCamera(entity.render));
       });
     }
+    lift?.prune();
+    lift?.add(chunkRenderer.base, ground.covers);
+    for (const chunk of chunkRenderer.parent.children) if (chunk.name?.startsWith('RC_')) lift?.add(chunk);
+    facades.scan();
   }
-  function showOldTrees() {
+  function showOldParts() {
     for (const [entity, kept] of hidden) if (entity.render) entity.render.layers = kept;
     hidden.clear();
     layers.forget();
@@ -91,7 +94,7 @@ export async function createAnimeCanal({
     for (const part of parts) part.setActive(running);
     if (!running) {
       lift?.rest();
-      showOldTrees();
+      showOldParts();
       rig.restore();
       sky.setWeight(0);
       if (oldSky) oldSky.enabled = true;

@@ -1,6 +1,5 @@
 import { addChunks, dropChunks } from './shader-common.js';
 import { FACADE_CHUNKS } from './facade-shader.js';
-import { isOldPlant } from './old-plants.js';
 
 // Buildings keep their meshes and their own colours. This adds a warm sunlit
 // side, a blue shaded side, a little weight at the foot of the walls and sky in
@@ -8,6 +7,9 @@ import { isOldPlant } from './old-plants.js';
 
 const GLASS = /glass:|#(548d99|396773|3d626b|486271|426574)$/i;
 export const isGlassMaterial = name => GLASS.test(name ?? '');
+
+// Colours that photographs show to be different: the artificial turf of the court between 6호관 and 9호관.
+const REAL = { '#408f88': '#3f9a66' }, colorOf = name => REAL[name?.match(/#[0-9a-f]{6}/i)?.[0].toLowerCase()];
 
 function dress(material) {
   addChunks(material, FACADE_CHUNKS);
@@ -24,19 +26,24 @@ function undress(material) {
 
 /**
  * Permanent parts share materials with each other, so they get dressed copies;
- * `covered` parts are drawn by the ground tiles instead. Streamed near and
- * detail layers already own private copies that fade in and out; those are
- * dressed in place and keep fading.
+ * parts in `covered` or `isDrawnAnew` are drawn by other modules instead.
+ * Streamed near and detail layers already own private copies that fade in and
+ * out; those are dressed in place and keep fading.
  */
-export function createAnimeFacades({ base, streamed, covered = new Set() }) {
+export function createAnimeFacades({ base, streamed, covered = new Set(), isDrawnAnew = () => false }) {
   const copies = new Map(), swaps = [], dressed = new Set();
   let lite = false;
   base.forEach(entity => {
-    if (!entity.render) return;
+    if (!entity.render || isDrawnAnew(entity)) return;
     for (const instance of entity.render.meshInstances) {
       const before = instance.material;
       if (covered.has(instance) || !/^campus-material-/.test(before?.name ?? '')) continue;
-      if (!copies.has(before)) { const copy = before.clone(); dress(copy); copies.set(before, copy); }
+      if (!copies.has(before)) {
+        const copy = before.clone(), color = colorOf(before.name);
+        if (color) copy.diffuse.fromString(color);
+        dress(copy);
+        copies.set(before, copy);
+      }
       swaps.push({ instance, before, after: copies.get(before) });
     }
   });
@@ -46,7 +53,7 @@ export function createAnimeFacades({ base, streamed, covered = new Set() }) {
     for (const chunk of streamed.children) {
       if (!/^RC_/.test(chunk.name)) continue;
       chunk.forEach(entity => {
-        if (!entity.render || isOldPlant(entity.name)) return;
+        if (!entity.render || isDrawnAnew(entity)) return;
         for (const instance of entity.render.meshInstances) {
           const material = instance.material;
           if (dressed.has(material) || !/^campus-material-/.test(material?.name ?? '')) continue;
