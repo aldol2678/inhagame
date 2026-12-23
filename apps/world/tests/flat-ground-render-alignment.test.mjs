@@ -10,17 +10,18 @@ import { fillNorthSideGatePaving } from '../src/north-side-gate-geometry.js';
 import { fillInteriorBase } from '../src/market-interior-geometry.js';
 import { fillBackStreetPaving } from '../src/back-street-geometry.js';
 import { fillNorthRoads, fillFiveGardenPaths } from '../src/north-campus-geometry.js';
+import { roadviewGroundHeight } from '../src/roadview-layout.js';
 
-function captureSurfaceYs(run) {
-  const ys=[];
-  const batch={
-    quad(_color,...vertices){for(const p of vertices)if(Array.isArray(p))ys.push(p[1]);},
-    triangle(_color,...vertices){for(const p of vertices)if(Array.isArray(p))ys.push(p[1]);},
-    box(){},tube(){},crown(){}
-  };
-  run(batch);
-  assert.ok(ys.every(Number.isFinite));
-  return ys;
+// The back gate and High-Tech Center walks follow the terrain, so they are measured from
+// the ground under each vertex in their own test, not from y=0.
+const TERRAIN_WALK_COLORS=new Set(['#aaa69e','#938173','#96938c','#bcb7aa','#a48a73','#9e998d']);
+
+function captureSurface(run) {
+  const vertices=[];
+  const add=(color,...points)=>{for(const p of points)if(Array.isArray(p))vertices.push({color,p});};
+  run({quad:add,triangle:add,box(){},tube(){},crown(){}});
+  assert.ok(vertices.every(({p})=>p.every(Number.isFinite)));
+  return vertices;
 }
 
 const cases=[
@@ -40,10 +41,19 @@ test('flat walkable render layers stay inside their documented near-ground envel
   assert.ok(FLAT_GROUND_Y.UNDERLAY>.018);
   assert.ok(FLAT_GROUND_Y.DETAIL<FLAT_GROUND_MAX_Y);
   for(const [name,run,minY] of cases){
-    const ys=captureSurfaceYs(run);
+    const ys=captureSurface(run).filter(({color})=>run!==fillBackApproaches||!TERRAIN_WALK_COLORS.has(color)).map(({p})=>p[1]);
     assert.ok(ys.length>0,name+': no captured surface geometry');
     assert.ok(Math.min(...ys)>=minY-1e-9,name+': below documented presentation underlay');
     assert.ok(Math.max(...ys)<=FLAT_GROUND_MAX_Y+1e-9,
       name+': flat presentation surface above logical-ground envelope: '+Math.max(...ys));
+  }
+});
+
+test('terrain-following back approach walks keep a thin constant lift over the real ground',()=>{
+  const walks=captureSurface(fillBackApproaches).filter(({color})=>TERRAIN_WALK_COLORS.has(color));
+  assert.deepEqual(new Set(walks.map(({color})=>color)),TERRAIN_WALK_COLORS);
+  for(const {p:[x,y,z]} of walks){
+    const lift=y-roadviewGroundHeight(x,z);
+    assert.ok(lift>=.031-1e-9&&lift<=.034+1e-9,'walk leaves the ground: '+lift);
   }
 });
