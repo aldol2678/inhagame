@@ -312,6 +312,10 @@ app.setCanvasResolution(pc.RESOLUTION_AUTO);
 app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.scene.ambientLight = new pc.Color(0.48, 0.54, 0.61);
 app.scene.exposure = 1.05;
+// The anime look raises the ground while drawing; its shader line must be in place before the first picture.
+if (previewHost && startupParams.get('look') === 'anime') {
+  await import('./anime-canal/lift-shader.js').then(({ installLift }) => installLift(device)).catch(() => {});
+}
 app.start();
 
 const assetOptimizationShadow = createAssetOptimizationShadow({

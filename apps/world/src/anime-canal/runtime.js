@@ -14,6 +14,7 @@ import { createAnimeFacades } from './facades.js';
 import { viewOf } from './view-cull.js';
 import { hideFromCamera } from './hide.js';
 import { createLayerWatch } from './layer-watch.js';
+import { createLift } from './lift.js';
 
 /**
  * The anime look of the central canal. The module is imported only when the
@@ -45,6 +46,7 @@ export async function createAnimeCanal({
   const lamps = createAnimeLamps({ app });
   const facades = createAnimeFacades({ base: chunkRenderer.base, streamed: chunkRenderer.parent, zoneRect: ANIME_CANAL_ZONE.map });
   const parts = [ground, pines, water, planting, grass, lamps, facades];
+  const lift = createLift({ app, camera, getPlayerPosition });
   const oldSky = app.root.findByName('EnvironmentSkyVisuals');
   let requested = true, running = false, weight = 0, time = 0, destroyed = false;
 
@@ -56,6 +58,9 @@ export async function createAnimeCanal({
   const hidden = new Map(), layers = createLayerWatch(chunkRenderer.parent);
   function takeOverLayers() {
     if (!layers.changed()) return;
+    lift?.prune();
+    lift?.add(chunkRenderer.base);
+    for (const chunk of chunkRenderer.parent.children) if (chunk.name?.startsWith('RC_')) lift?.add(chunk);
     facades.scan();
     for (const entity of hidden.keys()) if (!entity.parent) hidden.delete(entity);   // streamed out
     for (const chunk of chunkRenderer.parent.children) {
@@ -77,6 +82,7 @@ export async function createAnimeCanal({
     running = next;
     for (const part of parts) part.setActive(running);
     if (!running) {
+      lift?.rest();
       showOldTrees();
       rig.restore();
       sky.setWeight(0);
@@ -94,9 +100,12 @@ export async function createAnimeCanal({
     const light = rig.update(dt, weight, [time, policy.sway ? 1 : 0, 0, 0]);
     maps.update(light, policy);
     for (const part of parts) part.setPolicy?.(policy);
-    const view = viewOf(camera, device.width / Math.max(1, device.height));
+    lift?.setGain(isOutdoors() ? 1 : 0);
+    lift?.follow(dt);
+    const view = viewOf(camera, device.width / Math.max(1, device.height), lift?.raise);
     for (const part of parts) part.follow?.(view);
     takeOverLayers();
+    lift?.fit();
     const { right, up } = view;
     scope.resolve('uAcViewRight').setValue([right.x, right.y, right.z]);
     scope.resolve('uAcViewUp').setValue([up.x, up.y, up.z]);
@@ -107,6 +116,7 @@ export async function createAnimeCanal({
   app.on('update', update);
 
   return Object.freeze({
+    lift,
     setEnabled(value) { requested = value === true; setRunning(allowed()); return requested; },
     status: () => Object.freeze({
       requested, running, weight, tier: getGraphicsTier(), policy: animeCanalTierPolicy(getGraphicsTier()),
@@ -115,6 +125,7 @@ export async function createAnimeCanal({
     destroy() {
       if (destroyed) return;
       setRunning(false);
+      lift?.destroy();
       destroyed = true;
       app.off('update', update);
       for (const part of parts) part.destroy();

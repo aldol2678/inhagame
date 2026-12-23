@@ -10,9 +10,12 @@ const MIB = 1024 * 1024;
 
 test('the pilot stays behind one switch that only preview hosts read, and is off by default', () => {
   const main = read('../src/main.js');
-  assert.equal(main.split('anime-canal').length - 1, 1, 'main.js mentions the pilot once');
-  const at = main.indexOf(HOOK);
-  assert.ok(at > 0 && main.indexOf("import('./anime-canal/start.js')") > at, 'loaded inside the switch only');
+  // Twice: the line that lets the ground rise must be there before the first picture, the look itself comes later.
+  const inside = main.split(HOOK).slice(1).map(text => text.slice(0, text.indexOf('\n}\n')));
+  assert.equal(inside.length, 2);
+  assert.match(inside[0], /import\('\.\/anime-canal\/lift-shader\.js'\)/);
+  assert.match(inside[1], /import\('\.\/anime-canal\/start\.js'\)/);
+  assert.equal(main.split('anime-canal').length - 1, 2, 'loaded inside the switch only');
   assert.match(main, /const previewHost = [^;]*localhost/);
   const walk = folder => readdirSync(new URL(folder, import.meta.url), { withFileTypes: true }).flatMap(entry =>
     entry.isDirectory() ? (entry.name === 'anime-canal' ? [] : walk(`${folder}${entry.name}/`)) : /\.m?js$/.test(entry.name) ? [`${folder}${entry.name}`] : []);
@@ -23,7 +26,7 @@ test('the pilot stays behind one switch that only preview hosts read, and is off
 
 test('the production build leaves the pilot out', () => {
   const patch = read('../release/cloudflare-live/campus.patch');
-  assert.ok(patch.includes(`-${HOOK}`), 'the release patch removes the switch');
+  assert.equal(patch.split(`-${HOOK}`).length - 1, 2, 'the release patch removes the switch');
   assert.ok(!/^\+.*anime-canal/m.test(patch));
   assert.ok(!read('../release/cloudflare-live/reference.json').includes('anime-canal'));
 });
