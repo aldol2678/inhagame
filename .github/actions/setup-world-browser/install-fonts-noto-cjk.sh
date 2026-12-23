@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keep the same Ubuntu package and font face used by the screenshot baseline.
-# First try the runner's existing apt index; refresh it only after a failed
-# download. Bound network stalls independently of the browser job timeout.
+# First try the runner's existing apt index; refresh it only after a download error.
+# Bound network stalls independently of the browser job timeout.
 set -euo pipefail
 export LC_ALL=C
 package=fonts-noto-cjk
@@ -43,17 +43,32 @@ download() {
   # Download-only is safe to terminate; do not kill dpkg mid-install.
   sudo timeout --kill-after=5s 60s apt-get "${apt_options[@]}" -y --download-only "${options[@]}" install "$package"
 }
-if ! download; then
+# A cut-off download resumes where it stopped, usually over a faster connection. Some
+# runners stay near 180 kB/s though, and 61 MB then needs several rounds. Any other error
+# may be stale metadata: refresh it once, and treat a second one as final.
+max_downloads=8
+refreshed=false
+for (( attempt = 1; ; attempt++ )); do
+  status=0
+  download || status=$?
+  if (( status == 0 )); then break; fi
+  timed_out=false
+  if (( status == 124 || status == 137 )); then timed_out=true; fi
+  if (( attempt >= max_downloads )) || [[ "$timed_out" == false && "$refreshed" == true ]]; then
+    echo "::error::Korean glyph setup failed: fonts-noto-cjk download failed after ${attempt} attempts (exit ${status})." >&2
+    exit 1
+  fi
+  if [[ "$timed_out" == true ]]; then
+    echo "Korean font download incomplete after ${attempt} attempts; reconnecting to resume." >&2
+    continue
+  fi
   echo 'Korean font download failed; refreshing signed apt metadata for one retry.' >&2
   if ! sudo timeout --kill-after=5s 45s apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update -qq; then
     echo '::error::Korean glyph setup failed: apt metadata refresh failed or timed out.' >&2
     exit 1
   fi
-  if ! download; then
-    echo '::error::Korean glyph setup failed: fonts-noto-cjk download failed after one retry.' >&2
-    exit 1
-  fi
-fi
+  refreshed=true
+done
 # Packages are already downloaded. No further network access is allowed here.
 if ! sudo apt-get "${apt_options[@]}" -y --no-download "${options[@]}" install "$package"; then
   echo '::error::Korean glyph setup failed: fonts-noto-cjk installation failed.' >&2

@@ -47,7 +47,10 @@ apt-get)
   case "$*" in
     *--download-only*)
       count=$(cat "$FIXTURE/download-count"); count=$((count+1)); echo "$count" > "$FIXTURE/download-count"
-      if [[ "$SCENARIO" == retry-exhausted || "$SCENARIO" == refresh-failure ]] || { [[ "$SCENARIO" == retry ]] && [[ "$count" == 1 ]]; }; then exit 124; fi ;;
+      case "$SCENARIO:$count" in
+        broken-download:*|refresh-failure:*|retry:1) exit 100 ;;
+        retry-exhausted:*|slow-runner:[1-7]) exit 124 ;;
+      esac ;;
     *update*) [[ "$SCENARIO" != refresh-failure ]] || exit 100 ;;
     *--no-download*) [[ "$SCENARIO" != install-failure ]] || exit 100; echo 1 > "$FIXTURE/installed"; touch "$FIXTURE/repaired" ;;
     *) exit 99 ;;
@@ -71,15 +74,24 @@ test('cached apt metadata downloads once; install cannot fetch more packages',t=
   assert.match(r.trace,/--no-download --no-install-recommends install fonts-noto-cjk/);
   assert.doesNotMatch(r.trace,/update -qq/);
 });
-test('one stalled download refreshes metadata once and retries successfully',t=>{
+test('a download error refreshes metadata once and retries successfully',t=>{
   const r=exercise(t,'retry');assert.equal(r.status,0,r.output);
   assert.equal((r.trace.match(/^apt .*--download-only/gm)||[]).length,2);
   assert.equal((r.trace.match(/^apt .*update -qq/gm)||[]).length,1);
   assert.match(r.trace,/timeout --kill-after=5s 45s apt-get/);
   assert.match(r.trace,/APT::Update::Error-Mode=any/);
 });
+test('a slow runner keeps resuming timed-out downloads without refetching metadata',t=>{
+  const r=exercise(t,'slow-runner');assert.equal(r.status,0,r.output);
+  assert.equal((r.trace.match(/^apt .*--download-only/gm)||[]).length,8);
+  assert.doesNotMatch(r.trace,/update -qq/);
+});
+test('a download error that survives fresh metadata is final',t=>{
+  const r=exercise(t,'broken-download');assert.equal(r.status,1);assert.match(r.output,/::error::.*after 2 attempts \(exit 100\)/);
+  assert.equal((r.trace.match(/^apt .*--download-only/gm)||[]).length,2);assert.doesNotMatch(r.trace,/--no-download/);
+});
 for (const [scenario,message] of [
-  ['retry-exhausted',/download failed after one retry/],
+  ['retry-exhausted',/download failed after 8 attempts \(exit 124\)/],
   ['refresh-failure',/metadata refresh failed or timed out/],
   ['install-failure',/installation failed/],
   ['missing-glyphs',/Hangul coverage not found/],
