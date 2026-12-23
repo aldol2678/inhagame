@@ -39,6 +39,7 @@ export function needsPortalBrowser(files, { forceFull = false } = {}) {
     /^apps\/world\/tests\/(?:browser\/)?hub[^/]*\.mjs$/.test(file) ||
     /^apps\/world\/tests\/browser\/package(?:-lock)?\.json$/.test(file) ||
     /^\.github\/ci\/(?:public-ci-scope|seo-only-scope)(?:\.test)?\.mjs$/.test(file) ||
+    file === '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh' ||
     file === '.github/workflows/public-ci.yml');
 }
 

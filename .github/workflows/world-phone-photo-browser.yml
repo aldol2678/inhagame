@@ -127,6 +127,7 @@ on:
       - '.github/ci/suite-contract.*'
       - '.github/ci/world-path-contract*'
       - '.github/ci/sync-world-paths.mjs'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -169,8 +170,7 @@ jobs:
           persist-credentials: false
       - name: Install readable Korean glyphs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - uses: ./.github/actions/setup-world-browser
       - name: Verify Phone ownership, account isolation and persistence
         run: node --test apps/world/tests/phone-*.test.mjs
@@ -251,8 +251,7 @@ jobs:
           persist-credentials: false
       - name: Install readable Korean glyphs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - uses: ./.github/actions/setup-world-browser
       - name: Verify photo lifecycle, rig, input and NPC anchor contracts
         if: matrix.shard == 'controls'

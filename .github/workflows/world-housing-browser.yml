@@ -159,6 +159,7 @@ on:
       - '.github/ci/suite-contract.*'
       - '.github/ci/world-path-contract*'
       - '.github/ci/sync-world-paths.mjs'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -353,7 +354,7 @@ jobs:
         with:
           playwright-browser: chromium
       - name: Install Korean glyph coverage
-        run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+        run: bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Verify read recovery and stale-response regressions
         run: node --test apps/world/tests/life-skill-book.test.mjs
       - name: Render offline read failure and retry flows
@@ -394,8 +395,7 @@ jobs:
       - name: Install Korean glyph coverage for readable error screenshots
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
           fc-match 'Noto Sans CJK KR'
           dpkg-query -W fonts-noto-cjk
       - name: Install pinned Node and browser dependencies

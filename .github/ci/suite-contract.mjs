@@ -112,7 +112,8 @@ const SETUP_LINE = [
   [/^(?:cd apps\/world\/tests\/browser && )?npx (?:--no-install )?playwright install((?: --[a-z-]+)*) (chromium|webkit)$/,
     ([, flags, browser]) => ({ browser, browserFlags: flags.trim() })],
   [/^sudo apt-get update( -qq)?$/, () => ({})],
-  [/^sudo apt-get install -y( --no-install-recommends)? fonts-noto-cjk$/, () => ({ koreanFonts: true })]
+  [/^sudo apt-get install -y( --no-install-recommends)? fonts-noto-cjk$/, () => ({ koreanFonts: true })],
+  [/^bash "\$GITHUB_WORKSPACE\/\.github\/actions\/setup-world-browser\/install-fonts-noto-cjk\.sh"( --no-install-recommends)?$/, () => ({ koreanFonts: true })]
 ];
 const SETUP_ACTION = './.github/actions/setup-world-browser';
 // Merging must not hide a second Node version or browser behind the last one.

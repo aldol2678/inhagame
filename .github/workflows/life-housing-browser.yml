@@ -114,6 +114,7 @@ on:
       - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -153,7 +154,7 @@ jobs:
         run: |
           cd apps/world/tests/browser
           npx --no-install playwright install --with-deps chromium
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Record exact head and fixture source hashes
         env:
           SMOKE: ${{ matrix.smoke }}

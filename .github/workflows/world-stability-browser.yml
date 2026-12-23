@@ -97,6 +97,7 @@ on:
       - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -118,8 +119,7 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Ensure Korean glyphs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify synthetic account and harness contracts
         run: node --test apps/world/tests/shop-loadout-readback-account.test.mjs apps/world/tests/shop-loadout-retry-isolation.test.mjs apps/world/tests/daily-result-ordering.test.mjs apps/world/tests/player-touch-ownership.test.mjs apps/world/tests/world-stability-browser-contract.test.mjs apps/world/tests/daily-reward-readback.test.mjs apps/world/tests/daily-panel-notice-readback.test.mjs apps/world/tests/world-stability-daily-readback.test.mjs
       - name: Run native Chromium pointer and synthetic-account QA

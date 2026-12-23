@@ -182,7 +182,7 @@ test('the shared setup action still installs what the contract assumes', () => {
   assert.doesNotMatch(action, /continue-on-error|\|\| true/);
   assert.deepEqual(action.match(/^ {4,6}(?:- )?if: .+$/gm).map(line => line.trim()),
     ["if: inputs.playwright-browser != ''", "if: inputs.korean-fonts == 'true'"]);
-  for (const command of ['npm ci --ignore-scripts --no-audit --no-fund', 'npx --no-install playwright install $PLAYWRIGHT_INSTALL_ARGS "$PLAYWRIGHT_BROWSER"', 'sudo apt-get install -y fonts-noto-cjk'])
+  for (const command of ['npm ci --ignore-scripts --no-audit --no-fund', 'npx --no-install playwright install $PLAYWRIGHT_INSTALL_ARGS "$PLAYWRIGHT_BROWSER"', 'bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"'])
     assert.ok(action.includes(command), command);
 });
 

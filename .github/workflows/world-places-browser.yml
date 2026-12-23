@@ -139,6 +139,7 @@ on:
       - '.github/ci/suite-contract.*'
       - '.github/ci/world-path-contract*'
       - '.github/ci/sync-world-paths.mjs'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -264,8 +265,7 @@ jobs:
           persist-credentials: false
       - name: Install Korean glyph coverage for readable screenshots
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - uses: ./.github/actions/setup-world-browser
       - name: Interior layout, policy and transition contracts
         run: node --test apps/world/tests/jeongseok-interior.test.mjs apps/world/tests/room-transition-*.test.mjs apps/world/tests/club-room.test.mjs apps/world/tests/dorm1-lobby.test.mjs apps/world/tests/personal-room.test.mjs

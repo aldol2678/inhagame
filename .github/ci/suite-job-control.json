@@ -55,7 +55,7 @@
               "|",
               "cd apps/world/tests/browser",
               "npx --no-install playwright install --with-deps chromium",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           }
         ]
@@ -171,7 +171,7 @@
               "|",
               "cd apps/world/tests/browser",
               "npx --no-install playwright install --with-deps chromium",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -273,8 +273,7 @@
             "run": [
               "|",
               "mkdir -p test-results/biryong-map-guidance",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y fonts-noto-cjk",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\"",
               "fc-match 'sans-serif:lang=ko' > test-results/biryong-map-guidance/korean-font.txt"
             ]
           }
@@ -342,8 +341,7 @@
             "beforeChecks": 2,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends",
               "fc-match 'Noto Sans CJK KR'",
               "dpkg-query -W fonts-noto-cjk"
             ]
@@ -435,7 +433,7 @@
               "|",
               "cd apps/world/tests/browser",
               "npx --no-install playwright install --with-deps chromium",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           }
         ]
@@ -472,8 +470,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -527,7 +524,7 @@
             "run": [
               "|",
               "npx playwright install --with-deps chromium",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           }
         ]
@@ -566,7 +563,7 @@
               "|",
               "cd apps/world/tests/browser",
               "npx --no-install playwright install --with-deps chromium",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -603,8 +600,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y fonts-noto-cjk",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\"",
               "mkdir -p test-results/full-map-readability",
               "fc-match 'sans-serif:lang=ko' > test-results/full-map-readability/korean-font.txt"
             ]
@@ -660,7 +656,7 @@
               "|",
               "cd apps/world/tests/browser",
               "npx --no-install playwright install --with-deps chromium",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           }
         ]
@@ -775,8 +771,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -836,7 +831,7 @@
               "|",
               "cd apps/world/tests/browser",
               "npx --no-install playwright install --with-deps chromium",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -875,7 +870,7 @@
             "run": [
               "|",
               "npx playwright install --with-deps chromium",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           }
         ]
@@ -915,8 +910,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -1031,8 +1025,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -1118,8 +1111,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -1158,8 +1150,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -1196,8 +1187,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -1234,8 +1224,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -1480,8 +1469,7 @@
             "if": "steps.phone_scope.outputs.skip != 'true'",
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends",
               "fc-match 'Noto Sans CJK KR'",
               "dpkg-query -W fonts-noto-cjk"
             ]
@@ -1632,8 +1620,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -1677,7 +1664,7 @@
               "|",
               "cd apps/world/tests/browser",
               "npx --no-install playwright install --with-deps chromium",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -1855,8 +1842,7 @@
             "run": [
               "|",
               "mkdir -p test-results/biryong-map-guidance",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y fonts-noto-cjk",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\"",
               "fc-match 'sans-serif:lang=ko' > test-results/biryong-map-guidance/korean-font.txt"
             ]
           }
@@ -1889,8 +1875,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -2012,7 +1997,7 @@
             "if": "steps.phone_scope.outputs.skip != 'true'",
             "run": [
               "|",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           }
         ]
@@ -2081,7 +2066,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           }
         ]
@@ -2109,8 +2094,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -2157,7 +2141,7 @@
             "if": "steps.phone_scope.outputs.skip != 'true'",
             "run": [
               "|",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           }
         ]
@@ -2189,7 +2173,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -2236,7 +2220,7 @@
             "if": "steps.phone_scope.outputs.skip != 'true'",
             "run": [
               "|",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           }
         ]
@@ -2268,7 +2252,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -2417,8 +2401,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -2446,8 +2429,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -2547,8 +2529,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -2646,8 +2627,7 @@
             "beforeChecks": 2,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends",
               "fc-match 'Noto Sans CJK KR'",
               "dpkg-query -W fonts-noto-cjk"
             ]
@@ -2681,8 +2661,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y fonts-noto-cjk",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\"",
               "mkdir -p test-results/full-map-readability",
               "fc-match 'sans-serif:lang=ko' > test-results/full-map-readability/korean-font.txt"
             ]
@@ -2714,8 +2693,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -2898,7 +2876,7 @@
           },
           {
             "beforeChecks": 0,
-            "run": "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+            "run": "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
           }
         ]
       },
@@ -2935,8 +2913,7 @@
             "if": "steps.phone_scope.outputs.skip != 'true'",
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends",
               "fc-match 'Noto Sans CJK KR'",
               "dpkg-query -W fonts-noto-cjk"
             ]
@@ -3101,8 +3078,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -3239,8 +3215,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -3289,8 +3264,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -3467,8 +3441,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y --no-install-recommends fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
           },
           {
@@ -3592,8 +3565,7 @@
             "beforeChecks": 0,
             "run": [
               "|",
-              "sudo apt-get update -qq",
-              "sudo apt-get install -y fonts-noto-cjk"
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
           }
         ]
@@ -3686,15 +3658,7 @@
         "beforeChecks": 0,
         "if": "inputs.korean-fonts == 'true'",
         "shell": "bash",
-        "env": [
-          "",
-          "APT_INDEX_FRESH: ${{ inputs.playwright-browser != '' && contains(inputs.playwright-install-args, '--with-deps') }}"
-        ],
-        "run": [
-          "|",
-          "if [[ \"$APT_INDEX_FRESH\" != \"true\" ]]; then sudo apt-get update -qq; fi",
-          "sudo apt-get install -y fonts-noto-cjk"
-        ]
+        "run": "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
       }
     ]
   }

@@ -105,6 +105,7 @@ on:
       - 'apps/world/src/rooms/character-furniture-assets.js'
       - '.github/ci/suite-contract.*'
       - '.github/ci/world-path-contract*'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -148,7 +149,7 @@ jobs:
         working-directory: apps/world/tests/browser
         run: |
           npx playwright install --with-deps chromium
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Check production cooking regressions and fixture syntax
         if: steps.phone_scope.outputs.skip != 'true'
         shell: bash

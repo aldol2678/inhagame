@@ -89,6 +89,18 @@ export const CONTRACT_INFRA_PATHS = Object.freeze([
   '.github/ci/sync-world-paths.mjs'
 ]);
 
+// Scope the new shared installer to suites whose reviewed setup requires Korean glyphs.
+// The seven group workflows already accept the shared action directory.
+export const KOREAN_FONT_INSTALLER_PATH = '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh';
+export const KOREAN_FONT_SUITES = Object.freeze([
+  'jeongseok-interior', 'life-housing', 'life-skill-tree-recovery',
+  'room-transition-recovery', 'wardrobe-inventory-retry', 'phone', 'photo-mode',
+  'campus-visual-parity', 'full-map-readability', 'mounted-photo-maps',
+  'biryong-cloud-sync', 'biryong-map-guidance', 'npc-c04-living', 'asset-runtime',
+  'collection-book', 'combat-input', 'cooking-candidate', 'daily-panel-focus',
+  'graphics-integration', 'guestbook-load-retry', 'ui-icons-runtime',
+  'world-boot-recovery', 'world-stability'
+]);
 export function inheritedSuitePaths(suite, original) {
   const more = [];
   if (original.includes(MAIN)) more.push(...TYPED_WORLD_PATHS, COMPOSITION_REGISTER_PATH);
@@ -98,5 +110,6 @@ export function inheritedSuitePaths(suite, original) {
   if (original.includes('.github/ci/phone-surface-scope*.mjs')) {
     more.push(...CONTRACT_INFRA_PATHS.slice(0, 2));
   }
+  if (KOREAN_FONT_SUITES.includes(suite)) more.push(KOREAN_FONT_INSTALLER_PATH);
   return [...new Set([...original, ...more])];
 }

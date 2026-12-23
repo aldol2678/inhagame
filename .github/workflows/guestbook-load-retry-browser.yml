@@ -10,6 +10,7 @@ on:
       - '.github/workflows/guestbook-load-retry-browser.yml'
       - '.github/workflows/reusable-browser-qa.yml'
       - '.github/actions/setup-world-browser/**'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:

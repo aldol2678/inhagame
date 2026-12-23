@@ -37,6 +37,7 @@ on:
       - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -66,8 +67,7 @@ jobs:
           node-version: '24.19.0'
       - name: Install Korean fonts for readable offline HUD evidence
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
           fc-match 'Noto Sans CJK KR'
           dpkg-query -W fonts-noto-cjk
       - name: Install pinned offline browser dependencies
