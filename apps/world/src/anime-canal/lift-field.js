@@ -1,4 +1,5 @@
 import { LIFT_GRID } from './lift-shader.js';
+import { finish } from './steps.js';
 
 const { minX, minZ, columns, rows } = LIFT_GRID;
 /** The largest square that may be a single leaf. */
@@ -31,8 +32,9 @@ const cornersOf = (i, j, size) => [[i, j], [i + size, j], [i, j + size], [i + si
  * small leaf beside a large one takes its corners from the large one's edge and
  * the surface has no gaps.
  */
-export function fillLeaves(heights, leaves) {
+export function* fillSteps(heights, leaves) {
   for (let size = LIFT_BLOCK; size >= 1; size /= 2) {
+    yield;
     for (const [i, j, own] of leaves) {
       if (own !== size) continue;
       const [low, alongX, alongZ, high] = cornersOf(i, j, size).map(at => heights[at]);
@@ -45,6 +47,7 @@ export function fillLeaves(heights, leaves) {
   }
   return heights;
 }
+export const fillLeaves = (heights, leaves) => finish(fillSteps(heights, leaves));
 
 /** Packs a filled height field: one bit per square of the tree, then each new corner once. */
 export function packLift(heights, leaves) {
@@ -61,7 +64,7 @@ export function packLift(heights, leaves) {
 }
 
 /** The reverse of packLift(). */
-export function unpackLift(bytes) {
+export function* unpackSteps(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), count = view.getUint32(0, true);
   const heights = new Float32Array(columns * rows), leaves = [], known = new Uint8Array(columns * rows);
   let bit = 0, offset = 4 + Math.ceil(count / 8);
@@ -69,14 +72,16 @@ export function unpackLift(bytes) {
     leaves.push([i, j, size]);
     for (const at of cornersOf(i, j, size)) if (!known[at]) { known[at] = 1; heights[at] = view.getInt16(offset, true) * LIFT_STEP; offset += 2; }
   });
-  return { heights: fillLeaves(heights, leaves), leaves };
+  yield* fillSteps(heights, leaves);
+  return { heights, leaves };
 }
+export const unpackLift = bytes => finish(unpackSteps(bytes));
 
 /**
  * The height of the ground above today's flat campus, made of flat faces.
  * `heightAt` is the exact twin of acHeight() in the shader.
  */
-export function createLiftField({ heights, leaves }) {
+export function* liftFieldSteps({ heights, leaves }) {
   const cells = columns * rows;
   // Which flat face covers each half of a cell. Halves of the same plane share a
   // number wherever they lie, so level ground counts as one face.
@@ -86,7 +91,8 @@ export function createLiftField({ heights, leaves }) {
     if (!names.has(key)) names.set(key, names.size);
     return names.get(key);
   };
-  for (const [i, j, size] of leaves) {
+  for (const [n, [i, j, size]] of leaves.entries()) {
+    if (n % 1024 === 1023) yield;
     const [low, alongX, alongZ, high] = cornersOf(i, j, size).map(at => heights[at]);
     const plane = (a, b) => faceOf(a, b, low - a * i - b * j);
     const wide = plane((alongX - low) / size, (high - alongX) / size), tall = plane((high - alongZ) / size, (alongZ - low) / size);
@@ -97,6 +103,7 @@ export function createLiftField({ heights, leaves }) {
       faces[cell * 2 + 1] = a > b ? wide : tall;
     }
   }
+  yield;
   // Squares of eight that lie on one face, so that large areas are checked quickly.
   const COARSE = 8, wideColumns = Math.ceil(columns / COARSE), coarse = new Int32Array(wideColumns * Math.ceil(rows / COARSE)).fill(-1);
   for (let j = 0; j < rows; j += COARSE) for (let i = 0; i < columns; i += COARSE) {
@@ -136,6 +143,7 @@ export function createLiftField({ heights, leaves }) {
     return true;
   }
 
+  yield;
   // Lowest and highest ground in squares of 4, 8, 16 … units, for boxes the camera may see.
   const spans = [];
   for (let size = 4; size <= 512; size *= 2) {
@@ -177,3 +185,4 @@ export function createLiftField({ heights, leaves }) {
   const sizeAt = (i, j) => sizes[clampJ(j) * columns + clampI(i)];
   return Object.freeze({ origin: { minX, minZ }, heights, heightAt, rangeOver, oneFace, sizeAt, faces: names.size, leaves: leaves.length });
 }
+export const createLiftField = plan => finish(liftFieldSteps(plan));

@@ -103,7 +103,7 @@ test('a building that streams in takes the new look in the same frame, also when
   const first = stream('RC_1_1');
   const { scope, buffers } = app.graphicsDevice;
   const made = () => [scope.resolve('uAcClouds').value ? 1 : 0, scope.resolve('uAcPlan').value ? 1 : 0, buffers.size, app.root.children.length];
-  let open = false, look = null;
+  let look = null;
   const before = made();
   createAnimeCanal({
     app, chunkRenderer: { base, parent }, camera, lightEntity: sun,
@@ -111,16 +111,13 @@ test('a building that streams in takes the new look in the same frame, also when
       copyVisualLightingState: out => Object.assign(out, { sunColor: [1, .95, .85], sunEuler: [48, 35, 0], ambientColor: [.5, .55, .6], sunIntensity: 1.2, shadowIntensity: .5, exposure: 1 }),
       copyVisualAtmosphereState: out => Object.assign(out, { clearColor: [.5, .7, .9], fogColor: [.7, .8, .9], fogType: 'none', fogStart: 0, fogEnd: 900, rainIntensity: 0, snowIntensity: 0, cloudCover: 0 })
     },
-    mayStart: () => open, getPlayerPosition: () => CANAL_FRAME.center, getGraphicsTier: () => 'very_low', fetchImpl: async () => ({ ok: true, blob: async () => null })
+    getPlayerPosition: () => CANAL_FRAME.center, getGraphicsTier: () => 'very_low', fetchImpl: async () => ({ ok: true, blob: async () => null })
   }).then(value => { look = value; });
   const frame = () => app.fire('update', .016), settle = () => new Promise(resolve => setImmediate(resolve)), dressed = ({ glass, tree }) => [chunks(glass) > 0, tree.layers.length === 0];
-  for (let i = 0; i < 3; i++) { await settle(); frame(); }
-  await settle();
-  assert.equal(look, null);
-  assert.deepEqual(made(), before, 'only downloads until today\'s campus has drawn');
-  open = true; frame(); await settle();
+  const enter = () => { for (let i = 0; i < 30 && !look.status().running; i++) frame(); assert.ok(look.status().running); };
+  while (!look) { await settle(); frame(); }
   assert.ok(made().every((count, i) => count > before[i]), `${before} -> ${made()}`);
-  frame();
+  enter();
   assert.deepEqual(dressed(first), [true, true]);
   first.chunk.destroy();
   const second = stream('RC_2_1');   // as many chunks and layers as before
@@ -128,7 +125,7 @@ test('a building that streams in takes the new look in the same frame, also when
   assert.deepEqual(dressed(second), [true, true]);
   look.setEnabled(false);
   assert.deepEqual(dressed(second), [false, false], 'today is back');
-  look.setEnabled(true); frame();
+  look.setEnabled(true); enter();
   assert.deepEqual(dressed(second), [true, true]);
   look.destroy();
   assert.deepEqual(dressed(second), [false, false]);

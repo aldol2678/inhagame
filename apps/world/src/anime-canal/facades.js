@@ -1,5 +1,6 @@
 import { addChunks, dropChunks } from './shader-common.js';
 import { FACADE_CHUNKS } from './facade-shader.js';
+import { finish } from './steps.js';
 
 // Buildings keep their meshes and their own colours. This adds a warm sunlit
 // side, a blue shaded side, a little weight at the foot of the walls and sky in
@@ -31,11 +32,11 @@ function undress(material) {
  * Streamed near and detail layers already own private copies that fade in and
  * out; those are dressed in place and keep fading.
  */
-export function createAnimeFacades({ base, streamed, covered = new Set(), isDrawnAnew = () => false }) {
+export function* animeFacadeSteps({ base, streamed, covered = new Set(), isDrawnAnew = () => false }) {
   const copies = new Map(), swaps = [], dressed = new Set();
   let lite = false;
-  base.forEach(entity => {
-    if (!entity.render || isDrawnAnew(entity)) return;
+  for (const entity of base.find(({ render }) => render)) {
+    if (isDrawnAnew(entity)) continue;
     for (const instance of entity.render.meshInstances) {
       const before = instance.material;
       if (covered.has(instance) || !/^campus-material-/.test(before?.name ?? '')) continue;
@@ -44,10 +45,11 @@ export function createAnimeFacades({ base, streamed, covered = new Set(), isDraw
         if (color) copy.diffuse.fromString(color);
         dress(copy);
         copies.set(before, copy);
+        yield;
       }
       swaps.push({ instance, before, after: copies.get(before) });
     }
-  });
+  }
   let active = false;
   function scan() {
     for (const material of dressed) if (!material.meshInstances.size) dressed.delete(material);   // streamed out
@@ -72,6 +74,17 @@ export function createAnimeFacades({ base, streamed, covered = new Set(), isDraw
       for (const material of [...copies.values(), ...dressed]) { material.setDefine('AC_LITE', lite); material.update(); }
     },
     count: () => ({ shells: swaps.length, copies: copies.size, streamed: dressed.size }),
+    /** Puts each dressed copy on one of its parts for a moment, which `look` may use as it likes. */
+    *tryOn(look) {
+      const tried = new Set();
+      for (const { instance, before, after } of swaps) {
+        if (tried.has(after) || instance.material !== before) continue;
+        tried.add(after);
+        instance.material = after;
+        try { look(instance); } finally { instance.material = before; }
+        yield;
+      }
+    },
     /** Call this whenever a layer came or went. */
     scan() { if (active) scan(); },
     setActive(next) {
@@ -84,3 +97,4 @@ export function createAnimeFacades({ base, streamed, covered = new Set(), isDraw
     destroy() { this.setActive(false); for (const copy of copies.values()) copy.destroy(); }
   };
 }
+export const createAnimeFacades = options => finish(animeFacadeSteps(options));

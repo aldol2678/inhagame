@@ -1,5 +1,6 @@
 import * as pc from 'playcanvas';
 import { animeCanalLightState, ease } from './light-state.js';
+import { NO_FOG } from './lift-shader.js';
 import { linear } from './palette.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
@@ -22,7 +23,7 @@ export function createAnimeLightRig({ app, lightEntity, environment, getSnow = (
     if (!ids.has(name)) ids.set(name, scope.resolve(name));
     ids.get(name).setValue(value);
   };
-  let active = false, state = null, drift = 0, fogType = null;
+  let active = false, state = null, drift = 0;
 
   function restore() {
     environment.copyVisualLightingState(base);
@@ -93,12 +94,12 @@ export function createAnimeLightRig({ app, lightEntity, environment, getSnow = (
       light.intensity = mix(base.sunIntensity * (base.sunLightScale ?? 1), target * PLAIN_LIGHT_GAIN, weight);
       light.shadowIntensity = mix(base.shadowIntensity, .62 * state.shadow + .10, weight);
       lightEntity.setEulerAngles(...(useMoon ? state.keyEuler : base.sunEuler));
-      // One fog type all the time: switching it would recompile every shader.
-      if (fogType !== 'linear' || scene.fog.type !== 'linear') { scene.fog.type = 'linear'; fogType = 'linear'; }
+      // One kind of fog all the time, see lift-shader.js.
+      scene.fog.type = pc.FOG_LINEAR;
       const clear = atmosphere.fogType === 'linear' ? 0 : 1;
       scene.fog.color.set(...state.haze.map((v, i) => mix(atmosphere.fogColor[i], toSrgb(v), weight)));
-      scene.fog.start = mix(clear ? 2400 : atmosphere.fogStart, state.fogStart, weight);
-      scene.fog.end = mix(clear ? 9600 : atmosphere.fogEnd, state.fogEnd, weight);
+      scene.fog.start = mix(clear ? NO_FOG.start : atmosphere.fogStart, state.fogStart, weight);
+      scene.fog.end = mix(clear ? NO_FOG.end : atmosphere.fogEnd, state.fogEnd, weight);
       return state;
     },
     restore() { if (active) restore(); }

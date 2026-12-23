@@ -1,11 +1,10 @@
 import * as pc from 'playcanvas';
 import { triangulatePolygon } from '../reality-adapter.js';
 import { POND_RING } from '../roadview-layout.js';
-import { campusLamps } from './campus-map.js';
 import { createDuckHouses } from './duck-houses.js';
 import { hideFromCamera } from './hide.js';
 import { POND_ID, POND_WATER_Y } from './pond-frame.js';
-import { paintPondMirror, POND_MIRROR } from './pond-mirror.js';
+import { POND_MIRROR } from './pond-mirror.js';
 import { POND_FRAGMENT_GLSL, POND_FRAGMENT_WGSL, POND_VERTEX_GLSL, POND_VERTEX_WGSL } from './pond-shader.js';
 
 const SHALLOWS = 1.4;              // campus units from the bank to the open water
@@ -30,13 +29,16 @@ export function pondSurface() {
   };
 }
 
-/** 인경호 in the anime look, with its duck houses. Today's water only leaves the picture; the game goes on using it. */
-export function createAnimePond({ app, plants, prisms, material: solid, groundAt }) {
+/**
+ * 인경호 in the anime look, with its duck houses. Today's water only leaves the picture; the game goes on using it.
+ * `picture` is what stands around it, painted by pondMirrorSteps().
+ */
+export function createAnimePond({ app, picture, material: solid, groundAt }) {
   const device = app.graphicsDevice, { width, rowHeight, rows } = POND_MIRROR;
   const mirror = new pc.Texture(device, {
     name: 'anime-pond-mirror', width, height: rowHeight * rows, format: pc.PIXELFORMAT_RGBA8, mipmaps: false,
     minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE,
-    levels: [paintPondMirror({ plants, lamps: campusLamps(), prisms })]
+    levels: [picture]
   });
   device.scope.resolve('uAcPondMirror').setValue(mirror);
   const material = new pc.ShaderMaterial({

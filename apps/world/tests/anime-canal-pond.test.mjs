@@ -100,7 +100,7 @@ test('switching the look off brings back the pond of today', () => {
   old.addComponent('render', { type: 'plane' });
   app.root.addChild(old);
   const layers = [...old.render.layers], material = new pc.StandardMaterial();
-  const pond = createAnimePond({ app, plants, prisms: buildingOutlines(), material, groundAt: () => 0 }), water = app.root.findByName('AnimePondWater'), houses = app.root.findByName('AnimeCanalDuckHouses');
+  const pond = createAnimePond({ app, picture: paintPondMirror({ plants, lamps: campusLamps(), prisms: buildingOutlines() }), material, groundAt: () => 0 }), water = app.root.findByName('AnimePondWater'), houses = app.root.findByName('AnimeCanalDuckHouses');
   assert.equal(water.enabled, false);
   pond.setActive(true);
   assert.equal(water.enabled && houses.enabled, true);

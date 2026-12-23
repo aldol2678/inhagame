@@ -73,13 +73,27 @@ export function liftedTransform(source, language) {
   return `#ifndef SHADOW_PASS\n${functions}\n#endif\n${source.replace(line, () => chosen)}`;
 }
 
+/**
+ * A program is built with fog or without. Today's clear days have none and the
+ * look always has some haze, so changing over would build every program of the
+ * campus again. From the first picture on, "no fog" is fog that begins beyond
+ * the end of the world: the same picture, and one kind of program.
+ */
+export const NO_FOG = Object.freeze({ start: 2400, end: 9600 });
+function keepOneKindOfFog({ fog }) {
+  if (fog.type !== pc.FOG_NONE) return;
+  fog.type = pc.FOG_LINEAR;
+  Object.assign(fog, NO_FOG);
+}
+
 let installed = null;
 
 /**
  * Must run before the first picture: a shader keeps the text it was built from.
  * Until setLift() is called the added height is exactly zero.
  */
-export function installLift(device) {
+export function installLift(device, app = pc.Application.getApplication()) {
+  app?.on('prerender', () => keepOneKindOfFog(app.scene));
   const language = device.isWebGPU ? pc.SHADERLANGUAGE_WGSL : pc.SHADERLANGUAGE_GLSL;
   const chunks = pc.ShaderChunks.get(device, language);
   const lifted = liftedTransform(chunks.get('transformVS'), language);

@@ -4,6 +4,7 @@ import { LEVELS, plantMesh } from './plant-mesh.js';
 import { PLANT_KINDS, PLANT_SHAPES } from './plant-shapes.js';
 import { createSight, pickLevels } from './view-cull.js';
 import { addChunks } from './shader-common.js';
+import { finish } from './steps.js';
 import { LEAF_CHUNKS } from './plant-shader.js';
 
 const MIDDLE = 3.2;                                  // the middle shape reaches this much further than the full one
@@ -82,20 +83,22 @@ export function createAnimeTrees({ app, plants, groundAt = () => 0 }) {
   const sight = createSight();
   let key = null, full = 30, least = 0, built = [];
   function clear() { for (const { draws, meshes } of built) { for (const draw of draws) draw.destroy(); for (const mesh of meshes) mesh.destroy(); } built = []; }
+  function* policySteps({ leafCards, coreRings, treeFar, lite }) {
+    const next = `${leafCards}:${coreRings}:${treeFar}:${lite}`;
+    if (next === key) return;
+    key = next; full = treeFar; least = lite ? 1 / 300 : 1 / 500;
+    clear();
+    sight.forget();
+    for (const { kind, reach, rows, spheres } of kinds) {
+      const meshes = LEVELS.map(level => plantMesh(kind, { leafCards, coreRings, level }).build(device));
+      const draws = meshes.map((mesh, i) => createCulledDraw({ device, root, name: `anime_canal_${kind}_${LEVELS[i]}`, mesh, material, rows }));
+      built.push({ draws, meshes, spheres, reach });
+      yield;
+    }
+  }
   return {
-    material,
-    setPolicy({ leafCards, coreRings, treeFar, lite }) {
-      const next = `${leafCards}:${coreRings}:${treeFar}:${lite}`;
-      if (next === key) return;
-      key = next; full = treeFar; least = lite ? 1 / 300 : 1 / 500;
-      clear();
-      sight.forget();
-      built = kinds.map(({ kind, reach, rows, spheres }) => {
-        const meshes = LEVELS.map(level => plantMesh(kind, { leafCards, coreRings, level }).build(device));
-        const draws = meshes.map((mesh, i) => createCulledDraw({ device, root, name: `anime_canal_${kind}_${LEVELS[i]}`, mesh, material, rows }));
-        return { draws, meshes, spheres, reach };
-      });
-    },
+    material, policySteps,
+    setPolicy(policy) { finish(policySteps(policy)); },
     follow(view) {
       const wide = sight.look(view);
       if (!wide) return;

@@ -1,6 +1,5 @@
 import { getWorldLoading } from '../lobby/lobby-loading.js';
-import { ANIME_CANAL_TIER_POLICY, createStartGate } from './policy.js';
-import { createAnimeCanal } from './runtime.js';
+import { ANIME_CANAL_TIER_POLICY, startAnswer } from './policy.js';
 
 /** Tiers the look may run on: every tier, or the ones named in ?lookTiers=low,medium. */
 export function animeCanalTiers(params) {
@@ -9,15 +8,52 @@ export function animeCanalTiers(params) {
   return wanted ? all.filter(name => wanted.split(',').includes(name)) : all;
 }
 
-/** Called by main.js only when the preview switch is on. */
-export async function startAnimeCanal({ app, graphics, player, params, ...parts }) {
-  const look = await createAnimeCanal({
-    app, ...parts,
-    tiers: animeCanalTiers(params),
-    getGraphicsTier: () => graphics.tier,
-    getPlayerPosition: () => player.getLocalPosition(),
-    mayStart: createStartGate(() => getWorldLoading()?.status(), async () => app.graphicsDevice.wgpu?.queue.onSubmittedWorkDone())
+/** Resolves with true once the world is open and the look is wanted, and with false when the world failed or was left. */
+export function worldOpened({ app, loading, wanted = () => true, signal }) {
+  return new Promise(resolve => {
+    const end = answer => {
+      app.off('update', look);
+      app.off('destroy', leave);
+      signal?.removeEventListener('abort', leave);
+      resolve(answer);
+    };
+    const leave = () => end(false);
+    function look() {
+      const answer = startAnswer(loading());
+      if (answer === 'never') end(false);
+      else if (answer === 'go' && wanted()) end(true);
+    }
+    app.on('update', look);
+    app.on('destroy', leave);
+    signal?.addEventListener('abort', leave, { once: true });
+    if (signal?.aborted) leave();
   });
-  window.__INHAGAME_ANIME_CANAL__ = look;
-  return look;
+}
+
+/**
+ * Called by main.js only when the preview switch is on. Until the world is open
+ * this waits and does nothing else; then the look is downloaded and made beside
+ * the running world. Resolves with null when that never happens.
+ */
+export async function startAnimeCanal({
+  app, graphics, player, params, loading = () => getWorldLoading()?.status(), signal = globalThis.__INHA_WORLD_BOOT_RECOVERY__?.signal, load = () => import('./runtime.js'), ...parts
+}) {
+  const tiers = animeCanalTiers(params), getGraphicsTier = () => graphics.tier, spent = {};
+  let look = null, requested = true, stage = 'waiting for the world';
+  const wanted = () => requested && tiers.includes(getGraphicsTier());
+  globalThis.__INHAGAME_ANIME_CANAL__ = Object.freeze({
+    get lift() { return look?.lift ?? null; },
+    setEnabled(value) { requested = value === true; look?.setEnabled(requested); return requested; },
+    status: () => Object.freeze({ requested, running: false, tier: getGraphicsTier(), ...look?.status(), stage, spent: { ...spent } })
+  });
+  try {
+    if (!await worldOpened({ app, loading, wanted, signal })) { stage = 'not started'; return null; }
+    stage = 'loading';
+    const { createAnimeCanal } = await load();
+    stage = 'making';
+    look = await createAnimeCanal({ app, ...parts, tiers, spent, getGraphicsTier, wanted, getPlayerPosition: () => player.getLocalPosition() });
+    stage = look ? 'made' : 'not started';
+    look?.setEnabled(requested);
+    return look;
+  } catch (error) { stage = 'failed'; throw error; }
 }

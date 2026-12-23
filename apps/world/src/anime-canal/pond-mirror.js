@@ -1,6 +1,7 @@
 import { ANIME_CANAL_LEAVES, linear } from './palette.js';
 import { cloudsOf } from './plant-list.js';
 import { DUCK_HOUSE, PAVILION, POND_WALLS } from './pond-frame.js';
+import { finish } from './steps.js';
 
 // The picture the pond mirrors: two rows with what stands behind the banks, seen
 // from the water, and one row with the pavilion and the duck houses by
@@ -26,7 +27,7 @@ function leafTones(name) {
 }
 
 /** RGBA rows from the top of the picture to the water line. */
-export function paintPondMirror({ plants, lamps, prisms }) {
+export function* pondMirrorSteps({ plants, lamps, prisms }) {
   const { width, rowHeight, rows, span, height, slots } = POND_MIRROR, data = new Uint8Array(width * rowHeight * rows * 4), wide = width / span, tall = rowHeight / height;
   const put = (at, color, cover) => {
     for (let c = 0; c < 3; c++) { const now = data[at + c]; data[at + c] = Math.round(now + (Math.sqrt(clamp01(color[c])) * 255 - now) * cover); }
@@ -42,7 +43,7 @@ export function paintPondMirror({ plants, lamps, prisms }) {
     }
   };
 
-  POND_WALLS.forEach((wall, side) => {
+  for (const [side, wall] of POND_WALLS.entries()) {
     const local = ({ x, z }) => ({ along: x * wall.along.x + z * wall.along.z - wall.from, away: x * wall.away.x + z * wall.away.z - wall.reach });
     const smaller = away => Math.min(1.5, VIEW[side] / Math.max(1, VIEW[side] + away)), things = [];
     // The grass of the bank closes the foot of every wall.
@@ -60,7 +61,9 @@ export function paintPondMirror({ plants, lamps, prisms }) {
       const { along, away } = local(head);
       if (away > -3 && away < 16 && along > 0 && along < wall.long) things.push({ away, along, globe: head.y });
     }
-    for (const { away, along, wall: house, plant, globe } of things.sort((p, q) => q.away - p.away)) {
+    things.sort((p, q) => q.away - p.away);
+    for (const [n, { away, along, wall: house, plant, globe }] of things.entries()) {
+      if (n % 8 === 0) yield;
       const k = smaller(away);
       if (house) {
         const pale = linear('#d9d6cc'), glass = linear('#6d8f98');
@@ -80,7 +83,7 @@ export function paintPondMirror({ plants, lamps, prisms }) {
         }
       }
     }
-  });
+  }
 
   /** One small picture of its own: `look(u, y)` in campus units from its middle and the water. */
   const picture = (slot, half, high, look) => {
@@ -107,3 +110,4 @@ export function paintPondMirror({ plants, lamps, prisms }) {
   }));
   return data;
 }
+export const paintPondMirror = things => finish(pondMirrorSteps(things));

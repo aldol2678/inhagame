@@ -1,5 +1,5 @@
 import * as pc from 'playcanvas';
-import { CAMPUS_FRAME, CAMPUS_MAP, paintCampusMap, paintRelief } from './campus-map.js';
+import { CAMPUS_FRAME, CAMPUS_MAP, campusMapSteps, reliefSteps } from './campus-map.js';
 import { cloudsOf } from './plant-list.js';
 import { shadeCanvas, shadeSteps } from './shade-map.js';
 
@@ -22,11 +22,13 @@ const upload = (texture, data) => { texture.lock().set(data); texture.unlock(); 
  * The pictures the ground reads: what lies where, how it slopes, and where the
  * shade falls now: finely around the player and roughly for the whole campus.
  */
-export function createPaintedMaps({ app, scene, plants, prisms = [], field = null }) {
-  const device = app.graphicsDevice, { scope } = device, { minX, minZ, width, depth } = CAMPUS_FRAME;
-  const plan = dataTexture(device, 'anime-plan', CAMPUS_MAP.columns, CAMPUS_MAP.rows, pc.PIXELFORMAT_RGBA8, paintCampusMap({ ...scene, plants, walls: prisms }));
-  const flat = { heights: new Float32Array((width + 1) * (depth + 1)), columns: width + 1 };
-  const relief = dataTexture(device, 'anime-relief', width, depth, pc.PIXELFORMAT_RGBA8, paintRelief(field ? { heights: field.heights, columns: width + 1 } : flat));
+export function* paintedMapSteps({ app, scene, plants, prisms = [], field = null }) {
+  const device = app.graphicsDevice, { scope } = device, { minX, minZ, width, depth } = CAMPUS_FRAME, planData = new Uint8Array(CAMPUS_MAP.columns * CAMPUS_MAP.rows * 4);
+  yield* campusMapSteps(planData, { ...scene, plants, walls: prisms });
+  const reliefData = yield* reliefSteps({ heights: field?.heights ?? new Float32Array((width + 1) * (depth + 1)), columns: width + 1 });
+  // From here on there is no pause: the four pictures belong together.
+  const plan = dataTexture(device, 'anime-plan', CAMPUS_MAP.columns, CAMPUS_MAP.rows, pc.PIXELFORMAT_RGBA8, planData);
+  const relief = dataTexture(device, 'anime-relief', width, depth, pc.PIXELFORMAT_RGBA8, reliefData);
   const nearData = new Uint8Array(POINTS * POINTS), farData = new Uint8Array(width * depth * 2);
   const near = dataTexture(device, 'anime-shade', POINTS, POINTS, pc.PIXELFORMAT_R8, nearData);
   const far = dataTexture(device, 'anime-shade-far', width, depth, pc.PIXELFORMAT_RG8, farData);
@@ -58,22 +60,32 @@ export function createPaintedMaps({ app, scene, plants, prisms = [], field = nul
     slices++;
     if (budget < Infinity) longestMs = Math.max(longestMs, performance.now() - started);
   }
+  /** Decides what has to be painted again; true when it cannot wait. */
+  function order(light, policy, player) {
+    const [x, y, z] = light.keyDirection, buildings = policy.paintedBuildingShadows === true;
+    const turned = last ? x * last[0] + y * last[1] + z * last[2] : -1, atOnce = buildings !== lastBuildings || turned < JUMP;
+    const middle = window && { x: window.minX + WINDOW / 2, z: window.minZ + WINDOW / 2 };
+    const left = !middle || Math.max(Math.abs(player.x - middle.x), Math.abs(player.z - middle.z)) > AWAY;
+    if (atOnce || ((turned <= TURN || left) && !jobs.length)) {
+      const wide = atOnce || turned <= TURN;
+      // Render z is campus -z.
+      jobs = [repaint([x, y, -z], buildings, frameOf(player), wide)];
+      if (wide) last = [x, y, z];
+      lastBuildings = buildings;
+    }
+    return atOnce;
+  }
   return {
+    /** The first shade, painted in steps before anybody sees it. */
+    *prepare(light, policy, player) {
+      order(light, policy, player);
+      while (jobs.length) { if (jobs[0].next().done) jobs.shift(); yield; }
+    },
     /** `shadows` is how far the engine draws shadows of its own, 0 when it draws none. */
     update(light, policy, player, shadows = 0) {
-      const [x, y, z] = light.keyDirection, buildings = policy.paintedBuildingShadows === true;
-      const turned = last ? x * last[0] + y * last[1] + z * last[2] : -1, atOnce = buildings !== lastBuildings || turned < JUMP;
-      const middle = window && { x: window.minX + WINDOW / 2, z: window.minZ + WINDOW / 2 };
-      const left = !middle || Math.max(Math.abs(player.x - middle.x), Math.abs(player.z - middle.z)) > AWAY;
-      if (atOnce || ((turned <= TURN || left) && !jobs.length)) {
-        const wide = atOnce || turned <= TURN;
-        // Render z is campus -z.
-        jobs = [repaint([x, y, -z], buildings, frameOf(player), wide)];
-        if (wide) last = [x, y, z];
-        lastBuildings = buildings;
-      }
+      const atOnce = order(light, policy, player);
       if (jobs.length) advance(atOnce ? Infinity : SLICE_MS);
-      rect.setValue([window.minX, window.minZ, 1 / WINDOW, buildings ? 0 : shadows]);
+      rect.setValue([window.minX, window.minZ, 1 / WINDOW, policy.paintedBuildingShadows === true ? 0 : shadows]);
     },
     status: () => ({ paints, slices, longestMs, shadeSize: POINTS, window: window && { ...window, size: WINDOW } }),
     destroy() { for (const texture of [plan, relief, near, far]) texture.destroy(); }

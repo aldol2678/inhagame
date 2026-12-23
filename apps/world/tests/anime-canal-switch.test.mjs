@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { ANIME_CANAL_TIER_POLICY as POLICY, animeCanalTierPolicy, createStartGate } from '../src/anime-canal/policy.js';
+import { ANIME_CANAL_TIER_POLICY as POLICY, animeCanalTierPolicy } from '../src/anime-canal/policy.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const HOOK = "if (previewHost && startupParams.get('look') === 'anime') {";
@@ -42,41 +42,6 @@ test('every graphics tier has its own budget and phones get the cheap shaders', 
     assert.equal(POLICY[name].paintedBuildingShadows, phone, 'phones draw no shadow map, so buildings paint theirs');
   }
   assert.equal(animeCanalTierPolicy('unknown'), POLICY.medium);
-});
-
-test('the look never costs a slow device its first picture', async () => {
-  const settle = () => new Promise(resolve => setImmediate(resolve));
-  assert.equal(createStartGate(() => undefined)(), true, 'no loading screen, nothing to wait for');
-  const visit = async (drawnAt, drawn = async () => {}) => {
-    const loading = { finished: false, essentialReady: false, elapsedMs: 900 }, answers = [];
-    let asked = 0;
-    const mayStart = createStartGate(() => loading, () => { asked++; loading.elapsedMs = drawnAt; return drawn(); });
-    const frame = async () => { answers.push(mayStart()); await settle(); };
-    await frame(); await frame();
-    assert.equal(asked, 0, 'the walking model comes first');
-    loading.essentialReady = true;
-    for (let i = 0; i < 4; i++) await frame();
-    assert.equal(asked, 1, 'decided once');
-    loading.finished = true;
-    await frame();
-    return answers;
-  };
-  assert.deepEqual(await visit(4000), [false, false, false, false, true, true, true], 'a quick device starts it behind the loading screen');
-  assert.deepEqual(await visit(11000), [false, false, false, false, false, false, true], 'a slow one opens the world first');
-  assert.deepEqual(await visit(4000, async () => { throw new Error('device lost'); }), [false, false, false, false, false, false, true]);
-});
-
-test('a page that slept, failed or was left after its first picture does not start the look on an old answer', async () => {
-  const loading = { finished: false, failed: false, cancelled: false, essentialReady: true, elapsedMs: 8000 };
-  const mayStart = createStartGate(() => loading, async () => { loading.elapsedMs = 9_999; });
-  mayStart(); mayStart();
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(mayStart(), true, 'in time');
-  const later = change => { Object.assign(loading, change); return mayStart(); };
-  assert.equal(later({ elapsedMs: 55_000 }), false, 'too little of the minute is left');
-  assert.equal(later({ elapsedMs: 9_999, failed: true }), false);
-  assert.equal(later({ failed: false, cancelled: true }), false);
-  assert.equal(later({ cancelled: false, elapsedMs: 55_000, finished: true }), true, 'the world is open');
 });
 
 test('the added pictures are the baked ones, are recorded, and fit the download goal', () => {

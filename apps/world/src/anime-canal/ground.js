@@ -2,8 +2,7 @@ import * as pc from 'playcanvas';
 import { collectGround, groundTiles } from './ground-tiles.js';
 import { GROUND_CHUNKS } from './ground-shader.js';
 import { addChunks } from './shader-common.js';
-
-const finish = steps => { let step; do step = steps.next(); while (!step.done); return step.value; };
+import { finish } from './steps.js';
 
 /** One material for every flat surface: kind and colour come with the vertices. */
 export function createGroundMaterial() {
@@ -23,8 +22,8 @@ export function createGroundMaterial() {
  * they are and only stop drawing while the look runs. `field` is the height field
  * the tiles are cut along.
  */
-export function createAnimeGround({ app, base, field = null, scene = collectGround(base) }) {
-  const material = createGroundMaterial(), root = new pc.Entity('AnimeGround'), meshes = finish(groundTiles(app.graphicsDevice, scene, field));
+export function* animeGroundSteps({ app, base, field = null, scene = collectGround(base) }) {
+  const meshes = yield* groundTiles(app.graphicsDevice, scene, field), material = createGroundMaterial(), root = new pc.Entity('AnimeGround');
   root.enabled = false;
   app.root.addChild(root);
   meshes.forEach((mesh, i) => {
@@ -49,3 +48,4 @@ export function createAnimeGround({ app, base, field = null, scene = collectGrou
     destroy() { this.setActive(false); root.destroy(); for (const mesh of meshes) mesh.destroy(); material.destroy(); }
   };
 }
+export const createAnimeGround = options => finish(animeGroundSteps(options));

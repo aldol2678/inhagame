@@ -1,6 +1,7 @@
 import { SITE_FEATURES } from '../basic-campus.js';
 import { CAMPUS_NIGHT_LAMPS } from '../environment/night-campus-lamp-layout.js';
 import { GRASS_CARE, KIND } from './ground-kinds.js';
+import { finish } from './steps.js';
 
 // Small top-down pictures of the campus, painted from the ground that is drawn.
 // The shaders read them, so road edges, tree feet, lamp light and the light on
@@ -62,10 +63,11 @@ function eachUnder([ax, ay, az, bx, by, bz, cx, cy, cz], visit) {
  * The outer edge of everything that is asphalt, as short pieces. Roads overlap
  * where they meet, so an edge counts only where no other asphalt lies beyond it.
  */
-export function asphaltEdges(faces, isAsphalt) {
+export function* edgeSteps(faces, isAsphalt) {
   const CELL = 4, cells = new Map(), list = [], shared = new Map();
   const key = (x, z) => `${Math.round(x * 50)},${Math.round(z * 50)}`;
   for (let t = 0; t < faces.count; t++) {
+    if (t % 4096 === 4095) yield;
     if (!isAsphalt(t) || faces.normals[t * 3 + 1] < .8) continue;
     const c = faces.corners.subarray(t * 9, t * 9 + 9), ring = [[c[0], c[2]], [c[3], c[5]], [c[6], c[8]]];
     if ((ring[1][0] - ring[0][0]) * (ring[2][1] - ring[0][1]) - (ring[1][1] - ring[0][1]) * (ring[2][0] - ring[0][0]) < 0) ring.reverse();
@@ -83,7 +85,8 @@ export function asphaltEdges(faces, isAsphalt) {
     return (qx - px) * (z - pz) - (qz - pz) * (x - px) >= 0;
   }));
   const edges = [];
-  for (const ring of list) for (let k = 0; k < 3; k++) {
+  for (const [n, ring] of list.entries()) for (let k = 0; k < 3; k++) {
+    if (k === 0 && n % 512 === 511) yield;
     const [px, pz] = ring[k], [qx, qz] = ring[(k + 1) % 3], long = Math.hypot(qx - px, qz - pz);
     if (long < 1e-4 || shared.has(`${key(qx, qz)}|${key(px, pz)}`)) continue;
     const parts = Math.max(1, Math.ceil(long / 1.5)), nx = (qz - pz) / long, nz = -(qx - px) / long;    // to the outside
@@ -95,6 +98,7 @@ export function asphaltEdges(faces, isAsphalt) {
   }
   return edges;
 }
+export const asphaltEdges = (faces, isAsphalt) => finish(edgeSteps(faces, isAsphalt));
 
 /** What lies on top at every map point: its kind, height and row of `paints`, and whether asphalt lies there or below. */
 export function* surfaceSteps({ faces, paints }) {
@@ -134,7 +138,7 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
   // A plaza laid over a road hides the road and its kerb; painted lines do not.
   const isRoad = k => road[k] === 1 && (kind[k] === KIND.asphalt || kind[k] === KIND.marking);
   const pointAt = (x, z) => Math.min(rows - 1, Math.max(0, Math.floor((z - minZ) / step))) * columns + Math.min(columns - 1, Math.max(0, Math.floor((x - minX) / step)));
-  const edges = asphaltEdges(faces, t => paints[faces.tags[t]].kind === KIND.asphalt).filter(([ax, az, bx, bz]) => {
+  const edges = (yield* edgeSteps(faces, t => paints[faces.tags[t]].kind === KIND.asphalt)).filter(([ax, az, bx, bz]) => {
     const long = Math.hypot(bx - ax, bz - az), inX = -(bz - az) / long, inZ = (bx - ax) / long, x = (ax + bx) / 2, z = (az + bz) / 2;
     return isRoad(pointAt(x + inX * .3, z + inZ * .3)) || isRoad(pointAt(x + inX * .7, z + inZ * .7));
   });
@@ -167,6 +171,7 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
   const grass = k => kind[k] === KIND.grass;
   for (let k = 0; k < count; k++) {
     const i = k % columns, j = (k - i) / columns;
+    if (i === 0 && j % 64 === 63) yield;
     const beside = !grass(k) && [-1, 0, 1].some(b => j + b >= 0 && j + b < rows && [-1, 0, 1].some(a => i + a >= 0 && i + a < columns && grass(k + b * columns + a)));
     data[k * 4] = Math.round(clamp01((isRoad(k) ? -near[k] : near[k]) / PATH_RANGE * .5 + .5) * 255);
     data[k * 4 + 1] = Math.round(foot[k] * 255);
@@ -177,8 +182,8 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
 
 /** The campus map in one go. */
 export function paintCampusMap(scene) {
-  const data = new Uint8Array(CAMPUS_MAP.columns * CAMPUS_MAP.rows * 4), steps = campusMapSteps(data, scene);
-  while (!steps.next().done);
+  const data = new Uint8Array(CAMPUS_MAP.columns * CAMPUS_MAP.rows * 4);
+  finish(campusMapSteps(data, scene));
   return data;
 }
 
@@ -186,11 +191,12 @@ export function paintCampusMap(scene) {
  * RGBA bytes, one point per campus unit: R and G how the ground climbs along x
  * and z, B crests (bright) and hollows (dark), A how steep it is around here.
  */
-export function paintRelief({ heights, columns }) {
+export function* reliefSteps({ heights, columns }) {
   const { width, depth } = CAMPUS_FRAME, data = new Uint8Array(width * depth * 4);
   const at = (i, j) => heights[Math.min(depth, Math.max(0, j)) * columns + Math.min(width, Math.max(0, i))];
   const steep = new Float32Array(width * depth);
   for (let j = 0; j < depth; j++) for (let i = 0; i < width; i++) {
+    if (i === 0 && j % 64 === 63) yield;
     // Over two units instead of one, so the facets of the ground melt into each other.
     const gx = (at(i + 2, j) + at(i + 2, j + 1) - at(i - 1, j) - at(i - 1, j + 1)) / 6, gz = (at(i, j + 2) + at(i + 1, j + 2) - at(i, j - 1) - at(i + 1, j - 1)) / 6;
     const middle = (at(i, j) + at(i + 1, j) + at(i, j + 1) + at(i + 1, j + 1)) / 4;
@@ -201,9 +207,11 @@ export function paintRelief({ heights, columns }) {
     data[k * 4 + 2] = Math.round(clamp01((middle - ring) * 1.6 + .5) * 254);
   }
   for (let j = 0; j < depth; j++) for (let i = 0; i < width; i++) {
+    if (i === 0 && j % 64 === 0) yield;
     let sum = 0;
     for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) sum += steep[Math.min(depth - 1, Math.max(0, j + b)) * width + Math.min(width - 1, Math.max(0, i + a))];
     data[(j * width + i) * 4 + 3] = Math.round(clamp01(sum / 5 / .5) * 255);
   }
   return data;
 }
+export const paintRelief = field => finish(reliefSteps(field));

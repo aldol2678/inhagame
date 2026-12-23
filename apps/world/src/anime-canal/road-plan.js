@@ -3,6 +3,7 @@ import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from '../campus-road-layout.js';
 import { POND_RING } from '../roadview-layout.js';
 import { CAMPUS_FRAME } from './campus-map.js';
 import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
+import { finish } from './steps.js';
 
 // Where asphalt, parking bays, crossings and road lettering lie on the real
 // campus, read by eye from aerial photographs and brought onto the roads of the
@@ -222,8 +223,9 @@ function gymLot(s) {
 export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, hallFront, hallBack, engineering, eveningLot, libraryWest, junction, studentSquare, gymLot });
 
 /** Lays all of it over the ground that collectGround() found. */
-export function layRoads(scene) {
+export function* roadSteps(scene) {
   const sheets = new Sheets(scene);
-  for (const zone of Object.values(ROAD_ZONES)) zone(sheets);
+  for (const zone of Object.values(ROAD_ZONES)) { zone(sheets); yield; }
   return sheets.over(scene);
 }
+export const layRoads = scene => finish(roadSteps(scene));

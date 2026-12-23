@@ -15,26 +15,14 @@ export function animeCanalTierPolicy(name) {
   return ANIME_CANAL_TIER_POLICY[name] ?? ANIME_CANAL_TIER_POLICY.medium;
 }
 
-// The world gives up when its first picture takes a minute, and the look must
-// never be the reason. So today's campus draws first; if a device needs this long
-// for that, the world opens as it does today and the look follows. The first frame
-// of the look was seen to take up to one and a half times as long as today's first
-// picture, so ten seconds leave room even if the device drops to half its speed.
-const QUICK_START_MS = 10_000;
-
 /**
- * Returns a question to ask once per frame until the answer is yes: may the look
- * start now? `getLoading` gives the state of the loading screen, if there is one;
- * `drawn` settles when the graphics chip has finished what it was given so far.
+ * What the loading screen lets the look do now: 'go', 'wait' or 'never'. The
+ * world always opens first. It gives up when its first complete picture takes a
+ * minute, and nothing the look costs may ever count towards that minute; so the
+ * look downloads and makes nothing before the world has opened, and nothing at
+ * all when it failed or was left.
  */
-export function createStartGate(getLoading, drawn = async () => {}) {
-  let frames = 0, seen = false;
-  return () => {
-    const loading = getLoading();
-    if (!loading || loading.finished) return true;
-    // The second time, one frame with everything essential in it is on its way.
-    if (loading.essentialReady && ++frames === 2) drawn().then(() => { seen = true; }, () => {});
-    // The clock is read anew each time: a page may sleep between its first picture and the next question.
-    return seen && !loading.failed && !loading.cancelled && loading.elapsedMs < QUICK_START_MS;
-  };
+export function startAnswer(loading) {
+  if (!loading || loading.finished) return 'go';
+  return loading.failed || loading.cancelled ? 'never' : 'wait';
 }

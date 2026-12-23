@@ -3,6 +3,7 @@ import { HALL_FOUNDATION_HEIGHT } from '../main-hall-approach.js';
 import { ANIME_CANAL_LEAVES } from './palette.js';
 import { cloudsOf } from './plant-list.js';
 import { CANAL_FRAME, toCanal } from './pool-frame.js';
+import { finish } from './steps.js';
 
 // What stands beside the water, seen from the side, as two long strips. The
 // canal mirrors these instead of drawing the campus a second time.
@@ -27,7 +28,7 @@ const TUFTS = 7;             // small bumps around each pad, so the outline stay
 const clamp01 = value => Math.min(1, Math.max(0, value));
 
 /** RGBA rows, west bank first. R tone, G autumn colour, B lamp light, A cover. */
-export function paintMirror({ plants, lamps }) {
+export function* mirrorSteps({ plants, lamps }) {
   const { width, rowHeight, halfSpan, height } = MIRROR, data = new Uint8Array(width * rowHeight * 2 * 4);
   const stepA = halfSpan * 2 / width, stepY = height / rowHeight;
   const put = (row, a, y, ra, ry, shade) => {
@@ -59,7 +60,8 @@ export function paintMirror({ plants, lamps }) {
     things.push({ row: b < 0 ? 0 : 1, a, distance: side, scale: smaller(b), lamp: head });
   }
   things.sort((p, q) => q.distance - p.distance);
-  for (const { row, a, scale, tall, plant, lamp } of things) {
+  for (const [n, { row, a, scale, tall, plant, lamp }] of things.entries()) {
+    if (n % 12 === 11) yield;
     if (lamp) {
       put(row, a, lamp.y * scale / 2, .10, lamp.y * scale / 2, { box: true, tone: () => .95, warm: 0, lamp: 0 });
       for (const side of [-1, 1]) {                                          // the two arms and globes of the lamp model
@@ -83,3 +85,4 @@ export function paintMirror({ plants, lamps }) {
   }
   return data;
 }
+export const paintMirror = things => finish(mirrorSteps(things));

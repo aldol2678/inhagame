@@ -4,6 +4,7 @@ import { drawHouse, PLANNED } from './building-plans.js';
 import { stylePixels, STYLES, STYLE_TEXELS } from './building-styles.js';
 import { LIFT_HOUSES } from './lift-data.js';
 import { addChunks } from './shader-common.js';
+import { finish } from './steps.js';
 
 function meshOf(device, { count, position, normal, color, cell, span, index }) {
   const mesh = new pc.Mesh(device);
@@ -22,8 +23,15 @@ function meshOf(device, { count, position, normal, color, cell, span, index }) {
  * and only leave the picture while the look runs; walls to bump into, doors and
  * signs are theirs.
  */
-export function createAnimeBuildings({ app }) {
-  const device = app.graphicsDevice, root = new pc.Entity('AnimeBuildings'), material = new pc.StandardMaterial();
+export function* animeBuildingSteps({ app }) {
+  const device = app.graphicsDevice, shells = [];
+  for (const id of PLANNED) {
+    const shell = drawHouse(id);
+    yield;
+    shells.push({ id, shell, streams: shell.finish() });
+    yield;
+  }
+  const root = new pc.Entity('AnimeBuildings'), material = new pc.StandardMaterial();
   root.enabled = false;
   app.root.addChild(root);
   const styles = new pc.Texture(device, {
@@ -42,8 +50,8 @@ export function createAnimeBuildings({ app }) {
   material.update();
   let triangles = 0;
   const blocks = {};
-  const meshes = PLANNED.map(id => {
-    const shell = drawHouse(id), mesh = meshOf(device, shell.finish()), entity = new pc.Entity(`anime_${id}`), instance = new pc.MeshInstance(mesh, material);
+  const meshes = shells.map(({ id, shell, streams }) => {
+    const mesh = meshOf(device, streams), entity = new pc.Entity(`anime_${id}`), instance = new pc.MeshInstance(mesh, material);
     triangles += shell.triangles;
     blocks[id] = shell.blocks;
     instance.setParameter('uAcLevel', LIFT_HOUSES[id] ?? 0);
@@ -58,14 +66,14 @@ export function createAnimeBuildings({ app }) {
   // 본관, 정석 and 학생회관 are drawn by code of their own today, with names of their own. The foundation, stairs and ways
   // of the first two stay, and so does the lettering of the third. Today's lit windows hang before today's walls.
   const own = /^bldg_(01|jungseok)(_roof|_windows_.*)?$|^hall_(candidate_.*|facade_[0-9a-f]{6})$|^library_(upper_pavilion|(photo|west)_.*)$|^student_connected_|^environment_night_windows_/;
-  const shells = PLANNED.map(id => ({ shell: new RegExp(`^${id}_(body|roof)_|^${id}_(tower|clock_core)$`), boxes: `${id}_details_`, permanent: id === 'bldg_hitech' ? null : id }));
+  const parts = PLANNED.map(id => ({ shell: new RegExp(`^${id}_(body|roof)_|^${id}_(tower|clock_core)$`), boxes: `${id}_details_`, permanent: id === 'bldg_hitech' ? null : id }));
   const lettering = 'hitech_vertical_wordmark';
   return {
     /** The bodies of every house, for the shade on the ground. */
     blocks,
     status: () => ({ houses: meshes.length, triangles }),
     /** Whether a part of today's campus is drawn here instead, streamed parts too. */
-    replaces: ({ name, parent }) => name.startsWith(lettering) || own.test(name) || shells.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
+    replaces: ({ name, parent }) => name.startsWith(lettering) || own.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
     setPolicy({ lite }) {
       if (material.getDefine('AC_LITE') === lite) return;
       material.setDefine('AC_LITE', lite);
@@ -75,3 +83,4 @@ export function createAnimeBuildings({ app }) {
     destroy() { root.destroy(); for (const mesh of meshes) mesh.destroy(); material.destroy(); styles.destroy(); }
   };
 }
+export const createAnimeBuildings = options => finish(animeBuildingSteps(options));

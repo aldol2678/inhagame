@@ -1,15 +1,17 @@
 import * as pc from 'playcanvas';
 import { cutTriangles } from './lift-cut.js';
 import { LIFT_DATA, LIFT_HOUSES } from './lift-data.js';
-import { createLiftField, unpackLift } from './lift-field.js';
+import { liftFieldSteps, unpackSteps } from './lift-field.js';
 import { installedLift } from './lift-shader.js';
 import { createLiftView } from './lift-view.js';
+import { finish } from './steps.js';
 
 const ROOM_UNDER_CAMERA = .6;      // the ground may come this near to the camera
 const SETTLE = 6;                  // per second, for the camera's way out of a hill
 const FOOT = .04;                  // what lies lower than this stands on the ground
 
-export const loadLiftField = () => createLiftField(unpackLift(Uint8Array.from(atob(LIFT_DATA), c => c.charCodeAt(0))));
+export function* loadLiftSteps() { return yield* liftFieldSteps(yield* unpackSteps(Uint8Array.from(atob(LIFT_DATA), c => c.charCodeAt(0)))); }
+export const loadLiftField = () => finish(loadLiftSteps());
 
 /** The floor a drawn part of a house belongs to, or null when the part follows the ground. */
 export function ownLevel(entity) {
@@ -73,25 +75,38 @@ function cutMesh(device, instance, field, level) {
  * Raises and lowers the drawn campus. Nothing the game computes with is touched:
  * positions, walls, routes and saves stay on the flat plane.
  */
-export function createLift({ app, camera, field = loadLiftField(), getPlayerPosition }) {
+export function createLift({ app, camera, field, getPlayerPosition }) {
   const shader = installedLift();
   if (!shader) return null;
+  field ??= loadLiftField();
   shader.setHeights(field.heights);
   const amount = { gain: 0, base: 0 }, view = createLiftView({ camera, field, amount });
   const kept = new Map();            // mesh instance → today's mesh
   const waiting = [], seen = new WeakSet();
+  const copies = new Map();          // mesh instance → its cut copy, or null when it needs none
   let attached = false, extra = 0, longest = 0, spent = 0;
 
-  /** Notes the parts under `root` that may have to be cut, except those in `covered` or on no layer, which are not drawn. */
-  function add(root, covered = null) {
+  /** The parts under `root` that may have to be cut, except those in `covered` or on no layer, which are not drawn. */
+  function partsOf(root, covered, leaveOut) {
+    const parts = [];
     root.forEach(entity => {
-      if (!entity.render?.layers.length) return;
-      for (const instance of entity.render.meshInstances) {
-        if (seen.has(instance) || covered?.has(instance) || instance.skinInstance || instance.morphInstance) continue;
-        seen.add(instance);
-        waiting.push(instance);
-      }
+      if (!entity.render?.layers.length || leaveOut?.(entity)) return;
+      for (const instance of entity.render.meshInstances)
+        if (!seen.has(instance) && !covered?.has(instance) && !instance.skinInstance && !instance.morphInstance) parts.push(instance);
     });
+    return parts;
+  }
+  function add(root, covered = null) {
+    for (const instance of partsOf(root, covered)) { seen.add(instance); waiting.push(instance); }
+  }
+  const cutNow = instance => cutMesh(app.graphicsDevice, instance, field, ownLevel(instance.node));
+  /** Cuts the parts under `root` before they are needed, one per step. Nothing in the picture changes yet. */
+  function* prepare(root, covered = null, leaveOut = null) {
+    for (const instance of partsOf(root, covered, leaveOut)) {
+      if (!instance.mesh || copies.has(instance)) continue;
+      copies.set(instance, cutNow(instance));
+      yield;
+    }
   }
   /** Cuts what is waiting, for about `budget` milliseconds. Returns true when nothing is left. */
   function fit(budget = Infinity) {
@@ -100,7 +115,8 @@ export function createLift({ app, camera, field = loadLiftField(), getPlayerPosi
     while (waiting.length && performance.now() - started < budget) {
       const instance = waiting.shift();
       if (!instance.mesh || kept.has(instance)) continue;      // streamed out meanwhile
-      const copy = cutMesh(app.graphicsDevice, instance, field, ownLevel(instance.node));
+      if (!copies.has(instance)) copies.set(instance, cutNow(instance));
+      const copy = copies.get(instance);
       if (!copy) continue;
       kept.set(instance, instance.mesh);
       instance.mesh.incRefCount();   // the engine must not drop it while the copy is in use
@@ -110,7 +126,7 @@ export function createLift({ app, camera, field = loadLiftField(), getPlayerPosi
     longest = Math.max(longest, took); spent += took;
     return !waiting.length;
   }
-  /** Forgets what was streamed out; the game has destroyed those objects itself. */
+  /** Forgets what was streamed out; the game has destroyed those objects itself, and the copies they showed with them. */
   function prune() {
     for (const [instance, mesh] of kept) {
       if (instance.mesh) continue;
@@ -118,15 +134,14 @@ export function createLift({ app, camera, field = loadLiftField(), getPlayerPosi
       mesh.decRefCount();
       if (mesh.refCount < 1) mesh.destroy();
     }
+    for (const [instance, copy] of copies) if (!instance.mesh) { copies.delete(instance); if (copy?.vertexBuffer) copy.destroy(); }
   }
   function unfit() {
     prune();
     waiting.length = 0;
     for (const [instance, mesh] of kept) {
-      const copy = instance.mesh;
       instance.mesh = mesh;
       mesh.decRefCount();
-      copy.destroy();
       seen.delete(instance);
     }
     kept.clear();
@@ -156,12 +171,16 @@ export function createLift({ app, camera, field = loadLiftField(), getPlayerPosi
   }
 
   return Object.freeze({
-    add, fit, prune, setGain, follow, field, amount,
+    add, prepare, fit, prune, setGain, follow, field, amount,
     /** How much higher than today a place is drawn right now. */
     raise: (x, z) => amount.gain ? amount.gain * (field.heightAt(x, z) - amount.base) : 0,
     status: () => ({ gain: amount.gain, base: amount.base, cut: kept.size, waiting: waiting.length, spentMs: Math.round(spent), longestMs: Math.round(longest) }),
     /** Today's meshes again, for when the look is off. */
     rest() { setGain(0); unfit(); },
-    destroy() { setGain(0); unfit(); }
+    destroy() {
+      setGain(0); unfit();
+      for (const copy of copies.values()) copy?.destroy();
+      copies.clear();
+    }
   });
 }
