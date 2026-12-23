@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { campusReliefHeight } from '../src/campus-relief.js';
+import { polygonOverlap } from '../src/polygon-collision.js';
 import { roadviewGroundHeight } from '../src/roadview-layout.js';
+import { SPORTS_CUT_RING, SPORTS_FLOOR, SPORTS_SIDE_ENTRIES } from '../src/stadium-stands-layout.js';
 import { strokesOf } from '../src/anime-canal/lettering.js';
 import { finish } from '../src/anime-canal/steps.js';
 
@@ -17,12 +19,6 @@ app.root.addChild(campus);
 const EDGE = { minX: CAMPUS_FRAME.minX, maxX: CAMPUS_FRAME.minX + CAMPUS_FRAME.width, minZ: CAMPUS_FRAME.minZ, maxZ: CAMPUS_FRAME.minZ + CAMPUS_FRAME.depth };
 const { base } = new CampusChunkRenderer(app, campus, new RenderChunkRegistry()), today = collectGround(base), scene = layRoads(today);
 
-const areaOf = (faces, from, to) => {
-  let sum = 0;
-  for (let t = from; t < to; t++) { const [ax, , az, bx, , bz, cx, , cz] = faces.corners.subarray(t * 9, t * 9 + 9); sum += Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) / 2; }
-  return sum;
-};
-
 test('every part of the road plan lays or repaints something, and today\'s ground stays below it', () => {
   for (const [name, zone] of Object.entries(ROAD_ZONES)) {
     const sheets = new Sheets(today);
@@ -31,19 +27,30 @@ test('every part of the road plan lays or repaints something, and today\'s groun
     assert.ok(sheets.corners.every(Number.isFinite), name);
   }
   assert.ok(scene.faces.count > today.faces.count + 4000);
-  const before = areaOf(today.faces, 0, today.faces.count), after = areaOf(scene.faces, 0, scene.faces.laid);
-  assert.ok(after <= before && after > before * .997, `today's faces come first, cut but complete: ${before} -> ${after}`);
   assert.equal(scene.pieces, today.pieces);
+  // Paint is taken away in places; what was covered still is, except where stairs of the look stand in a hole.
+  const { kind: before } = finish(surfaceSteps(today)), { kind: after } = finish(surfaceSteps(scene)), sheets = new Sheets(today), bare = [];
+  ROAD_ZONES.hallFront(sheets);
+  const stairs = sheets.holes.filter(hole => !('will' in hole)).map(({ ring }) => ring.map(([x, z]) => ({ x, z })));
+  assert.equal(stairs.length, 3);
+  before.forEach((kind, k) => {
+    if (kind === 255 || after[k] !== 255) return;
+    const x = CAMPUS_FRAME.minX + (k % CAMPUS_MAP.columns + .5) * CAMPUS_MAP.step, z = CAMPUS_FRAME.minZ + (Math.floor(k / CAMPUS_MAP.columns) + .5) * CAMPUS_MAP.step;
+    if (!stairs.some(ring => polygonOverlap(x, z, ring, .3))) bare.push(`${x}, ${z}`);
+  });
+  assert.deepEqual(bare, []);
 });
 
 test('the sheets lie flat on the ground that people walk on', () => {
-  const highest = Math.max(...Object.values(LEVEL));
+  const highest = Math.max(...Object.values(LEVEL)), ring = SPORTS_CUT_RING;
   for (let t = scene.faces.laid; t < scene.faces.count; t++) {
     const corners = scene.faces.corners.subarray(t * 9, t * 9 + 9), normal = scene.faces.normals.subarray(t * 3, t * 3 + 3);
     assert.ok(normal[1] > .9, `sheet ${t} leans: ${normal}`);
     for (let k = 0; k < 9; k += 3) {
-      const [x, y, z] = corners.subarray(k, k + 3), above = y - campusReliefHeight(x, z);
-      assert.ok(above > -.001 && above < highest + .001, `${above} above the lawn at ${x}, ${z}`);
+      const [x, y, z] = corners.subarray(k, k + 3), above = y - campusReliefHeight(x, z), deep = y - SPORTS_FLOOR;
+      // On the sunken floor of the stadium the sheets lie further apart, because nothing spreads them there.
+      if (y < -.5) assert.ok(deep > -.001 && deep < .061 && polygonOverlap(x, z, ring), `${deep} above the floor of the stadium at ${x}, ${z}`);
+      else assert.ok(above > -.001 && above < highest + .001, `${above} above the lawn at ${x}, ${z}`);
       assert.ok(x >= EDGE.minX && x <= EDGE.maxX && z >= EDGE.minZ && z <= EDGE.maxZ, `${x}, ${z}`);
     }
   }
@@ -54,6 +61,8 @@ test('no sheet runs through a stair or a terrace', () => {
     const [ax, ay, az, bx, by, bz, cx, cy, cz] = scene.faces.corners.subarray(t * 9, t * 9 + 9), x = (ax + bx + cx) / 3, z = (az + bz + cz) / 3;
     // The plaza goes on below the steps of the dragon's column, the yard below those at the door of 60주년기념관.
     if ([[108.7, -14.8, 5.6], [54, 75, 3]].some(([u, v, r]) => Math.hypot(x - u, z - v) < r)) continue;
+    // The outer lane of the track goes on below the steps of the game's entries to the stadium.
+    if (SPORTS_SIDE_ENTRIES.some(({ frame, u, width, run }) => { const p = frame.local({ x, z }); return Math.abs(p.u - u) < width / 2 + .5 && p.out < .5 && p.out > -run - .5; })) continue;
     // The greens of the open map go on below the terrace behind 9호관.
     if (scene.paints[scene.faces.tags[t]].kind === KIND.grass && Math.max(ay, by, cy) - campusReliefHeight(x, z) < .009) continue;
     assert.ok(roadviewGroundHeight(x, z) - (ay + by + cy) / 3 < .12, `buried at ${x.toFixed(1)}, ${z.toFixed(1)}: ${roadviewGroundHeight(x, z)}`);

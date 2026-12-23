@@ -22,6 +22,7 @@ const { STUDENT_BACK_GATE_WALK } = await import('../src/back-approach-layout.js'
 const { NORTH_LANES, NORTH_APPROACHES, ANNIVERSARY_BACK_GATE_LINKS } = await import('../src/north-campus-layout.js');
 const { GATE_DORM_CORRIDORS } = await import('../src/main-gate-road-layout.js');
 const { SPORTS_CUT_RING } = await import('../src/stadium-stands-layout.js');
+const { cageRing, CAGES, TENNIS_LEVEL } = await import('../src/anime-canal/sports-ground.js');
 const { POND_RING, AGORA } = await import('../src/roadview-layout.js');
 const { hallApproachHeight, hallPoint } = await import('../src/main-hall-approach.js');
 const { HALL_BANK, HALL_PORCH, bankHeight, flightHeight, porchHeight } = await import('../src/anime-canal/hall-front.js');
@@ -80,7 +81,9 @@ const HOUSES = {
 };
 /** These have stairs, banks or walls of their own around them and need level ground there. */
 const LEVEL_AROUND = { bldg_jungseok: 1.6, bldg_06: 1.6, bldg_09: 1.6, bldg_07: 1.8, bldg_dorm1: 1.8 };
-const AREAS = { fac_agora_courtyard: .75, fac_tennis: .15, fac_south_court: 0, fac_biryong_parking: .25 };
+const AREAS = { fac_agora_courtyard: .75, fac_south_court: 0, fac_biryong_parking: .25 };
+/** The tennis lawn lies below the rim of the stadium, the caged pitches at its height. */
+const COURTS = [[TENNIS_LEVEL, .5], [cageRing(CAGES[0]), .9], [cageRing(CAGES[1]), 1]];
 const POOL_DEPTH = .6, POND_WATER = 2.1;
 /** Loose ground, held near each point only: [x, z, height]. */
 const OPEN_REACH = 3, OPEN = [
@@ -192,6 +195,7 @@ function layLevels() {
   setLevel(POND_RING, POND_WATER, 1.5);
   for (const [id, height] of Object.entries(AREAS)) setLevel(FACILITIES.find(f => f.id === id).rings[0], height, 1);
   setLevel(SPORTS_CUT_RING, .9, 1.2);
+  for (const [ring, height] of COURTS) setLevel(ring.map(([x, z]) => ({ x, z })), height, .3);
   setLevel(AGORA.ramp, .75, 1.4);
   for (const { owner, frame, u, width, landing, run } of NORTH_APPROACHES) {
     const half = width / 2 + .6, out = landing + run + .8;

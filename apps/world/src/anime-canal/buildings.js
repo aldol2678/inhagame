@@ -3,6 +3,7 @@ import { BUILDING_CHUNKS } from './building-shader.js';
 import { drawHouse, ON_HILLS, PLANNED } from './building-plans.js';
 import { stylePixels, STYLES, STYLE_TEXELS } from './building-styles.js';
 import { LIFT_HOUSES } from './lift-data.js';
+import { OLD_SPORTS, sportsSteps } from './houses-sports.js';
 import { neighbourSteps, OLD_QUARTER } from './neighbours.js';
 import { addChunks } from './shader-common.js';
 import { finish } from './steps.js';
@@ -35,7 +36,8 @@ export function* animeBuildingSteps({ app, hills = true, heightAt = null }) {
     yield;
   }
   const quarter = yield* neighbourSteps(heightAt);
-  for (const { id, shell, level } of quarter) { shells.push({ id, shell, streams: shell.finish(), level }); yield; }
+  const sports = yield* sportsSteps(heightAt);
+  for (const { id, shell, level } of [...sports, ...quarter]) { shells.push({ id, shell, streams: shell.finish(), level }); yield; }
   const root = new pc.Entity('AnimeBuildings'), material = new pc.StandardMaterial();
   root.enabled = false;
   app.root.addChild(root);
@@ -77,9 +79,9 @@ export function* animeBuildingSteps({ app, hills = true, heightAt = null }) {
   return {
     /** The bodies of every house, for the shade on the ground. */
     blocks,
-    status: () => ({ houses: meshes.length - quarter.length, quarter: quarter.length, triangles }),
+    status: () => ({ houses: meshes.length - quarter.length - sports.length, sports: sports.length, quarter: quarter.length, triangles }),
     /** Whether a part of today's campus is drawn here instead, streamed parts too. */
-    replaces: ({ name, parent }) => name.startsWith(lettering) || own.test(name) || OLD_QUARTER.test(name) || stairs.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
+    replaces: ({ name, parent }) => name.startsWith(lettering) || own.test(name) || OLD_QUARTER.test(name) || OLD_SPORTS.test(name) || stairs.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
     setPolicy({ lite }) {
       if (material.getDefine('AC_LITE') === lite) return;
       material.setDefine('AC_LITE', lite);

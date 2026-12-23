@@ -11,7 +11,7 @@ import { strokesOf } from './lettering.js';
 const [WILD, LAWN] = GRASS_CARE;
 const of = (kind, paint) => Object.freeze({ kind, paint });
 export const PAINT = Object.freeze({
-  wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'), mud: of(KIND.soil, '#6f7350'), sand: of(KIND.soil, '#cfb182'),
+  wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'), mud: of(KIND.soil, '#6f7350'), sand: of(KIND.soil, '#cfb182'), litter: of(KIND.soil, '#b79a60'),
   quarter: of(KIND.court, '#c5c0b3'),
   lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'),
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'),
@@ -221,6 +221,17 @@ export class Sheets {
     for (let k = 0; k < corners.length; k += 3) this.holes.push({ ring: corners.slice(k, k + 3), was, will });
   }
 
+  /** Takes ground of some paints away inside a simple ring, because the same is laid anew elsewhere. */
+  clear(ring, paints) {
+    const corners = triangulatePolygon(ring.map(point)).map(k => ring[k]);
+    for (const was of paints.map(paint => this.row(paint))) for (let k = 0; k < corners.length; k += 3) this.holes.push({ ring: corners.slice(k, k + 3), was, will: null });
+  }
+
+  /** The ground between two rings with the same number of corners. */
+  between(paint, inner, outer, y = LEVEL.road) {
+    inner.forEach((a, k) => { const n = (k + 1) % inner.length; this.lay(paint, y, [a, inner[n], outer[n], a, outer[n], outer[k]]); });
+  }
+
   /** The scene with the sheets laid on top: today's faces first, the sheets from `laid` on. */
   over({ faces, ...scene }) {
     const sheets = drape(this.corners, this.tags), count = faces.count + sheets.tags.length;
@@ -232,7 +243,7 @@ export class Sheets {
   }
 }
 
-/** The faces in their order, cut along some convex rings: what lies inside is left out, or gets the paint `will` where it had `was`. */
+/** The faces in their order, cut along some convex rings one after the other: what lies inside is left out, or gets the paint `will` where it had `was`; null takes just that paint away. */
 function cutOut(faces, holes) {
   if (!holes.length) return faces;
   const boxes = holes.map(({ ring }) => { const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; });
@@ -243,14 +254,14 @@ function cutOut(faces, holes) {
     const c = faces.corners.subarray(t * 9, t * 9 + 9), [x0, x1, z0, z1] = [Math.min(c[0], c[3], c[6]), Math.max(c[0], c[3], c[6]), Math.min(c[2], c[5], c[8]), Math.max(c[2], c[5], c[8])];
     let pieces = null;
     boxes.forEach((box, k) => {
-      const { ring, was, will } = holes[k];
-      if (x1 < box[0] || x0 > box[1] || z1 < box[2] || z0 > box[3] || (will !== undefined && (faces.tags[t] !== was || (t >= faces.laid && c[1] + c[4] + c[7] !== 0)))) return;
+      const { ring, was, will } = holes[k], any = will === undefined;
+      if (x1 < box[0] || x0 > box[1] || z1 < box[2] || z0 > box[3] || (!any && ((pieces ? !pieces.some(({ tag }) => tag === was) : faces.tags[t] !== was) || (t >= faces.laid && c[1] + c[4] + c[7] !== 0)))) return;
       let touched = false;
       const before = pieces ?? [{ tag: faces.tags[t], piece: [0, 3, 6].map(i => [...c.subarray(i, i + 3)]) }], after = before.flatMap(one => {
-        const cut = will !== undefined && one.tag !== was ? null : parted(one.piece, ring);
+        const cut = !any && one.tag !== was ? null : parted(one.piece, ring);
         if (!cut) return [one];
         touched = true;
-        return [...cut.around.map(piece => ({ tag: one.tag, piece })), ...will === undefined ? [] : [{ tag: will, piece: cut.inner }]];
+        return [...cut.around.map(piece => ({ tag: one.tag, piece })), ...any || will === null ? [] : [{ tag: will, piece: cut.inner }]];
       });
       if (touched) pieces = after;
     });
