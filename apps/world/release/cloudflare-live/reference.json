@@ -1006,7 +1006,7 @@
     "styles.css": "57656031aa2a945c24f4be4e85643654689b3c8baeadf07b0642f1f34e88a52f",
     "support.html": "ef7133c51ba0053dc2dc2281ffc876fba5ee85119d86ab46b0a2b5fcdb95c0ba",
     "terms.html": "8ff03a1c0398653066d880676a714c42b11e1bcaee7deaf433fd0b475d5deae4",
-    "tests/chat-moderation.test.mjs": "e4025b045de542dec137e5bc39e32968e3c260d66b2b02eaa41826f8296a005d",
+    "tests/chat-moderation.test.mjs": "c00866bf9a2a3ebb4e51d3c4c5247e9ccc759c7a00d34a4bc8c050ed1ab0bae2",
     "tests/firebase-auth-client-delete.test.mjs": "7a625c1e86e980d9bbc647f3b5eabfa869242731f8a1263f3e7dfce41562e196",
     "tests/firebase-auth-client-inha-otp.test.mjs": "943d17d8c02afc3f68539daf24bd5be90bd1732928bb327cc826dac1edd90eb2",
     "tests/helpers/inkyung-daily-environment.mjs": "e38e9dcfb948562c462276000e83ba88664f8be56579f040955e965c3dd7ed93",
