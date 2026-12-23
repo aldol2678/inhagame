@@ -1,5 +1,5 @@
-import { fillFivePhotoEntry, NORTH_PHOTO_COLORS } from '../north-campus-photo-geometry.js';
-import { fillWalkwayEntrance, fillWalkwayProps } from '../north-walkway-geometry.js';
+import { fillFivePhotoEntry } from '../north-campus-photo-geometry.js';
+import { fillWalkwayProps } from '../north-walkway-geometry.js';
 import { arc, block, inward, joined, partOf, wallFrom, wallsOf } from './building-shapes.js';
 import { FOOT, keep, LIME, METAL, MINT, PALE, RIM, wallsBy, WHITE } from './house-kit.js';
 
@@ -158,57 +158,93 @@ export function hall5(s, { rings }) {
   s.number(partOf(W(17), 0, 7.6, -1.8), 3.3, 18.75, 1.1, 5);
 }
 
-/** 60주년기념관: a teal glass slab on a long glazed base, tied together by one grey band. */
+/**
+ * 60주년기념관: one grey ribbon runs along the roof of a low glass house, slants
+ * down under its lower middle and goes once around a tall slab of teal glass.
+ * Places and heights come from four aerials (within about one unit).
+ */
 export function hall60(s, { rings: [ring] }) {
-  const H = 11.6, LOW = 8.9, W = wallsBy(ring), metal = { color: '#b3b9bd' }, dark = { color: '#8f989c' }, white = { color: '#d5d8d8' };
-  const glass = { color: '#9fb0b0', style: 'sixty', bay: 2.7 }, grey = { ...glass, style: 'sixty_grey' }, base = { ...dark, style: 'sixty_base', bay: 2.7 };
-  const pond = W(0), lane = [W(2), W(3)], corner = lane[0].length, cut = 11.3;
-  s.plinth([ring], '#b4b8b7');
-  s.core(ring, LOW - .2, { color: '#4d6468' });
-  const body = high => [[2.7, base], [high, { ...glass, tall: 1.8 }]], low = [[2.7, base], [LOW, { ...grey, tall: 1.55 }]];
-  // Towards 5호관, towards 2호관, and the two ends.
-  s.rows(lane[0], 0, body(H));
-  s.rows(partOf(lane[1], 0, -cut), 0, body(H));
-  s.front(partOf(lane[1], -cut), [LOW, LOW], grey, [[2.75, low], [8.2, null], [0, low]]);
-  s.wall(partOf(lane[1], -cut + 2.75, -cut + 8.2), 3.3, LOW, { ...grey, tall: 1.6 });
-  s.rows(partOf(pond, 0, cut), 0, low);
-  s.front(partOf(pond, cut), [H, H], glass, [[19.5 - cut, body(H)], [24.5 - cut, [[3.1, { ...dark, style: 'two_door', bays: 4 }], [H, { ...glass, tall: 1.8 }]]], [0, body(H)]]);
-  s.rows(W(1), 0, body(H)); s.rows(W(4), 0, low);
-  const step = wallFrom(lane[1].at(lane[1].length - cut), pond.at(cut));
-  s.wall(step, LOW, H + .45, metal);
-  const high = [pond.at(cut), ring[1], ring[2], ring[3], lane[1].at(lane[1].length - cut)], flat = [ring[0], pond.at(cut), lane[1].at(lane[1].length - cut), ring[4]];
-  s.around(high, H, H + .45, metal); s.around(flat, LOW, LOW + .4, wall => wall.index === 1 ? null : metal);
-  s.roof([high], H, { color: '#dcdbd4', cap: metal.color }); s.roof([flat], LOW, { color: '#dcdbd4', cap: metal.color, rim: .4 });
+  const LOW = 7, HIGH = 8.8, TOP = 29.4, EDGE = 2.9, HALF = .46, BACK = -.3, W = wallsBy(ring);
+  const metal = { color: '#b7bdc1' }, ribs = { color: '#a6aeb3', style: 'seam', bay: .55 }, pale = { color: '#dcdedb' }, dark = { color: '#535c61' };
+  const teal = { style: 'sixty', color: '#8fa6a6' }, grey = { style: 'sixty_grey', color: '#9fb0b0' }, BAY = 1.62, TALL = 1.96;
+  const pond = W(0), south = partOf(pond, 0, pond.length, -1), start = W(2), L = 22.6;
+  // One pattern for a whole front, however many pieces it is cut into; the first corner may be the apex of a fan.
+  const glass = (wall, points, look, out = BACK) => s.face(points.map(([u, y]) => { const p = wall.at(u, out); return [p.x, y, p.z]; }), [wall.out.x, 0, wall.out.z],
+    { ...look, cells: points.map(([u, y]) => [u / BAY, y / TALL]), size: [BAY, TALL], many: [Math.round(wall.length / BAY), 15] });
+  const ribbon = (wall, points) => s.band(wall, points, HALF, [BACK, 0], metal);
+  s.plinth([ring], '#c3c5c1');
 
-  // The band: along the roof's edge, down in a curve, low under the dark glass and up into the slab.
-  const run = 26.3, band = (wall, points) => s.band(wall, points, .42, [0, .19], metal);
-  const wave = [[0, 11.25], [15.2, 11.25], ...arc(15.2, 9.05, 2.2, 90, 25), ...arc(20.9, 5.6, 2.2, 205, 270), [24.2, 3.4], ...arc(24.2, 5.5, 2.1, 270, 360), [run, H]];
-  s.shape(lane[0], [[17.2, 11.2], [19.3, 5.4], [20.9, 3.5], [run, 3.5], [run, 11.2]], { ...grey, bay: 2.7, tall: 1.55, out: .05 });
-  band(lane[0], wave);
-  const tail = lane[1].length - cut;
-  band(lane[1], [[tail, 0], [tail, LOW - 2], ...arc(tail + 2, LOW - 2.1, 2, 180, 90), [lane[1].length, LOW - .1]]);
-  band(pond, [[0, LOW - .1], ...arc(cut - 2, LOW - 2.1, 2, 90, 0), [cut, 0]]);
-  s.shape(pond, [[36.6, 3.5], [42.4, 3.5], [44, 5.4], [46.4, 11.2], [36.6, 11.2]], { ...grey, bay: 2.7, tall: 1.55, out: .05 });
-  band(pond, [[36.3, H], ...arc(38.4, 5.5, 2.1, 180, 270), ...arc(42.3, 5.6, 2.2, 270, 335), ...arc(48.2, 9.05, 2.2, 155, 90), [pond.length, 11.25]]);
-  s.sheet(pond, [[19, 3.35], [25, 3.35]], [.1, 1.9], metal); s.box(pond, [19, 25], [.1, 1.9], [3.15, 3.35], { ...metal, under: true });
-
-  // The slab: glass on both long sides in a round-cornered frame, ribbed metal with a strip of glass at the ends.
-  const face = joined(lane[0], lane[1]), [a, b] = [26.1, 51.1], T = 36, front = partOf(face, a, b, -1.05), rear = wallFrom(face.at(b, -11.4), face.at(a, -11.4)), long = b - a, turn = 2.4;
-  const crown = [[0, H], [0, T - turn], ...arc(turn, T - turn, turn, 180, 90), ...arc(long - turn, T - turn, turn, 90, 0), [long, H]];
-  for (const wall of [front, rear]) {
-    s.shape(wall, crown, { ...glass, bay: 3.1, tall: 1.5, out: -.12 });
-    s.band(wall, [[.45, H], [.45, T - turn], ...arc(turn + .1, T - turn - .1, turn - .35, 180, 90), ...arc(long - turn - .1, T - turn - .1, turn - .35, 90, 0), [long - .45, H]], .45, [-.12, .05], metal);
+  // The slab. Its outline is the same on both sides: up from the ground in a curve, back under the glass, over the top and down.
+  const [a, b] = [.45, .45 + L], D = 12.8, front = partOf(south, a, b), rear = wallFrom(front.at(L, -D), front.at(0, -D)), LEG = 9.9, FOOT_AT = 3.1, r = 2, R = 1.9, side = TOP - HALF - R;
+  const outline = (d, foot) => [[LEG - d, 0], ...arc(LEG - r, FOOT_AT - r, r - d, 0, 90), ...arc(HALF + r, FOOT_AT + r, r + d, 270, 180), ...arc(HALF + R, side, R + d, 180, 90), ...arc(L - HALF - R, side, R + d, 90, 0), [L - HALF + d, foot]];
+  for (const [wall, turned, foot] of [[front, u => u, EDGE], [rear, u => L - u, 3.3]]) {
+    const at = points => points.map(([u, y]) => [turned(u), y]);
+    glass(wall, at([...arc(HALF + r, FOOT_AT + r, r, 270, 180), ...arc(HALF + R, side, R, 180, 90), ...arc(L - HALF - R, side, R, 90, 0), [L - HALF, FOOT_AT]]), teal);
+    glass(wall, at([[LEG, 0], [L, 0], [L, FOOT_AT], [LEG, FOOT_AT]]), teal);
+    glass(wall, at([[LEG, FOOT_AT], ...arc(LEG - r, FOOT_AT - r, r, 0, 90)]), teal);
+    glass(wall, at([[1.1, 0], [LEG, 0], [LEG, FOOT_AT], [1.1, FOOT_AT]]), grey, -1.3);
+    ribbon(wall, at(outline(0, foot)));
   }
-  const deep = 10.35;
-  s.shades([block(front, [0, long], [-deep, 0])], T);
-  for (const end of [wallFrom(front.at(long), front.at(long, -deep)), wallFrom(front.at(0, -deep), front.at(0))]) s.front(end, [T - turn, T - turn, H], { ...metal, style: 'seam' }, [[3.3, { ...metal, style: 'seam', bay: .55 }], [7, { ...glass, style: 'sixty', bays: 2, tall: 1.5 }, -.1], [0, { ...metal, style: 'seam', bay: .55 }]]);
-  s.sheet(front, crown.slice(1, -1), [-deep, 0], { color: '#c3c8cb' });
-  s.box(front, [4, 21], [-7.6, -3], [T, T + 1.3], { color: '#d9dcdc', lid: { color: '#c9cdce' } });
-  s.coolers(front, [4, 20], [-2.6, -.6], T);
+  const edge = outline(HALF, FOOT_AT);
+  s.sheet(front, edge.slice(0, 15), [-D, 0], { color: '#9aa2a6', open: .7 });
+  s.sheet(front, edge.slice(14, 21), [-D, 0], metal); s.sheet(front, edge.slice(21), [-D, 0], metal);
+  s.roof([block(front, [HALF + R, L - HALF - R], [-D, 0])], TOP - 1, { color: '#d9d9d3', cap: metal.color, rim: 1, wide: .7 });
+  s.shades([block(front, [0, L], [-D, 0])], TOP);
+  s.wall(wallFrom(front.at(1.1, 1.3 - D), front.at(1.1, -1.3)), 0, FOOT_AT, { ...grey, bay: BAY, tall: TALL });
+  const ends = [
+    [wallFrom(front.at(0, -D), front.at(0)), FOOT_AT + r, [[5.6, [[17.4, ribs], [side, { ...teal, bay: BAY, tall: TALL }]]], [6.6, { ...teal, bays: 1, tall: TALL }, -.12], [0, ribs]], [8.4, 10.3]],
+    [wallFrom(front.at(L), front.at(L, -D)), 0, [[4.7, ribs], [9.4, { ...teal, bay: BAY, tall: TALL }, -.12], [0, ribs]], [1.4, 3]]
+  ];
+  for (const [wall, low, strips, columns] of ends) {
+    s.front(wall, [side, side, low], metal, strips);
+    for (const u of columns) for (let y = 8.6; y < side - .6; y += TALL) s.shape(wall, [[u - .4, y], [u + .4, y], [u + .4, y + .2], [u - .4, y + .2]], { color: '#eef1f0', out: .07 });
+  }
+  s.box(front, [6, 16.6], [-8.6, -3.6], [TOP - 1, TOP + .5], { color: '#d3d7d7', lid: { color: '#c4c9ca' } });
+  s.coolers(front, [4, 18], [-11.6, -9.6], TOP - 1);
+  // The door below the ribbon, where today's entrance is, and a planted edge towards the lane.
+  s.box(rear, [L - 8.6, L - 3.2], [-1.3, .1], [0, 2.3], { ...metal, style: 'two_door', bay: 1.35, lid: pale });
+  s.box(rear, [L - 9.2, L - 2.6], [-1.3, 1.1], [2.3, 2.52], { ...pale, under: true });
+  s.box(front, [10.6, 13.8], [.1, .8], [0, .42], { color: '#cfcfc6', lid: { color: '#6f9b4d', style: 'roof' } });
+  s.box(front, [14.2, 17], [-.3, .1], [0, 2.2], { ...dark, style: 'two_door', bays: 2 }); s.box(front, [13.9, 17.3], [-.3, 1.2], [2.2, 2.4], { ...pale, under: true });
 
-  // The roof garden on the base, and the walkway's own entrance and pergolas.
-  for (const u of [40, 45, 50, 55]) s.box(pond, [u, u + 2], [-8.4, -6.6], [H, H + .5], { color: '#cbc7bb', lid: { color: '#7fa95a', style: 'roof' } });
-  s.box(pond, [38, 52], [-5.4, -2.4], [H, H + .06], { color: '#a07c63' });
-  s.coolers(pond, [55, 61], [-5.4, -2.2], H);
-  keep(s, batch => { fillWalkwayEntrance(batch, NORTH_PHOTO_COLORS); fillWalkwayProps(batch); fillWalkwayProps(batch, 'DETAIL'); }, { '#657a47': null });
+  // The long low house: a dark base towards the lane, and the ribbon that slants from its roof down to the middle.
+  const end = pond.length, north = wallFrom(start.at(0), rear.at(0)), N = north.length, tilt = 20 * Math.PI / 180, lean = Math.tan(tilt), q = 1.7, high = HIGH - HALF, LOWER = 1.3;
+  s.rows(partOf(pond, 17.4, end), -1, [[EDGE - .1, { ...dark, style: 'two_slot', bay: 2.7 }]]);
+  s.level([block(pond, [17.4, end], [-1.4, 0])], EDGE - .1, pale); s.wall(wallFrom(pond.at(17.4, -1.4), pond.at(17.4)), 0, EDGE - .1, dark);
+  s.box(pond, [17.2, end], [-1, .12], [EDGE - .1, EDGE + .1], { ...pale, under: true });
+  s.box(pond, [41, 45.4], [0, .5], [2, 2.2], { ...pale, under: true }); s.box(pond, [41.4, 45], [-.1, .06], [0, 2], { ...dark, style: 'two_door', bays: 3 });
+  const sx = 39.4, corner = q * Math.cos(tilt), knee = high - q + q * Math.sin(tilt), foot = sx - corner - (knee - EDGE) * lean, onSlant = y => sx - corner - (knee - y) * lean;
+  glass(south, [[b, EDGE], [foot, EDGE], [onSlant(LOW), LOW], [b, LOW]], grey);
+  glass(south, [[foot, EDGE], [end, EDGE], [end, high], ...arc(sx, high - q, q, 90, 160)], teal);
+  ribbon(south, [[foot, EDGE], ...arc(sx, high - q, q, 160, 90), [end, high]]);
+  const nx = 21.4, down = nx + corner + (knee - LOWER - q + q * Math.sin(tilt)) * lean, bx = down + corner, slantAt = y => nx + corner + (knee - y) * lean, DOOR = 11.3, SILL = 3.4, join = slantAt(SILL);
+  const bowl = arc(bx, LOWER + q, q, 200, 270);
+  glass(north, [[slantAt(LOW), LOW], ...bowl, [N - r + HALF, LOWER], ...arc(N - r + HALF, LOWER + r, r, 270, 345), [N, LOW]], { ...grey, color: '#8f9b98' });
+  glass(north, [[0, SILL], [join, SILL], ...arc(nx, high - q, q, 20, 90), [0, high]], teal);
+  glass(north, [[DOOR, 0], [join, 0], [join, SILL], [DOOR, SILL]], teal); glass(north, [[join, 0], [N, 0], [N, LOWER], [join, LOWER]], teal);
+  glass(north, [[join, LOWER], [join, SILL], ...bowl], teal);
+  glass(north, [[DOOR, SILL], ...arc(DOOR - q, SILL - q, q, 0, 90)], teal);
+  glass(north, [[0, 0], [DOOR, 0], [DOOR, SILL], [0, SILL]], grey, -.9);
+  s.sheet(north, [[DOOR - HALF, 0], ...arc(DOOR - q, SILL - q, q - HALF, 0, 90), [0, SILL - HALF]], [-.9, 0], { color: '#9aa2a6', open: .7 });
+  ribbon(north, [[0, SILL], ...arc(DOOR - q, SILL - q, q, 90, 0), [DOOR, 0]]);
+  ribbon(north, [[0, high], ...arc(nx, high - q, q, 90, 20), ...bowl, ...arc(N - r + HALF, LOWER + r, r, 270, 360)]);
+  s.box(north, [2.6, 8], [-.9, -.3], [0, 2.1], { ...metal, style: 'two_door', bay: 1.35, lid: pale }); s.box(north, [2.2, 8.4], [-.9, .9], [2.1, 2.3], { ...pale, under: true });
+  const last = partOf(W(1), 1);
+  s.rows(last, 0, [[EDGE, { ...dark, style: 'two_slot', bay: 2.7 }], [high, { ...teal, bay: BAY, tall: TALL }], [HIGH, metal]]);
+
+  // Its roof: a terrace with a wooden deck, benches and beds; behind the raised ribbons the cooling units.
+  const deck = [south.at(b, BACK), south.at(end, BACK), W(1).at(W(1).length), north.at(N, BACK)];
+  s.shades([deck], LOW); s.level([deck], LOW - .02, { color: '#dddcd4', style: 'roof' });
+  s.box(south, [b, onSlant(LOW)], [BACK, .02], [LOW - .02, LOW + .32], pale); s.box(north, [slantAt(LOW), N], [BACK, .02], [LOW - .02, LOW + .32], pale);
+  for (const [wall, from, to, deep, top, lead] of [[south, sx, end, 2.2, HIGH, [[onSlant(LOW), LOW], ...arc(sx, high - q, q + HALF, 160, 90)]], [north, 0, nx, .8, HIGH, [...arc(nx, high - q, q + HALF, 90, 20), [slantAt(LOW), LOW]]]]) {
+    s.level([block(wall, [from, to], [-deep, 0])], top, metal); s.sheet(wall, lead, [-deep, 0], metal);
+    s.wall(wallFrom(wall.at(to, -deep), wall.at(from, -deep)), LOW - .1, top, pale);
+  }
+  s.box(last, [2, last.length - .8], [-.5, 0], [LOW - .1, HIGH], metal);
+  s.coolers(south, [44, 58], [-6.4, -3.4], LOW); s.box(south, [41, 50], [-11.4, -8.6], [LOW, LOW + 1.1], { color: '#e4e6e3' });
+  s.box(north, [N - 9.6, N - .4], [-4.6, -1], [LOW, LOW + .05], { color: '#8f7362' });
+  for (let k = 0; k < 5; k++) s.box(north, [N - 9 + k * 1.75, N - 8 + k * 1.75], [-3.4, -2.2], [LOW + .05, LOW + .42], { color: '#a4604b' });
+  for (const u of [27.4, 30.8, 34.2]) s.box(south, [u, u + 1.9], [-2.4, -1.1], [LOW, LOW + .45], { color: '#9a7660', lid: { color: '#7fa95a', style: 'roof' } });
+  [[N - 11.6, 1.5, '#5f8a4a'], [N - 12.9, 1.4, '#d9a944'], [N - 14.4, 1.7, '#4f7d48']].forEach(([u, out, color], k) => s.bush(north.at(u, -out), LOW, .8 + k % 2 * .25, color));
+  keep(s, batch => { fillWalkwayProps(batch); fillWalkwayProps(batch, 'DETAIL'); }, { '#657a47': null });
 }
