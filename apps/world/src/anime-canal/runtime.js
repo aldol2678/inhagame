@@ -6,8 +6,12 @@ import { collectGround } from './ground-tiles.js';
 import { createAnimeGround } from './ground.js';
 import { createPaintedMaps } from './painted-maps.js';
 import { buildingOutlines } from './building-outlines.js';
-import { planTrees } from './tree-plan.js';
+import { PLANT_DATA } from './plant-data.js';
+import { growPlants, unpackPlants } from './plant-list.js';
+import { isOldPlant } from './old-plants.js';
 import { createAnimeTrees } from './trees.js';
+import { createAnimeTown } from './town.js';
+import { landHeight, townPlan } from './town-plan.js';
 import { createAnimeWater } from './water.js';
 import { createAnimeGrass, createAnimePlanting } from './plants.js';
 import { createAnimeLamps } from './lamps.js';
@@ -17,13 +21,15 @@ import { hideFromCamera } from './hide.js';
 import { createLayerWatch } from './layer-watch.js';
 import { createLift } from './lift.js';
 
+const HERO_WINDOW = 1.7, CHEST = .65;   // radius of the opening in the leaves, and its middle below the player's own origin
+
 /**
  * The anime look of the campus. The module is imported only when the switch asks
  * for it, adds its own objects beside today's campus, and puts every borrowed
  * value back when it is turned off.
  */
 export async function createAnimeCanal({
-  app, chunkRenderer, registry, camera, lightEntity, environment, getPlayerPosition, getGraphicsTier,
+  app, chunkRenderer, camera, lightEntity, environment, getPlayerPosition, getGraphicsTier,
   isOutdoors = () => true, getSnowAccumulation = () => 0, mayStart = () => true, tiers = null, fetchImpl
 }) {
   const device = app.graphicsDevice, { scope } = device;
@@ -38,17 +44,18 @@ export async function createAnimeCanal({
   const rig = createAnimeLightRig({ app, lightEntity, environment, getSnow: getSnowAccumulation });
   const sky = createAnimeSky({ app });
   const lift = createLift({ app, camera, getPlayerPosition }), field = lift?.field ?? null, groundAt = field?.heightAt;
-  const trees = planTrees(registry.chunks.flatMap(chunk => chunk.trees ?? []));
+  const plants = growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA), letter => letter.charCodeAt(0))));
   const scene = collectGround(chunkRenderer.base);
-  const maps = createPaintedMaps({ app, scene, trees, prisms: buildingOutlines(), field });
+  const maps = createPaintedMaps({ app, scene, plants, prisms: buildingOutlines(), field });
   const ground = createAnimeGround({ app, base: chunkRenderer.base, scene, field });
-  const pines = createAnimeTrees({ app, trees, groundAt });
-  const water = createAnimeWater({ app, base: chunkRenderer.base, trees });
-  const planting = createAnimePlanting({ app, material: pines.material, groundAt });
+  const plan = townPlan(), town = createAnimeTown({ app, groundAt, plan });
+  const trees = createAnimeTrees({ app, plants: [...plants, ...plan.plants], groundAt: groundAt && ((x, z) => landHeight(x, z, groundAt)) });
+  const water = createAnimeWater({ app, base: chunkRenderer.base, plants });
+  const planting = createAnimePlanting({ app, material: trees.material, groundAt });
   const grass = createAnimeGrass({ app });
   const lamps = createAnimeLamps({ app, groundAt });
   const facades = createAnimeFacades({ base: chunkRenderer.base, streamed: chunkRenderer.parent, covered: ground.covers });
-  const parts = [ground, pines, water, planting, grass, lamps, facades];
+  const parts = [ground, town, trees, water, planting, grass, lamps, facades];
   const oldSky = app.root.findByName('EnvironmentSkyVisuals');
   let requested = true, running = false, weight = 0, time = 0, destroyed = false;
 
@@ -68,8 +75,7 @@ export async function createAnimeCanal({
     for (const chunk of chunkRenderer.parent.children) {
       if (!chunk.name) continue;
       chunk.forEach(entity => {
-        if (!entity.render || hidden.has(entity) || !entity.name.startsWith('central_lawn_planting')) return;
-        hidden.set(entity, hideFromCamera(entity.render));
+        if (entity.render && !hidden.has(entity) && isOldPlant(entity.name)) hidden.set(entity, hideFromCamera(entity.render));
       });
     }
   }
@@ -99,7 +105,7 @@ export async function createAnimeCanal({
     time = (time + Math.max(0, Math.min(dt, .1))) % 3600;
     weight = isOutdoors() ? 1 : 0;
     const policy = animeCanalTierPolicy(getGraphicsTier());
-    const light = rig.update(dt, weight, [time, policy.sway ? 1 : 0, 0, 0]);
+    const light = rig.update(dt, weight, [time, policy.sway ? 1 : 0, 0, 0], camera.getPosition().y);
     maps.update(light, policy, getPlayerPosition(), policy.paintedBuildingShadows ? 0 : lightEntity.light.shadowDistance);
     for (const part of parts) part.setPolicy?.(policy);
     lift?.setGain(weight);
@@ -111,6 +117,10 @@ export async function createAnimeCanal({
     const { right, up } = view;
     scope.resolve('uAcViewRight').setValue([right.x, right.y, right.z]);
     scope.resolve('uAcViewUp').setValue([up.x, up.y, up.z]);
+    // Third person: leaves between the camera and the player open like a window.
+    const eye = camera.getPosition(), { x, y, z } = getPlayerPosition(), away = Math.hypot(x - eye.x, y - CHEST - eye.y, -z - eye.z);
+    scope.resolve('uAcEye').setValue([eye.x, eye.y, eye.z]);
+    scope.resolve('uAcHero').setValue([x, y - CHEST, -z, away > 1.5 && away < 40 ? HERO_WINDOW : 0]);
     sky.setWeight(weight);
     if (oldSky) oldSky.enabled = !weight;
   }

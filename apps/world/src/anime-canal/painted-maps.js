@@ -1,5 +1,6 @@
 import * as pc from 'playcanvas';
 import { CAMPUS_FRAME, CAMPUS_MAP, paintCampusMap, paintRelief } from './campus-map.js';
+import { cloudsOf } from './plant-list.js';
 import { shadeCanvas, shadeSteps } from './shade-map.js';
 
 const TURN = Math.cos(1.1 * Math.PI / 180), JUMP = Math.cos(4 * Math.PI / 180);
@@ -21,20 +22,16 @@ const upload = (texture, data) => { texture.lock().set(data); texture.unlock(); 
  * The pictures the ground reads: what lies where, how it slopes, and where the
  * shade falls now: finely around the player and roughly for the whole campus.
  */
-export function createPaintedMaps({ app, scene, trees, prisms = [], field = null }) {
+export function createPaintedMaps({ app, scene, plants, prisms = [], field = null }) {
   const device = app.graphicsDevice, { scope } = device, { minX, minZ, width, depth } = CAMPUS_FRAME;
-  const plan = dataTexture(device, 'anime-plan', CAMPUS_MAP.columns, CAMPUS_MAP.rows, pc.PIXELFORMAT_RGBA8, paintCampusMap({ ...scene, trees, walls: prisms }));
+  const plan = dataTexture(device, 'anime-plan', CAMPUS_MAP.columns, CAMPUS_MAP.rows, pc.PIXELFORMAT_RGBA8, paintCampusMap({ ...scene, plants, walls: prisms }));
   const flat = { heights: new Float32Array((width + 1) * (depth + 1)), columns: width + 1 };
   const relief = dataTexture(device, 'anime-relief', width, depth, pc.PIXELFORMAT_RGBA8, paintRelief(field ? { heights: field.heights, columns: width + 1 } : flat));
   const nearData = new Uint8Array(POINTS * POINTS), farData = new Uint8Array(width * depth * 2);
   const near = dataTexture(device, 'anime-shade', POINTS, POINTS, pc.PIXELFORMAT_R8, nearData);
   const far = dataTexture(device, 'anime-shade-far', width, depth, pc.PIXELFORMAT_RG8, farData);
-  const pads = trees.flatMap(tree => tree.pads.map(pad => ({ ...pad, y: pad.y - tree.y })));
-  // From afar one blob per tree is enough.
-  const crowns = trees.map(({ x, y, z, pads: own }) => {
-    const low = Math.min(...own.map(p => p.y - p.v)), high = Math.max(...own.map(p => p.y + p.v));
-    return { x, z, y: (low + high) / 2 - y, v: (high - low) / 2, r: Math.max(...own.map(p => Math.hypot(p.x - x, p.z - z) + p.r * .8)) };
-  });
+  // Four lumps give a crown its outline up close; from afar one per plant is enough.
+  const pads = plants.flatMap(plant => cloudsOf(plant, 4)), crowns = plants.flatMap(plant => cloudsOf(plant, 1));
   scope.resolve('uAcPlan').setValue(plan);
   scope.resolve('uAcRelief').setValue(relief);
   scope.resolve('uAcShade').setValue(near);

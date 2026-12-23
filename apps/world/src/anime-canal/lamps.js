@@ -1,7 +1,8 @@
 import * as pc from 'playcanvas';
 import { campusLamps } from './campus-map.js';
-import { PlantMesh, createCulledDraw, instanceRows } from './trees.js';
-import { pickVisible } from './view-cull.js';
+import { PlantMesh } from './plant-mesh.js';
+import { createCulledDraw, instanceRows } from './trees.js';
+import { createSight, pickLevels } from './view-cull.js';
 import { addChunks } from './shader-common.js';
 import { hideFromCamera } from './hide.js';
 import { LAMP_CHUNKS } from './plant-shader.js';
@@ -69,13 +70,12 @@ export function createAnimeLamps({ app, groundAt = () => 0 }) {
   root.enabled = false;
   app.root.addChild(root);
   const draw = createCulledDraw({ device, root, name: 'anime_canal_lamps', mesh, material, rows: instanceRows(items), castShadows: true });
-  let seen = null;
-  const hidden = new Map();
+  const sight = createSight(), hidden = new Map();
   return {
     count: lamps.length,
     follow(view) {
-      const { near, key } = pickVisible(spheres, view);
-      if (key !== seen) { seen = key; draw.show(near); }
+      const wide = sight.look(view);
+      if (wide) draw.show(pickLevels(spheres, wide)[0]);
     },
     setActive(active) {
       root.enabled = active;

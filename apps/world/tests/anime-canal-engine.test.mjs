@@ -4,12 +4,13 @@ import { readFileSync } from 'node:fs';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { ANIME_CANAL_TIER_POLICY as POLICY } from '../src/anime-canal/policy.js';
 import { CANAL_FRAME } from '../src/anime-canal/pool-frame.js';
-import { planTrees } from '../src/anime-canal/tree-plan.js';
+import { growPlants } from '../src/anime-canal/plant-list.js';
+import { PLANT_KINDS } from '../src/anime-canal/plant-shapes.js';
 
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
-const [{ createAnimeTrees }, { createAnimeGrass, createAnimePlanting }, { createAnimeLamps }, { createAnimeFacades, isGlassMaterial }, { createAnimeGround }, { hideFromCamera }, { createAnimeCanal }, { CENTRAL_CANAL_COLORS }] = await Promise.all(
-  [load('trees'), load('plants'), load('lamps'), load('facades'), load('ground'), load('hide'), load('runtime'), import('../src/campus-grounds.js')]);
+const [{ createAnimeTrees }, { createAnimeTown }, { createAnimeGrass, createAnimePlanting }, { createAnimeLamps }, { createAnimeFacades, isGlassMaterial }, { createAnimeGround }, { hideFromCamera }, { createAnimeCanal }, { CENTRAL_CANAL_COLORS }] = await Promise.all(
+  [load('trees'), load('town'), load('plants'), load('lamps'), load('facades'), load('ground'), load('hide'), load('runtime'), import('../src/campus-grounds.js')]);
 const view = { eye: { x: 26, y: 2, z: 42 }, forward: { x: 0, y: 0, z: -1 }, right: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 }, tanX: 1.2, tanY: .7 };
 
 function box(name, material, [x, y, z], [w, h, d]) {
@@ -34,14 +35,14 @@ test('hiding an object remembers its layers although the engine reuses the array
 });
 
 test('changing the graphics tier while the look is on never draws a freed mesh', () => {
-  const trees = planTrees([{ x: 14, z: -58, index: 0, bankRow: true }, { x: 38, z: -40, index: 1, bankRow: true }, { x: 4, z: -30, index: 2 }]);
-  const pines = createAnimeTrees({ app, trees }), parts = [pines, createAnimePlanting({ app, material: pines.material }), createAnimeGrass({ app }), createAnimeLamps({ app })];
+  const plants = growPlants(PLANT_KINDS.map((kind, i) => ({ kind, colour: 'pine', x: 14 + i * 2, z: -58, size: 1, yaw: i })));
+  const pines = createAnimeTrees({ app, plants }), parts = [pines, createAnimeTown({ app }), createAnimePlanting({ app, material: pines.material }), createAnimeGrass({ app }), createAnimeLamps({ app })];
   for (const part of parts) part.setActive(true);
   for (const tier of ['high', 'medium', 'low', 'very_low', 'ultra', 'very_low', 'high']) {
     for (const part of parts) { part.setPolicy?.(POLICY[tier]); part.follow?.(view); }
     let drawn = 0;
     app.root.forEach(entity => {
-      if (!/^(anime_canal_|AnimeCanalGrass)/.test(entity.name)) return;
+      if (!/^(anime_(canal|town)_|AnimeCanalGrass)/.test(entity.name)) return;
       for (const { mesh } of entity.render?.meshInstances ?? []) {
         drawn++;
         assert.ok(mesh.vertexBuffer && mesh.indexBuffer[0], `${entity.name} on ${tier}`);
@@ -51,7 +52,7 @@ test('changing the graphics tier while the look is on never draws a freed mesh',
     assert.equal(!!app.root.findByName('AnimeCanalGrass').render, POLICY[tier].grassTufts > 0);
   }
   for (const part of parts) part.destroy();
-  for (const name of ['AnimeCanalTrees', 'AnimeCanalPlanting', 'AnimeCanalGrass', 'AnimeCanalLamps']) assert.equal(app.root.findByName(name), null, name);
+  for (const name of ['AnimeCanalTrees', 'AnimeTown', 'AnimeCanalPlanting', 'AnimeCanalGrass', 'AnimeCanalLamps']) assert.equal(app.root.findByName(name), null, name);
 });
 
 test('buildings take the new paint, the ground is drawn anew, and today comes back', () => {
@@ -105,7 +106,7 @@ test('a building that streams in takes the new look in the same frame, also when
   let open = false, look = null;
   const before = made();
   createAnimeCanal({
-    app, chunkRenderer: { base, parent }, registry: { chunks: [] }, camera, lightEntity: sun,
+    app, chunkRenderer: { base, parent }, camera, lightEntity: sun,
     environment: {
       copyVisualLightingState: out => Object.assign(out, { sunColor: [1, .95, .85], sunEuler: [48, 35, 0], ambientColor: [.5, .55, .6], sunIntensity: 1.2, shadowIntensity: .5, exposure: 1 }),
       copyVisualAtmosphereState: out => Object.assign(out, { clearColor: [.5, .7, .9], fogColor: [.7, .8, .9], fogType: 'none', fogStart: 0, fogEnd: 900, rainIntensity: 0, snowIntensity: 0, cloudCover: 0 })
@@ -135,8 +136,8 @@ test('a building that streams in takes the new look in the same frame, also when
 });
 
 test('WebGL2 and WebGPU shaders use the same inputs and helpers, on chunks the pinned engine has', async () => {
-  const [plant, ground, facade, sky, water] = await Promise.all(['plant-shader', 'ground-shader', 'facade-shader', 'sky-shader', 'water-shader'].map(load));
-  const chunked = { leaf: plant.LEAF_CHUNKS, lamp: plant.LAMP_CHUNKS, tuft: plant.TUFT_CHUNKS, ground: ground.GROUND_CHUNKS, facade: facade.FACADE_CHUNKS };
+  const [plant, ground, facade, sky, water, town] = await Promise.all(['plant-shader', 'ground-shader', 'facade-shader', 'sky-shader', 'water-shader', 'town-shader'].map(load));
+  const chunked = { leaf: plant.LEAF_CHUNKS, lamp: plant.LAMP_CHUNKS, tuft: plant.TUFT_CHUNKS, ground: ground.GROUND_CHUNKS, facade: facade.FACADE_CHUNKS, land: town.LAND_CHUNKS, houses: town.HOUSE_CHUNKS };
   const whole = {
     sky: [sky.SKY_VERTEX_GLSL + sky.SKY_FRAGMENT_GLSL, sky.SKY_VERTEX_WGSL + sky.SKY_FRAGMENT_WGSL],
     water: [water.WATER_VERTEX_GLSL + water.WATER_FRAGMENT_GLSL, water.WATER_VERTEX_WGSL + water.WATER_FRAGMENT_WGSL],

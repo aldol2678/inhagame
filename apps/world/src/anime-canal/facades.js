@@ -1,5 +1,6 @@
 import { addChunks, dropChunks } from './shader-common.js';
 import { FACADE_CHUNKS } from './facade-shader.js';
+import { isOldPlant } from './old-plants.js';
 
 // Buildings keep their meshes and their own colours. This adds a warm sunlit
 // side, a blue shaded side, a little weight at the foot of the walls and sky in
@@ -45,7 +46,7 @@ export function createAnimeFacades({ base, streamed, covered = new Set() }) {
     for (const chunk of streamed.children) {
       if (!/^RC_/.test(chunk.name)) continue;
       chunk.forEach(entity => {
-        if (!entity.render || entity.name.startsWith('central_lawn_planting')) return;
+        if (!entity.render || isOldPlant(entity.name)) return;
         for (const instance of entity.render.meshInstances) {
           const material = instance.material;
           if (dressed.has(material) || !/^campus-material-/.test(material?.name ?? '')) continue;

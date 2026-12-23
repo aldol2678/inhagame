@@ -24,6 +24,16 @@ uniform vec3 uAcViewRight;
 uniform vec3 uAcViewUp;
 uniform vec4 uAcWind;
 uniform vec4 uAcLift;
+#ifdef AC_CARDS
+varying float vAcHole;
+uniform vec3 uAcEye;
+uniform vec4 uAcHero;     // the player as drawn, w = how wide leaves in front of them open, 0 = not at all
+float acHole(vec3 world) {
+  vec3 way = uAcHero.xyz - uAcEye, rel = world - uAcEye;
+  float far = max(length(way), .001), along = max(dot(rel, way) / far, .001), off = length(rel - way * along / far) * far / along;
+  return step(.001, uAcHero.w) * (1.0 - smoothstep(uAcHero.w * .6, max(uAcHero.w, .001), off)) * step(along, far - .5);
+}
+#endif
 `,
   transformInstancingVS: `
 attribute vec4 instance_line1;
@@ -45,6 +55,10 @@ vec4 getPosition() {
   float turn = gust * .07 * aAcPart.w * uAcWind.y;
   vec2 corner = vec2(aAcCard.x - aAcCard.y * turn, aAcCard.y + aAcCard.x * turn) * size;
 #ifdef AC_CARDS
+  vAcHole = acHole(world + vec3(0.0, uAcLift.x * (instance_line4.w - uAcLift.y), 0.0)) * step(aAcPart.x, 1.5);
+#ifdef SHADOW_PASS
+  vAcHole = 0.0;
+#endif
   if (aAcPart.x < .5) world += uAcViewRight * corner.x + uAcViewUp * corner.y;
 #endif
   dPositionW = world;
@@ -58,7 +72,8 @@ vec3 getWorldPosition() { return dPositionW; }
   litUserMainEndVS: `
   vAcUv = aAcCard.zw;
   vAcPart = aAcPart;
-  vAcTint = vec4(instance_line1.w, instance_line2.w, instance_line3.w, instance_line4.w);
+  // Kind of plant, and its leaf colour from one whole number.
+  vAcTint = vec4(instance_line1.w, pow(floor(mod(vec3(instance_line2.w / 65536.0, instance_line2.w / 256.0, instance_line2.w), 256.0)) / 255.0, vec3(2.2)));
 `
 });
 
@@ -67,6 +82,7 @@ uniform sampler2D uAcBrush;
 varying vec2 vAcUv;
 varying vec4 vAcPart;
 varying vec4 vAcTint;
+varying float vAcHole;
 uniform vec3 uAcKeyColor;
 uniform vec3 view_position;
 vec4 acMark;
@@ -83,6 +99,8 @@ void getOpacity() {
   float cover = acMark.a * (1.0 + clamp(level, 0.0, 5.0) * .16);
   float near = smoothstep(.55, 1.7, distance(vPositionW, view_position));
   dAlpha = vAcPart.x < .5 ? cover * near : (vAcPart.x < 1.5 ? near : 1.0);
+  // Leaves between the eye and the player open like a window.
+  dAlpha *= step(vAcHole, .02 + .96 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))));
 }
 `;
 
@@ -94,17 +112,14 @@ void getAlbedo() {
   float leaf = vAcPart.x < .5 ? acMark.r : .20;
   float height = vAcPart.y;
   float tone = wrap * .62 + normal.y * .16 + height * .14 + (leaf - .5) * .40 + (vAcPart.z - .5) * .12;
-  vec3 deep = ${glColor(C.pineDeep)}, mid = ${glColor(C.pineMid)}, sunny = ${glColor(C.pineSun)};
-  if (vAcTint.x > 1.5) {          // hedge and flower leaves
-    deep = ${glColor(C.hedgeDeep)} * .72; mid = ${glColor(C.hedgeDeep)}; sunny = ${glColor(C.hedgeSun)};
-    if (vAcTint.x > 2.5) { mid = mid * vec3(.78, .95, .95); sunny = mix(sunny, mid, .45); }
-  } else if (vAcTint.x > .5) {   // autumn broadleaf: yellow to brick red
-    deep = mix(vec3(.105, .060, .030), vec3(.120, .030, .032), vAcTint.y);
-    mid = mix(vec3(.520, .250, .050), vec3(.470, .090, .045), vAcTint.y);
-    sunny = mix(vec3(.860, .530, .110), vec3(.800, .235, .085), vAcTint.y);
-  } else {
-    mid = mix(mid, mid * vec3(1.25, 1.06, .80), vAcTint.y);
-    sunny = mix(sunny, sunny * vec3(1.14, 1.02, .86), vAcTint.y);
+  vec3 deep = ${glColor(C.hedgeDeep)} * .72, mid = ${glColor(C.hedgeDeep)}, sunny = ${glColor(C.hedgeSun)};
+  if (vAcTint.x > 2.5) {          // leaves between the flowers
+    mid = mid * vec3(.78, .95, .95); sunny = mix(sunny, mid, .45);
+  } else if (vAcTint.x < 1.5) {   // the plant's own colour; the shade of green leaves leans to teal, of autumn leaves to brown
+    sunny = vAcTint.yzw;
+    float green = smoothstep(-.10, .30, (sunny.g - sunny.r) / max(max(sunny.g, sunny.r), .001));
+    mid = sunny * mix(vec3(.60, .46, .50), vec3(.30, .48, .82), green);
+    deep = mix(${glColor(C.pineDeep)}, sunny * vec3(.27, .18, .30), mix(.74, .24, green));
   }
   vec3 color = mix(deep, mid, smoothstep(.30, .52, tone));
   color = mix(color, sunny, smoothstep(.56, .82, tone));
@@ -238,6 +253,20 @@ uniform uAcViewRight: vec3f;
 uniform uAcViewUp: vec3f;
 uniform uAcWind: vec4f;
 uniform uAcLift: vec4f;
+#ifdef AC_CARDS
+varying vAcHole: f32;
+uniform uAcEye: vec3f;
+uniform uAcHero: vec4f;
+var<private> dAcHole: f32;
+fn acHole(world: vec3f) -> f32 {
+  let way = uniform.uAcHero.xyz - uniform.uAcEye;
+  let rel = world - uniform.uAcEye;
+  let far = max(length(way), .001);
+  let along = max(dot(rel, way) / far, .001);
+  let off = length(rel - way * along / far) * far / along;
+  return step(.001, uniform.uAcHero.w) * (1.0 - smoothstep(uniform.uAcHero.w * .6, max(uniform.uAcHero.w, .001), off)) * step(along, far - .5);
+}
+#endif
 `,
   transformInstancingVS: `
 attribute instance_line1: vec4f;
@@ -257,6 +286,10 @@ fn getPosition() -> vec4f {
   let gust = sin(uniform.uAcWind.x * .9 + phase) * .6 + sin(uniform.uAcWind.x * 2.3 + phase * 2.1 + aAcPart.z * 6.2832) * .4;
   world = world + vec3f(.050, .012, .034) * gust * aAcPart.w * uniform.uAcWind.y;
 #ifdef AC_CARDS
+  dAcHole = acHole(world + vec3f(0.0, uniform.uAcLift.x * (instance_line4.w - uniform.uAcLift.y), 0.0)) * step(aAcPart.x, 1.5);
+#ifdef SHADOW_PASS
+  dAcHole = 0.0;
+#endif
   let turn = gust * .07 * aAcPart.w * uniform.uAcWind.y;
   let corner = vec2f(aAcCard.x - aAcCard.y * turn, aAcCard.y + aAcCard.x * turn) * size;
   if (aAcPart.x < .5) { world = world + uniform.uAcViewRight * corner.x + uniform.uAcViewUp * corner.y; }
@@ -272,7 +305,10 @@ fn getWorldPosition() -> vec3f { return dPositionW; }
   litUserMainEndVS: `
   output.vAcUv = aAcCard.zw;
   output.vAcPart = aAcPart;
-  output.vAcTint = vec4f(instance_line1.w, instance_line2.w, instance_line3.w, instance_line4.w);
+  output.vAcTint = vec4f(instance_line1.w, pow(floor(vec3f(instance_line2.w / 65536.0, instance_line2.w / 256.0, instance_line2.w) % vec3f(256.0)) / 255.0, vec3f(2.2)));
+#ifdef AC_CARDS
+  output.vAcHole = dAcHole;
+#endif
 `
 });
 
@@ -293,6 +329,7 @@ fn getOpacity() {
   let cover = acMark.a * (1.0 + clamp(level, 0.0, 5.0) * .16);
   let near = smoothstep(.55, 1.7, distance(vPositionW, uniform.view_position));
   dAlpha = select(select(1.0, near, vAcPart.x < 1.5), cover * near, vAcPart.x < .5);
+  dAlpha = dAlpha * step(vAcHole, .02 + .96 * fract(52.9829189 * fract(dot(pcPosition.xy, vec2f(.06711056, .00583715)))));
 }
 `;
 
@@ -306,21 +343,16 @@ fn getAlbedo() {
   let leaf = select(.20, acMark.r, isCard);
   let height = vAcPart.y;
   let tone = wrap * .62 + normal.y * .16 + height * .14 + (leaf - .5) * .40 + (vAcPart.z - .5) * .12;
-  var deep = ${wgColor(C.pineDeep)};
-  var mid = ${wgColor(C.pineMid)};
-  var sunny = ${wgColor(C.pineSun)};
-  if (vAcTint.x > 1.5) {
-    deep = ${wgColor(C.hedgeDeep)} * .72;
-    mid = ${wgColor(C.hedgeDeep)};
-    sunny = ${wgColor(C.hedgeSun)};
-    if (vAcTint.x > 2.5) { mid = mid * vec3f(.78, .95, .95); sunny = mix(sunny, mid, .45); }
-  } else if (vAcTint.x > .5) {
-    deep = mix(vec3f(.105, .060, .030), vec3f(.120, .030, .032), vAcTint.y);
-    mid = mix(vec3f(.520, .250, .050), vec3f(.470, .090, .045), vAcTint.y);
-    sunny = mix(vec3f(.860, .530, .110), vec3f(.800, .235, .085), vAcTint.y);
-  } else {
-    mid = mix(mid, mid * vec3f(1.25, 1.06, .80), vAcTint.y);
-    sunny = mix(sunny, sunny * vec3f(1.14, 1.02, .86), vAcTint.y);
+  var deep = ${wgColor(C.hedgeDeep)} * .72;
+  var mid = ${wgColor(C.hedgeDeep)};
+  var sunny = ${wgColor(C.hedgeSun)};
+  if (vAcTint.x > 2.5) {
+    mid = mid * vec3f(.78, .95, .95); sunny = mix(sunny, mid, .45);
+  } else if (vAcTint.x < 1.5) {
+    sunny = vAcTint.yzw;
+    let green = smoothstep(-.10, .30, (sunny.g - sunny.r) / max(max(sunny.g, sunny.r), .001));
+    mid = sunny * mix(vec3f(.60, .46, .50), vec3f(.30, .48, .82), green);
+    deep = mix(${wgColor(C.pineDeep)}, sunny * vec3f(.27, .18, .30), mix(.74, .24, green));
   }
   var color = mix(deep, mid, smoothstep(.30, .52, tone));
   color = mix(color, sunny, smoothstep(.56, .82, tone));
@@ -453,6 +485,7 @@ export const LEAF_CHUNKS = Object.freeze({
   wgsl: {
     ...PLANT_VERTEX_WGSL, ...litWgsl, opacityPS: LEAF_OPACITY_WGSL, diffusePS: LEAF_ALBEDO_WGSL,
     litUserDeclarationPS: `${LIT_WGSL}${PLANT_VARYINGS_WGSL}${wgTexture('uAcBrush')}
+varying vAcHole: f32;
 uniform uAcKeyColor: vec3f;
 uniform view_position: vec3f;
 var<private> acMark: vec4f;

@@ -1,11 +1,13 @@
 import { BUILDINGS, HALL_FRONT } from '../basic-campus.js';
 import { HALL_FOUNDATION_HEIGHT } from '../main-hall-approach.js';
+import { ANIME_CANAL_LEAVES } from './palette.js';
+import { cloudsOf } from './plant-list.js';
 import { CANAL_FRAME, toCanal } from './pool-frame.js';
 
 // What stands beside the water, seen from the side, as two long strips. The
 // canal mirrors these instead of drawing the campus a second time.
 
-export const MIRROR = Object.freeze({ width: 1024, rowHeight: 96, halfSpan: 48, height: 9.6, plane: 12.7 });
+export const MIRROR = Object.freeze({ width: 1024, rowHeight: 96, halfSpan: 48, height: 6.4, plane: 3.6 });
 
 /** The front of the main hall in canal coordinates, read from the building itself. */
 const ends = [HALL_FRONT.a, HALL_FRONT.b].map(({ x, z }) => toCanal(x, z)), hall = BUILDINGS.find(({ id }) => id === 'bldg_01');
@@ -17,17 +19,15 @@ export const HALL_MIRROR = Object.freeze({
   roof: HALL_FOUNDATION_HEIGHT + 10.97, wingRoof: HALL_FOUNDATION_HEIGHT + hall.height
 });
 
-// Ripples draw every mirrored thing out towards the eye. The real pines stand on
-// the bank right above the water; here the path lies between, and this stretch
-// brings their dark shapes back into the pool, each one still below its tree.
-const FRONT_ROW = 12, RIPPLE_STRETCH = 2.2;
+// Ripples draw every mirrored thing out towards the eye; what stands on the bank most of all.
+const BANK = 3, BANK_STRETCH = 1.35, STRETCH = 1.15;
 const LEAF_REACH = 1.22;     // leaves stand out from the pads they grow on
 const TUFTS = 7;             // small bumps around each pad, so the outline stays leafy
 
 const clamp01 = value => Math.min(1, Math.max(0, value));
 
 /** RGBA rows, west bank first. R tone, G autumn colour, B lamp light, A cover. */
-export function paintMirror({ trees, lamps }) {
+export function paintMirror({ plants, lamps }) {
   const { width, rowHeight, halfSpan, height } = MIRROR, data = new Uint8Array(width * rowHeight * 2 * 4);
   const stepA = halfSpan * 2 / width, stepY = height / rowHeight;
   const put = (row, a, y, ra, ry, shade) => {
@@ -46,20 +46,20 @@ export function paintMirror({ trees, lamps }) {
     }
   };
   const things = [];
-  for (const tree of trees) {
-    const { a, b } = toCanal(tree.x, tree.z), side = Math.abs(b) - CANAL_FRAME.halfWidth;
+  // Seen from the middle of the water, things further away are smaller in the mirror.
+  const smaller = b => Math.min(1.25, MIRROR.plane / Math.abs(b));
+  for (const plant of plants) {
+    const { a, b } = toCanal(plant.x, plant.z), side = Math.abs(b) - CANAL_FRAME.halfWidth;
     if (side > 24 || Math.abs(a) > halfSpan + 3) continue;
-    // Trees behind the first row look smaller from the water.
-    const scale = Math.min(1.1, (MIRROR.plane - CANAL_FRAME.halfWidth) / side);
-    things.push({ row: b < 0 ? 0 : 1, a, distance: side, scale, tall: scale * (side < FRONT_ROW ? RIPPLE_STRETCH : 1.3), tree });
+    things.push({ row: b < 0 ? 0 : 1, a, distance: side, scale: smaller(b), tall: smaller(b) * (side < BANK ? BANK_STRETCH : STRETCH), plant });
   }
   for (const { pole, head } of lamps) {
     const { a, b } = toCanal(pole.x, pole.z), side = Math.abs(b) - CANAL_FRAME.halfWidth;
     if (side < 1 || side > 14) continue;
-    things.push({ row: b < 0 ? 0 : 1, a, distance: side, scale: Math.min(1.6, (MIRROR.plane - CANAL_FRAME.halfWidth) / side), lamp: head });
+    things.push({ row: b < 0 ? 0 : 1, a, distance: side, scale: smaller(b), lamp: head });
   }
   things.sort((p, q) => q.distance - p.distance);
-  for (const { row, a, scale, tall, tree, lamp } of things) {
+  for (const { row, a, scale, tall, plant, lamp } of things) {
     if (lamp) {
       put(row, a, lamp.y * scale / 2, .10, lamp.y * scale / 2, { box: true, tone: () => .95, warm: 0, lamp: 0 });
       for (const side of [-1, 1]) {                                          // the two arms and globes of the lamp model
@@ -68,14 +68,14 @@ export function paintMirror({ trees, lamps }) {
       }
       continue;
     }
-    const warm = tree.shape === 'maple' ? 1 : 0;
-    put(row, a, .8 * tall, .13 * scale, .9 * tall, { box: true, tone: () => .12, warm, lamp: 0 });
-    for (const pad of [...tree.pads].sort((p, q) => p.y - q.y)) {
-      const at = toCanal(pad.x, pad.z).a, high = clamp01((pad.y - tree.y - 1) / 2.4);
-      const x = a + (at - a) * scale * 1.12, y = tree.y + (pad.y - tree.y) * tall, wide = pad.r * LEAF_REACH * scale, up = pad.v * 1.15 * tall;
+    const colour = ANIME_CANAL_LEAVES[plant.colour], warm = parseInt(colour.slice(1, 3), 16) > parseInt(colour.slice(3, 5), 16) ? 1 : 0;
+    put(row, a, .8 * plant.size * tall, .13 * plant.size * scale, .9 * plant.size * tall, { box: true, tone: () => .12, warm, lamp: 0 });
+    const clouds = cloudsOf(plant).sort((p, q) => p.y - q.y), crown = Math.max(...clouds.map(({ y, v }) => y + v));
+    for (const cloud of clouds) {
+      const high = clamp01(cloud.y / crown), x = a + (toCanal(cloud.x, cloud.z).a - a) * scale * 1.12, y = cloud.y * tall, wide = cloud.r * LEAF_REACH * scale, up = cloud.v * 1.15 * tall;
       const leaf = (base, lift) => ({ tone: (u, v) => base + high * .16 + clamp01(v * lift + .5) ** 2 * .46, warm, lamp: 0 });
       for (let i = 0; i < TUFTS; i++) {
-        const turn = (i + tree.tint + pad.r) / TUFTS * Math.PI * 2, size = .26 + .10 * Math.sin(i * 5.1 + pad.x * 3.7);
+        const turn = (i + plant.tint + cloud.r) / TUFTS * Math.PI * 2, size = .26 + .10 * Math.sin(i * 5.1 + cloud.x * 3.7);
         put(row, x + Math.cos(turn) * wide * .92, y + Math.sin(turn) * up * .86, wide * size, Math.max(up * size, wide * size * .8), leaf(.12, .3));
       }
       put(row, x, y, wide, up, leaf(.16, .5));

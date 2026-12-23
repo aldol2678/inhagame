@@ -3,7 +3,8 @@ import { SITE_FEATURES } from '../basic-campus.js';
 import { roadFrame } from '../campus-road-layout.js';
 import { campusReliefHeight } from '../campus-relief.js';
 import { fromCanal } from './pool-frame.js';
-import { PlantMesh, instanceBuffer } from './trees.js';
+import { PlantMesh } from './plant-mesh.js';
+import { instanceBuffer } from './trees.js';
 import { addChunks } from './shader-common.js';
 import { TUFT_CHUNKS } from './plant-shader.js';
 

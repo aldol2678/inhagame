@@ -1,4 +1,6 @@
-import { wgTexture } from './shader-common.js';
+import { glNumber as n, wgTexture } from './shader-common.js';
+import { LAND } from './town-plan.js';
+import { LAND_GLSL, LAND_WGSL } from './town-shader.js';
 
 // The sky is one function, `acSky(direction)`. The dome draws it and the canal
 // asks it again for the mirrored ray, so the water always matches the sky.
@@ -15,7 +17,7 @@ uniform vec3 uAcWallLit, uAcWallShade, uAcLeafLit, uAcLeafDark, uAcHaze, uAcWind
 uniform vec4 uAcSun;      // direction to the sun, w = visible disc
 uniform vec4 uAcMoon;     // direction to the moon, w = visible disc
 uniform vec4 uAcSkyMix;   // x = closed cloud, y = stars, z = cloud drift, w = fog
-uniform vec4 uAcSkyLod;   // detail level for the skyline and the clouds, z = pixel size one unit away
+uniform vec4 uAcSkyLod;   // detail level for the skyline and the clouds, z = pixel size one unit away, w = haze seen from high up
 uniform sampler2D uAcClouds, uAcSkyline, uAcPaint;
 
 // 1 below low, 0 above high; smoothstep itself is undefined with its edges reversed.
@@ -78,7 +80,7 @@ vec3 acSky(vec3 d) {
     float wall = smoothstep(.47, .53, line.r);
     vec3 far = mix(mix(uAcLeafDark, uAcLeafLit, clamp(line.r * 2.17, 0.0, 1.0)),
       mix(uAcWallShade, uAcWallLit, clamp((line.r - .55) * 2.22, 0.0, 1.0)), wall);
-    far = mix(far, uAcHaze, line.b * .74);
+    far = mix(far, uAcHaze, max(line.b * .74, uAcSkyLod.w));
     far += uAcWindow * line.g * wall;
     color = mix(color, far, smoothstep(.25, .75, line.a));
   }
@@ -151,7 +153,7 @@ fn acSky(d: vec3f) -> vec3f {
     let wall = smoothstep(.47, .53, line.r);
     var far = mix(mix(uniform.uAcLeafDark, uniform.uAcLeafLit, clamp(line.r * 2.17, 0.0, 1.0)),
       mix(uniform.uAcWallShade, uniform.uAcWallLit, clamp((line.r - .55) * 2.22, 0.0, 1.0)), wall);
-    far = mix(far, uniform.uAcHaze, line.b * .74);
+    far = mix(far, uniform.uAcHaze, max(line.b * .74, uniform.uAcSkyLod.w));
     far = far + uniform.uAcWindow * line.g * wall;
     color = mix(color, far, smoothstep(.25, .75, line.a));
   }
@@ -175,9 +177,24 @@ export const SKY_FRAGMENT_GLSL = `
 #include "gammaPS"
 varying vec3 vDirection;
 uniform float uAcWeight;
+uniform vec3 view_position;
+uniform vec4 uAcLift;
+uniform vec4 uAcLand;        // light on level ground, w = daylight
+uniform vec2 uAcFar;         // start and length of the haze
 ${SKY_GLSL}
+${LAND_GLSL}
 void main(void) {
-  gl_FragColor = vec4(gammaCorrectOutput(acSky(normalize(vDirection))), uAcWeight);
+  vec3 d = normalize(vDirection);
+  vec3 color = acSky(d);
+  // Below the horizon the land around the campus goes on.
+  if (d.y < -.004) {
+    float high = max(view_position.y - uAcLift.x * (${n(LAND.level)} - uAcLift.y), .5), far = high / -d.y;
+    vec3 land = acLand(vec2(view_position.x + d.x * far, -(view_position.z + d.z * far)), far * inversesqrt(-d.y) * uAcSkyLod.z);
+    land = mix(dot(land, vec3(.30, .59, .11)) * vec3(.62, .84, 1.30), land, .45 + .55 * uAcLand.w) * uAcLand.rgb;
+    land = mix(land, uAcHaze, clamp((far * .92 - uAcFar.x) / uAcFar.y, 0.0, .80));
+    color = mix(color, land, smoothstep(.004, .030, -d.y));
+  }
+  gl_FragColor = vec4(gammaCorrectOutput(color), uAcWeight);
 }`;
 
 export const SKY_VERTEX_WGSL = `
@@ -198,10 +215,25 @@ export const SKY_FRAGMENT_WGSL = `
 #include "gammaPS"
 varying vDirection: vec3f;
 uniform uAcWeight: f32;
+uniform view_position: vec3f;
+uniform uAcLift: vec4f;
+uniform uAcLand: vec4f;
+uniform uAcFar: vec2f;
 ${SKY_WGSL}
+${LAND_WGSL}
 @fragment
 fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   var output: FragmentOutput;
-  output.color = vec4f(gammaCorrectOutput(acSky(normalize(input.vDirection))), uniform.uAcWeight);
+  let d = normalize(input.vDirection);
+  var color = acSky(d);
+  if (d.y < -.004) {
+    let high = max(uniform.view_position.y - uniform.uAcLift.x * (${n(LAND.level)} - uniform.uAcLift.y), .5);
+    let far = high / -d.y;
+    var land = acLand(vec2f(uniform.view_position.x + d.x * far, -(uniform.view_position.z + d.z * far)), far * inverseSqrt(-d.y) * uniform.uAcSkyLod.z);
+    land = mix(dot(land, vec3f(.30, .59, .11)) * vec3f(.62, .84, 1.30), land, .45 + .55 * uniform.uAcLand.w) * uniform.uAcLand.rgb;
+    land = mix(land, uniform.uAcHaze, clamp((far * .92 - uniform.uAcFar.x) / uniform.uAcFar.y, 0.0, .80));
+    color = mix(color, land, smoothstep(.004, .030, -d.y));
+  }
+  output.color = vec4f(gammaCorrectOutput(color), uniform.uAcWeight);
   return output;
 }`;

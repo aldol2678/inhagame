@@ -96,19 +96,14 @@ export function asphaltEdges(faces, isAsphalt) {
   return edges;
 }
 
-/**
- * RGBA bytes: R distance from the asphalt edge, G shade at the foot of trees and
- * walls, B height of the grass, A light pools of the street lamps. In steps.
- */
-export function* campusMapSteps(data, { faces, paints, trees = [], walls = [], lamps = campusLamps() }) {
-  const { columns, rows, step } = CAMPUS_MAP, { minX, minZ } = CAMPUS_FRAME, count = columns * rows;
-  const top = new Float32Array(count).fill(-Infinity), kind = new Uint8Array(count).fill(255), look = new Uint16Array(count);
-  const near = new Float32Array(count).fill(PATH_RANGE), foot = new Float32Array(count), glow = new Float32Array(count), road = new Uint8Array(count);
-  const kindOf = t => paints[faces.tags[t]].kind;
+/** What lies on top at every map point: its kind, height and row of `paints`, and whether asphalt lies there or below. */
+export function* surfaceSteps({ faces, paints }) {
+  const count = CAMPUS_MAP.columns * CAMPUS_MAP.rows;
+  const top = new Float32Array(count).fill(-Infinity), kind = new Uint8Array(count).fill(255), look = new Uint16Array(count), road = new Uint8Array(count);
   let work = 0;
   for (let t = 0; t < faces.count; t++) {
     if (faces.normals[t * 3 + 1] < .8) continue;
-    const own = kindOf(t);
+    const own = paints[faces.tags[t]].kind;
     eachUnder(faces.corners.subarray(t * 9, t * 9 + 9), (k, x, z, y) => {
       work++;
       if (own === KIND.asphalt) road[k] = 1;
@@ -116,6 +111,17 @@ export function* campusMapSteps(data, { faces, paints, trees = [], walls = [], l
     });
     if (work > 40000) { work = 0; yield; }
   }
+  return { top, kind, look, road };
+}
+
+/**
+ * RGBA bytes: R distance from the asphalt edge, G shade at the foot of trees and
+ * walls, B height of the grass, A light pools of the street lamps. In steps.
+ */
+export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], lamps = campusLamps() }) {
+  const { columns, rows, step } = CAMPUS_MAP, { minX, minZ } = CAMPUS_FRAME, count = columns * rows;
+  const { top, kind, look, road } = yield* surfaceSteps({ faces, paints });
+  const near = new Float32Array(count).fill(PATH_RANGE), foot = new Float32Array(count), glow = new Float32Array(count);
   const around = (x0, z0, x1, z1, visit) => {
     const i0 = Math.max(0, Math.floor((x0 - minX) / step)), i1 = Math.min(columns - 1, Math.ceil((x1 - minX) / step));
     const j0 = Math.max(0, Math.floor((z0 - minZ) / step)), j1 = Math.min(rows - 1, Math.ceil((z1 - minZ) / step));
@@ -128,7 +134,7 @@ export function* campusMapSteps(data, { faces, paints, trees = [], walls = [], l
   // A plaza laid over a road hides the road and its kerb; painted lines do not.
   const isRoad = k => road[k] === 1 && (kind[k] === KIND.asphalt || kind[k] === KIND.marking);
   const pointAt = (x, z) => Math.min(rows - 1, Math.max(0, Math.floor((z - minZ) / step))) * columns + Math.min(columns - 1, Math.max(0, Math.floor((x - minX) / step)));
-  const edges = asphaltEdges(faces, t => kindOf(t) === KIND.asphalt).filter(([ax, az, bx, bz]) => {
+  const edges = asphaltEdges(faces, t => paints[faces.tags[t]].kind === KIND.asphalt).filter(([ax, az, bx, bz]) => {
     const long = Math.hypot(bx - ax, bz - az), inX = -(bz - az) / long, inZ = (bx - ax) / long, x = (ax + bx) / 2, z = (az + bz) / 2;
     return isRoad(pointAt(x + inX * .3, z + inZ * .3)) || isRoad(pointAt(x + inX * .7, z + inZ * .7));
   });
@@ -138,7 +144,8 @@ export function* campusMapSteps(data, { faces, paints, trees = [], walls = [], l
       (k, x, z) => { near[k] = Math.min(near[k], along(x, z, ax, az, bx, bz)); });
     if (n % 256 === 255) yield;
   }
-  for (const [n, { x: cx, z: cz, wide = 2.4 }] of trees.entries()) {
+  for (const [n, { x: cx, z: cz, radius }] of plants.entries()) {
+    const wide = Math.min(6, Math.max(.8, radius * 1.05));
     around(cx - wide, cz - wide, cx + wide, cz + wide, (k, x, z) => {
       const d = Math.hypot(x - cx, z - cz);
       foot[k] = Math.max(foot[k], .55 * clamp01(1 - d / wide) + .45 * clamp01(1 - d / .7));

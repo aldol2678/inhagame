@@ -1,5 +1,5 @@
 import * as pc from 'playcanvas';
-import { animeCanalLightState } from './light-state.js';
+import { animeCanalLightState, ease } from './light-state.js';
 import { linear } from './palette.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
@@ -42,7 +42,8 @@ export function createAnimeLightRig({ app, lightEntity, environment, getSnow = (
     active = false;
   }
 
-  function uniforms(dt, wind) {
+  /** `aloft` is how high the camera is above the ground: from up there the far town lies behind more air. */
+  function uniforms(dt, wind, aloft) {
     drift = (drift + Math.max(0, Math.min(dt, .1)) * .00022) % 1;
     set('uAcZenith', state.zenith); set('uAcMid', state.mid); set('uAcHorizon', state.horizon);
     set('uAcHorizonSun', state.horizonSun); set('uAcSunColor', state.disc);
@@ -55,9 +56,12 @@ export function createAnimeLightRig({ app, lightEntity, environment, getSnow = (
     set('uAcMoon', [...state.moon, Math.max(0, 1 - state.daylight * 1.6) * (1 - state.overcast) * (state.moon[1] > -.03 ? 1 : 0)]);
     set('uAcSkyMix', [state.overcast, state.stars, drift, state.thick * .92]);
     const height = Math.max(1, app.graphicsDevice.height), degreesPerPixel = 62 / height;
-    set('uAcSkyLod', [Math.max(0, Math.log2(degreesPerPixel * 13) - .35), Math.max(0, Math.log2(degreesPerPixel * 7) - .5), 1.2 / height, 0]);
+    set('uAcSkyLod', [Math.max(0, Math.log2(degreesPerPixel * 13) - .35), Math.max(0, Math.log2(degreesPerPixel * 7) - .5), 1.2 / height, .62 * ease(6, 46, aloft)]);
     set('uAcKeyDir', state.keyDirection);
     set('uAcKeyColor', state.key.map(v => v * state.keyStrength));
+    const level = ease(-.02, .06, state.keyDirection[1]);
+    set('uAcLand', [...state.skyFill.map((v, i) => (v + state.key[i] * state.keyStrength * level) * state.exposure), state.daylight]);
+    set('uAcFar', [state.fogStart, state.fogEnd - state.fogStart]);
     set('uAcLampColor', LAMP);
     set('uAcLight', [state.shadow, 1 / PLAIN_LIGHT_GAIN, state.lamps, state.daylight]);
     set('uAcWeather', [state.wetness, state.snow, state.rain, state.overcast]);
@@ -66,12 +70,12 @@ export function createAnimeLightRig({ app, lightEntity, environment, getSnow = (
 
   return {
     get state() { return state; },
-    update(dt, weight, wind) {
+    update(dt, weight, wind, aloft = 0) {
       environment.copyVisualLightingState(base);
       environment.copyVisualAtmosphereState(atmosphere);
       state = animeCanalLightState(base, atmosphere, { snow: getSnow(), wetness: environment.wetnessFactor?.() ?? 0 });
-      uniforms(dt, wind);
-      // Far from the canal the new objects still stand there, lit by today's light.
+      uniforms(dt, wind, aloft);
+      // Indoors the light of the game itself comes back.
       const plainFill = base.ambientColor.map(v => (v * (base.ambientLightScale ?? 1)) ** 2.2);
       set('uAcFillSky', state.skyFill.map((v, i) => mix(plainFill[i], v, weight)));
       set('uAcFillGround', state.groundFill.map((v, i) => mix(plainFill[i], v, weight)));

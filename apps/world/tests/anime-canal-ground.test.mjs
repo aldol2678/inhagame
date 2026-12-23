@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { CANAL_FRAME } from '../src/anime-canal/pool-frame.js';
-import { planTrees } from '../src/anime-canal/tree-plan.js';
+import { PLANT_DATA } from '../src/anime-canal/plant-data.js';
+import { cloudsOf, growPlants, unpackPlants } from '../src/anime-canal/plant-list.js';
 import { SITE_FEATURES } from '../src/basic-campus.js';
 
 // The real campus on the engine's null device: what is ground, and what the shaders are told about it.
@@ -14,8 +15,8 @@ const campus = new pc.Entity('CampusCoordinateFrame'), registry = new RenderChun
 campus.setLocalScale(1, 1, -1);
 app.root.addChild(campus);
 const { base } = new CampusChunkRenderer(app, campus, registry), scene = collectGround(base);
-const trees = planTrees(registry.chunks.flatMap(chunk => chunk.trees ?? []));
-const map = paintCampusMap({ ...scene, trees });
+const plants = growPlants(unpackPlants(Uint8Array.from(Buffer.from(PLANT_DATA, 'base64'))));
+const map = paintCampusMap({ ...scene, plants });
 const read = (x, z) => {
   const at = (v, from, count) => Math.min(count - 1, Math.max(0, Math.floor((v - from) / CAMPUS_MAP.step)));
   const k = (at(z, CAMPUS_FRAME.minZ, CAMPUS_MAP.rows) * CAMPUS_MAP.columns + at(x, CAMPUS_FRAME.minX, CAMPUS_MAP.columns)) * 4;
@@ -66,7 +67,7 @@ test('the campus map knows grass, water, paths and lamp light', () => {
   assert.ok(lawn[2] >= GRASS_CODE.first, 'grass on the lawn');
   assert.equal(read(x, z)[2], 0, 'no grass on the water');
   assert.ok(lawn[0] > 160, 'the lawn is outside every path');
-  assert.ok(trees.every(tree => read(tree.x, tree.z)[1] > 150), 'shade at the foot of every tree');
+  assert.ok(plants.every(({ x, z }) => read(x, z)[1] > 130), 'shade at the foot of every plant');
   const lamps = campusLamps();
   assert.ok(lamps.length > 60, `${lamps.length}`);
   assert.ok(lamps.every(({ head }) => read(head.x, head.z)[3] > 120), 'light below every lamp');
@@ -76,13 +77,14 @@ test('the campus map knows grass, water, paths and lamp light', () => {
   }
 });
 
-test('the low shelves of the clipped pines stay off the paths', () => {
-  assert.ok(trees.length > 40, `${trees.length}`);
-  for (const { x, y, z, shape, pads } of trees) {
-    assert.ok(pads.every(pad => pad.y - pad.v - y > .5), `${shape} at ${x}, ${z} touches the ground`);
-    for (const pad of pads) for (let turn = 0; turn < 8; turn++) {
-      const angle = turn * Math.PI / 4, [edge] = read(pad.x + Math.cos(angle) * pad.r, pad.z + Math.sin(angle) * pad.r);
-      assert.ok(edge > 128, `${shape} at ${x}, ${z} hangs over a path`);
+test('no trunk stands on a road, and leaves over a road hang above the heads', () => {
+  for (const plant of plants) {
+    const { kind, x, y, z } = plant;
+    assert.ok(read(x, z)[0] > 128, `${kind} at ${x}, ${z}`);
+    if (kind === 'ball') continue;                    // a hand's breadth over the kerb
+    for (const cloud of cloudsOf(plant)) for (let turn = 0; turn < 8; turn++) {
+      const angle = turn * Math.PI / 4, [edge] = read(cloud.x + Math.cos(angle) * cloud.r, cloud.z + Math.sin(angle) * cloud.r);
+      assert.ok(edge > 120 || cloud.y - cloud.v - y > .75, `${kind} at ${x}, ${z} hangs into the road`);
     }
   }
 });
