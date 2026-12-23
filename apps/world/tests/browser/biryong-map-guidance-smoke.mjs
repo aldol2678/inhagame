@@ -19,6 +19,7 @@ const { startSmoke, TIMEOUT_MS } = await import('./harness.mjs');
 const { worldTimePayload, NPC_WORLD_EPOCH_MS, NPC_WORLD_PERIOD_MS } = await import('../../npc-factory/npc-world-time-contract.mjs');
 const { createBiryongMapDataSource, BIRYONG_MAP_DESTINATIONS } = await import('../../src/biryong/biryong-map-data.js');
 const { BIRYONG_REALM_PLACE_ZONES } = await import('../../src/biryong/biryong-village-layout.js');
+const { M0_MINIMAP_POI_DEFINITIONS } = await import('../../src/minimap/minimap-data.js');
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
 const output = path.resolve(process.env.WORLD_BIRYONG_QA_OUTPUT || 'test-results/biryong-map-guidance');
@@ -321,7 +322,9 @@ try {
       assert.equal(entry.campusBefore.minimap.mapSourceId, 'campus');
       await action(page.locator('#minimap-open-map')); await page.locator('#full-map-panel').waitFor({ state: 'visible' });
       entry.campusMap = await readMap(page); assertMapLayout(entry.campusMap, `${name} Campus`);
-      assert.equal(entry.campusMap.pois.length, 12, 'Campus POIs include existing Woonam and gazebo landmarks');
+      assert.equal(entry.campusMap.pois.length, 13, 'Campus retains the original twelve POIs plus Hyunkyung Gym');
+      assert.deepEqual(entry.campusMap.pois.map(p => p.id).sort(), M0_MINIMAP_POI_DEFINITIONS.map(p => p.poiId).sort(),
+        'Campus shows every registered POI exactly once, including the Full Map-only echo stone');
       assert.equal(await page.locator('#full-map-search').isVisible(), true, 'Campus search is available');
       await page.locator('.full-map-search-input').fill('본관');
       await page.locator('.full-map-search-input').press('Enter');

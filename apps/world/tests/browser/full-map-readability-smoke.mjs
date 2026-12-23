@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { startSmoke, TIMEOUT_MS } from './harness.mjs';
+import { M0_MINIMAP_POI_DEFINITIONS } from '../../src/minimap/minimap-data.js';
 
 const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const tree = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).trim();
@@ -140,7 +141,9 @@ try {
         assert.ok(entry.initial.surface.width >= (name === 'landscape' ? 246 : 166), 'short-landscape map uses its independent height-bound layout');
         assert.ok(entry.initial.controls.x >= entry.initial.surface.right, 'landscape controls live beside the map');
       }
-      assert.equal(entry.initial.pois.length, 12, `${name}: canonical POIs retained`);
+      assert.equal(entry.initial.pois.length, 13, `${name}: Campus retains the original twelve POIs plus Hyunkyung Gym`);
+      assert.deepEqual(entry.initial.pois.map(p => p.id).sort(), M0_MINIMAP_POI_DEFINITIONS.map(p => p.poiId).sort(),
+        `${name}: Campus shows every registered POI exactly once, including the Full Map-only echo stone`);
       assert.notEqual(entry.initial.pois.find(p => p.id === 'poi.building-5').icon,
         entry.initial.pois.find(p => p.id === 'poi.dorm-1').icon, 'building and housing have distinct symbols');
       assert.ok(entry.initial.pois.filter(p => p.state !== 'NORMAL').every(p => !p.badgeHidden && p.badge));
