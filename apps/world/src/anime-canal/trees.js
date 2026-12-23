@@ -87,7 +87,7 @@ export function treeMesh(shape, { leafCards, coreRings, far = false }) {
   mesh.tube(far ? trunk.filter((_, i) => i % 2 === 0) : trunk, far ? 4 : 6);
   if (!far) for (const [x, y, z, r] of pads) {
     if (Math.hypot(x, z) < .3) continue;
-    const from = Math.max(.9, y - .70), k = trunk.findIndex(p => p[1] > from), base = trunk[Math.max(0, k - 1)] ?? trunk.at(-1);
+    const from = Math.max(.35, y - .62), k = trunk.findIndex(p => p[1] > from), base = trunk[Math.max(0, k - 1)] ?? trunk.at(-1);
     mesh.tube([[base[0], from, base[2], .07], [x * .55, y - .30, z * .55, .055], [x * .86, y - .08, z * .86, .03 + r * .01]], 3);
   }
   return mesh;
@@ -154,7 +154,7 @@ export function createAnimeTrees({ app, trees }) {
       shape,
       rows: instanceRows(items.map(({ x, y, z, yaw, scale, tint, warm }) => (
         { x, y, z, yaw, scale, extra: [shape === 'maple' ? 1 : 0, warm, tint, 0] }))),
-      spheres: items.map(({ x, y, z, scale }) => ({ x, y: y + 2.5 * scale, z: -z, radius: 3 * scale }))
+      spheres: items.map(({ x, y, z, scale }) => ({ x, y: y + 2.3 * scale, z: -z, radius: 3 * scale }))
     }));
   let key = null, farDistance = 30, built = [];
   function clear() { for (const { near, far, meshes } of built) { near.destroy(); far.destroy(); for (const mesh of meshes) mesh.destroy(); } built = []; }

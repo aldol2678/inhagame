@@ -31,3 +31,24 @@ export function animeCanalWeight(position, zone = ANIME_CANAL_ZONE) {
   const t = clamp01((zone.outer - distance) / (zone.outer - zone.inner));
   return t * t * (3 - 2 * t);
 }
+
+// The world gives up when its first picture takes a minute, and the look must
+// never be the reason. So today's campus draws first; if a device needs this long
+// for that, the world opens as it does today and the look follows.
+const QUICK_START_MS = 15_000;
+
+/**
+ * Returns a question to ask once per frame until the answer is yes: may the look
+ * start now? `getLoading` gives the state of the loading screen, if there is one;
+ * `drawn` settles when the graphics chip has finished what it was given so far.
+ */
+export function createStartGate(getLoading, drawn = async () => {}) {
+  let frames = 0, quick = false;
+  return () => {
+    const loading = getLoading();
+    if (!loading || loading.finished || quick) return true;
+    // The second time, one frame with everything essential in it is on its way.
+    if (loading.essentialReady && ++frames === 2) drawn().then(() => { quick = getLoading().elapsedMs < QUICK_START_MS; }, () => {});
+    return false;
+  };
+}

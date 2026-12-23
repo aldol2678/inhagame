@@ -1,6 +1,6 @@
 import { ANIME_CANAL_SURFACES as C } from './palette.js';
 import { CANAL_FRAME } from './pool-frame.js';
-import { MIRROR } from './mirror-map.js';
+import { HALL_MIRROR as HALL, MIRROR } from './mirror-map.js';
 import { SKY_GLSL, SKY_WGSL } from './sky-shader.js';
 import { glColor, gl2, glNumber as n, wgColor, wg2, wgTexture } from './shader-common.js';
 
@@ -18,6 +18,11 @@ void main(void) {
   gl_Position = matrix_viewProjection * vec4(vertex_position, 1.0);
 }`;
 
+const HALL_NUMBERS = Object.entries({
+  ALONG: HALL.along, MIDDLE: HALL.middle, HALF: HALL.half, WINGS: HALL.wings, COLUMN: HALL.column,
+  SILL: HALL.sill, FLOOR: HALL.floor, ROOF: HALL.roof, WING_ROOF: HALL.wingRoof
+});
+const STREAK = .36 / MIRROR.height;                    // steps of a lamp streak, in parts of the strip
 const ALONG = gl2(CANAL_FRAME.along.x, CANAL_FRAME.along.z), ACROSS = gl2(CANAL_FRAME.across.x, CANAL_FRAME.across.z);
 
 export const WATER_FRAGMENT_GLSL = `
@@ -38,6 +43,7 @@ ${SKY_GLSL}
 const vec2 HALF = ${gl2(CANAL_FRAME.halfLength, CANAL_FRAME.halfWidth)};
 const float SUNK = .30;     // water lies this far under the kerb
 const float DEPTH = .46;    // and is this deep
+${HALL_NUMBERS.map(([name, value]) => `const float HALL_${name} = ${n(value)};`).join('\n')}
 float acPixel;              // size of one pixel on the surface
 
 vec2 acPool(vec2 d) { return vec2(dot(d, ${gl2(...CANAL_FRAME.rowA)}), dot(d, ${gl2(...CANAL_FRAME.rowB)})); }
@@ -61,15 +67,20 @@ vec4 acBeside(vec2 q, vec2 r, float rise) {
   vec4 mark = texture2DLod(uAcMirror, vec2(uv.x, row + uv.y * .5), 0.0);
   vec3 leaf = mix(${glColor(C.pineDeep)}, ${glColor(C.pineMid)}, smoothstep(.10, .55, mark.r));
   leaf = mix(leaf, mix(vec3(.16, .06, .03), vec3(.55, .25, .07), mark.r), mark.g);
-  leaf = mix(leaf, vec3(.80, .78, .70), smoothstep(.86, .93, mark.r));
+  leaf = mix(leaf, vec3(1.10, 1.08, 1.0), smoothstep(.86, .93, mark.r));
   vec3 color = leaf * (uAcFillSky * .9 + uAcKeyColor * .55);
   float cover = mark.a * inside;
   // The hall closes the far end behind the steps.
-  float th = (51.6 - q.x) / max(r.x, 1e-4), across = q.y + r.y * th, top = rise * th - SUNK;
-  float hall = step(1e-3, r.x) * step(-13.4, across) * step(across, 16.2) * step(.0, top) * acFall(10.4, 10.6, top);
-  float bay = abs(fract(across * .42) - .5), floorLine = abs(fract(top * .39) - .5);
-  float glass = step(.16, bay) * step(.17, floorLine) * step(1.4, top);
-  vec3 stone = mix(vec3(.72, .69, .60), vec3(.16, .36, .37), glass * .85) * (uAcFillSky + uAcKeyColor * .5);
+  float th = (HALL_ALONG - q.x) / max(r.x, 1e-4), across = q.y + r.y * th, top = rise * th - SUNK;
+  float u = across - HALL_MIDDLE, front = step(abs(u), HALL_HALF);
+  float hall = step(1e-3, r.x) * step(abs(u), HALL_WINGS) * step(0.0, top) * acFall(-.12, .12, top - mix(HALL_WING_ROOF, HALL_ROOF, front));
+  float gap = abs(fract(u / HALL_COLUMN + .5) - .5) * HALL_COLUMN;               // to the nearest column
+  float level = abs(fract((top - HALL_SILL) / HALL_FLOOR + .5) - .5) * HALL_FLOOR; // to the middle of a window row
+  float body = step(HALL_SILL - .9, top) * step(top, HALL_ROOF - 1.1);
+  float tall = front * step(HALL_HALF - 4.1, abs(u));                             // glass bay at each end
+  float glass = body * step(mix(.95, .46, front), gap) * max(tall, step(level, .64));
+  float face = mix(.92, mix(.70, 1.06, max(step(gap, .34), step(HALL_ROOF - 1.1, top))), front);  // columns stand before the wall
+  vec3 stone = mix(vec3(.72, .69, .60) * face, vec3(.13, .33, .36), glass * .88) * (uAcFillSky + uAcKeyColor * .5);
   vec2 room = floor(vec2((44.39 + across) * .43, (top - .9) * .41));      // the same rooms the hall shows
   stone += vec3(1.0, .74, .42) * step(.68, fract(sin(dot(room, vec2(41.37, 289.11))) * 23758.123)) * glass * .6 * uAcLight.z;
   color = mix(stone, color, cover);
@@ -77,7 +88,7 @@ vec4 acBeside(vec2 q, vec2 r, float rise) {
   if (uAcLight.z > .02) {                    // lamp globes stretch into streaks on moving water
     float streak = mark.b * 2.2;
     for (int i = 1; i < 4; i++) {
-      float reach = float(i) * .045;
+      float reach = float(i) * ${n(STREAK)};
       streak += (texture2DLod(uAcMirror, vec2(uv.x, row + clamp(uv.y - reach, .01, .99) * .5), 0.0).b + texture2DLod(uAcMirror, vec2(uv.x, row + clamp(uv.y + reach, .01, .99) * .5), 0.0).b) * (.62 - float(i) * .16);
     }
     lamp = vec3(1.0, .80, .50) * streak * inside * uAcLight.z;
@@ -107,7 +118,7 @@ void main(void) {
     vec4 worn = acPaint(vec2(s.x + s.y, depth * 5.0), .16);
     bool endWall = (HALF.x - abs(s.x)) < (HALF.y - abs(s.y));
     float faceSun = endWall ? -sign(s.x) * keyPool.x : -sign(s.y) * keyPool.y;
-    color = mix(${glColor(C.rim)}, ${glColor(C.rimWorn)}, smoothstep(.45, .72, worn.r * .6 + worn.g * .4) * .8);
+    color = mix(${glColor(C.rimWall)}, ${glColor(C.rim)}, smoothstep(.45, .72, worn.r * .6 + worn.g * .4) * .55);
     color *= uAcFillSky * 1.05 + uAcKeyColor * smoothstep(-.02, .25, faceSun) * .8;
     color *= mix(1.0, .74, smoothstep(SUNK * .62, SUNK * .80, depth));      // damp line
   } else {
@@ -130,13 +141,25 @@ void main(void) {
     bounce.y = max(bounce.y, .012);
     vec2 flatDir = bounce.x * ${ALONG} + bounce.z * ${ACROSS};
     vec3 bounceWorld = normalize(vec3(flatDir.x, bounce.y, -flatDir.y));
-    vec3 mirror = acSky(bounceWorld);
+    // Water swallows part of the light, red first, so the picture in it is
+    // deeper than the world above. A low sun keeps its warmth.
+    vec3 sink = mix(vec3(.74, .78, .84), vec3(.50, .70, .86), uAcLight.w);
+    // By day white clouds would only make the shallow water near the eye look
+    // milky, so there it mirrors the blue between them.
+    vec3 blue = mix(mix(uAcHorizon, uAcMid, smoothstep(0.0, .30, bounceWorld.y)), uAcZenith, smoothstep(.12, .72, bounceWorld.y));
+    float clouds = mix(1.0, .20 + .80 * smoothstep(9.0, 34.0, away), smoothstep(.15, .40, uAcSun.y) * (1.0 - uAcSkyMix.x));
+    vec3 mirror = mix(blue, acSky(bounceWorld), clouds) * sink;
     vec4 beside = acBeside(s, bounce.xz, bounce.y);
-    mirror = mix(mirror, beside.rgb, beside.a * .94);
+    vec3 clear = mix(sink, vec3(.80, .77, .72), .72);
+    mirror = mix(mirror, beside.rgb * clear, beside.a * .94);
+    // Lowest in the mirror: the blue wall, then the grass bank above it.
+    float climb = bounce.y * acWallTime(s, bounce.xz) + g.x * .012, bank = acFall(.55, .80, climb);
+    vec3 shore = mix(mix(${glColor(C.grassDeep)}, ${glColor(C.snow)}, uAcWeather.y), ${glColor(C.rimWall)}, acFall(SUNK - .04, SUNK + .04, climb));
+    mirror = mix(mirror, shore * (uAcFillSky * .8 + uAcKeyColor * .35) * clear, bank);
 
     // Dark things mirror more clearly than bright sky, as on any shallow pond.
     float facing = clamp(dot(-rayPool, normal), 0.0, 1.0);
-    float fresnel = .05 + .95 * pow(1.0 - facing, 4.0) + .16 * beside.a * (1.0 - facing);
+    float fresnel = .05 + .95 * pow(1.0 - facing, 4.0) + .42 * max(beside.a, bank) * (1.0 - facing);
 
     // --- shallow floor and the wall below the water line
     vec3 bent = refract(rayPool, normal, .752);
@@ -145,7 +168,7 @@ void main(void) {
     vec2 f = s + bent.xz * under;
     float wash = acPaint(f, .048).r;
     vec4 near = acPaint(f, .31);
-    float gateward = acFall(-26.0, 24.0, f.x);
+    float gateward = acFall(-30.0, 8.0, f.x);
     vec3 floorColor = mix(${glColor(C.waterFloor)}, ${glColor(C.waterFloorDeep)}, smoothstep(.30, .66, wash)) * (.80 + near.g * .40);
 #ifdef AC_LITE
     float curl = wash - .5;
@@ -156,17 +179,17 @@ void main(void) {
     // Old turquoise paint: loose strokes near the hall, whole patches towards the gate.
     float strokes = acFall(.006, .034, abs(flakes - .50)) * smoothstep(.42, .62, wash + near.g * .10);
     float patches = smoothstep(.70 - gateward * .44, .80 - gateward * .36, flakes);
-    floorColor = mix(floorColor, ${glColor(C.waterPaint)} * (.80 + near.g * .34), clamp(max(strokes * .80, patches), 0.0, 1.0) * mix(.78, .92, gateward));
+    floorColor = mix(floorColor, ${glColor(C.waterPaint)} * (.80 + near.g * .34), clamp(max(strokes * .80, patches), 0.0, 1.0) * mix(.42, .90, gateward));
 #ifndef AC_LITE
     float pebble = acPaint(f + 1.7, .92).g;                                   // stones and fallen leaves
-    floorColor = mix(floorColor, mix(vec3(.13, .09, .05), vec3(.52, .44, .32), step(.5, fract(wash * 23.0))), smoothstep(.80, .86, pebble) * .60);
+    floorColor = mix(floorColor, mix(vec3(.13, .09, .05), vec3(.46, .25, .10), step(.5, fract(wash * 23.0))), smoothstep(.81, .87, pebble) * .60);
 #endif
-    if (toSide < toFloor) floorColor = ${glColor(C.rim)} * .62;
+    if (toSide < toFloor) floorColor = ${glColor(C.rimWall)} * .80;
     float web = acPaint(f + vec2(time * .048, -time * .033) + g * .02, .21).b;
 #ifndef AC_LITE
     web *= acPaint(f - vec2(time * .035, time * .053), .17).b * 1.7;
 #endif
-    vec3 body = floorColor * (uAcFillSky * .90 + uAcKeyColor * sunny * (.56 + web * .34));
+    vec3 body = floorColor * (uAcFillSky * .68 + uAcKeyColor * sunny * (.58 + web * .34));
     body = mix(body, vec3(.050, .250, .270) * (uAcFillSky + uAcKeyColor * .55 * sunny), clamp(under * .16, 0.0, .34) * (.35 + gateward * .85));
 
     vec3 water = mix(body, mirror, clamp(fresnel, 0.0, 1.0));
@@ -217,6 +240,7 @@ ${SKY_WGSL}
 const HALF: vec2f = ${wg2(CANAL_FRAME.halfLength, CANAL_FRAME.halfWidth)};
 const SUNK: f32 = .30;
 const DEPTH: f32 = .46;
+${HALL_NUMBERS.map(([name, value]) => `const HALL_${name}: f32 = ${n(value)};`).join('\n')}
 var<private> acPixel: f32;
 
 fn acPool(d: vec2f) -> vec2f { return vec2f(dot(d, ${wg2(...CANAL_FRAME.rowA)}), dot(d, ${wg2(...CANAL_FRAME.rowB)})); }
@@ -240,17 +264,22 @@ fn acBeside(q: vec2f, r: vec2f, rise: f32) -> vec4f {
   let mark = acMirror(uv.x, uv.y, row);
   var leaf = mix(${wgColor(C.pineDeep)}, ${wgColor(C.pineMid)}, smoothstep(.10, .55, mark.r));
   leaf = mix(leaf, mix(vec3f(.16, .06, .03), vec3f(.55, .25, .07), mark.r), mark.g);
-  leaf = mix(leaf, vec3f(.80, .78, .70), smoothstep(.86, .93, mark.r));
+  leaf = mix(leaf, vec3f(1.10, 1.08, 1.0), smoothstep(.86, .93, mark.r));
   var color = leaf * (uniform.uAcFillSky * .9 + uniform.uAcKeyColor * .55);
   let cover = mark.a * inside;
-  let th = (51.6 - q.x) / max(r.x, 1e-4);
+  let th = (HALL_ALONG - q.x) / max(r.x, 1e-4);
   let across = q.y + r.y * th;
   let top = rise * th - SUNK;
-  let hall = step(1e-3, r.x) * step(-13.4, across) * step(across, 16.2) * step(.0, top) * acFall(10.4, 10.6, top);
-  let bay = abs(fract(across * .42) - .5);
-  let floorLine = abs(fract(top * .39) - .5);
-  let glass = step(.16, bay) * step(.17, floorLine) * step(1.4, top);
-  var stone = mix(vec3f(.72, .69, .60), vec3f(.16, .36, .37), glass * .85) * (uniform.uAcFillSky + uniform.uAcKeyColor * .5);
+  let u = across - HALL_MIDDLE;
+  let front = step(abs(u), HALL_HALF);
+  let hall = step(1e-3, r.x) * step(abs(u), HALL_WINGS) * step(0.0, top) * acFall(-.12, .12, top - mix(HALL_WING_ROOF, HALL_ROOF, front));
+  let gap = abs(fract(u / HALL_COLUMN + .5) - .5) * HALL_COLUMN;
+  let level = abs(fract((top - HALL_SILL) / HALL_FLOOR + .5) - .5) * HALL_FLOOR;
+  let body = step(HALL_SILL - .9, top) * step(top, HALL_ROOF - 1.1);
+  let tall = front * step(HALL_HALF - 4.1, abs(u));
+  let glass = body * step(mix(.95, .46, front), gap) * max(tall, step(level, .64));
+  let face = mix(.92, mix(.70, 1.06, max(step(gap, .34), step(HALL_ROOF - 1.1, top))), front);
+  var stone = mix(vec3f(.72, .69, .60) * face, vec3f(.13, .33, .36), glass * .88) * (uniform.uAcFillSky + uniform.uAcKeyColor * .5);
   let room = floor(vec2f((44.39 + across) * .43, (top - .9) * .41));
   stone = stone + vec3f(1.0, .74, .42) * step(.68, fract(sin(dot(room, vec2f(41.37, 289.11))) * 23758.123)) * glass * .6 * uniform.uAcLight.z;
   color = mix(stone, color, cover);
@@ -258,7 +287,7 @@ fn acBeside(q: vec2f, r: vec2f, rise: f32) -> vec4f {
   if (uniform.uAcLight.z > .02) {
     var streak = mark.b * 2.2;
     for (var i = 1; i < 4; i++) {
-      let reach = f32(i) * .045;
+      let reach = f32(i) * ${n(STREAK)};
       streak = streak + (acMirror(uv.x, clamp(uv.y - reach, .01, .99), row).b + acMirror(uv.x, clamp(uv.y + reach, .01, .99), row).b) * (.62 - f32(i) * .16);
     }
     lamp = vec3f(1.0, .80, .50) * streak * inside * uniform.uAcLight.z;
@@ -292,7 +321,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     let worn = acPaint(vec2f(s.x + s.y, depth * 5.0), .16);
     let endWall = (HALF.x - abs(s.x)) < (HALF.y - abs(s.y));
     let faceSun = select(-sign(s.y) * keyPool.y, -sign(s.x) * keyPool.x, endWall);
-    color = mix(${wgColor(C.rim)}, ${wgColor(C.rimWorn)}, smoothstep(.45, .72, worn.r * .6 + worn.g * .4) * .8);
+    color = mix(${wgColor(C.rimWall)}, ${wgColor(C.rim)}, smoothstep(.45, .72, worn.r * .6 + worn.g * .4) * .55);
     color = color * (uniform.uAcFillSky * 1.05 + uniform.uAcKeyColor * smoothstep(-.02, .25, faceSun) * .8);
     color = color * mix(1.0, .74, smoothstep(SUNK * .62, SUNK * .80, depth));
   } else {
@@ -316,12 +345,20 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     bounce.y = max(bounce.y, .012);
     let flatDir = bounce.x * ${ALONG_W} + bounce.z * ${ACROSS_W};
     let bounceWorld = normalize(vec3f(flatDir.x, bounce.y, -flatDir.y));
-    var mirror = acSky(bounceWorld);
+    let sink = mix(vec3f(.74, .78, .84), vec3f(.50, .70, .86), uniform.uAcLight.w);
+    let blue = mix(mix(uniform.uAcHorizon, uniform.uAcMid, smoothstep(0.0, .30, bounceWorld.y)), uniform.uAcZenith, smoothstep(.12, .72, bounceWorld.y));
+    let clouds = mix(1.0, .20 + .80 * smoothstep(9.0, 34.0, away), smoothstep(.15, .40, uniform.uAcSun.y) * (1.0 - uniform.uAcSkyMix.x));
+    var mirror = mix(blue, acSky(bounceWorld), clouds) * sink;
     let beside = acBeside(s, bounce.xz, bounce.y);
-    mirror = mix(mirror, beside.rgb, beside.a * .94);
+    let clear = mix(sink, vec3f(.80, .77, .72), .72);
+    mirror = mix(mirror, beside.rgb * clear, beside.a * .94);
+    let climb = bounce.y * acWallTime(s, bounce.xz) + g.x * .012;
+    let bank = acFall(.55, .80, climb);
+    let shore = mix(mix(${wgColor(C.grassDeep)}, ${wgColor(C.snow)}, uniform.uAcWeather.y), ${wgColor(C.rimWall)}, acFall(SUNK - .04, SUNK + .04, climb));
+    mirror = mix(mirror, shore * (uniform.uAcFillSky * .8 + uniform.uAcKeyColor * .35) * clear, bank);
 
     let facing = clamp(dot(-rayPool, normal), 0.0, 1.0);
-    let fresnel = .05 + .95 * pow(1.0 - facing, 4.0) + .16 * beside.a * (1.0 - facing);
+    let fresnel = .05 + .95 * pow(1.0 - facing, 4.0) + .42 * max(beside.a, bank) * (1.0 - facing);
 
     let bent = refract(rayPool, normal, .752);
     let toFloor = DEPTH / max(-bent.y, .05);
@@ -330,7 +367,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     let f = s + bent.xz * under;
     let wash = acPaint(f, .048).r;
     let near = acPaint(f, .31);
-    let gateward = acFall(-26.0, 24.0, f.x);
+    let gateward = acFall(-30.0, 8.0, f.x);
     var floorColor = mix(${wgColor(C.waterFloor)}, ${wgColor(C.waterFloorDeep)}, smoothstep(.30, .66, wash)) * (.80 + near.g * .40);
 #ifdef AC_LITE
     let curl = wash - .5;
@@ -340,17 +377,17 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     let flakes = acPaint(f + vec2f(curl, -curl) * 5.2, .066).r + (near.a - .5) * .10;
     let strokes = acFall(.006, .034, abs(flakes - .50)) * smoothstep(.42, .62, wash + near.g * .10);
     let patches = smoothstep(.70 - gateward * .44, .80 - gateward * .36, flakes);
-    floorColor = mix(floorColor, ${wgColor(C.waterPaint)} * (.80 + near.g * .34), clamp(max(strokes * .80, patches), 0.0, 1.0) * mix(.78, .92, gateward));
+    floorColor = mix(floorColor, ${wgColor(C.waterPaint)} * (.80 + near.g * .34), clamp(max(strokes * .80, patches), 0.0, 1.0) * mix(.42, .90, gateward));
 #ifndef AC_LITE
     let pebble = acPaint(f + 1.7, .92).g;
-    floorColor = mix(floorColor, mix(vec3f(.13, .09, .05), vec3f(.52, .44, .32), step(.5, fract(wash * 23.0))), smoothstep(.80, .86, pebble) * .60);
+    floorColor = mix(floorColor, mix(vec3f(.13, .09, .05), vec3f(.46, .25, .10), step(.5, fract(wash * 23.0))), smoothstep(.81, .87, pebble) * .60);
 #endif
-    if (toSide < toFloor) { floorColor = ${wgColor(C.rim)} * .62; }
+    if (toSide < toFloor) { floorColor = ${wgColor(C.rimWall)} * .80; }
     var web = acPaint(f + vec2f(time * .048, -time * .033) + g * .02, .21).b;
 #ifndef AC_LITE
     web = web * acPaint(f - vec2f(time * .035, time * .053), .17).b * 1.7;
 #endif
-    var body = floorColor * (uniform.uAcFillSky * .90 + uniform.uAcKeyColor * sunny * (.56 + web * .34));
+    var body = floorColor * (uniform.uAcFillSky * .68 + uniform.uAcKeyColor * sunny * (.58 + web * .34));
     body = mix(body, vec3f(.050, .250, .270) * (uniform.uAcFillSky + uniform.uAcKeyColor * .55 * sunny), clamp(under * .16, 0.0, .34) * (.35 + gateward * .85));
 
     var water = mix(body, mirror, clamp(fresnel, 0.0, 1.0));

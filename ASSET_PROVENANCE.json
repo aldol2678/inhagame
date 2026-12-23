@@ -105,9 +105,9 @@
     },
     {
       "path": "apps/world/assets/anime-canal/skyline.webp",
-      "sha256": "2b97f92f153f70d4576551729a6599dc0d1a7849cab5c39a2dcea0ab510dd928",
+      "sha256": "cffaea49f86ef7055af3bc8a77bb2e8c9c09cc779c33a53f7685f5aa0a5ac055",
       "provenance": "Project-authored data texture (silhouettes of plain apartment towers and a tree belt around the horizon), drawn from random numbers and simple shapes by apps/world/scripts/bake-anime-canal-textures.py. The script reads no photograph, third-party image or generated-by-service asset.",
-      "visualReference": "Owner field-visit photographs of the central canal were looked at for colour, proportion and mood only; no photograph or crop of one is stored or sampled. No particular animation title or studio was used as a model.",
+      "visualReference": "Owner field-visit photographs of the central canal were looked at for colour, proportion and mood only; no photograph or crop of one is stored or sampled. The direction, height and density of the tower groups from west to south (176 to 274 degrees, counted anticlockwise from east in campus coordinates) were set by eye from those photographs; every other direction is an estimate and no building is identified. No particular animation title or studio was used as a model.",
       "textureUsage": "Light, cover and shape values in the colour channels; final colours come from apps/world/src/anime-canal/palette.js.",
       "approvalStatus": "pilot behind a preview switch that is off by default; look not yet approved by the owner"
     },

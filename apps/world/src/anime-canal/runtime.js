@@ -13,6 +13,7 @@ import { createAnimeLamps } from './lamps.js';
 import { createAnimeFacades } from './facades.js';
 import { viewOf } from './view-cull.js';
 import { hideFromCamera } from './hide.js';
+import { createLayerWatch } from './layer-watch.js';
 
 /**
  * The anime look of the central canal. The module is imported only when the
@@ -21,7 +22,7 @@ import { hideFromCamera } from './hide.js';
  */
 export async function createAnimeCanal({
   app, chunkRenderer, registry, camera, lightEntity, environment, getPlayerPosition, getGraphicsTier,
-  isOutdoors = () => true, getSnowAccumulation = () => 0, tiers = null, fetchImpl
+  isOutdoors = () => true, getSnowAccumulation = () => 0, mayStart = () => true, tiers = null, fetchImpl
 }) {
   const device = app.graphicsDevice, { scope } = device;
   const textures = await loadAnimeCanalTextures(device, fetchImpl ? { fetchImpl } : {});
@@ -42,18 +43,17 @@ export async function createAnimeCanal({
   const facades = createAnimeFacades({ base: chunkRenderer.base, streamed: chunkRenderer.parent, zoneRect: ANIME_CANAL_ZONE.map });
   const parts = [ground, pines, water, planting, grass, lamps, facades];
   const oldSky = app.root.findByName('EnvironmentSkyVisuals');
-  let requested = true, running = false, weight = 0, time = 0, destroyed = false;
+  let requested = true, started = false, running = false, weight = 0, time = 0, destroyed = false;
 
-  const allowed = () => requested && (!tiers || tiers.includes(getGraphicsTier()));
+  const allowed = () => started && requested && (!tiers || tiers.includes(getGraphicsTier()));
 
-  // Today's trees are rebuilt whenever a chunk streams in, so look for them
-  // again now and then. Moving them to no layer leaves their own state alone.
-  const hidden = new Map();
-  let nextScan = 0;
-  function hideOldTrees() {
+  // Buildings and today's trees are rebuilt whenever a chunk streams in. Both are
+  // seen to in the same frame, so today's look never shows for a moment. Moving
+  // the trees to no layer leaves their own state alone.
+  const hidden = new Map(), layers = createLayerWatch(chunkRenderer.parent);
+  function takeOverLayers() {
+    if (!layers.changed()) return;
     facades.scan();
-    if (time < nextScan && nextScan - time < 1) return;
-    nextScan = time + .5;
     for (const entity of hidden.keys()) if (!entity.parent) hidden.delete(entity);   // streamed out
     for (const chunk of chunkRenderer.parent.children) {
       if (!chunk.name) continue;
@@ -64,8 +64,9 @@ export async function createAnimeCanal({
     }
   }
   function showOldTrees() {
-    for (const [entity, layers] of hidden) if (entity.render) entity.render.layers = layers;
+    for (const [entity, kept] of hidden) if (entity.render) entity.render.layers = kept;
     hidden.clear();
+    layers.forget();
   }
 
   function setRunning(next) {
@@ -82,6 +83,7 @@ export async function createAnimeCanal({
 
   function update(dt) {
     if (destroyed) return;
+    started ||= mayStart();
     setRunning(allowed());
     if (!running) return;
     time = (time + Math.max(0, Math.min(dt, .1))) % 3600;
@@ -92,7 +94,7 @@ export async function createAnimeCanal({
     for (const part of parts) part.setPolicy?.(policy);
     const view = viewOf(camera, device.width / Math.max(1, device.height));
     for (const part of parts) part.follow?.(view);
-    hideOldTrees();
+    takeOverLayers();
     const { right, up } = view;
     scope.resolve('uAcViewRight').setValue([right.x, right.y, right.z]);
     scope.resolve('uAcViewUp').setValue([up.x, up.y, up.z]);

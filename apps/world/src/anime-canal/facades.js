@@ -44,13 +44,7 @@ export function createAnimeFacades({ base, streamed, zoneRect }) {
       swaps.push({ instance, before, after: copies.get(before) });
     }
   });
-  let active = false, seen = '';
-  /** Changes whenever a chunk gains or loses a detail layer. */
-  const layerKey = () => {
-    let key = '';
-    for (const chunk of streamed.children) if (chunk.name.startsWith('RC_')) key += `${chunk.children.length},`;
-    return key;
-  };
+  let active = false;
   function scan() {
     for (const material of dressed) if (!material.meshInstances.size) dressed.delete(material);   // streamed out
     for (const chunk of streamed.children) {
@@ -74,17 +68,10 @@ export function createAnimeFacades({ base, streamed, zoneRect }) {
       for (const material of [...copies.values(), ...dressed]) { material.setDefine('AC_LITE', lite); material.update(); }
     },
     count: () => ({ shells: swaps.length, copies: copies.size, streamed: dressed.size }),
-    /** Cheap enough for every frame, so a new layer never shows today's paint first. */
-    scan() {
-      if (!active) return;
-      const key = layerKey();
-      if (key === seen) return;
-      seen = key;
-      scan();
-    },
+    /** Call this whenever a layer came or went. */
+    scan() { if (active) scan(); },
     setActive(next) {
       active = next;
-      seen = '';
       for (const { instance, before, after } of swaps) instance.material = next ? after : before;
       if (next) scan();
       // A layer that streamed out has already destroyed its own copies.

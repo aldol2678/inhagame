@@ -36,15 +36,14 @@ function segmentDistance(x, z, { a, b }) {
   return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
 }
 
-/** Signed distance to a convex or concave ring: negative inside. */
-export function ringDistance(x, z, ring) {
-  let best = Infinity, inside = false;
+/** Is the point inside this ring, convex or concave? */
+export function insideRing(x, z, ring) {
+  let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i], b = ring[j];
-    best = Math.min(best, segmentDistance(x, z, { a, b }));
     if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) inside = !inside;
   }
-  return inside ? -best : best;
+  return inside;
 }
 
 // The strip around the canal belongs to no lawn polygon but is planted too.
@@ -52,7 +51,6 @@ const [w0, e0, e1, w1] = canalPool();
 const reach = (from, to, d) => { const l = Math.hypot(from.x - to.x, from.z - to.z); return { x: from.x + (from.x - to.x) / l * d, z: from.z + (from.z - to.z) / l * d }; };
 const BANKS = Object.freeze([reach(reach(w0, w1, 9.5), reach(e0, e1, 9.5), 2), reach(reach(e0, e1, 9.5), reach(w0, w1, 9.5), 2),
   reach(reach(e1, e0, 3), reach(w1, w0, 3), 2), reach(reach(w1, w0, 3), reach(e1, e0, 3), 2)]);
-const nearCanal = (x, z) => ringDistance(x, z, BANKS) < 0;
 
 export function zoneLamps(zone = ANIME_CANAL_ZONE) {
   const { minX, minZ, size } = zone.map;
@@ -66,10 +64,11 @@ export function zoneLamps(zone = ANIME_CANAL_ZONE) {
 export function paintZoneMap({ resolution = 512, trees = [], zone = ANIME_CANAL_ZONE } = {}) {
   const { minX, minZ, size } = zone.map, step = size / resolution;
   const data = new Uint8Array(resolution * resolution * 4);
-  const lamps = zoneLamps(zone), lawns = SITE_FEATURES.filter(feature => feature.kind === 'lawn').map(feature => feature.vertices);
+  const lamps = zoneLamps(zone), lawns = [...SITE_FEATURES.filter(feature => feature.kind === 'lawn').map(feature => feature.vertices), BANKS];
   const paths = new Float32Array(resolution * resolution).fill(PATH_RANGE);
   const foot = new Float32Array(resolution * resolution);
   const glow = new Float32Array(resolution * resolution);
+  const grass = new Uint8Array(resolution * resolution);
   const each = (x0, z0, x1, z1, visit) => {
     const i0 = Math.max(0, Math.floor((x0 - minX) / step)), i1 = Math.min(resolution - 1, Math.ceil((x1 - minX) / step));
     const j0 = Math.max(0, Math.floor((z0 - minZ) / step)), j1 = Math.min(resolution - 1, Math.ceil((z1 - minZ) / step));
@@ -91,13 +90,15 @@ export function paintZoneMap({ resolution = 512, trees = [], zone = ANIME_CANAL_
     const d = Math.hypot(x - head.x, z - head.z) / 11;
     glow[k] = Math.min(1, glow[k] + (d < 1 ? (1 - d * d) ** 2 * .78 : 0));
   });
-  for (let j = 0; j < resolution; j++) for (let i = 0; i < resolution; i++) {
-    const k = j * resolution + i, x = minX + (i + .5) * step, z = minZ + (j + .5) * step;
+  for (const ring of lawns) {
+    const xs = ring.map(point => point.x), zs = ring.map(point => point.z);
+    each(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), (k, x, z) => { if (insideRing(x, z, ring)) grass[k] = 1; });
+  }
+  each(minX, minZ, minX + size, minZ + size, (k, x, z) => {
     data[k * 4] = Math.round(clamp01(paths[k] / PATH_RANGE * .5 + .5) * 255);
     data[k * 4 + 1] = Math.round(foot[k] * 255);
-    const grass = lawns.some(ring => ringDistance(x, z, ring) < 0) || nearCanal(x, z);
-    data[k * 4 + 2] = grass ? Math.max(2, Math.round(clamp01((campusReliefHeight(x, z) + .018) / HEIGHT_RANGE) * 255)) : 0;
+    data[k * 4 + 2] = grass[k] ? Math.max(2, Math.round(clamp01((campusReliefHeight(x, z) + .018) / HEIGHT_RANGE) * 255)) : 0;
     data[k * 4 + 3] = Math.round(glow[k] * 255);
-  }
+  });
   return data;
 }

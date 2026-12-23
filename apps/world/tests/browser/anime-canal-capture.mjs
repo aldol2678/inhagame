@@ -61,14 +61,24 @@ function install() {
     for (const name of moves) camera[name] = () => camera;
     const hidden = app.root.find(entity => entity.enabled && people(entity));
     for (const entity of hidden) entity.enabled = false;
-    for (let i = 0; i < 3; i++) await frame();
+    // At night the game chooses the lamps nearest to the player every fifth of a second of its own time.
+    // A picture taken before that is too dark.
+    let seconds = 0;
+    const count = dt => { seconds += dt; };
+    app.on('update', count);
+    while (seconds < .6) await frame();
+    app.off('update', count);
     Object.assign(stats, { on: true, draws: 0, triangles: 0 });
-    const picture = new Promise(done => app.once('postrender', () => done(app.graphicsDevice.canvas.toDataURL('image/png'))));
+    // Read in the same task the frame was handed over in: WebGPU shows nothing earlier or later.
+    const picture = new Promise(done => app.once('frameend', () => done(app.graphicsDevice.canvas.toDataURL('image/png'))));
     app.renderNextFrame = true;
-    const png = (await picture).split(',')[1];
+    const image = new Image(); image.src = await picture;
     stats.on = false;
     for (const entity of hidden) entity.enabled = true;
-    return { png, draws: stats.draws, triangles: Math.round(stats.triangles), tier: graphics.tier, textureMB: +(app.graphicsDevice._vram.tex / 1048576).toFixed(1) };
+    await image.decode();
+    const pen = new OffscreenCanvas(32, 18).getContext('2d'); pen.drawImage(image, 0, 0, 32, 18);
+    const empty = new Set(new Uint32Array(pen.getImageData(0, 0, 32, 18).data.buffer)).size < 16;
+    return { png: image.src.split(',')[1], empty, draws: stats.draws, triangles: Math.round(stats.triangles), tier: graphics.tier, textureMB: +(app.graphicsDevice._vram.tex / 1048576).toFixed(1) };
   };
 }
 
@@ -78,7 +88,7 @@ async function open(screen, look) {
   page.on('response', async response => { if (response.url().includes('/anime-canal/')) files.push({ url: response.url(), bytes: (await response.body().catch(() => Buffer.alloc(0))).length }); });
   await page.goto(`${smoke.origin}/campus/?envTime=day&envWeather=clear${look ? '&look=anime' : ''}`, { waitUntil: 'domcontentloaded', timeout: 240000 });
   await page.waitForFunction(() => window.__INHAGAME_P0__?.getStatus?.()?.loading?.finished && window.__INHAGAME_ENVIRONMENT__?.status?.().settled, null, { timeout: 240000 });
-  if (look) await page.waitForFunction(() => window.__INHAGAME_ANIME_CANAL__, null, { timeout: 240000 });
+  if (look) await page.waitForFunction(() => window.__INHAGAME_ANIME_CANAL__?.status().running, null, { timeout: 240000 });
   await page.evaluate(install);
   return { smoke, page, files, api: await page.evaluate(() => typeof window.__INHAGAME_ANIME_CANAL__), shot: options => page.evaluate(input => window.__canalQa(input), options) };
 }
@@ -91,7 +101,8 @@ for (const screen of list('screens', Object.keys(SCREENS))) {
   check(before.files.length === 0 && before.api === 'undefined', `${screen}: the look is loaded although its switch is off`);
   const after = await open(screen, true);
   for (const time of times) for (const view of views) for (const [name, page] of [['before', before], ['after', after]]) {
-    const { png, ...numbers } = await page.shot({ ...VIEWS[view], time });
+    const { png, empty, ...numbers } = await page.shot({ ...VIEWS[view], time });
+    check(!empty, `${screen}-${view}-${time}-${name}: the picture is empty`);
     await writeFile(join(out, `${screen}-${view}-${time}-${name}.png`), Buffer.from(png, 'base64'));
     (rows[`${view}-${time}`] ??= {})[name] = numbers;
   }

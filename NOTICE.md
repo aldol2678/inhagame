@@ -72,11 +72,14 @@ and collision authority remain unchanged. See
 The pilot look under `apps/world/src/anime-canal` is newly authored project work.
 Its four data textures in `apps/world/assets/anime-canal` are drawn from random
 numbers and simple shapes by `apps/world/scripts/bake-anime-canal-textures.py`.
-Owner-supplied field photographs were looked at for colour, proportion and mood;
-no photograph, crop or photographic texture is stored, sampled or distributed.
+Owner-supplied field photographs and the university's public autumn photo page
+were looked at for colour, proportion and mood; no photograph, crop or
+photographic texture is stored, sampled or distributed.
 The colour table is the project's own and no particular animation title or studio
-was used as a model. The apartment skyline is illustrative: only its south-western
-part follows the photographs, and it does not depict identified buildings.
+was used as a model. The apartment skyline is illustrative: the direction, height
+and density of its tower groups follow the photographs only from west to south
+(176 to 274 degrees, counted anticlockwise from east in campus coordinates), and
+it does not depict identified buildings.
 The pictures in `docs/qa/anime-canal` are captures of the game itself.
 See `docs/implementation/anime-canal-pilot-2026-12.md` and ASSET_PROVENANCE.json.
 

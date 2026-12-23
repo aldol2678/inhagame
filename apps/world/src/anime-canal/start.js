@@ -1,4 +1,5 @@
-import { ANIME_CANAL_TIER_POLICY } from './policy.js';
+import { getWorldLoading } from '../lobby/lobby-loading.js';
+import { ANIME_CANAL_TIER_POLICY, createStartGate } from './policy.js';
 import { createAnimeCanal } from './runtime.js';
 
 /** Tiers the look may run on: every tier, or the ones named in ?lookTiers=low,medium. */
@@ -9,12 +10,13 @@ export function animeCanalTiers(params) {
 }
 
 /** Called by main.js only when the preview switch is on. */
-export async function startAnimeCanal({ graphics, player, params, ...parts }) {
+export async function startAnimeCanal({ app, graphics, player, params, ...parts }) {
   const look = await createAnimeCanal({
-    ...parts,
+    app, ...parts,
     tiers: animeCanalTiers(params),
     getGraphicsTier: () => graphics.tier,
-    getPlayerPosition: () => player.getLocalPosition()
+    getPlayerPosition: () => player.getLocalPosition(),
+    mayStart: createStartGate(() => getWorldLoading()?.status(), async () => app.graphicsDevice.wgpu?.queue.onSubmittedWorkDone())
   });
   window.__INHAGAME_ANIME_CANAL__ = look;
   return look;

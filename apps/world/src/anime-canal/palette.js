@@ -35,7 +35,7 @@ export const ANIME_CANAL_LIGHT_ROWS = Object.freeze({
   day: row({ altitude: 28,
     zenith: '#1452bd', mid: '#3d8fe6', horizon: '#c4e9f8', horizonSun: '#d8f0f8', disc: '#fff8dd',
     cloudLit: '#fffaf0', cloudMid: '#b7cbec', cloudLow: '#8aa4d6',
-    wallLit: '#f7f0e3', wallShade: '#91a6cd', leafLit: '#8bad55', leafDark: '#2c5f52', haze: '#b8dff4',
+    wallLit: '#f4efe5', wallShade: '#7189b8', leafLit: '#8bad55', leafDark: '#2c5f52', haze: '#b8dff4',
     key: '#ffe9bd', keyStrength: .88, skyFill: '#8ca3cf', groundFill: '#8a9280', exposure: 1.05,
     stars: 0, lamps: 0, shadow: 1 })
 });
@@ -65,9 +65,9 @@ export const ANIME_CANAL_OVERCAST = Object.freeze({
 export const ANIME_CANAL_SURFACES = Object.freeze({
   grassSun: '#c0b862', grassMid: '#99a250', grassDeep: '#6a8c4c', grassDry: '#d1b26a',
   asphalt: '#a3a29f', asphaltDeep: '#86878a', paving: '#d9d3c4', curb: '#bfb6a6',
-  rim: '#2e9be0', rimWorn: '#62b9e6',
-  waterFloor: '#8f8d72', waterFloorDeep: '#5f6e60', waterPaint: '#38bfd2',
-  pineSun: '#86a548', pineMid: '#3f7540', pineDeep: '#1a4543', bark: '#80604c',
+  rim: '#2e9be0', rimWorn: '#62b9e6', rimWall: '#1d62c6',
+  waterFloor: '#868c4c', waterFloorDeep: '#4a6a42', waterPaint: '#38bfd2',
+  pineSun: '#7e9c46', pineMid: '#376a3e', pineDeep: '#163d3d', bark: '#80604c',
   hedgeSun: '#a5b549', hedgeDeep: '#4d7a36', petal: '#ffd52e', petalDeep: '#f2a51c',
   lampMetal: '#f0eee6', lampGlow: '#ffd08a', snow: '#f3f7ff', snowShade: '#b9cbec'
 });

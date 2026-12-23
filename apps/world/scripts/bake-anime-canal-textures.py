@@ -282,6 +282,25 @@ def clouds():
 # night, B: distance haze, A: cover.
 SKY_W, SKY_H, SKY_LOW, SKY_HIGH = 4096, 256, -5.0, 11.0
 
+# From, to (degrees), height of the tallest towers above the horizon, share of
+# the ground they fill. These rows follow the field photographs taken beside the
+# canal and before the main hall; every other direction is an estimate.
+DISTRICTS = [(176, 184, 7.4, .95), (184, 192, 7.8, .80), (192, 213, 8.6, .78), (213, 230.5, 9.2, .95),
+             (230.5, 240.8, 7.9, .95), (240.8, 246.8, 1.2, .10), (246.8, 257.5, 6.9, .90),
+             (257.5, 261.5, 5.6, .85), (261.5, 274, 1.6, .20)]
+
+
+def district(azimuth):
+    azimuth %= 360
+    for start, end, height, share in DISTRICTS:
+        if start <= azimuth < end:
+            return height, share
+    height = 2.7
+    for centre, spread, tall in [(300, 24, 2.8), (345, 22, 2.2), (30, 24, 1.8), (150, 14, .8)]:
+        gap = abs((azimuth - centre + 180) % 360 - 180)
+        height += tall * np.exp(-(gap / spread) ** 2)
+    return height, .30 + height * .07
+
 
 def skyline():
     rng = np.random.default_rng(49052)
@@ -308,84 +327,83 @@ def skyline():
         for x in range(0, w, 2):
             rect(x, tops[x], x + 2, h, tone_value, 0, haze_value)
 
-    def height_at(azimuth):
-        """How tall the towers stand in each direction, in degrees.
-
-        Only the south-west (from the main hall over the canal) follows the
-        field photographs; the other directions are an estimate.
-        """
-        rise = 2.7
-        for centre, spread, tall in [(226, 20, 5.3), (196, 17, 4.4), (262, 16, 2.6), (300, 26, 2.5),
-                                     (345, 22, 2.0), (30, 24, 1.6), (150, 14, 1.4)]:
-            gap = abs((azimuth - centre + 180) % 360 - 180)
-            rise += tall * np.exp(-(gap / spread) ** 2)
-        return rise
-
     def tower(azimuth, width, top, depth, near):
         x0, x1 = azimuth * per_u, (azimuth + width) * per_u
         y0, y1 = row(top), row(-.4)
-        side = (x1 - x0) * rng.uniform(.16, .34)
-        left_lit = rng.random() < .5
-        front = rng.uniform(.88, .99)
-        shade = front - rng.uniform(.24, .34)
-        fx0, fx1 = (x0, x1 - side) if left_lit else (x0 + side, x1)
+        side = (x1 - x0) * rng.uniform(.20, .38)
+        # One sun for the whole town, a late morning in the south (270 degrees):
+        # the wall that looks that way is light, the one around the corner blue.
+        beyond = (azimuth - 270 + 180) % 360 - 180
+        low_lit = (beyond > 0) != (rng.random() < .10)
+        glass = near and rng.random() < .28
+        front = rng.uniform(.90, .99) - .05 * (1 + np.cos(np.radians(beyond))) - (.20 if glass else 0)
+        wall = lambda value: max(value, .56)
+        shade = wall(front - rng.uniform(.28, .38))
+        fx0, fx1 = (x0, x1 - side) if low_lit else (x0 + side, x1)
         rect(x0, y0, x1, y1, shade, 0, depth)
         rect(fx0, y0, fx1, y1, front, 0, depth)
         if rng.random() < .8:
             cap = (fx1 - fx0) * rng.uniform(.25, .5)
             cx = rng.uniform(fx0, fx1 - cap)
-            rect(cx, y0 - rng.uniform(.10, .30) * per_v, cx + cap, y0, front - .10, 0, depth)
+            rect(cx, y0 - rng.uniform(.10, .30) * per_v, cx + cap, y0, wall(front - .10), 0, depth)
         floor = max(5.0, per_v * rng.uniform(.150, .185) * (1 if near else .8))
         columns = max(2, int((fx1 - fx0) / (per_u * (.34 if near else .28))))
         cell = (fx1 - fx0) / columns
         core = rng.integers(0, columns)
         y = y0 + floor * 1.1
         while y < y1:
-            rect(fx0, y - 1, fx1, y, front - .10, None, None)
+            rect(fx0, y - 1, fx1, y, wall(front - .10), None, None)
             for column in range(columns):
                 a = fx0 + column * cell + cell * .16
                 b = fx0 + (column + 1) * cell - cell * .16
                 lit = rng.random() < .34
                 value = rng.uniform(.45, 1) if lit else 0
                 if column == core:
-                    rect(a + cell * .2, y + floor * .15, b - cell * .2, y + floor * .85, front - .20, value * .4, None)
+                    rect(a + cell * .2, y + floor * .15, b - cell * .2, y + floor * .85, wall(front - .20), value * .4, None)
                 else:
-                    rect(a, y + floor * .22, b, y + floor * .74, front - rng.uniform(.20, .30), value, None)
+                    rect(a, y + floor * .22, b, y + floor * .74, wall(front - rng.uniform(.20, .30)), value, None)
             if rng.random() < .22:
-                inner = (x1 - side, x1) if left_lit else (x0, x0 + side)
+                inner = (x1 - side, x1) if low_lit else (x0, x0 + side)
                 rect(inner[0] + side * .35, y + floor * .25, inner[1] - side * .35, y + floor * .75,
-                     shade - .08, rng.uniform(.3, .8) * (rng.random() < .4), None)
+                     wall(shade - .06), rng.uniform(.3, .8) * (rng.random() < .4), None)
             y += floor
+        if glass:                                                    # light ribs on the darker towers
+            for column in range(columns + 1):
+                x = fx0 + column * cell
+                rect(x - cell * .09, y0, x + cell * .09, y1, front + .20, 0, None)
 
-    ridge(.6, 2.6, 7, .30, .92)
-    ridge(.3, 1.7, 15, .27, .78)
+    ridge(.6, 2.6, 7, .30, .80)
+    ridge(.3, 1.7, 15, .27, .62)
     azimuth = 0.0
     while azimuth < 360:
-        width = rng.uniform(1.0, 2.6)
-        if rng.random() < .86:
-            tower(azimuth, width, height_at(azimuth) * rng.uniform(.55, .86), rng.uniform(.62, .78), False)
+        width = rng.uniform(1.0, 2.4)
+        rise, share = min(district(azimuth), district(azimuth + width))
+        if rng.random() < (min(.86, share + .25) if share > .25 else share):
+            tower(azimuth, width, rise * rng.uniform(.56, .86), rng.uniform(.42, .56), False)
         azimuth += width * rng.uniform(.75, 1.25)
     azimuth = 0.0
     while azimuth < 360:
-        slab = rng.random() < .35
-        width = rng.uniform(4.2, 7.0) if slab else rng.uniform(1.7, 3.0)
-        rise = height_at(azimuth + width / 2)
-        if rng.random() < .30 + rise * .06:
-            tower(azimuth, width, rise * (rng.uniform(.60, .78) if slab else rng.uniform(.74, 1.0)),
-                  rng.uniform(.34, .52), True)
+        slab = rng.random() < .30
+        width = rng.uniform(3.6, 6.0) if slab else rng.uniform(1.5, 2.8)
+        rise, share = min(district(azimuth), district(azimuth + width))
+        if rng.random() < share:
+            top, depth = rise * (rng.uniform(.70, .88) if slab else rng.uniform(.76, 1.0)), rng.uniform(.14, .28)
+            if not slab and rng.random() < .55:                      # a lower twin leans against it
+                tower(azimuth + width * .7, width * rng.uniform(.6, .9), top * rng.uniform(.82, .95), depth + .05, True)
+            tower(azimuth, width, top, depth, True)
         azimuth += width * rng.uniform(1.0, 1.35)
     azimuth = 0.0
     while azimuth < 360:
         width = rng.uniform(1.6, 5.0)
         if rng.random() < .5:
-            tower(azimuth, width, rng.uniform(1.0, 2.2), rng.uniform(.22, .36), True)
+            tower(azimuth, width, rng.uniform(1.0, 2.4), rng.uniform(.10, .20), True)
         azimuth += width * rng.uniform(1.0, 1.9)
 
     data = [np.asarray(i).astype(np.float64) / 255 for i in (tone, glow, haze, cover)]
     # Tree belt: rounded crowns, light above and dark below, down to the foot.
     yy = np.arange(h)[:, None]
-    for (low, high, size, far, light) in [(.75, 1.75, .85, .34, .40), (.30, 1.15, 1.1, .20, .36),
-                                          (-.35, .55, 1.5, .08, .33)]:
+    for (low, high, size, far, light) in [(.85, 2.05, .95, .26, .40), (.35, 1.35, 1.2, .14, .36),
+                                          (-.35, .60, 1.6, .05, .33)]:
         top = np.full(w, float(h))
         crowns = int(360 / size * 1.5)
         shade = np.zeros((h, w))

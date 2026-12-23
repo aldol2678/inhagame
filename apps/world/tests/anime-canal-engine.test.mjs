@@ -7,8 +7,8 @@ import { planTrees } from '../src/anime-canal/tree-plan.js';
 
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
-const [{ createAnimeTrees }, { createAnimeGrass, createAnimePlanting }, { createAnimeLamps }, { createAnimeFacades, isGlassMaterial }, { createAnimeGround }, { hideFromCamera }, { CENTRAL_CANAL_COLORS }] = await Promise.all(
-  [load('trees'), load('plants'), load('lamps'), load('facades'), load('ground'), load('hide'), import('../src/campus-grounds.js')]);
+const [{ createAnimeTrees }, { createAnimeGrass, createAnimePlanting }, { createAnimeLamps }, { createAnimeFacades, isGlassMaterial }, { createAnimeGround }, { hideFromCamera }, { createAnimeCanal }, { CENTRAL_CANAL_COLORS }] = await Promise.all(
+  [load('trees'), load('plants'), load('lamps'), load('facades'), load('ground'), load('hide'), load('runtime'), import('../src/campus-grounds.js')]);
 const view = { eye: { x: 26, y: 2, z: 42 }, forward: { x: 0, y: 0, z: -1 }, right: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 }, tanX: 1.2, tanY: .7 };
 
 function box(name, material, [x, y, z], [w, h, d]) {
@@ -18,6 +18,7 @@ function box(name, material, [x, y, z], [w, h, d]) {
   return { entity, instance };
 }
 function paint(name) { const material = new pc.StandardMaterial(); material.name = name; return material; }
+const chunks = material => material.getShaderChunks(pc.SHADERLANGUAGE_GLSL).size + material.getShaderChunks(pc.SHADERLANGUAGE_WGSL).size;
 
 test('hiding an object remembers its layers although the engine reuses the array', () => {
   const { entity } = box('old tree', paint('leaf'), [0, 0, 0], [1, 1, 1]);
@@ -60,7 +61,6 @@ test('buildings and ground take the new paint and give today\'s materials back',
   for (const { entity } of [house, away, lawn, hedge]) base.addChild(entity);
   chunk.addChild(window.entity);
   const facades = createAnimeFacades({ base, streamed, zoneRect: ZONE.map }), ground = createAnimeGround({ base, zoneRect: ZONE.map });
-  const chunks = material => material.getShaderChunks(pc.SHADERLANGUAGE_GLSL).size + material.getShaderChunks(pc.SHADERLANGUAGE_WGSL).size;
   for (let round = 0; round < 2; round++) {
     facades.setActive(true); ground.setActive(true); facades.scan();
     assert.notEqual(house.instance.material, wall);
@@ -79,6 +79,47 @@ test('buildings and ground take the new paint and give today\'s materials back',
   }
   facades.destroy(); ground.destroy(); base.destroy(); streamed.destroy();
   assert.ok(isGlassMaterial('campus-material-glass:#548d99') && !isGlassMaterial('campus-material-wall:#ddd6c4') && !isGlassMaterial(undefined));
+});
+
+test('a building that streams in takes the new look in the same frame, also when another one leaves', async t => {
+  const { createImageBitmap } = globalThis;
+  t.after(() => { globalThis.createImageBitmap = createImageBitmap; });
+  globalThis.createImageBitmap = async () => ({ width: 4, height: 4 });
+  const parent = new pc.Entity('campus'), base = new pc.Entity('CampusBase'), sun = new pc.Entity('Sun'), camera = new pc.Entity('Camera');
+  app.root.addChild(parent); app.root.addChild(sun); app.root.addChild(camera); parent.addChild(base);
+  sun.addComponent('light', { type: 'directional' }); camera.addComponent('camera');
+  const stream = id => {
+    const chunk = new pc.Entity(id), layer = new pc.Entity(`${id}_NEAR`), at = [ZONE.center.x, 4, -ZONE.center.z], glass = paint('campus-material-glass:#548d99');
+    const pane = box('pane', glass, at, [1, 2, 1]), tree = box('central_lawn_planting_0', paint('leaf'), at, [1, 1, 1]);
+    layer.addChild(pane.entity); layer.addChild(tree.entity); chunk.addChild(layer); parent.addChild(chunk);
+    return { chunk, glass, tree: tree.entity.render };
+  };
+  const first = stream('RC_1_1');
+  let open = false;
+  const look = await createAnimeCanal({
+    app, chunkRenderer: { base, parent }, registry: { chunks: [] }, camera, lightEntity: sun,
+    environment: {
+      copyVisualLightingState: out => Object.assign(out, { sunColor: [1, .95, .85], sunEuler: [48, 35, 0], ambientColor: [.5, .55, .6], sunIntensity: 1.2, shadowIntensity: .5, exposure: 1 }),
+      copyVisualAtmosphereState: out => Object.assign(out, { clearColor: [.5, .7, .9], fogColor: [.7, .8, .9], fogType: 'none', fogStart: 0, fogEnd: 900, rainIntensity: 0, snowIntensity: 0, cloudCover: 0 })
+    },
+    mayStart: () => open, getPlayerPosition: () => ZONE.center, getGraphicsTier: () => 'very_low', fetchImpl: async () => ({ ok: true, blob: async () => null })
+  });
+  const frame = () => app.fire('update', .016), dressed = ({ glass, tree }) => [chunks(glass) > 0, tree.layers.length === 0];
+  frame(); look.setEnabled(true);
+  assert.deepEqual(dressed(first), [false, false], 'today\'s campus draws first');
+  open = true; frame();
+  assert.deepEqual(dressed(first), [true, true]);
+  first.chunk.destroy();
+  const second = stream('RC_2_1');   // as many chunks and layers as before
+  frame();
+  assert.deepEqual(dressed(second), [true, true]);
+  look.setEnabled(false);
+  assert.deepEqual(dressed(second), [false, false], 'today is back');
+  look.setEnabled(true); frame();
+  assert.deepEqual(dressed(second), [true, true]);
+  look.destroy();
+  assert.deepEqual(dressed(second), [false, false]);
+  for (const entity of [parent, sun, camera]) entity.destroy();
 });
 
 test('WebGL2 and WebGPU shaders use the same inputs and helpers, on chunks the pinned engine has', async () => {

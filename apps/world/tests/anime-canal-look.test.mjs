@@ -4,14 +4,15 @@ import { animeCanalLightState, sunDirection } from '../src/anime-canal/light-sta
 import * as palette from '../src/anime-canal/palette.js';
 import { ANIME_CANAL_ZONE as ZONE } from '../src/anime-canal/policy.js';
 import { CANAL_FRAME, fromCanal, toCanal } from '../src/anime-canal/pool-frame.js';
-import { PATH_RANGE, canalPool, paintZoneMap, ringDistance, zoneLamps } from '../src/anime-canal/zone-map.js';
+import { PATH_RANGE, canalPool, insideRing, paintZoneMap, zoneLamps } from '../src/anime-canal/zone-map.js';
 import { paintShadeMap, shadeSteps, shadowTravel } from '../src/anime-canal/shade-map.js';
-import { MIRROR, paintMirror } from '../src/anime-canal/mirror-map.js';
+import { HALL_MIRROR, MIRROR, paintMirror } from '../src/anime-canal/mirror-map.js';
 import { TREE_SHAPES, planTrees } from '../src/anime-canal/tree-plan.js';
 import { pickVisible } from '../src/anime-canal/view-cull.js';
 import { buildingOutlines } from '../src/anime-canal/building-outlines.js';
 import { campusReliefHeight } from '../src/campus-relief.js';
 import { BUILDINGS, SITE_FEATURES } from '../src/basic-campus.js';
+import { RenderChunkRegistry } from '../src/render-chunk-registry.js';
 
 const clear = { cloudCover: .1, fogStart: 90, fogEnd: 700, fogType: 'linear', rainIntensity: 0 };
 /** Sun `altitude` degrees above the horizon, in the evening unless told otherwise. */
@@ -93,9 +94,28 @@ test('trees stand exactly where they stand today, on unchanged ground', () => {
   assert.deepEqual(planTrees(TREES), plan, 'the same campus gives the same trees');
 });
 
+/** Looks up a campus position in a painted zone map. */
+const reader = (data, resolution) => (x, z) => {
+  const { minX, minZ, size } = ZONE.map, at = v => Math.min(resolution - 1, Math.max(0, Math.floor(v / size * resolution)));
+  const k = (at(z - minZ) * resolution + at(x - minX)) * 4;
+  return [...data.subarray(k, k + 4)];
+};
+
+test('the low shelves of the real campus trees stay off the paths', () => {
+  const trees = planTrees(new RenderChunkRegistry().chunks.flatMap(chunk => chunk.trees ?? []));
+  const read = reader(paintZoneMap({ resolution: 512 }), 512);
+  assert.ok(trees.length > 40, `${trees.length}`);
+  for (const { x, y, z, shape, pads } of trees) {
+    assert.ok(pads.every(pad => pad.y - pad.v - y > .5), `${shape} at ${x}, ${z} touches the ground`);
+    for (const pad of pads) for (let turn = 0; turn < 8; turn++) {
+      const angle = turn * Math.PI / 4, edge = read(pad.x + Math.cos(angle) * pad.r, pad.z + Math.sin(angle) * pad.r)[0];
+      assert.ok(edge > 128, `${shape} at ${x}, ${z} hangs over a path`);
+    }
+  }
+});
+
 test('the zone map knows grass, water, paths and lamp light', () => {
-  const resolution = 256, data = paintZoneMap({ resolution, trees: planTrees(TREES) }), { minX, minZ, size } = ZONE.map;
-  const read = (x, z) => { const i = Math.floor((x - minX) / size * resolution), j = Math.floor((z - minZ) / size * resolution); return [...data.subarray((j * resolution + i) * 4, (j * resolution + i) * 4 + 4)]; };
+  const resolution = 256, read = reader(paintZoneMap({ resolution, trees: planTrees(TREES) }), resolution);
   const lawn = read(4, -40);
   assert.ok(lawn[2] > 0, 'grass on the lawn');
   assert.ok(read(14, -58)[1] > 150, 'shade at the foot of a tree');
@@ -105,7 +125,9 @@ test('the zone map knows grass, water, paths and lamp light', () => {
   const path = SITE_FEATURES.find(feature => feature.id === 'site_481241657').vertices, [a, b] = path.slice(-2);
   assert.ok(read((a.x + b.x) / 2, (a.z + b.z) / 2)[0] < 90, `the middle of the path is well inside its edge (range ${PATH_RANGE})`);
   assert.ok(lawn[0] > 160, 'the lawn is outside every path');
-  assert.ok(ringDistance(CANAL_FRAME.center.x, CANAL_FRAME.center.z, canalPool()) < -1);
+  const { x, z } = CANAL_FRAME.center;
+  for (const [dx, dz, inside] of [[0, 0, true], [1, 1, true], [-1, -1, true], [12, 0, false], [-12, 0, false]])
+    assert.equal(insideRing(x + dx, z + dz, canalPool()), inside, `${dx}, ${dz} from the middle of the water`);
 });
 
 test('painted shadows fall away from the sun and are the same in one go or in slices', () => {
@@ -132,6 +154,18 @@ test('the water mirrors both banks', () => {
     for (let i = 0; i < bank.length; i += 4) { if (bank[i + 3] > 200) covered++; if (bank[i + 2] > 200) lit++; }
     assert.ok(covered > 200, 'trees'); assert.ok(lit > 20, 'lamps');
   }
+});
+
+test('the mirrored main hall stands where the building stands', () => {
+  const hall = BUILDINGS.find(({ id }) => id === 'bldg_01'), corners = hall.vertices.map(({ x, z }) => toCanal(x, z));
+  const nearest = Math.min(...corners.map(({ a }) => a));
+  assert.ok(HALL_MIRROR.along > CANAL_FRAME.halfLength, 'behind the end of the water');
+  assert.ok(Math.abs(HALL_MIRROR.along - nearest) < 2);
+  for (const side of [-1, 1]) {
+    const wall = side * Math.max(...corners.map(({ b }) => side * b));
+    assert.ok(Math.abs(HALL_MIRROR.middle + side * HALL_MIRROR.wings - wall) < 1.5, `wing ${side}`);
+  }
+  assert.ok(HALL_MIRROR.roof > HALL_MIRROR.wingRoof && HALL_MIRROR.wingRoof > hall.height);
 });
 
 test('only what the camera sees is drawn, and far trees use the light shape', () => {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { ANIME_CANAL_TIER_POLICY as POLICY, ANIME_CANAL_ZONE as ZONE, animeCanalTierPolicy, animeCanalWeight } from '../src/anime-canal/policy.js';
+import { ANIME_CANAL_TIER_POLICY as POLICY, ANIME_CANAL_ZONE as ZONE, animeCanalTierPolicy, animeCanalWeight, createStartGate } from '../src/anime-canal/policy.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const HOOK = "if (previewHost && startupParams.get('look') === 'anime') {";
@@ -39,6 +39,28 @@ test('every graphics tier has its own budget and phones get the cheap shaders', 
     assert.equal(POLICY[name].paintedBuildingShadows, phone, 'phones draw no shadow map, so buildings paint theirs');
   }
   assert.equal(animeCanalTierPolicy('unknown'), POLICY.medium);
+});
+
+test('the look never costs a slow device its first picture', async () => {
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  assert.equal(createStartGate(() => undefined)(), true, 'no loading screen, nothing to wait for');
+  const visit = async (drawnAt, drawn = async () => {}) => {
+    const loading = { finished: false, essentialReady: false, elapsedMs: 900 }, answers = [];
+    let asked = 0;
+    const mayStart = createStartGate(() => loading, () => { asked++; loading.elapsedMs = drawnAt; return drawn(); });
+    const frame = async () => { answers.push(mayStart()); await settle(); };
+    await frame(); await frame();
+    assert.equal(asked, 0, 'the walking model comes first');
+    loading.essentialReady = true;
+    for (let i = 0; i < 4; i++) await frame();
+    assert.equal(asked, 1, 'decided once');
+    loading.finished = true;
+    await frame();
+    return answers;
+  };
+  assert.deepEqual(await visit(4000), [false, false, false, false, true, true, true], 'a quick device starts it behind the loading screen');
+  assert.deepEqual(await visit(16000), [false, false, false, false, false, false, true], 'a slow one opens the world first');
+  assert.deepEqual(await visit(4000, async () => { throw new Error('device lost'); }), [false, false, false, false, false, false, true]);
 });
 
 test('the look covers the canal and is gone before the next district', () => {
