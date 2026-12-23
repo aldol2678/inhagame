@@ -65,7 +65,7 @@
 | `world-boot-recovery-browser.yml` | 부팅 실패·느린 로딩·미지원 기기 | browser | 그룹으로 |
 | `world-main2-recovery.yml` | 메인 퀘스트 2 상태 복구 | browser (G) | 그룹으로 |
 | `world-population-bfcache.yml` | 뒤로 가기 캐시와 접속 신호 | browser | 그룹으로 |
-| `world-stability-browser.yml` | 상점·보상·계정 읽기 순서 안정성 | browser | 그룹으로, **우선** |
+| `world-stability-browser.yml` | 상점·보상·계정 읽기 순서 안정성 | browser | **은퇴**, 그룹만 실행 |
 
 ### 2.2 그룹 7개: 모두 유지
 
@@ -241,3 +241,16 @@ PR 내용과 무관하게 막히는 suite
 - 위 목록에 없는 `src/` 제품 코드가 어느 suite에도 연결되지 않은 경우는 검사하지 않습니다.
 - 계약과 workflow를 같은 PR에서 함께 고치면 통과합니다. 그 변경이 맞는지는 사람이 검토해야 합니다.
 - 단독과 그룹의 실제 실행 결과가 같은지는 아직 재지 않았습니다. 단독 workflow의 자동 실행을 빼기 전에 해야 합니다.
+
+단독 workflow를 빼기 위한 준비 (#486 병합 뒤, main `804b7e9` 기준)
+- 단독 workflow의 상태는 둘뿐입니다. 파일과 `legacy` 줄이 모두 있으면 "운영 중"입니다. 둘 다 없고 `suite-contract.json`에 `retired`(날짜와 이유)가 있으면 "은퇴"입니다. 그 사이의 상태는 테스트가 실패합니다.
+- 은퇴한 suite의 계약은 그대로 남습니다. 그룹 job의 경로, 조건, 명령, 설치, 제한 시간, 증거 업로드를 계속 대조합니다. 은퇴 목록은 `suite-contract.test.mjs`의 `RETIRED`에도 손으로 적어야 합니다.
+- 증거 업로드를 지우거나 이름, 위치, 보존 기간을 바꾸는 변경 4종을 변경 시험에 더했습니다.
+- 글꼴 설치는 `install-fonts-noto-cjk.sh` 하나로 모았습니다. 다운로드를 60초마다 끊고 이어받으며(최대 8번, 다른 오류는 패키지 목록을 갱신한 뒤 한 번만 더), 한글이 실제로 들어 있는지 확인하지 못하면 실패합니다.
+- 근거: 12월 20일 이후 글꼴 설치가 든 단계 485건 중 470건은 60초 안에 끝났고 15건은 3~20분 걸렸습니다. 같은 job에서 134kB/s였던 다음 연결이 31MB/s로 나온 예가 있어 다시 연결하는 방식을 골랐습니다.
+- #487의 실행 두 번에서 확인한 것: `westcentralus` 지역 runner에서는 글꼴을 받은 4개 job이 모두 끊겼고, 끝내 실패한 것도 모두 이 지역입니다. 같은 job에서 Chrome은 몇 초 만에 받았으므로 인터넷 전체가 아니라 Azure Ubuntu 미러가 느린 것입니다. 8번을 이어받아도 끝나지 않은 job이 있어, 이제 한 번 시간 초과가 나면 runner 이미지에 이미 등록된 예비 미러 `archive.ubuntu.com`을 먼저 씁니다.
+- 남은 한계: `playwright install --with-deps`가 받는 패키지(약 22MB)에는 이 제한이 없습니다.
+
+첫 은퇴: `world-stability`
+- 단독 파일을 지우고 이를 읽던 World 테스트 2개를 그룹의 `world-stability` job으로 옮겼습니다. 검사와 증거 이름, 보존 기간(14일)은 그대로입니다.
+- 되돌리려면 이 커밋 하나만 revert합니다. 단독 파일, `legacy` 줄, 계약, 테스트가 함께 돌아옵니다.

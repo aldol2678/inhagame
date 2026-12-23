@@ -94,6 +94,7 @@ on:
       - 'apps/world/src/rooms/character-furniture-assets.js'
       - '.github/ci/suite-contract.*'
       - '.github/ci/world-path-contract*'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -123,8 +124,7 @@ jobs:
       - name: Install Korean glyph coverage for readable error screenshots
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
           fc-match 'Noto Sans CJK KR'
           dpkg-query -W fonts-noto-cjk
       - name: Install existing pinned browser dependencies

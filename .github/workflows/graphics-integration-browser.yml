@@ -109,6 +109,7 @@ on:
       - 'apps/world/src/rooms/character-furniture-assets.js'
       - '.github/ci/suite-contract.*'
       - '.github/ci/world-path-contract*'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -144,7 +145,7 @@ jobs:
         run: |
           cd apps/world/tests/browser
           npx --no-install playwright install --with-deps chromium
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Verify graphics integration contracts
         if: steps.phone_scope.outputs.skip != 'true'
         run: node --test apps/world/tests/graphics-parallel-smoke-contract.test.mjs apps/world/tests/inkyung-water-path-world.test.mjs apps/world/tests/water-path.test.mjs apps/world/tests/puzzle-core.test.mjs apps/world/tests/puzzle-core-safety.test.mjs apps/world/tests/context-action-observer.test.mjs apps/world/tests/guestbook-account-panel.test.mjs

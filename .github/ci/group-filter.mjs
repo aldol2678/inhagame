@@ -31,7 +31,8 @@ export const BASE_COMMON_INFRA = Object.freeze([
 // Suite path lists are the trigger paths of the workflows each group replaces, minus
 // the replaced workflow file itself, plus the contract's `groupPaths`: scripts a suite's
 // smokes load that the original never listed. suite-contract.json records both. `legacy`
-// names those workflows while they still exist: delete an entry together with its file.
+// names those workflows while they still exist: delete an entry together with its file and
+// mark the suite `retired` in suite-contract.json.
 export const BASE_GROUPS = Object.freeze({
   places: Object.freeze({
     workflow: 'world-places-browser.yml',
@@ -499,8 +500,7 @@ export const BASE_GROUPS = Object.freeze({
       'ui-icons-runtime': 'ui-icons-runtime-browser.yml',
       'world-boot-recovery': 'world-boot-recovery-browser.yml',
       'world-main2-recovery': 'world-main2-recovery.yml',
-      'world-population-bfcache': 'world-population-bfcache.yml',
-      'world-stability': 'world-stability-browser.yml'
+      'world-population-bfcache': 'world-population-bfcache.yml'
     }),
     suites: Object.freeze({
       'asset-runtime': [

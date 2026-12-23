@@ -73,8 +73,9 @@ test('hosted matching-tree QA uses actual campus input and cannot publish', () =
 
 test('hosted screenshots require installed Korean glyphs and record the runner font', () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/campus-visual-parity-browser.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /apt-get install[^\n]+fonts-noto-cjk/);
-  assert.ok(workflow.indexOf('fonts-noto-cjk') < workflow.indexOf('node apps/world/tests/browser/matching-tree-smoke.mjs'));
+  const fontInstall = /bash "\$GITHUB_WORKSPACE\/\.github\/actions\/setup-world-browser\/install-fonts-noto-cjk\.sh" --no-install-recommends/.exec(workflow);
+  assert.ok(fontInstall, 'hosted QA uses the shared verified Korean font installer');
+  assert.ok(fontInstall.index < workflow.indexOf('node apps/world/tests/browser/matching-tree-smoke.mjs'));
   const smoke = readFileSync(new URL('./browser/matching-tree-smoke.mjs', import.meta.url), 'utf8');
   assert.match(smoke, /execFileSync\('fc-match'/);
   assert.match(smoke, /koreanFontFamily/);

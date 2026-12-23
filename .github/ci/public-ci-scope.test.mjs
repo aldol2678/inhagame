@@ -29,7 +29,7 @@ test('portal browser routing covers its inputs without changing existing gates',
     'apps/world/tests/browser/hub-editorial-layout-smoke.mjs',
     'apps/world/tests/browser/package.json', 'apps/world/tests/browser/package-lock.json',
     '.github/ci/public-ci-scope.mjs', '.github/ci/public-ci-scope.test.mjs',
-    '.github/ci/seo-only-scope.mjs', '.github/workflows/public-ci.yml'];
+    '.github/ci/seo-only-scope.mjs', '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh', '.github/workflows/public-ci.yml'];
   for (const file of affected) {
     assert.equal(needsPortalBrowser([file]), true, file);
     assert.equal(needsPortalBrowser(['README.md', file]), true, file);

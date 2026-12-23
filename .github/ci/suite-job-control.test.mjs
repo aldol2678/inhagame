@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {GROUPS} from './group-filter.mjs';
 import {parseJobs,describeChecks} from './suite-contract.mjs';
 import {
   currentWorkflowFiles,readWorkflow,readComposite,loadJobControlBaseline,
@@ -8,7 +9,11 @@ import {
 
 const baseline = loadJobControlBaseline();
 const phone = 'world-phone-photo-browser.yml';
-const standalone = 'phone-browser.yml';
+// Any standalone workflow with its own inline setup will do: whichever one is still there.
+const standalone = Object.values(GROUPS).flatMap(group=>Object.values(group.legacy)).find(file=>{
+  const text=readWorkflow(file);
+  return ['timeout-minutes: 20','    runs-on: ubuntu-latest','npm ci --ignore-scripts --no-audit --no-fund',"node-version: '24.19.0'"].every(anchor=>text.includes(anchor));
+});
 const reusable = 'reusable-browser-qa.yml';
 const replace = (text,from,to)=>{
   assert.ok(text.includes(from),'mutation anchor missing: '+from);
@@ -54,7 +59,7 @@ test('job-control regression mutations are rejected before they can suppress che
     ['selector head wrong',t=>replace(t,'CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}','CI_HEAD_SHA: ${{ github.event.pull_request.base.sha }}')],
     ['checkout target changed',t=>changePhone(t,'ref: ${{ github.event.pull_request.head.sha }}','ref: main')],
     ['setup if:false',t=>changePhone(t,'      - uses: ./.github/actions/setup-world-browser\n','      - uses: ./.github/actions/setup-world-browser\n        if: false\n')],
-    ['font install removed',t=>changePhone(t,'          sudo apt-get install -y --no-install-recommends fonts-noto-cjk\n','')],
+    ['font install removed',t=>changePhone(t,'          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends\n','')],
     ['setup moved after checks',t=>changePhone(t,
       '      - uses: ./.github/actions/setup-world-browser\n      - name: Verify Phone ownership, account isolation and persistence\n        run: node --test apps/world/tests/phone-*.test.mjs\n',
       '      - name: Verify Phone ownership, account isolation and persistence\n        run: node --test apps/world/tests/phone-*.test.mjs\n      - uses: ./.github/actions/setup-world-browser\n')],
@@ -68,6 +73,7 @@ test('job-control regression mutations are rejected before they can suppress che
 });
 
 test('standalone and reused setup still reject their own controls and dependency regressions',()=>{
+  assert.ok(standalone,'no standalone workflow left with inline setup: drop its cases below');
   const text=readWorkflow(standalone);
   for(const [label,from,to] of [
     ['standalone timeout','timeout-minutes: 20','timeout-minutes: 1'],

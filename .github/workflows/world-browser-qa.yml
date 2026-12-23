@@ -250,6 +250,7 @@ on:
       - '.github/ci/suite-contract.*'
       - '.github/ci/world-path-contract*'
       - '.github/ci/sync-world-paths.mjs'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -328,7 +329,7 @@ jobs:
       - name: Install Korean glyphs
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Check asset and lifecycle contracts
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
@@ -420,7 +421,7 @@ jobs:
           playwright-browser: chromium
       - name: Install Korean glyphs
         run: |
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Verify self-only projection and account guards
         run: node --test apps/world/tests/collection-book*.test.mjs apps/world/tests/inventory*.test.mjs apps/world/tests/guestbook-account-panel.test.mjs apps/world/tests/item-icons.test.mjs
       - name: Exercise offline keyboard, touch and stale-response recovery
@@ -456,8 +457,7 @@ jobs:
         uses: ./.github/actions/setup-world-browser
       - name: Ensure readable Korean pixels
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify combat, chat, focus and touch contracts
         run: node --test apps/world/tests/combat-hud-activation.test.mjs apps/world/tests/combat-input-authority.test.mjs apps/world/tests/input-focus-chat.test.mjs apps/world/tests/player-touch-ownership.test.mjs
       - name: Verify exact-head native input and desktop/mobile Campus pixels
@@ -513,7 +513,7 @@ jobs:
       - name: Install Korean glyphs
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Check production cooking regressions and fixture syntax
         if: steps.phone_scope.outputs.skip != 'true'
         shell: bash
@@ -557,7 +557,7 @@ jobs:
           playwright-browser: chromium
       - name: Install Korean glyphs
         run: |
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify daily panel focus and account contracts
         run: node --test apps/world/tests/daily-panel-focus*.test.mjs apps/world/tests/attendance.test.mjs apps/world/tests/daily-quiz.test.mjs
       - name: Exercise native desktop, portrait and landscape controls with synthetic RPCs
@@ -602,7 +602,7 @@ jobs:
       - name: Install Korean glyphs
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Verify graphics integration contracts
         if: steps.phone_scope.outputs.skip != 'true'
         run: node --test apps/world/tests/graphics-parallel-smoke-contract.test.mjs apps/world/tests/inkyung-water-path-world.test.mjs apps/world/tests/water-path.test.mjs apps/world/tests/puzzle-core.test.mjs apps/world/tests/puzzle-core-safety.test.mjs apps/world/tests/context-action-observer.test.mjs apps/world/tests/guestbook-account-panel.test.mjs
@@ -654,7 +654,7 @@ jobs:
           playwright-browser: chromium
       - name: Install Korean glyphs
         run: |
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify guestbook read and account contracts
         run: node --test apps/world/tests/guestbook*.test.mjs
       - name: Exercise native keyboard and touch with synthetic reads only
@@ -863,8 +863,7 @@ jobs:
           persist-credentials: false
       - name: Install Korean glyphs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Install pinned Node and browser dependencies
         uses: ./.github/actions/setup-world-browser
       - name: Verify all approved icon sources and mappings
@@ -896,8 +895,7 @@ jobs:
           persist-credentials: false
       - name: Install readable Korean glyphs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Record exact source for browser evidence
         run: |
           mkdir -p test-results/boot-recovery
@@ -1012,8 +1010,7 @@ jobs:
         uses: ./.github/actions/setup-world-browser
       - name: Ensure Korean glyphs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify synthetic account and harness contracts
         run: node --test apps/world/tests/shop-loadout-readback-account.test.mjs apps/world/tests/shop-loadout-retry-isolation.test.mjs apps/world/tests/daily-result-ordering.test.mjs apps/world/tests/player-touch-ownership.test.mjs apps/world/tests/world-stability-browser-contract.test.mjs apps/world/tests/daily-reward-readback.test.mjs apps/world/tests/daily-panel-notice-readback.test.mjs apps/world/tests/world-stability-daily-readback.test.mjs
       - name: Run native Chromium pointer and synthetic-account QA

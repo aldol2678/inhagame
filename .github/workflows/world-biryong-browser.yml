@@ -129,6 +129,7 @@ on:
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
       - '.github/ci/sync-world-paths.mjs'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
   workflow_dispatch:
 permissions:
   contents: read
@@ -325,8 +326,7 @@ jobs:
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
           mkdir -p test-results/biryong-map-guidance
-          sudo apt-get update -qq
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
           fc-match 'sans-serif:lang=ko' > test-results/biryong-map-guidance/korean-font.txt
       - name: Verify Biryong and preserved Campus contracts
         if: steps.phone_scope.outputs.skip != 'true'

@@ -1249,6 +1249,7 @@
     "world-stability": {
       "group": "browser",
       "workflow": "world-stability-browser.yml",
+      "retired": "2026-12-23 world-browser-qa.yml runs the same checks",
       "name": "World stability browser QA",
       "paths": [
         "apps/world/src/shop/**",

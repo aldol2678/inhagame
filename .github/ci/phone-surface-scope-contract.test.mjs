@@ -2,10 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { declaredPaths, matchPath } from './phone-surface-scope.mjs';
+import { GROUPS } from './group-filter.mjs';
+import { loadContract, parseJobs, suiteJobs } from './suite-contract.mjs';
 // Public CI runs this file on every pull request, so the suite contract is checked there too.
 import './suite-contract.test.mjs';
 import './suite-job-control.test.mjs';
 import './world-path-contract.test.mjs';
+import './korean-font-install.test.mjs';
 
 const scoped = [
   'graphics-integration-browser.yml',
@@ -54,9 +57,19 @@ test('all 11 unrelated suites preserve jobs and check names, guard EVERY costly 
   }
 });
 test('core release, security and gameplay integration gates remain unconditionally triggered',()=>{
+  const read=file=>readFileSync(new URL('../workflows/'+file,import.meta.url),'utf8');
+  const suites=Object.entries(loadContract().suites);
   for(const file of requiredUnmodified){
-    const text=readFileSync(new URL('../workflows/'+file,import.meta.url),'utf8');
-    assert.doesNotMatch(text,/id: phone_scope/,file+' must not be scoped');
+    const [suite,entry]=suites.find(([,{workflow}])=>workflow===file)??[];
+    if(!entry?.retired){
+      assert.doesNotMatch(read(file),/id: phone_scope/,file+' must not be scoped');
+      continue;
+    }
+    // The standalone workflow is gone; the group's jobs for the suite carry the promise.
+    const group=GROUPS[entry.group];
+    const jobs=suiteJobs(parseJobs(read(group.workflow)),suite,Object.keys(group.suites));
+    assert.ok(jobs.length,suite+' has no job in '+group.workflow);
+    assert.doesNotMatch(JSON.stringify(jobs),/phone_scope/,suite+' must not be scoped');
   }
 });
 
