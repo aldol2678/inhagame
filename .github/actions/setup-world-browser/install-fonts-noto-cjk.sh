@@ -43,9 +43,16 @@ download() {
   # Download-only is safe to terminate; do not kill dpkg mid-install.
   sudo timeout --kill-after=5s 60s apt-get "${apt_options[@]}" -y --download-only "${options[@]}" install "$package"
 }
-# A cut-off download resumes where it stopped, usually over a faster connection. Some
-# runners stay near 180 kB/s though, and 61 MB then needs several rounds. Any other error
-# may be stale metadata: refresh it once, and treat a second one as final.
+# GitHub's runner image lists the Azure Ubuntu mirror first and archive.ubuntu.com as its
+# fallback, but apt only falls back on errors, not on a crawling mirror. Put Azure last once
+# it has timed out. Packages stay signed, and without that list this does nothing.
+mirrors="${APT_MIRRORS_FILE:-/etc/apt/apt-mirrors.txt}"
+demote_azure_mirror() {
+  [[ -f "$mirrors" ]] && grep -q 'archive\.ubuntu\.com.*priority:2' "$mirrors" || return 0
+  sudo sed -i -E '/azure\.archive\.ubuntu\.com/s/priority:1$/priority:9/' "$mirrors"
+}
+# A cut-off download resumes where it stopped. Any other error may be stale metadata:
+# refresh it once, and treat a second one as final.
 max_downloads=8
 refreshed=false
 for (( attempt = 1; ; attempt++ )); do
@@ -60,6 +67,7 @@ for (( attempt = 1; ; attempt++ )); do
   fi
   if [[ "$timed_out" == true ]]; then
     echo "Korean font download incomplete after ${attempt} attempts; reconnecting to resume." >&2
+    demote_azure_mirror
     continue
   fi
   echo 'Korean font download failed; refreshing signed apt metadata for one retry.' >&2

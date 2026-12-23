@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, readdirSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, readdirSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -13,6 +13,9 @@ import {declaredPaths, matchPath} from './phone-surface-scope.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const script = join(root,KOREAN_FONT_INSTALLER_PATH);
 
+// As written by actions/runner-images configure-apt-sources.sh.
+const RUNNER_MIRRORS='http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n';
+
 function exercise(t, scenario, args=[]) {
   const dir = mkdtempSync(join(tmpdir(),'world-font-setup-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
@@ -23,6 +26,8 @@ function exercise(t, scenario, args=[]) {
   writeFileSync(join(dir,'trace'),'');
   writeFileSync(join(dir,'installed'),['preinstalled','broken-installed','wrong-family'].includes(scenario)?'1':'0');
   writeFileSync(join(dir,'download-count'),'0');
+  const mirrors=join(dir,'apt-mirrors.txt');
+  if(scenario!=='no-mirror-list') writeFileSync(mirrors,RUNNER_MIRRORS);
   // Real apt is never invoked by this test; simulate its observable outcomes.
   const helper = String.raw`#!/usr/bin/env bash
 set -eu
@@ -49,7 +54,7 @@ apt-get)
       count=$(cat "$FIXTURE/download-count"); count=$((count+1)); echo "$count" > "$FIXTURE/download-count"
       case "$SCENARIO:$count" in
         broken-download:*|refresh-failure:*|retry:1) exit 100 ;;
-        retry-exhausted:*|slow-runner:[1-7]) exit 124 ;;
+        retry-exhausted:*|slow-runner:[1-7]|no-mirror-list:1) exit 124 ;;
       esac ;;
     *update*) [[ "$SCENARIO" != refresh-failure ]] || exit 100 ;;
     *--no-download*) [[ "$SCENARIO" != install-failure ]] || exit 100; echo 1 > "$FIXTURE/installed"; touch "$FIXTURE/repaired" ;;
@@ -60,8 +65,8 @@ esac
 `;
   for(const name of ['sudo','timeout','dpkg-query','fc-list','apt-get'])
     writeFileSync(join(bin,name),helper,{mode:0o755});
-  const run=spawnSync('bash',[script,...args], {encoding:'utf8',env:{...process.env,PATH:bin+':'+process.env.PATH,FIXTURE:dir,SCENARIO:scenario}});
-  return {status:run.status,output:run.stdout+run.stderr,trace:readFileSync(join(dir,'trace'),'utf8')};
+  const run=spawnSync('bash',[script,...args], {encoding:'utf8',env:{...process.env,PATH:bin+':'+process.env.PATH,FIXTURE:dir,SCENARIO:scenario,APT_MIRRORS_FILE:mirrors}});
+  return {status:run.status,output:run.stdout+run.stderr,trace:readFileSync(join(dir,'trace'),'utf8'),mirrors:existsSync(mirrors)?readFileSync(mirrors,'utf8'):null};
 }
 test('verified preinstalled exact package and Korean face use no network',t=>{
   const r=exercise(t,'preinstalled');assert.equal(r.status,0,r.output);assert.equal(r.trace,'');assert.match(r.output,/reused/);
@@ -85,6 +90,12 @@ test('a slow runner keeps resuming timed-out downloads without refetching metada
   const r=exercise(t,'slow-runner');assert.equal(r.status,0,r.output);
   assert.equal((r.trace.match(/^apt .*--download-only/gm)||[]).length,8);
   assert.doesNotMatch(r.trace,/update -qq/);
+});
+test('only a timed-out download moves the Azure mirror behind the others',t=>{
+  const moved=RUNNER_MIRRORS.replace('priority:1','priority:9');
+  assert.equal(exercise(t,'slow-runner').mirrors,moved);
+  for(const scenario of ['normal','retry','broken-download']) assert.equal(exercise(t,scenario).mirrors,RUNNER_MIRRORS,scenario);
+  const r=exercise(t,'no-mirror-list');assert.equal(r.status,0,r.output);assert.equal(r.mirrors,null);
 });
 test('a download error that survives fresh metadata is final',t=>{
   const r=exercise(t,'broken-download');assert.equal(r.status,1);assert.match(r.output,/::error::.*after 2 attempts \(exit 100\)/);
