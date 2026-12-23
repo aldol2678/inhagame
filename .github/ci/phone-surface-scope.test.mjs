@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { classify, declaredPaths, GUARDED_WORKFLOWS, inspect, matchPath,
   safeMainHandoff, safeModularPath } from './phone-surface-scope.mjs';
+import { contractPaths, loadContract } from './suite-contract.mjs';
 
 const workflow = name => readFileSync(new URL('../workflows/'+GUARDED_WORKFLOWS[name],import.meta.url),'utf8');
+const contract=loadContract();
 const graphics='Graphics integration browser QA';
 const quest='Quest journal controls browser checks';
 const shop='NPC shop routing browser checks';
@@ -35,7 +37,7 @@ const phoneMain=baseMain.replace(authCode,[
  authCode
 ].join('\n'));
 const decide=(files,name,opts={})=>classify(files,{
- workflowName:name,workflowYaml:workflow(name),prTitle:'feat(world): modular app',
+ workflowName:name,triggers:contractPaths(contract,name),prTitle:'feat(world): modular app',
  ...opts
 });
 test('all eleven guarded workflows have declarative direct paths',()=>{
@@ -111,8 +113,9 @@ test('PR release/hotfix/full-ci titles and unknown workflows force full',()=>{
  for(const title of ['release(world): publish','hotfix: urgent','[full-ci] feat: app','릴리스 통합','출시 준비']){
   assert.equal(decide([phone],graphics,{prTitle:title}).reason,'release-or-unknown-pr');
  }
- assert.equal(classify([phone],{workflowName:'Unknown',prTitle:'feat: okay',workflowYaml:workflow(graphics)}).skip,false);
- assert.equal(classify([phone],{workflowName:graphics,prTitle:'feat: okay',workflowYaml:'not yaml'}).skip,false);
+ assert.equal(classify([phone],{workflowName:'Unknown',prTitle:'feat: okay',triggers:contractPaths(contract,graphics)}).skip,false);
+ for(const triggers of [null,undefined,[],'apps/**'])
+  assert.equal(classify([phone],{workflowName:graphics,prTitle:'feat: okay',triggers}).reason,'unknown-workflow-triggers');
 });
 test('inspect simulates real shallow-checkout diff with exact commit, status and workflow route',()=>{
  const base='a'.repeat(40),head='b'.repeat(40);
@@ -125,10 +128,14 @@ test('inspect simulates real shallow-checkout diff with exact commit, status and
   throw Error('unexpected Git call');
  };
  const run=inspect({CI_HEAD_SHA:head,CI_BASE_SHA:base,CI_PR_TITLE:'feat(phone): inbox',
-   CI_WORKFLOW_NAME:graphics},mock,()=>workflow(graphics));
+   CI_WORKFLOW_NAME:graphics},mock);
  assert.equal(run.skip,true);
  assert.equal(run.reason,'unrelated-modular-feature');
  assert.ok(call.some(x=>x[0]==='merge-base'));
+ // A missing or unreadable contract never skips.
+ const env={CI_HEAD_SHA:head,CI_BASE_SHA:base,CI_PR_TITLE:'feat(phone): inbox',CI_WORKFLOW_NAME:graphics};
+ assert.equal(inspect(env,mock,()=>null).skip,false);
+ assert.equal(inspect(env,mock,()=>{throw Error('no contract');}).skip,false);
 });
 test('inspect refuses malformed history, missing refs, releases and unknown workflow',()=>{
  const a='a'.repeat(40),b='b'.repeat(40);
