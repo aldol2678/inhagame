@@ -500,8 +500,7 @@ export const BASE_GROUPS = Object.freeze({
       'ui-icons-runtime': 'ui-icons-runtime-browser.yml',
       'world-boot-recovery': 'world-boot-recovery-browser.yml',
       'world-main2-recovery': 'world-main2-recovery.yml',
-      'world-population-bfcache': 'world-population-bfcache.yml',
-      'world-stability': 'world-stability-browser.yml'
+      'world-population-bfcache': 'world-population-bfcache.yml'
     }),
     suites: Object.freeze({
       'asset-runtime': [

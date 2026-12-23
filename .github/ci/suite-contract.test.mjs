@@ -92,7 +92,7 @@ test('the contract covers exactly the grouped suites', () => {
 
 // Suites whose standalone workflow is gone: only the group runs them now. Adding one here is
 // a decision, so it is listed by hand next to `retired` in suite-contract.json.
-const RETIRED = [];
+const RETIRED = ['world-stability'];
 test('standalone workflows match the contract until they are explicitly retired', () => {
   // A retired suite has no second copy; losing its entry would lose the check itself.
   assert.equal(entries.length, 40, 'a suite was added or dropped');

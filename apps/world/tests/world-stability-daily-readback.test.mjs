@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createFakeDocument } from './support/fake-dom.mjs';
+import { select } from '../../../.github/ci/group-filter.mjs';
 
 const helperUrl = new URL('./browser/world-stability-daily-reward-fixture.mjs', import.meta.url);
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -151,8 +152,12 @@ test('hosted daily readback is wired into the pinned existing stability browser 
   assert.match(read('./browser/harness.mjs'), /route.abort\("blockedbyclient"\)/);
   const fixture = read('./browser/world-stability-fixture.mjs');
   assert.match(fixture, /createDailyRewardFixture/);
-  const flow = read('../../../.github/workflows/world-stability-browser.yml');
-  for (const path of ['apps/world/src/wallet/**', 'apps/world/src/progression/**', 'apps/world/src/main.js', 'apps/world/tests/daily-reward-readback.test.mjs', 'apps/world/tests/daily-panel-notice-readback.test.mjs', 'apps/world/tests/world-stability-daily-readback.test.mjs']) assert.ok(flow.includes(path), `workflow must cover ${path}`);
+  const flow = read('../../../.github/workflows/world-browser-qa.yml');
+  for (const path of ['apps/world/src/wallet/**', 'apps/world/src/progression/**', 'apps/world/src/main.js', 'apps/world/tests/daily-reward-readback.test.mjs', 'apps/world/tests/daily-panel-notice-readback.test.mjs', 'apps/world/tests/world-stability-daily-readback.test.mjs']) {
+    assert.ok(flow.includes(path), `workflow must cover ${path}`);
+    // Listed for the group is not enough: the change has to select this suite.
+    assert.equal(select('browser', [path.replace('**', 'probe.js')]).suites['world-stability'], true, `stability suite must run for ${path}`);
+  }
   assert.doesNotMatch(flow, /pull_request_target|secrets\.|contents: write/);
   assert.match(read('./browser/world-stability-harness.html'), /daily-reward-surface/);
 });

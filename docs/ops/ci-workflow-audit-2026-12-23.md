@@ -65,7 +65,7 @@
 | `world-boot-recovery-browser.yml` | 부팅 실패·느린 로딩·미지원 기기 | browser | 그룹으로 |
 | `world-main2-recovery.yml` | 메인 퀘스트 2 상태 복구 | browser (G) | 그룹으로 |
 | `world-population-bfcache.yml` | 뒤로 가기 캐시와 접속 신호 | browser | 그룹으로 |
-| `world-stability-browser.yml` | 상점·보상·계정 읽기 순서 안정성 | browser | 그룹으로, **우선** |
+| `world-stability-browser.yml` | 상점·보상·계정 읽기 순서 안정성 | browser | **은퇴**, 그룹만 실행 |
 
 ### 2.2 그룹 7개: 모두 유지
 
@@ -249,3 +249,7 @@ PR 내용과 무관하게 막히는 suite
 - 글꼴 설치는 `install-fonts-noto-cjk.sh` 하나로 모았습니다. 다운로드를 60초에서 끊고 한 번 다시 연결하며, 한글이 실제로 들어 있는지 확인하지 못하면 실패합니다.
 - 근거: 12월 20일 이후 글꼴 설치가 든 단계 485건 중 470건은 60초 안에 끝났고 15건은 3~20분 걸렸습니다. 같은 job에서 134kB/s였던 다음 연결이 31MB/s로 나온 예가 있어, 서버 전체보다 개별 연결이 느린 것으로 보입니다.
 - 남은 한계: `playwright install --with-deps`가 받는 패키지(약 22MB)에는 이 제한이 없습니다.
+
+첫 은퇴: `world-stability`
+- 단독 파일을 지우고 이를 읽던 World 테스트 2개를 그룹의 `world-stability` job으로 옮겼습니다. 검사와 증거 이름, 보존 기간(14일)은 그대로입니다.
+- 되돌리려면 이 커밋 하나만 revert합니다. 단독 파일, `legacy` 줄, 계약, 테스트가 함께 돌아옵니다.

@@ -3534,42 +3534,6 @@
           }
         ]
       }
-    },
-    "world-stability-browser.yml": {
-      "chromium": {
-        "timeout-minutes": "15",
-        "runs-on": "ubuntu-latest",
-        "setup": [
-          {
-            "beforeChecks": 0,
-            "uses": "actions/checkout@v4",
-            "with": [
-              "",
-              "ref: ${{ github.event.pull_request.head.sha }}"
-            ]
-          },
-          {
-            "beforeChecks": 0,
-            "uses": "actions/setup-node@v4",
-            "with": [
-              "",
-              "node-version: '24.19.0'"
-            ]
-          },
-          {
-            "beforeChecks": 0,
-            "working-directory": "apps/world/tests/browser",
-            "run": "npm ci --ignore-scripts --no-audit --no-fund"
-          },
-          {
-            "beforeChecks": 0,
-            "run": [
-              "|",
-              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
-            ]
-          }
-        ]
-      }
     }
   },
   "reusableInputs": {
