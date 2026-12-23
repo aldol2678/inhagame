@@ -18,6 +18,7 @@ on:
       - 'apps/world/tests/browser/ipad-boot-recovery.mjs'
       - 'apps/world/tests/browser/package*.json'
       - '.github/workflows/world-ipad-entry.yml'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
   push:
     branches: [main]
     paths:
