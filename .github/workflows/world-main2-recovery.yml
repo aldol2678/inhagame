@@ -95,6 +95,7 @@ on:
       - 'apps/world/typescript/tsconfig.json'
       - '.github/ci/suite-contract.*'
       - '.github/ci/world-path-contract*'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 
 permissions:
   contents: read
@@ -133,7 +134,9 @@ jobs:
       - name: Install Chromium headless shell
         if: steps.phone_scope.outputs.skip != 'true'
         working-directory: apps/world/tests/browser
-        run: npx --no-install playwright install --with-deps --only-shell chromium
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
+          npx --no-install playwright install --with-deps --only-shell chromium
       - name: Run Main 2 status regressions
         if: steps.phone_scope.outputs.skip != 'true'
         run: node --test apps/world/tests/main2-status-recovery.test.mjs apps/world/tests/next-discovery.test.mjs apps/world/tests/quest-hud.test.mjs apps/world/tests/quest-runtime.test.mjs

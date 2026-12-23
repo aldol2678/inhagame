@@ -101,6 +101,17 @@ export const KOREAN_FONT_SUITES = Object.freeze([
   'graphics-integration', 'guestbook-load-retry', 'ui-icons-runtime',
   'world-boot-recovery', 'world-stability'
 ]);
+// Same rule for the suites that install a Playwright browser with its Ubuntu packages.
+// The others use the runner's own browser.
+export const PLAYWRIGHT_DEPS_PATH = '.github/actions/setup-world-browser/prefetch-playwright-deps.sh';
+export const PLAYWRIGHT_DEPS_SUITES = Object.freeze([
+  'north-walkway', 'housing', 'life-housing', 'life-skill-tree-recovery',
+  'wardrobe-inventory-retry', 'photo-mode', 'biryong-cloud-sync', 'npc-shop-routing',
+  'shop-panel-focus', 'asset-runtime', 'character-model', 'collection-book',
+  'cooking-candidate', 'daily-panel-focus', 'graphics-integration', 'guestbook-load-retry',
+  'player-activity-audio', 'quest-journal-controls', 'runtime-diagnostics',
+  'world-boot-recovery', 'world-main2-recovery', 'world-population-bfcache'
+]);
 export function inheritedSuitePaths(suite, original) {
   const more = [];
   if (original.includes(MAIN)) more.push(...TYPED_WORLD_PATHS, COMPOSITION_REGISTER_PATH);
@@ -111,5 +122,6 @@ export function inheritedSuitePaths(suite, original) {
     more.push(...CONTRACT_INFRA_PATHS.slice(0, 2));
   }
   if (KOREAN_FONT_SUITES.includes(suite)) more.push(KOREAN_FONT_INSTALLER_PATH);
+  if (PLAYWRIGHT_DEPS_SUITES.includes(suite)) more.push(PLAYWRIGHT_DEPS_PATH);
   return [...new Set([...original, ...more])];
 }

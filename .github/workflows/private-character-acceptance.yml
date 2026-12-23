@@ -59,7 +59,9 @@ jobs:
         run: node --test apps/world/tests/character-model-loading.test.mjs apps/world/tests/photo-mounted.test.mjs apps/world/tests/browser/character-model-loading-runtime.test.mjs
       - name: Install Chromium
         working-directory: apps/world/tests/browser
-        run: npx playwright install --with-deps chromium
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
+          npx playwright install --with-deps chromium
       - name: Full facial contrast and measured-continuity regression
         timeout-minutes: 35
         env:

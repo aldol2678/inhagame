@@ -96,6 +96,7 @@ on:
       - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -117,6 +118,7 @@ jobs:
         working-directory: apps/world/tests/browser
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
           npx playwright install --with-deps chromium
       - name: Privacy, reports, identity lifecycle and HUD/InputFocus regression
         run: |
