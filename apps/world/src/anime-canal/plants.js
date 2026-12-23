@@ -77,7 +77,7 @@ function flowerMesh(density) {
 }
 
 /** Hedge and flowers share the leaf material of the trees; only the tint differs. */
-export function createAnimePlanting({ app, material }) {
+export function createAnimePlanting({ app, material, groundAt = () => 0 }) {
   const device = app.graphicsDevice, root = new pc.Entity('AnimeCanalPlanting');
   root.enabled = false;
   app.root.addChild(root);
@@ -90,7 +90,7 @@ export function createAnimePlanting({ app, material }) {
       density = plantDensity;
       clear();
       built = [['hedge', hedgeMesh(density)], ['flowers', flowerMesh(density)]].map(([name, shape], i) => {
-        const mesh = shape.build(device), instance = new pc.MeshInstance(mesh, material);
+        const mesh = shape.settle(groundAt).build(device), instance = new pc.MeshInstance(mesh, material);
         instance.setInstancing(buffers[i]);
         const entity = new pc.Entity(`anime_canal_${name}`);
         entity.addComponent('render', { type: 'asset', castShadows: false, receiveShadows: false, meshInstances: [instance] });
@@ -105,7 +105,7 @@ export function createAnimePlanting({ app, material }) {
 
 // ---------------------------------------------------------------- grass field
 // One patch of tufts that travels with the camera. Every tuft snaps to a fixed
-// place in the world, asks the zone map for grass and height there, and shrinks
+// place in the world, asks the campus map for grass and height there, and shrinks
 // to nothing at the rim of the patch.
 
 export function createAnimeGrass({ app }) {

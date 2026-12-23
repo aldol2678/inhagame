@@ -55,6 +55,11 @@ export class PlantMesh {
       this.indices.push(a, c, b, a, d, c);
     }
   }
+  /** Raises every point by the ground under it. Only for plants drawn at the origin. */
+  settle(groundAt) {
+    for (let i = 0; i < this.positions.length; i += 3) this.positions[i + 1] += groundAt(this.positions[i], -this.positions[i + 2]);
+    return this;
+  }
   build(device) {
     const mesh = new pc.Mesh(device);
     mesh.setPositions(this.positions); mesh.setNormals(this.normals);
@@ -109,7 +114,7 @@ export function createLeafMaterial(name) {
   return material;
 }
 
-/** Instance rows: a rotation-scale matrix in render space plus four free numbers. */
+/** Instance rows: a rotation-scale matrix in render space plus four free numbers, the last one the height of the ground there. */
 export function instanceRows(items) {
   const data = new Float32Array(items.length * 16);
   items.forEach(({ x, y, z, yaw = 0, scale = 1, stretch = 1, extra = [0, 0, 0, 0] }, i) => {
@@ -144,7 +149,7 @@ export function createCulledDraw({ device, root, name, mesh, material, rows, cas
   };
 }
 
-export function createAnimeTrees({ app, trees }) {
+export function createAnimeTrees({ app, trees, groundAt = () => 0 }) {
   const device = app.graphicsDevice, root = new pc.Entity('AnimeCanalTrees'), material = createLeafMaterial('anime-canal-leaves');
   app.root.addChild(root);
   root.enabled = false;
@@ -153,7 +158,7 @@ export function createAnimeTrees({ app, trees }) {
     .map(({ shape, items }) => ({
       shape,
       rows: instanceRows(items.map(({ x, y, z, yaw, scale, tint, warm }) => (
-        { x, y, z, yaw, scale, extra: [shape === 'maple' ? 1 : 0, warm, tint, 0] }))),
+        { x, y, z, yaw, scale, extra: [shape === 'maple' ? 1 : 0, warm, tint, groundAt(x, z)] }))),
       spheres: items.map(({ x, y, z, scale }) => ({ x, y: y + 2.3 * scale, z: -z, radius: 3 * scale }))
     }));
   let key = null, farDistance = 30, built = [];

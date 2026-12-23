@@ -1,5 +1,6 @@
 import * as pc from 'playcanvas';
 import { linear } from './palette.js';
+import { CAMPUS_FRAME } from './campus-map.js';
 import { CANAL_FRAME } from './pool-frame.js';
 
 // The engine draws with WebGPU where it can and WebGL2 elsewhere, so every
@@ -26,20 +27,61 @@ export function dropChunks(material, { glsl, wgsl }) {
   for (const name of Object.keys(wgsl)) material.getShaderChunks(pc.SHADERLANGUAGE_WGSL).delete(name);
 }
 
+/** Where a campus place lies in the campus pictures. */
+export const PLAN_GLSL = `
+vec2 acPlanUv(vec2 p) { return (p - ${gl2(CAMPUS_FRAME.minX, CAMPUS_FRAME.minZ)}) / ${gl2(CAMPUS_FRAME.width, CAMPUS_FRAME.depth)}; }
+`;
+export const PLAN_WGSL = `
+fn acPlanUv(p: vec2f) -> vec2f { return (p - ${wg2(CAMPUS_FRAME.minX, CAMPUS_FRAME.minZ)}) / ${wg2(CAMPUS_FRAME.width, CAMPUS_FRAME.depth)}; }
+`;
+
+/** The same, and the painted shade there. */
+export const SHADE_GLSL = `${PLAN_GLSL}
+uniform sampler2D uAcShade;
+uniform sampler2D uAcShadeFar;
+uniform vec4 uAcShadeRect;
+// Painted shade, 0 to 1. Buildings are left out where the engine draws their shadow.
+float acShadeAt(vec2 p, vec2 shake, float away) {
+  vec2 uv = (p - uAcShadeRect.xy) * uAcShadeRect.z;
+  vec2 edge = min(uv, 1.0 - uv);
+  float inside = smoothstep(.0, .05, min(edge.x, edge.y));
+  vec4 far = texture2DLod(uAcShadeFar, acPlanUv(p), 0.0);
+  float near = texture2DLod(uAcShade, uv + shake, 0.0).r;
+  float walls = uAcShadeRect.w > 0.0 ? smoothstep(uAcShadeRect.w * .90, uAcShadeRect.w * .99, away) : 1.0 - inside;
+  return max(mix(far.r, near, inside), far.g * walls);
+}
+`;
+
+export const SHADE_WGSL = `${PLAN_WGSL}
+${wgTexture('uAcShade')}${wgTexture('uAcShadeFar')}
+uniform uAcShadeRect: vec4f;
+fn acShadeAt(p: vec2f, shake: vec2f, away: f32) -> f32 {
+  let uv = (p - uniform.uAcShadeRect.xy) * uniform.uAcShadeRect.z;
+  let edge = min(uv, 1.0 - uv);
+  let inside = smoothstep(.0, .05, min(edge.x, edge.y));
+  let far = textureSampleLevel(uAcShadeFar, uAcShadeFarSampler, acPlanUv(p), 0.0);
+  let near = textureSampleLevel(uAcShade, uAcShadeSampler, uv + shake, 0.0).r;
+  let walls = select(1.0 - inside, smoothstep(uniform.uAcShadeRect.w * .90, uniform.uAcShadeRect.w * .99, away), uniform.uAcShadeRect.w > 0.0);
+  return max(mix(far.r, near, inside), far.g * walls);
+}
+`;
+
 /**
  * Uniforms and helpers shared by every lit material of the look. The engine
  * merges both stages line by line, so each uniform keeps a line of its own.
- *   uAcZoneRect  campus min x, min z, 1 / size
+ *   uAcPlan      the campus from above: road edges, tree and wall feet, grass, lamps
+ *   uAcRelief    how the ground climbs, its crests and hollows
+ *   uAcShade     fine shade in the square uAcShadeRect: min x, min z, 1 / size,
+ *                and how far the engine draws building shadows itself (0: not at all)
+ *   uAcShadeFar  rough shade of the whole campus: x trees, y buildings
  *   uAcKeyDir    towards the sun or moon, render space
  *   uAcLight     x shadow depth, y gain for the engine light, z lamps, w daylight
  *   uAcWeather   x wetness, y snow, z rain, w closed cloud
  *   uAcWind      x seconds, y strength
  */
 export const LIT_GLSL = `
-uniform sampler2D uAcZone;
-uniform sampler2D uAcShade;
+uniform sampler2D uAcPlan;
 uniform sampler2D uAcPaint;
-uniform vec4 uAcZoneRect;
 uniform vec3 uAcKeyDir;
 uniform vec3 uAcFillSky;
 uniform vec3 uAcFillGround;
@@ -48,12 +90,11 @@ uniform vec4 uAcLight;
 uniform vec4 uAcWeather;
 uniform vec4 uAcWind;
 float acOpen = 1.0;         // how much sky a point sees
-float acInZone = 1.0;
 vec3 acExtraLight = vec3(0.0);
 // 1 below low, 0 above high; smoothstep itself is undefined with its edges reversed.
 float acFall(float low, float high, float x) { return 1.0 - smoothstep(low, high, x); }
 vec2 acPlace(vec3 world) { return vec2(world.x, -world.z); }
-// Eyes see less colour and more blue at night; lamp light brings the warmth back.
+${SHADE_GLSL}// Eyes see less colour and more blue at night; lamp light brings the warmth back.
 vec3 acNight(vec3 color, float lamp) {
   float grey = dot(color, vec3(.30, .59, .11));
   return mix(color, grey * vec3(.62, .84, 1.30), .55 * (1.0 - uAcLight.w) * (1.0 - .45 * clamp(lamp, 0.0, 1.0)));
@@ -65,8 +106,7 @@ vec2 acPool(vec2 p) {
 `;
 
 export const LIT_WGSL = `
-${wgTexture('uAcZone')}${wgTexture('uAcShade')}${wgTexture('uAcPaint')}
-uniform uAcZoneRect: vec4f;
+${wgTexture('uAcPlan')}${wgTexture('uAcPaint')}
 uniform uAcKeyDir: vec3f;
 uniform uAcFillSky: vec3f;
 uniform uAcFillGround: vec3f;
@@ -75,11 +115,10 @@ uniform uAcLight: vec4f;
 uniform uAcWeather: vec4f;
 uniform uAcWind: vec4f;
 var<private> acOpen: f32 = 1.0;
-var<private> acInZone: f32 = 1.0;
 var<private> acExtraLight: vec3f = vec3f(0.0);
 fn acFall(low: f32, high: f32, x: f32) -> f32 { return 1.0 - smoothstep(low, high, x); }
 fn acPlace(world: vec3f) -> vec2f { return vec2f(world.x, -world.z); }
-fn acNight(color: vec3f, lamp: f32) -> vec3f {
+${SHADE_WGSL}fn acNight(color: vec3f, lamp: f32) -> vec3f {
   let grey = dot(color, vec3f(.30, .59, .11));
   return mix(color, grey * vec3f(.62, .84, 1.30), .55 * (1.0 - uniform.uAcLight.w) * (1.0 - .45 * clamp(lamp, 0.0, 1.0)));
 }
@@ -93,14 +132,14 @@ fn acPool(p: vec2f) -> vec2f {
 export const LIT_AMBIENT_GLSL = `
 void addAmbient(vec3 worldNormal) {
   vec3 fill = mix(uAcFillGround, uAcFillSky, clamp(worldNormal.y * .5 + .5, 0.0, 1.0)) * acOpen + acExtraLight;
-  dDiffuseLight += mix(light_globalAmbient, fill, acInZone);
+  dDiffuseLight += fill;
 }
 `;
 
 export const LIT_AMBIENT_WGSL = `
 fn addAmbient(worldNormal: vec3f) {
   let fill = mix(uniform.uAcFillGround, uniform.uAcFillSky, clamp(worldNormal.y * .5 + .5, 0.0, 1.0)) * acOpen + acExtraLight;
-  dDiffuseLight = dDiffuseLight + mix(uniform.light_globalAmbient, fill, acInZone);
+  dDiffuseLight = dDiffuseLight + fill;
 }
 `;
 
@@ -112,9 +151,7 @@ export const LIT_DIFFUSE_GLSL = `
 float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
   float facing = dot(worldNormal, -lightDirNorm);
   float isKey = step(.99999, dot(-lightDirNorm, uAcKeyDir));
-  float plain = max(facing, 0.0);
-  float key = mix(plain, acKeyLight(worldNormal, facing) * uAcLight.y, acInZone);
-  return mix(plain * acOtherLight(), key, isKey);
+  return mix(max(facing, 0.0) * acOtherLight(), acKeyLight(worldNormal, facing) * uAcLight.y, isKey);
 }
 `;
 
@@ -122,8 +159,6 @@ export const LIT_DIFFUSE_WGSL = `
 fn getLightDiffuse(worldNormal: vec3f, viewDir: vec3f, lightDirNorm: vec3f) -> f32 {
   let facing = dot(worldNormal, -lightDirNorm);
   let isKey = step(.99999, dot(-lightDirNorm, uniform.uAcKeyDir));
-  let plain = max(facing, 0.0);
-  let key = mix(plain, acKeyLight(worldNormal, facing) * uniform.uAcLight.y, acInZone);
-  return mix(plain * acOtherLight(), key, isKey);
+  return mix(max(facing, 0.0) * acOtherLight(), acKeyLight(worldNormal, facing) * uniform.uAcLight.y, isKey);
 }
 `;

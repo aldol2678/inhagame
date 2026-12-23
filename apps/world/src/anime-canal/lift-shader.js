@@ -13,7 +13,8 @@ export const LIFT_GRID = Object.freeze({ minX: -192, minZ: -192, columns: 513, r
 const { minX, minZ, columns, rows } = LIFT_GRID;
 
 // The same triangles as heightAt() in lift-field.js: split from the low corner to the high one.
-const GLSL = `
+// Shaders with a vertex transform of their own put these in and raise themselves.
+export const LIFT_GLSL = `
 uniform highp sampler2D uAcHeight;
 uniform vec4 uAcLift;
 float acHeight(vec3 world) {
@@ -27,7 +28,7 @@ float acHeight(vec3 world) {
 }
 `;
 
-const WGSL = `
+export const LIFT_WGSL = `
 var uAcHeight: texture_2d<uff>;
 uniform uAcLift: vec4f;
 fn acHeight(world: vec3f) -> f32 {
@@ -51,13 +52,13 @@ const LAYERS = .06, SPREAD = .04;
 // screen, and ours. Shadow maps are drawn from the light on the flat plane.
 const HOOKS = {
   [pc.SHADERLANGUAGE_GLSL]: {
-    functions: GLSL,
+    functions: LIFT_GLSL,
     line: 'screenPos = matrix_viewProjection * posW;',
     lifted: `screenPos = matrix_viewProjection * vec4(posW.x, posW.y + uAcLift.x * (acHeight(posW.xyz) - uAcLift.y), posW.zw);
 screenPos += matrix_viewProjection[1] * (uAcLift.x * clamp(posW.y, 0.0, ${LAYERS}) * ${SPREAD} * screenPos.w);`
   },
   [pc.SHADERLANGUAGE_WGSL]: {
-    functions: WGSL,
+    functions: LIFT_WGSL,
     line: 'screenPos = uniform.matrix_viewProjection * posW;',
     lifted: `screenPos = uniform.matrix_viewProjection * vec4f(posW.x, posW.y + uniform.uAcLift.x * (acHeight(posW.xyz) - uniform.uAcLift.y), posW.zw);
 screenPos += uniform.matrix_viewProjection[1] * (uniform.uAcLift.x * clamp(posW.y, 0.0, ${LAYERS}) * ${SPREAD} * screenPos.w);`
@@ -82,8 +83,6 @@ export function installLift(device) {
   const language = device.isWebGPU ? pc.SHADERLANGUAGE_WGSL : pc.SHADERLANGUAGE_GLSL;
   const chunks = pc.ShaderChunks.get(device, language);
   const lifted = liftedTransform(chunks.get('transformVS'), language);
-  if (!lifted) return null;
-  chunks.set('transformVS', lifted);
   const texture = new pc.Texture(device, {
     name: 'AnimeLiftHeights', width: columns, height: rows, format: pc.PIXELFORMAT_R32F, mipmaps: false,
     minFilter: pc.FILTER_NEAREST, magFilter: pc.FILTER_NEAREST,
@@ -93,6 +92,8 @@ export function installLift(device) {
   const amount = device.scope.resolve('uAcLift');
   device.scope.resolve('uAcHeight').setValue(texture);
   amount.setValue([0, 0, 0, 0]);
+  if (!lifted) return null;          // our own shaders still find their numbers and stay on the plane
+  chunks.set('transformVS', lifted);
   installed = Object.freeze({
     setHeights(heights) { texture.lock().set(heights); texture.unlock(); },
     /** `gain` 0 draws the flat campus, 1 the full height; `base` is the ground at the player. */

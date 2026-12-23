@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { ANIME_CANAL_TIER_POLICY as POLICY, ANIME_CANAL_ZONE as ZONE, animeCanalTierPolicy, animeCanalWeight, createStartGate } from '../src/anime-canal/policy.js';
+import { ANIME_CANAL_TIER_POLICY as POLICY, animeCanalTierPolicy, createStartGate } from '../src/anime-canal/policy.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const HOOK = "if (previewHost && startupParams.get('look') === 'anime') {";
@@ -77,20 +77,6 @@ test('a page that slept, failed or was left after its first picture does not sta
   assert.equal(later({ elapsedMs: 9_999, failed: true }), false);
   assert.equal(later({ failed: false, cancelled: true }), false);
   assert.equal(later({ cancelled: false, elapsedMs: 55_000, finished: true }), true, 'the world is open');
-});
-
-test('the look covers the canal and is gone before the next district', () => {
-  assert.equal(animeCanalWeight(ZONE.center), 1);
-  assert.equal(animeCanalWeight({ x: ZONE.center.x + ZONE.inner, z: ZONE.center.z }), 1);
-  assert.equal(animeCanalWeight({ x: ZONE.center.x, z: ZONE.center.z - ZONE.outer }), 0);
-  assert.equal(animeCanalWeight(null), 0);
-  assert.equal(animeCanalWeight({ x: NaN, z: 0 }), 0);
-  let last = 1;
-  for (let d = ZONE.inner; d <= ZONE.outer; d++) {
-    const now = animeCanalWeight({ x: ZONE.center.x + d, z: ZONE.center.z });
-    assert.ok(now <= last && last - now < .06, 'fades without a visible step');
-    last = now;
-  }
 });
 
 test('the added pictures are the baked ones, are recorded, and fit the download goal', () => {

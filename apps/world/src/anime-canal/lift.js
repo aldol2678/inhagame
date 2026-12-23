@@ -82,12 +82,12 @@ export function createLift({ app, camera, field = loadLiftField(), getPlayerPosi
   const waiting = [], seen = new WeakSet();
   let attached = false, extra = 0, longest = 0, spent = 0;
 
-  /** Notes the parts under `root` that may have to be cut. */
-  function add(root) {
+  /** Notes the parts under `root` that may have to be cut, except those in `covered`, which are not drawn. */
+  function add(root, covered = null) {
     root.forEach(entity => {
       if (!entity.render) return;
       for (const instance of entity.render.meshInstances) {
-        if (seen.has(instance) || instance.skinInstance || instance.morphInstance) continue;
+        if (seen.has(instance) || covered?.has(instance) || instance.skinInstance || instance.morphInstance) continue;
         seen.add(instance);
         waiting.push(instance);
       }

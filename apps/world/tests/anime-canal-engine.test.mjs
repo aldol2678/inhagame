@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { nullApp } from './helpers/anime-canal-app.mjs';
-import { ANIME_CANAL_TIER_POLICY as POLICY, ANIME_CANAL_ZONE as ZONE } from '../src/anime-canal/policy.js';
+import { ANIME_CANAL_TIER_POLICY as POLICY } from '../src/anime-canal/policy.js';
+import { CANAL_FRAME } from '../src/anime-canal/pool-frame.js';
 import { planTrees } from '../src/anime-canal/tree-plan.js';
 
 const { pc, app } = await nullApp();
@@ -53,31 +54,35 @@ test('changing the graphics tier while the look is on never draws a freed mesh',
   for (const name of ['AnimeCanalTrees', 'AnimeCanalPlanting', 'AnimeCanalGrass', 'AnimeCanalLamps']) assert.equal(app.root.findByName(name), null, name);
 });
 
-test('buildings and ground take the new paint and give today\'s materials back', () => {
+test('buildings take the new paint, the ground is drawn anew, and today comes back', () => {
   const base = new pc.Entity('base'), streamed = new pc.Entity('streamed'), chunk = new pc.Entity('RC_1_1');
   app.root.addChild(base); app.root.addChild(streamed); streamed.addChild(chunk);
-  const near = [ZONE.center.x, 4, -ZONE.center.z], wall = paint('campus-material-wall:#ddd6c4'), grass = paint('campus-material-neutral:#86995b'), hedgePaint = paint(`campus-material-foliage:${CENTRAL_CANAL_COLORS.hedge}`), detail = paint('campus-material-glass:#548d99');
-  const house = box('house', wall, near, [10, 8, 10]), away = box('away', wall, [near[0] + 400, 4, near[2]], [10, 8, 10]), lawn = box('lawn', grass, [near[0], 0, near[2]], [40, .02, 40]), hedge = box('hedge', hedgePaint, [near[0], .2, near[2]], [4, .3, 1]), window = box('window', detail, near, [1, 2, 1]);
+  const near = [CANAL_FRAME.center.x, 4, -CANAL_FRAME.center.z], wall = paint('campus-material-wall:#ddd6c4'), grass = paint('campus-material-neutral:#86995b'), hedgePaint = paint(`campus-material-foliage:${CENTRAL_CANAL_COLORS.hedge}`), detail = paint('campus-material-glass:#548d99');
+  const house = box('house', wall, near, [10, 8, 10]), away = box('away', wall, [near[0] + 80, 4, near[2]], [10, 8, 10]), lawn = box('lawn', grass, [near[0], 0, near[2]], [40, .02, 40]), hedge = box('hedge', hedgePaint, [near[0], .2, near[2]], [4, .3, 1]), window = box('window', detail, near, [1, 2, 1]);
   for (const { entity } of [house, away, lawn, hedge]) base.addChild(entity);
   chunk.addChild(window.entity);
-  const facades = createAnimeFacades({ base, streamed, zoneRect: ZONE.map }), ground = createAnimeGround({ base, zoneRect: ZONE.map });
+  const ground = createAnimeGround({ app, base }), facades = createAnimeFacades({ base, streamed, covered: ground.covers });
+  assert.deepEqual([ground.status().pieces, ground.status().tiles], [1, 1]);
   for (let round = 0; round < 2; round++) {
     facades.setActive(true); ground.setActive(true); facades.scan();
     assert.notEqual(house.instance.material, wall);
-    assert.notEqual(lawn.instance.material, grass);
+    assert.equal(away.instance.material, house.instance.material, 'one copy for all that share a material');
+    assert.equal(app.root.findByName('AnimeGround').enabled, true);
+    assert.equal(lawn.instance.visible, false, 'the tiles take its place');
     assert.equal(hedge.instance.visible, false, 'the new hedge takes its place');
-    assert.equal(away.instance.material, wall, 'other districts keep their paint');
+    assert.equal(lawn.instance.material, grass);
     assert.equal(window.instance.material, detail, 'fading layers keep their own material');
     assert.ok(chunks(detail) > 0);
-    facades.setPolicy({ lite: round === 0 });
+    for (const part of [facades, ground]) part.setPolicy({ lite: round === 0 });
     facades.setActive(false); ground.setActive(false);
     assert.equal(house.instance.material, wall);
-    assert.equal(lawn.instance.material, grass);
-    assert.equal(hedge.instance.visible, true);
+    assert.equal(app.root.findByName('AnimeGround').enabled, false);
+    assert.equal(lawn.instance.visible && hedge.instance.visible, true);
     assert.equal(chunks(detail), 0);
     assert.equal(chunks(wall), 0, 'the shared material is never edited');
   }
   facades.destroy(); ground.destroy(); base.destroy(); streamed.destroy();
+  assert.equal(app.root.findByName('AnimeGround'), null);
   assert.ok(isGlassMaterial('campus-material-glass:#548d99') && !isGlassMaterial('campus-material-wall:#ddd6c4') && !isGlassMaterial(undefined));
 });
 
@@ -89,14 +94,14 @@ test('a building that streams in takes the new look in the same frame, also when
   app.root.addChild(parent); app.root.addChild(sun); app.root.addChild(camera); parent.addChild(base);
   sun.addComponent('light', { type: 'directional' }); camera.addComponent('camera');
   const stream = id => {
-    const chunk = new pc.Entity(id), layer = new pc.Entity(`${id}_NEAR`), at = [ZONE.center.x, 4, -ZONE.center.z], glass = paint('campus-material-glass:#548d99');
+    const chunk = new pc.Entity(id), layer = new pc.Entity(`${id}_NEAR`), at = [CANAL_FRAME.center.x, 4, -CANAL_FRAME.center.z], glass = paint('campus-material-glass:#548d99');
     const pane = box('pane', glass, at, [1, 2, 1]), tree = box('central_lawn_planting_0', paint('leaf'), at, [1, 1, 1]);
     layer.addChild(pane.entity); layer.addChild(tree.entity); chunk.addChild(layer); parent.addChild(chunk);
     return { chunk, glass, tree: tree.entity.render };
   };
   const first = stream('RC_1_1');
   const { scope, buffers } = app.graphicsDevice;
-  const made = () => [scope.resolve('uAcClouds').value ? 1 : 0, scope.resolve('uAcZone').value ? 1 : 0, buffers.size, app.root.children.length];
+  const made = () => [scope.resolve('uAcClouds').value ? 1 : 0, scope.resolve('uAcPlan').value ? 1 : 0, buffers.size, app.root.children.length];
   let open = false, look = null;
   const before = made();
   createAnimeCanal({
@@ -105,7 +110,7 @@ test('a building that streams in takes the new look in the same frame, also when
       copyVisualLightingState: out => Object.assign(out, { sunColor: [1, .95, .85], sunEuler: [48, 35, 0], ambientColor: [.5, .55, .6], sunIntensity: 1.2, shadowIntensity: .5, exposure: 1 }),
       copyVisualAtmosphereState: out => Object.assign(out, { clearColor: [.5, .7, .9], fogColor: [.7, .8, .9], fogType: 'none', fogStart: 0, fogEnd: 900, rainIntensity: 0, snowIntensity: 0, cloudCover: 0 })
     },
-    mayStart: () => open, getPlayerPosition: () => ZONE.center, getGraphicsTier: () => 'very_low', fetchImpl: async () => ({ ok: true, blob: async () => null })
+    mayStart: () => open, getPlayerPosition: () => CANAL_FRAME.center, getGraphicsTier: () => 'very_low', fetchImpl: async () => ({ ok: true, blob: async () => null })
   }).then(value => { look = value; });
   const frame = () => app.fire('update', .016), settle = () => new Promise(resolve => setImmediate(resolve)), dressed = ({ glass, tree }) => [chunks(glass) > 0, tree.layers.length === 0];
   for (let i = 0; i < 3; i++) { await settle(); frame(); }

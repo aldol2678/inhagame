@@ -1,5 +1,4 @@
 import { campusReliefHeight } from '../campus-relief.js';
-import { ANIME_CANAL_ZONE } from './policy.js';
 
 // Shapes and placing of the canal trees. Trunks stand exactly where today's
 // trees stand and keep their size variation; only the silhouette is new.
@@ -43,10 +42,8 @@ export const TREE_SHAPES = Object.freeze({
 const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /** One entry per converted tree: shape, transform, tint and its pads in campus space. */
-export function planTrees(trees, zone = ANIME_CANAL_ZONE) {
-  const { minX, minZ, size } = zone.map;
+export function planTrees(trees) {
   return trees
-    .filter(({ x, z }) => x > minX && x < minX + size && z > minZ && z < minZ + size)
     .map(({ x, z, index, bankRow }) => {
       const pick = hash(x, z), other = hash(z, x);
       const shape = !bankRow && other < .26 ? 'maple' : bankRow ? (index % 3 === 1 ? 'shelf' : 'dome') : ['dome', 'shelf', 'round'][Math.floor(pick * 3)];

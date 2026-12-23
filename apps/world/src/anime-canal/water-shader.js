@@ -2,7 +2,8 @@ import { ANIME_CANAL_SURFACES as C } from './palette.js';
 import { CANAL_FRAME } from './pool-frame.js';
 import { HALL_MIRROR as HALL, MIRROR } from './mirror-map.js';
 import { SKY_GLSL, SKY_WGSL } from './sky-shader.js';
-import { glColor, gl2, glNumber as n, wgColor, wg2, wgTexture } from './shader-common.js';
+import { LIFT_GLSL, LIFT_WGSL } from './lift-shader.js';
+import { glColor, gl2, glNumber as n, SHADE_GLSL, SHADE_WGSL, wgColor, wg2, wgTexture } from './shader-common.js';
 
 // The canal surface is a window. Behind it the shader walks the eye ray down
 // the blue wall, onto the sunken water, up into the mirrored sky and down to a
@@ -13,9 +14,11 @@ export const WATER_VERTEX_GLSL = `
 attribute vec3 vertex_position;
 uniform mat4 matrix_viewProjection;
 varying vec3 vWorld;
+${LIFT_GLSL}
 void main(void) {
   vWorld = vertex_position;
-  gl_Position = matrix_viewProjection * vec4(vertex_position, 1.0);
+  vWorld.y += uAcLift.x * (acHeight(vertex_position) - uAcLift.y);
+  gl_Position = matrix_viewProjection * vec4(vWorld, 1.0);
 }`;
 
 const HALL_NUMBERS = Object.entries({
@@ -36,9 +39,8 @@ uniform vec3 uAcLampColor;
 uniform vec4 uAcLight;
 uniform vec4 uAcWeather;
 uniform vec4 uAcWind;
-uniform vec4 uAcZoneRect;
-uniform sampler2D uAcShade;
 uniform sampler2D uAcMirror;
+${SHADE_GLSL}
 ${SKY_GLSL}
 const vec2 HALF = ${gl2(CANAL_FRAME.halfLength, CANAL_FRAME.halfWidth)};
 const float SUNK = .30;     // water lies this far under the kerb
@@ -123,7 +125,7 @@ void main(void) {
     color *= mix(1.0, .74, smoothstep(SUNK * .62, SUNK * .80, depth));      // damp line
   } else {
     // --- water surface
-    float shade = texture2DLod(uAcShade, (ground - uAcZoneRect.xy) * uAcZoneRect.z, 0.0).r;
+    float shade = acShadeAt(ground, vec2(0.0), 1e6);          // the engine never draws its shadows on the water
     float sunny = 1.0 - smoothstep(.36, .64, shade) * uAcLight.x;
     float swell = acPaint(s + vec2(time * .064, time * .038), .055).r * 6.2832;
     vec2 g = vec2(cos(s.x * 1.9 + s.y * 1.1 + time * .90 + swell), cos(s.y * 2.6 - s.x * .8 + time * .76 + swell * 1.3));
@@ -218,24 +220,28 @@ export const WATER_VERTEX_WGSL = `
 attribute vertex_position: vec3f;
 uniform matrix_viewProjection: mat4x4f;
 varying vWorld: vec3f;
+${LIFT_WGSL}
 @vertex
 fn vertexMain(input: VertexInput) -> VertexOutput {
   var output: VertexOutput;
-  output.vWorld = input.vertex_position;
-  output.position = uniform.matrix_viewProjection * vec4f(input.vertex_position, 1.0);
+  var world = input.vertex_position;
+  world.y = world.y + uniform.uAcLift.x * (acHeight(input.vertex_position) - uniform.uAcLift.y);
+  output.vWorld = world;
+  output.position = uniform.matrix_viewProjection * vec4f(world, 1.0);
   return output;
 }`;
 
 const ALONG_W = wg2(CANAL_FRAME.along.x, CANAL_FRAME.along.z), ACROSS_W = wg2(CANAL_FRAME.across.x, CANAL_FRAME.across.z);
 const vec3Uniforms = ['view_position', 'uAcKeyDir', 'uAcKeyColor', 'uAcFillSky', 'uAcLampColor'];
-const vec4Uniforms = ['uAcLight', 'uAcWeather', 'uAcWind', 'uAcZoneRect'];
+const vec4Uniforms = ['uAcLight', 'uAcWeather', 'uAcWind'];
 
 export const WATER_FRAGMENT_WGSL = `
 #include "gammaPS"
 varying vWorld: vec3f;
 ${vec3Uniforms.map(name => `uniform ${name}: vec3f;`).join('\n')}
 ${vec4Uniforms.map(name => `uniform ${name}: vec4f;`).join('\n')}
-${wgTexture('uAcShade')}${wgTexture('uAcMirror')}
+${wgTexture('uAcMirror')}
+${SHADE_WGSL}
 ${SKY_WGSL}
 const HALF: vec2f = ${wg2(CANAL_FRAME.halfLength, CANAL_FRAME.halfWidth)};
 const SUNK: f32 = .30;
@@ -325,7 +331,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     color = color * (uniform.uAcFillSky * 1.05 + uniform.uAcKeyColor * smoothstep(-.02, .25, faceSun) * .8);
     color = color * mix(1.0, .74, smoothstep(SUNK * .62, SUNK * .80, depth));
   } else {
-    let shade = textureSampleLevel(uAcShade, uAcShadeSampler, (ground - uniform.uAcZoneRect.xy) * uniform.uAcZoneRect.z, 0.0).r;
+    let shade = acShadeAt(ground, vec2f(0.0), 1e6);
     let sunny = 1.0 - smoothstep(.36, .64, shade) * uniform.uAcLight.x;
     let swell = acPaint(s + vec2f(time * .064, time * .038), .055).r * 6.2832;
     var g = vec2f(cos(s.x * 1.9 + s.y * 1.1 + time * .90 + swell), cos(s.y * 2.6 - s.x * .8 + time * .76 + swell * 1.3));

@@ -1,7 +1,8 @@
-import { ANIME_CANAL_ZONE, animeCanalTierPolicy, animeCanalWeight } from './policy.js';
+import { animeCanalTierPolicy } from './policy.js';
 import { createAnimeCanalTextures, fetchAnimeCanalPictures } from './textures.js';
 import { createAnimeLightRig } from './light-rig.js';
 import { createAnimeSky } from './sky.js';
+import { collectGround } from './ground-tiles.js';
 import { createAnimeGround } from './ground.js';
 import { createPaintedMaps } from './painted-maps.js';
 import { buildingOutlines } from './building-outlines.js';
@@ -17,9 +18,9 @@ import { createLayerWatch } from './layer-watch.js';
 import { createLift } from './lift.js';
 
 /**
- * The anime look of the central canal. The module is imported only when the
- * switch asks for it, adds its own objects beside today's campus, and puts
- * every borrowed value back when it is turned off.
+ * The anime look of the campus. The module is imported only when the switch asks
+ * for it, adds its own objects beside today's campus, and puts every borrowed
+ * value back when it is turned off.
  */
 export async function createAnimeCanal({
   app, chunkRenderer, registry, camera, lightEntity, environment, getPlayerPosition, getGraphicsTier,
@@ -36,17 +37,18 @@ export async function createAnimeCanal({
   scope.resolve('uAcBrush').setValue(textures.brush);
   const rig = createAnimeLightRig({ app, lightEntity, environment, getSnow: getSnowAccumulation });
   const sky = createAnimeSky({ app });
+  const lift = createLift({ app, camera, getPlayerPosition }), field = lift?.field ?? null, groundAt = field?.heightAt;
   const trees = planTrees(registry.chunks.flatMap(chunk => chunk.trees ?? []));
-  const maps = createPaintedMaps({ app, trees, prisms: buildingOutlines() });
-  const ground = createAnimeGround({ base: chunkRenderer.base, zoneRect: ANIME_CANAL_ZONE.map });
-  const pines = createAnimeTrees({ app, trees });
+  const scene = collectGround(chunkRenderer.base);
+  const maps = createPaintedMaps({ app, scene, trees, prisms: buildingOutlines(), field });
+  const ground = createAnimeGround({ app, base: chunkRenderer.base, scene, field });
+  const pines = createAnimeTrees({ app, trees, groundAt });
   const water = createAnimeWater({ app, base: chunkRenderer.base, trees });
-  const planting = createAnimePlanting({ app, material: pines.material });
+  const planting = createAnimePlanting({ app, material: pines.material, groundAt });
   const grass = createAnimeGrass({ app });
-  const lamps = createAnimeLamps({ app });
-  const facades = createAnimeFacades({ base: chunkRenderer.base, streamed: chunkRenderer.parent, zoneRect: ANIME_CANAL_ZONE.map });
+  const lamps = createAnimeLamps({ app, groundAt });
+  const facades = createAnimeFacades({ base: chunkRenderer.base, streamed: chunkRenderer.parent, covered: ground.covers });
   const parts = [ground, pines, water, planting, grass, lamps, facades];
-  const lift = createLift({ app, camera, getPlayerPosition });
   const oldSky = app.root.findByName('EnvironmentSkyVisuals');
   let requested = true, running = false, weight = 0, time = 0, destroyed = false;
 
@@ -59,7 +61,7 @@ export async function createAnimeCanal({
   function takeOverLayers() {
     if (!layers.changed()) return;
     lift?.prune();
-    lift?.add(chunkRenderer.base);
+    lift?.add(chunkRenderer.base, ground.covers);
     for (const chunk of chunkRenderer.parent.children) if (chunk.name?.startsWith('RC_')) lift?.add(chunk);
     facades.scan();
     for (const entity of hidden.keys()) if (!entity.parent) hidden.delete(entity);   // streamed out
@@ -95,12 +97,12 @@ export async function createAnimeCanal({
     setRunning(allowed());
     if (!running) return;
     time = (time + Math.max(0, Math.min(dt, .1))) % 3600;
-    weight = isOutdoors() ? animeCanalWeight(getPlayerPosition(), ANIME_CANAL_ZONE) : 0;
+    weight = isOutdoors() ? 1 : 0;
     const policy = animeCanalTierPolicy(getGraphicsTier());
     const light = rig.update(dt, weight, [time, policy.sway ? 1 : 0, 0, 0]);
-    maps.update(light, policy);
+    maps.update(light, policy, getPlayerPosition(), policy.paintedBuildingShadows ? 0 : lightEntity.light.shadowDistance);
     for (const part of parts) part.setPolicy?.(policy);
-    lift?.setGain(isOutdoors() ? 1 : 0);
+    lift?.setGain(weight);
     lift?.follow(dt);
     const view = viewOf(camera, device.width / Math.max(1, device.height), lift?.raise);
     for (const part of parts) part.follow?.(view);
@@ -109,9 +111,8 @@ export async function createAnimeCanal({
     const { right, up } = view;
     scope.resolve('uAcViewRight').setValue([right.x, right.y, right.z]);
     scope.resolve('uAcViewUp').setValue([up.x, up.y, up.z]);
-    // The new dome fades in over the old one, then the old one stops drawing.
-    sky.setWeight(Math.min(1, weight * 2));
-    if (oldSky) oldSky.enabled = weight < .5;
+    sky.setWeight(weight);
+    if (oldSky) oldSky.enabled = !weight;
   }
   app.on('update', update);
 

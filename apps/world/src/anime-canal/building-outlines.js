@@ -1,13 +1,17 @@
 import { BUILDINGS } from '../basic-campus.js';
+import { BACK_ALLEY_BLOCKS } from '../back-alley-layout.js';
+import { MARKET_BUILDINGS } from '../back-market-layout.js';
+import { BACK_WEST_BUILDINGS } from '../back-west-layout.js';
 import { FACILITIES } from '../campus-facilities.js';
-import { ANIME_CANAL_ZONE } from './policy.js';
+import { CULTURE_BUILDINGS } from '../culture-street-layout.js';
+import { INTERIOR_BUILDINGS } from '../market-interior-layout.js';
 
-/** Footprints tall enough to throw a shadow into the pilot area (campus coordinates). */
-export function buildingOutlines({ map } = ANIME_CANAL_ZONE, margin = 30) {
-  const reaches = ring => ring.some(({ x, z }) => x > map.minX - margin && x < map.minX + map.size + margin
-    && z > map.minZ - margin && z < map.minZ + map.size + margin);
+/** Footprints of everything tall enough to throw a shadow (campus coordinates). */
+export function buildingOutlines() {
   return [
     ...BUILDINGS.map(({ vertices, height }) => ({ ring: vertices, height })),
-    ...FACILITIES.filter(({ kind }) => kind === 'building').flatMap(({ parts, height }) => parts.map(ring => ({ ring, height })))
-  ].filter(({ ring, height }) => ring?.length > 2 && height > 1 && reaches(ring));
+    ...FACILITIES.filter(({ kind }) => kind === 'building').flatMap(({ parts, height }) => parts.map(ring => ({ ring, height }))),
+    ...[...MARKET_BUILDINGS, ...CULTURE_BUILDINGS, ...BACK_ALLEY_BLOCKS, ...INTERIOR_BUILDINGS, ...BACK_WEST_BUILDINGS]
+      .map(({ polygon, h, height = h }) => ({ ring: polygon, height }))
+  ].filter(({ ring, height }) => ring?.length > 2 && height > 1);
 }

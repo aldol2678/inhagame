@@ -21,25 +21,20 @@ function undress(material) {
   material.update();
 }
 
-const touchesZone = ({ center, halfExtents }, { minX, minZ, size }) =>
-  center.x + halfExtents.x > minX && center.x - halfExtents.x < minX + size &&
-  -center.z + halfExtents.z > minZ && -center.z - halfExtents.z < minZ + size;
-
 /**
- * Permanent building shells share materials with the whole campus, so they get
- * dressed copies. Streamed near and detail layers already own private copies
- * that fade in and out; those are dressed in place and keep fading.
+ * Permanent parts share materials with each other, so they get dressed copies;
+ * `covered` parts are drawn by the ground tiles instead. Streamed near and
+ * detail layers already own private copies that fade in and out; those are
+ * dressed in place and keep fading.
  */
-export function createAnimeFacades({ base, streamed, zoneRect }) {
+export function createAnimeFacades({ base, streamed, covered = new Set() }) {
   const copies = new Map(), swaps = [], dressed = new Set();
   let lite = false;
   base.forEach(entity => {
     if (!entity.render) return;
     for (const instance of entity.render.meshInstances) {
-      const { center, halfExtents } = instance.aabb;
-      if (center.y + halfExtents.y < .62 || !touchesZone(instance.aabb, zoneRect)) continue;
       const before = instance.material;
-      if (!/^campus-material-/.test(before?.name ?? '')) continue;
+      if (covered.has(instance) || !/^campus-material-/.test(before?.name ?? '')) continue;
       if (!copies.has(before)) { const copy = before.clone(); dress(copy); copies.set(before, copy); }
       swaps.push({ instance, before, after: copies.get(before) });
     }
@@ -53,7 +48,7 @@ export function createAnimeFacades({ base, streamed, zoneRect }) {
         if (!entity.render || entity.name.startsWith('central_lawn_planting')) return;
         for (const instance of entity.render.meshInstances) {
           const material = instance.material;
-          if (dressed.has(material) || !/^campus-material-/.test(material?.name ?? '') || !touchesZone(instance.aabb, zoneRect)) continue;
+          if (dressed.has(material) || !/^campus-material-/.test(material?.name ?? '')) continue;
           dress(material);
           material.setDefine('AC_LITE', lite);
           dressed.add(material);

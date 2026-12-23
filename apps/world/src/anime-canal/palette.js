@@ -61,10 +61,10 @@ export const ANIME_CANAL_OVERCAST = Object.freeze({
   night: row({ zenith: '#17264c', horizon: '#3c5384', cloud: '#4c6394', cloudLow: '#22345f', haze: '#354c7d', key: '#8ea6d8', fill: '#4d679f' })
 });
 
-/** Surface colours of the pilot area. */
+/** Surface colours. Paving, brick, courts and the like bring their own (ground-kinds.js). */
 export const ANIME_CANAL_SURFACES = Object.freeze({
-  grassSun: '#c0b862', grassMid: '#99a250', grassDeep: '#6a8c4c', grassDry: '#d1b26a',
-  asphalt: '#a3a29f', asphaltDeep: '#86878a', paving: '#d9d3c4', curb: '#bfb6a6',
+  grassSun: '#cdcf5e', grassMid: '#a3b352', grassDeep: '#6f9a55', grassDry: '#dcc06c', turf: '#6fae58',
+  curb: '#c9c1b1',
   rim: '#2e9be0', rimWorn: '#62b9e6', rimWall: '#1d62c6',
   waterFloor: '#868c4c', waterFloorDeep: '#4a6a42', waterPaint: '#38bfd2',
   pineSun: '#7e9c46', pineMid: '#376a3e', pineDeep: '#163d3d', bark: '#80604c',

@@ -2,17 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { animeCanalLightState, sunDirection } from '../src/anime-canal/light-state.js';
 import * as palette from '../src/anime-canal/palette.js';
-import { ANIME_CANAL_ZONE as ZONE } from '../src/anime-canal/policy.js';
 import { CANAL_FRAME, fromCanal, toCanal } from '../src/anime-canal/pool-frame.js';
-import { PATH_RANGE, canalPool, insideRing, paintZoneMap, zoneLamps } from '../src/anime-canal/zone-map.js';
-import { paintShadeMap, shadeSteps, shadowTravel } from '../src/anime-canal/shade-map.js';
+import { campusLamps, canalPool, insideRing } from '../src/anime-canal/campus-map.js';
+import { paintShade, shadeCanvas, shadeSteps, shadowTravel } from '../src/anime-canal/shade-map.js';
 import { HALL_MIRROR, MIRROR, paintMirror } from '../src/anime-canal/mirror-map.js';
 import { TREE_SHAPES, planTrees } from '../src/anime-canal/tree-plan.js';
 import { pickVisible } from '../src/anime-canal/view-cull.js';
 import { buildingOutlines } from '../src/anime-canal/building-outlines.js';
 import { campusReliefHeight } from '../src/campus-relief.js';
-import { BUILDINGS, SITE_FEATURES } from '../src/basic-campus.js';
-import { RenderChunkRegistry } from '../src/render-chunk-registry.js';
+import { BUILDINGS } from '../src/basic-campus.js';
 
 const clear = { cloudCover: .1, fogStart: 90, fogEnd: 700, fogType: 'linear', rainIntensity: 0 };
 /** Sun `altitude` degrees above the horizon, in the evening unless told otherwise. */
@@ -84,7 +82,7 @@ test('canal coordinates go there and back', () => {
 
 test('trees stand exactly where they stand today, on unchanged ground', () => {
   const plan = planTrees(TREES);
-  assert.equal(plan.length, 5, 'the far tree is not converted');
+  assert.equal(plan.length, TREES.length);
   plan.forEach((tree, i) => {
     assert.deepEqual([tree.x, tree.z], [TREES[i].x, TREES[i].z]);
     assert.equal(tree.y, campusReliefHeight(tree.x, tree.z));
@@ -94,37 +92,7 @@ test('trees stand exactly where they stand today, on unchanged ground', () => {
   assert.deepEqual(planTrees(TREES), plan, 'the same campus gives the same trees');
 });
 
-/** Looks up a campus position in a painted zone map. */
-const reader = (data, resolution) => (x, z) => {
-  const { minX, minZ, size } = ZONE.map, at = v => Math.min(resolution - 1, Math.max(0, Math.floor(v / size * resolution)));
-  const k = (at(z - minZ) * resolution + at(x - minX)) * 4;
-  return [...data.subarray(k, k + 4)];
-};
-
-test('the low shelves of the real campus trees stay off the paths', () => {
-  const trees = planTrees(new RenderChunkRegistry().chunks.flatMap(chunk => chunk.trees ?? []));
-  const read = reader(paintZoneMap({ resolution: 512 }), 512);
-  assert.ok(trees.length > 40, `${trees.length}`);
-  for (const { x, y, z, shape, pads } of trees) {
-    assert.ok(pads.every(pad => pad.y - pad.v - y > .5), `${shape} at ${x}, ${z} touches the ground`);
-    for (const pad of pads) for (let turn = 0; turn < 8; turn++) {
-      const angle = turn * Math.PI / 4, edge = read(pad.x + Math.cos(angle) * pad.r, pad.z + Math.sin(angle) * pad.r)[0];
-      assert.ok(edge > 128, `${shape} at ${x}, ${z} hangs over a path`);
-    }
-  }
-});
-
-test('the zone map knows grass, water, paths and lamp light', () => {
-  const resolution = 256, read = reader(paintZoneMap({ resolution, trees: planTrees(TREES) }), resolution);
-  const lawn = read(4, -40);
-  assert.ok(lawn[2] > 0, 'grass on the lawn');
-  assert.ok(read(14, -58)[1] > 150, 'shade at the foot of a tree');
-  const lamps = zoneLamps();
-  assert.ok(lamps.length >= 6);
-  assert.ok(lamps.every(({ head }) => read(head.x, head.z)[3] > 120), 'light below every lamp');
-  const path = SITE_FEATURES.find(feature => feature.id === 'site_481241657').vertices, [a, b] = path.slice(-2);
-  assert.ok(read((a.x + b.x) / 2, (a.z + b.z) / 2)[0] < 90, `the middle of the path is well inside its edge (range ${PATH_RANGE})`);
-  assert.ok(lawn[0] > 160, 'the lawn is outside every path');
+test('the water is where the game has it', () => {
   const { x, z } = CANAL_FRAME.center;
   for (const [dx, dz, inside] of [[0, 0, true], [1, 1, true], [-1, -1, true], [12, 0, false], [-12, 0, false]])
     assert.equal(insideRing(x + dx, z + dz, canalPool()), inside, `${dx}, ${dz} from the middle of the water`);
@@ -133,20 +101,23 @@ test('the zone map knows grass, water, paths and lamp light', () => {
 test('painted shadows fall away from the sun and are the same in one go or in slices', () => {
   const pads = planTrees(TREES).flatMap(tree => tree.pads), direction = sunDirection([42, 120]);
   const scene = { direction: [direction[0], direction[1], -direction[2]], pads, prisms: buildingOutlines() };
-  const whole = paintShadeMap(new Uint8Array(256 * 256), 256, scene), sliced = new Uint8Array(256 * 256).fill(9);
+  const canvas = extra => shadeCanvas({ data: new Uint8Array(200 * 180), columns: 200, rows: 180, step: .75, minX: -50, minZ: -110, ...extra });
+  const whole = paintShade(canvas(), scene), sliced = canvas({ data: new Uint8Array(200 * 180).fill(9) });
   let slices = 0;
-  for (const _ of shadeSteps(sliced, 256, scene)) slices++;
+  for (const _ of shadeSteps(sliced, scene)) slices++;
   assert.ok(slices > 4);
-  assert.deepEqual(sliced, whole);
+  assert.deepEqual(sliced.data, whole);
   assert.ok(whole.some(value => value === 255));
+  const both = paintShade(canvas({ data: new Uint8Array(200 * 180 * 2).fill(7), stride: 2, channel: 1 }), scene);
+  assert.ok(whole.every((value, k) => both[k * 2 + 1] === value && both[k * 2] === 7), 'one channel of a shared picture');
   const travel = shadowTravel(scene.direction);
   assert.ok(travel.x * scene.direction[0] + travel.z * scene.direction[2] < 0);
   assert.ok(shadowTravel([1, .01, 0]).reach < 4, 'a low sun never draws endless shadows');
-  assert.ok(paintShadeMap(new Uint8Array(64 * 64).fill(7), 64, { ...scene, direction: [0, -.4, 1] }).every(value => value === 0), 'no light, no shadow');
+  assert.ok(paintShade(canvas({ data: new Uint8Array(200 * 180).fill(7) }), { ...scene, direction: [0, -.4, 1] }).every(value => value === 0), 'no light, no shadow');
 });
 
 test('the water mirrors both banks', () => {
-  const lamps = zoneLamps().map(lamp => ({ pole: lamp.center ?? lamp.head, head: lamp.head }));
+  const lamps = campusLamps().map(lamp => ({ pole: lamp.center ?? lamp.head, head: lamp.head }));
   const data = paintMirror({ trees: planTrees(TREES), lamps }), row = MIRROR.width * MIRROR.rowHeight * 4;
   assert.equal(data.length, row * 2);
   for (const bank of [data.subarray(0, row), data.subarray(row)]) {
@@ -177,9 +148,9 @@ test('only what the camera sees is drawn, and far trees use the light shape', ()
   assert.equal(key, '0,4|2');
 });
 
-test('buildings around the canal can throw a shadow', () => {
+test('every building can throw a shadow', () => {
   const outlines = buildingOutlines();
-  assert.ok(outlines.length >= 2 && outlines.length < BUILDINGS.length + 60);
+  assert.ok(outlines.length > BUILDINGS.length, `${outlines.length}`);
   for (const { ring, height } of outlines) {
     assert.ok(ring.length > 2 && height > 1);
     assert.ok(ring.every(({ x, z }) => Number.isFinite(x) && Number.isFinite(z)));

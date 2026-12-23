@@ -1,12 +1,12 @@
 import * as pc from 'playcanvas';
-import { canalPool, POOL_ID, zoneLamps } from './zone-map.js';
+import { campusLamps, canalPool, POOL_ID } from './campus-map.js';
 import { MIRROR, paintMirror } from './mirror-map.js';
 import { hideFromCamera } from './hide.js';
 import { WATER_FRAGMENT_GLSL, WATER_FRAGMENT_WGSL, WATER_VERTEX_GLSL, WATER_VERTEX_WGSL } from './water-shader.js';
 
 export function createAnimeWater({ app, base, trees }) {
   const device = app.graphicsDevice;
-  const lamps = zoneLamps().map(lamp => ({ pole: lamp.center ?? lamp.head, head: lamp.head }));
+  const lamps = campusLamps().map(lamp => ({ pole: lamp.center ?? lamp.head, head: lamp.head }));
   const mirror = new pc.Texture(device, {
     name: 'anime-canal-mirror', width: MIRROR.width, height: MIRROR.rowHeight * 2, format: pc.PIXELFORMAT_RGBA8, mipmaps: false,
     minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE,

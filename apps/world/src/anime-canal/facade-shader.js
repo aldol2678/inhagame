@@ -19,7 +19,6 @@ uniform float uAcGlass;
 const ALBEDO_GLSL = `
 uniform vec3 material_diffuse;
 void getAlbedo() {
-  acInZone = 1.0;
   vec3 normal = normalize(vNormalW);
   vec2 side = normalize(vec2(normal.z, -normal.x) + vec2(1e-5, 0.0));
   float run = dot(vPositionW.xz, side), high = vPositionW.y;
@@ -89,7 +88,6 @@ const CHUNKS_GLSL = Object.freeze({
 const ALBEDO_WGSL = `
 uniform material_diffuse: vec3f;
 fn getAlbedo() {
-  acInZone = 1.0;
   let normal = normalize(vNormalW);
   let side = normalize(vec2f(normal.z, -normal.x) + vec2f(1e-5, 0.0));
   let run = dot(vPositionW.xz, side);

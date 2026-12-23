@@ -1,12 +1,17 @@
 import { ANIME_CANAL_SURFACES as C } from './palette.js';
+import { GRASS_CODE } from './campus-map.js';
+import { GRASS_CARE } from './ground-kinds.js';
+import { LIFT_GLSL, LIFT_WGSL } from './lift-shader.js';
 import { CANAL_FRAME } from './pool-frame.js';
 import {
-  glColor, gl2, LIT_AMBIENT_GLSL, LIT_AMBIENT_WGSL, LIT_DIFFUSE_GLSL, LIT_DIFFUSE_WGSL, LIT_GLSL, LIT_WGSL, wgColor, wg2, wgTexture
+  glColor, gl2, glNumber as n, LIT_AMBIENT_GLSL, LIT_AMBIENT_WGSL, LIT_DIFFUSE_GLSL, LIT_DIFFUSE_WGSL, LIT_GLSL, LIT_WGSL, PLAN_GLSL, PLAN_WGSL,
+  wgColor, wg2, wgTexture
 } from './shader-common.js';
 import { GRASS_COLOR_GLSL, GRASS_COLOR_WGSL } from './ground-shader.js';
 
 // Leaves, bark, hedge, flowers, lamps and grass tufts. Leaf cards turn to the
-// camera (AC_CARDS); lamps share the instancing but stay rigid.
+// camera (AC_CARDS); lamps share the instancing but stay rigid. The fourth free
+// number of an instance is the height of the ground it stands on (lift-shader.js).
 
 const PLANT_VERTEX_GLSL = Object.freeze({
   litUserDeclarationVS: `
@@ -18,6 +23,7 @@ varying vec4 vAcTint;
 uniform vec3 uAcViewRight;
 uniform vec3 uAcViewUp;
 uniform vec4 uAcWind;
+uniform vec4 uAcLift;
 `,
   transformInstancingVS: `
 attribute vec4 instance_line1;
@@ -42,6 +48,9 @@ vec4 getPosition() {
   if (aAcPart.x < .5) world += uAcViewRight * corner.x + uAcViewUp * corner.y;
 #endif
   dPositionW = world;
+#ifndef SHADOW_PASS
+  world.y += uAcLift.x * (instance_line4.w - uAcLift.y);
+#endif
   return matrix_viewProjection * vec4(world, 1.0);
 }
 vec3 getWorldPosition() { return dPositionW; }
@@ -80,7 +89,6 @@ void getOpacity() {
 const LEAF_ALBEDO_GLSL = `
 uniform vec3 material_diffuse;
 void getAlbedo() {
-  acInZone = 1.0;
   vec3 normal = normalize(vNormalW);
   float wrap = dot(normal, uAcKeyDir) * .5 + .5;
   float leaf = vAcPart.x < .5 ? acMark.r : .20;
@@ -130,7 +138,6 @@ float acOtherLight() { return .45; }
 const LAMP_ALBEDO_GLSL = `
 uniform vec3 material_diffuse;
 void getAlbedo() {
-  acInZone = 1.0;
   float globe = step(.5, vAcPart.x);
   dAlbedo = mix(${glColor(C.lampMetal)} * .92, vec3(.93, .92, .88), globe);
   dAlbedo = mix(dAlbedo, ${glColor(C.snow)}, smoothstep(.3, .8, uAcWeather.y) * smoothstep(.45, .8, normalize(vNormalW).y));
@@ -142,15 +149,19 @@ float acKeyLight(vec3 normal, float facing) { return smoothstep(-.10, .28, facin
 float acOtherLight() { return .6; }
 `;
 
+const CARE_GLSL = GRASS_CARE.map(care => `vec3(${care.map(n).join(', ')})`);
+
 const TUFT_VERTEX_GLSL = Object.freeze({
   litUserDeclarationVS: `
 attribute vec4 aAcSeed;      // place in the patch, size, tone
 varying vec4 vAcBlade;       // height on the blade, tone, place
 uniform vec4 uAcPatch;       // campus centre x, z, patch size, 1 when on
-uniform vec4 uAcZoneRect;
 uniform vec4 uAcWind;
 uniform vec4 uAcWeather;
-uniform sampler2D uAcZone;
+uniform sampler2D uAcPlan;
+varying float vAcCare;       // row of GRASS_CARE
+${LIFT_GLSL}
+${PLAN_GLSL}
 float acFall(float low, float high, float x) { return 1.0 - smoothstep(low, high, x); }
 `,
   transformInstancingVS: 'mat4 getModelMatrix() { return matrix_model; }\n',
@@ -160,22 +171,28 @@ vec4 getPosition() {
   float size = uAcPatch.z;
   vec2 rel = mod(aAcSeed.xy * size - uAcPatch.xy, size) - size * .5;
   vec2 place = uAcPatch.xy + rel;
-  vec4 zone = textureLod(uAcZone, (place - uAcZoneRect.xy) * uAcZoneRect.z, 0.0);
-  float path = (zone.r - .5) * 4.0;
+  vec2 uv = acPlanUv(place);
+  float path = (textureLod(uAcPlan, uv, 0.0).r - .5) * 4.0;
+  // The code of the grass must not be blended with its neighbours.
+  vec2 cells = vec2(textureSize(uAcPlan, 0));
+  float code = texelFetch(uAcPlan, ivec2(clamp(uv, vec2(0.0), vec2(.9999)) * cells), 0).b * 255.0 - ${n(GRASS_CODE.first)} + .5;
+  vAcCare = floor(max(code, 0.0) / ${n(GRASS_CODE.heights)});
+  float high = floor(code - vAcCare * ${n(GRASS_CODE.heights)}) / ${n(GRASS_CODE.step)} - 1.0;
   vec2 d = place - ${gl2(CANAL_FRAME.center.x, CANAL_FRAME.center.z)};
   vec2 over = abs(vec2(dot(d, ${gl2(...CANAL_FRAME.rowA)}), dot(d, ${gl2(...CANAL_FRAME.rowB)}))) - ${gl2(CANAL_FRAME.halfLength, CANAL_FRAME.halfWidth)};
   float rim = max(over.x, over.y);
-  float grows = step(.006, zone.b) * step(.98, path) * step(.24, rim);
-  float edge = max(acFall(.0, .55, path - .98), acFall(.0, .5, rim - .24));
+  float grows = step(0.0, code) * step(.24, path) * step(.24, rim) * step(vAcCare, 1.5);
+  float edge = max(max(acFall(.0, .45, abs(path - 1.15)), acFall(.0, .35, path - .24)), acFall(.0, .5, rim - .24));
   float tall = (.050 + .034 * aAcSeed.z + edge * .034) * (1.0 - .30 * uAcWeather.y) * grows * (1.0 - smoothstep(.62, .98, length(rel) / (size * .5)));
   float turn = aAcSeed.w * 6.2832, c = cos(turn), s = sin(turn);
   vec3 blade = vertex_position.xyz;
   float gust = sin(uAcWind.x * 1.4 + place.x * .5 + place.y * .37) * .5 + sin(uAcWind.x * 3.1 + place.x * 1.7) * .25;
   vec2 flatPos = vec2(blade.x * c - blade.z * s, blade.x * s + blade.z * c) * (tall * 1.9 + .10) * step(.001, tall);
   flatPos += vec2(.35, .22) * gust * blade.y * blade.y * tall * uAcWind.y;
-  vec3 world = vec3(place.x + flatPos.x, zone.b * .6 + blade.y * tall * 2.0 - .010, -(place.y + flatPos.y));
+  vec3 world = vec3(place.x + flatPos.x, high + blade.y * tall * 2.0 - .010, -(place.y + flatPos.y));
   vAcBlade = vec4(blade.y, aAcSeed.z, place);
   dPositionW = world;
+  world.y += uAcLift.x * (acHeight(world) - uAcLift.y);
   return matrix_viewProjection * vec4(world, 1.0);
 }
 vec3 getWorldPosition() { return dPositionW; }
@@ -191,19 +208,18 @@ uniform vec3 material_diffuse;
 float acSun = 1.0;
 ${GRASS_COLOR_GLSL}
 void getAlbedo() {
-  acInZone = 1.0;
-  vec2 p = vAcBlade.zw, uv = (p - uAcZoneRect.xy) * uAcZoneRect.z;
+  vec2 p = vAcBlade.zw;
+  vec4 plan = texture2D(uAcPlan, acPlanUv(p));
   float wash = texture2D(uAcPaint, p * .0178).r;
   float patchTone = texture2D(uAcPaint, p * .071 + vec2(.31, .77)).r;
-  vec3 color = acGrass(p, .5, wash, patchTone);
+  vec3 color = acGrass(p, .5, wash, patchTone, vAcCare < .5 ? ${CARE_GLSL[0]} : ${CARE_GLSL[1]});
   color *= mix(vec3(.78, .88, .84), vec3(1.16, 1.12, .92), vAcBlade.x) * (.92 + vAcBlade.y * .16);
-  float shade = smoothstep(.36, .64, texture2D(uAcShade, uv).r);
-  acSun = 1.0 - shade * uAcLight.x;
-  vec4 zone = texture2D(uAcZone, uv);
-  acExtraLight = uAcLampColor * zone.a * uAcLight.z;
+  float shade = smoothstep(.36, .64, acShadeAt(p, vec2(0.0), 1.0 / gl_FragCoord.w));
+  acSun = acSlope(texture2D(uAcRelief, acPlanUv(p))) * (1.0 - shade * uAcLight.x);
+  acExtraLight = uAcLampColor * plan.a * uAcLight.z;
   color *= mix(1.0, .82, uAcWeather.x);
   color = mix(color, ${glColor(C.snow)}, smoothstep(.25, .7, uAcWeather.y) * smoothstep(.2, .9, vAcBlade.x));
-  dAlbedo = acNight(color, zone.a * uAcLight.z);
+  dAlbedo = acNight(color, plan.a * uAcLight.z);
 }
 float acKeyLight(vec3 normal, float facing) { return acSun * smoothstep(-.02, .06, uAcKeyDir.y); }
 float acOtherLight() { return .3; }
@@ -221,6 +237,7 @@ varying vAcTint: vec4f;
 uniform uAcViewRight: vec3f;
 uniform uAcViewUp: vec3f;
 uniform uAcWind: vec4f;
+uniform uAcLift: vec4f;
 `,
   transformInstancingVS: `
 attribute instance_line1: vec4f;
@@ -245,6 +262,9 @@ fn getPosition() -> vec4f {
   if (aAcPart.x < .5) { world = world + uniform.uAcViewRight * corner.x + uniform.uAcViewUp * corner.y; }
 #endif
   dPositionW = world;
+#ifndef SHADOW_PASS
+  world.y = world.y + uniform.uAcLift.x * (instance_line4.w - uniform.uAcLift.y);
+#endif
   return uniform.matrix_viewProjection * vec4f(world, 1.0);
 }
 fn getWorldPosition() -> vec3f { return dPositionW; }
@@ -279,7 +299,6 @@ fn getOpacity() {
 const LEAF_ALBEDO_WGSL = `
 uniform material_diffuse: vec3f;
 fn getAlbedo() {
-  acInZone = 1.0;
   let normal = normalize(vNormalW);
   let wrap = dot(normal, uniform.uAcKeyDir) * .5 + .5;
   let isCard = vAcPart.x < .5;
@@ -334,7 +353,6 @@ fn acOtherLight() -> f32 { return .45; }
 const LAMP_ALBEDO_WGSL = `
 uniform material_diffuse: vec3f;
 fn getAlbedo() {
-  acInZone = 1.0;
   let globe = step(.5, vAcPart.x);
   dAlbedo = mix(${wgColor(C.lampMetal)} * .92, vec3f(.93, .92, .88), globe);
   dAlbedo = mix(dAlbedo, ${wgColor(C.snow)}, smoothstep(.3, .8, uniform.uAcWeather.y) * smoothstep(.45, .8, normalize(vNormalW).y));
@@ -345,16 +363,21 @@ fn acKeyLight(normal: vec3f, facing: f32) -> f32 { return smoothstep(-.10, .28, 
 fn acOtherLight() -> f32 { return .6; }
 `;
 
+const CARE_WGSL = GRASS_CARE.map(care => `vec3f(${care.map(n).join(', ')})`);
+
 const TUFT_VERTEX_WGSL = Object.freeze({
   litUserDeclarationVS: `
 attribute aAcSeed: vec4f;
 varying vAcBlade: vec4f;
 uniform uAcPatch: vec4f;
-uniform uAcZoneRect: vec4f;
 uniform uAcWind: vec4f;
 uniform uAcWeather: vec4f;
-${wgTexture('uAcZone')}
+${wgTexture('uAcPlan')}
+varying vAcCare: f32;
 var<private> dAcBlade: vec4f;
+var<private> dAcCare: f32;
+${LIFT_WGSL}
+${PLAN_WGSL}
 fn acFall(low: f32, high: f32, x: f32) -> f32 { return 1.0 - smoothstep(low, high, x); }
 `,
   transformInstancingVS: 'fn getModelMatrix() -> mat4x4f { return uniform.matrix_model; }\n',
@@ -366,13 +389,17 @@ fn getPosition() -> vec4f {
   let from_edge = aAcSeed.xy * size - centre;
   let rel = from_edge - size * floor(from_edge / size) - size * .5;
   let place = centre + rel;
-  let zone = textureSampleLevel(uAcZone, uAcZoneSampler, (place - uniform.uAcZoneRect.xy) * uniform.uAcZoneRect.z, 0.0);
-  let path = (zone.r - .5) * 4.0;
+  let uv = acPlanUv(place);
+  let path = (textureSampleLevel(uAcPlan, uAcPlanSampler, uv, 0.0).r - .5) * 4.0;
+  let cells = vec2f(textureDimensions(uAcPlan));
+  let code = textureLoad(uAcPlan, vec2i(clamp(uv, vec2f(0.0), vec2f(.9999)) * cells), 0).b * 255.0 - ${n(GRASS_CODE.first)} + .5;
+  dAcCare = floor(max(code, 0.0) / ${n(GRASS_CODE.heights)});
+  let high = floor(code - dAcCare * ${n(GRASS_CODE.heights)}) / ${n(GRASS_CODE.step)} - 1.0;
   let d = place - ${wg2(CANAL_FRAME.center.x, CANAL_FRAME.center.z)};
   let over = abs(vec2f(dot(d, ${wg2(...CANAL_FRAME.rowA)}), dot(d, ${wg2(...CANAL_FRAME.rowB)}))) - ${wg2(CANAL_FRAME.halfLength, CANAL_FRAME.halfWidth)};
   let rim = max(over.x, over.y);
-  let grows = step(.006, zone.b) * step(.98, path) * step(.24, rim);
-  let edge = max(acFall(.0, .55, path - .98), acFall(.0, .5, rim - .24));
+  let grows = step(0.0, code) * step(.24, path) * step(.24, rim) * step(dAcCare, 1.5);
+  let edge = max(max(acFall(.0, .45, abs(path - 1.15)), acFall(.0, .35, path - .24)), acFall(.0, .5, rim - .24));
   let tall = (.050 + .034 * aAcSeed.z + edge * .034) * (1.0 - .30 * uniform.uAcWeather.y) * grows * (1.0 - smoothstep(.62, .98, length(rel) / (size * .5)));
   let turn = aAcSeed.w * 6.2832;
   let c = cos(turn);
@@ -381,9 +408,10 @@ fn getPosition() -> vec4f {
   let gust = sin(uniform.uAcWind.x * 1.4 + place.x * .5 + place.y * .37) * .5 + sin(uniform.uAcWind.x * 3.1 + place.x * 1.7) * .25;
   var flatPos = vec2f(blade.x * c - blade.z * s, blade.x * s + blade.z * c) * (tall * 1.9 + .10) * step(.001, tall);
   flatPos = flatPos + vec2f(.35, .22) * gust * blade.y * blade.y * tall * uniform.uAcWind.y;
-  let world = vec3f(place.x + flatPos.x, zone.b * .6 + blade.y * tall * 2.0 - .010, -(place.y + flatPos.y));
+  var world = vec3f(place.x + flatPos.x, high + blade.y * tall * 2.0 - .010, -(place.y + flatPos.y));
   dAcBlade = vec4f(blade.y, aAcSeed.z, place);
   dPositionW = world;
+  world.y = world.y + uniform.uAcLift.x * (acHeight(world) - uniform.uAcLift.y);
   return uniform.matrix_viewProjection * vec4f(world, 1.0);
 }
 fn getWorldPosition() -> vec3f { return dPositionW; }
@@ -392,7 +420,7 @@ fn getWorldPosition() -> vec3f { return dPositionW; }
 var<private> dNormalMatrix: mat3x3f;
 fn getNormal() -> vec3f { return vec3f(0.0, 1.0, 0.0); }
 `,
-  litUserMainEndVS: '  output.vAcBlade = dAcBlade;\n'
+  litUserMainEndVS: '  output.vAcBlade = dAcBlade;\n  output.vAcCare = dAcCare;\n'
 });
 
 const TUFT_ALBEDO_WGSL = `
@@ -400,20 +428,18 @@ uniform material_diffuse: vec3f;
 var<private> acSun: f32 = 1.0;
 ${GRASS_COLOR_WGSL}
 fn getAlbedo() {
-  acInZone = 1.0;
   let p = vAcBlade.zw;
-  let uv = (p - uniform.uAcZoneRect.xy) * uniform.uAcZoneRect.z;
+  let plan = textureSample(uAcPlan, uAcPlanSampler, acPlanUv(p));
   let wash = textureSample(uAcPaint, uAcPaintSampler, p * .0178).r;
   let patchTone = textureSample(uAcPaint, uAcPaintSampler, p * .071 + vec2f(.31, .77)).r;
-  var color = acGrass(p, .5, wash, patchTone);
+  var color = acGrass(p, .5, wash, patchTone, select(${CARE_WGSL[1]}, ${CARE_WGSL[0]}, vAcCare < .5));
   color = color * mix(vec3f(.78, .88, .84), vec3f(1.16, 1.12, .92), vAcBlade.x) * (.92 + vAcBlade.y * .16);
-  let shade = smoothstep(.36, .64, textureSample(uAcShade, uAcShadeSampler, uv).r);
-  acSun = 1.0 - shade * uniform.uAcLight.x;
-  let zone = textureSample(uAcZone, uAcZoneSampler, uv);
-  acExtraLight = uniform.uAcLampColor * zone.a * uniform.uAcLight.z;
+  let shade = smoothstep(.36, .64, acShadeAt(p, vec2f(0.0), 1.0 / pcPosition.w));
+  acSun = acSlope(textureSample(uAcRelief, uAcReliefSampler, acPlanUv(p))) * (1.0 - shade * uniform.uAcLight.x);
+  acExtraLight = uniform.uAcLampColor * plan.a * uniform.uAcLight.z;
   color = color * mix(1.0, .82, uniform.uAcWeather.x);
   color = mix(color, ${wgColor(C.snow)}, smoothstep(.25, .7, uniform.uAcWeather.y) * smoothstep(.2, .9, vAcBlade.x));
-  dAlbedo = acNight(color, zone.a * uniform.uAcLight.z);
+  dAlbedo = acNight(color, plan.a * uniform.uAcLight.z);
 }
 fn acKeyLight(normal: vec3f, facing: f32) -> f32 { return acSun * smoothstep(-.02, .06, uniform.uAcKeyDir.y); }
 fn acOtherLight() -> f32 { return .3; }
@@ -440,6 +466,6 @@ export const LAMP_CHUNKS = Object.freeze({
 });
 
 export const TUFT_CHUNKS = Object.freeze({
-  glsl: { ...TUFT_VERTEX_GLSL, ...litGlsl, diffusePS: TUFT_ALBEDO_GLSL, litUserDeclarationPS: `${LIT_GLSL}\nvarying vec4 vAcBlade;\n` },
-  wgsl: { ...TUFT_VERTEX_WGSL, ...litWgsl, diffusePS: TUFT_ALBEDO_WGSL, litUserDeclarationPS: `${LIT_WGSL}\nvarying vAcBlade: vec4f;\n` }
+  glsl: { ...TUFT_VERTEX_GLSL, ...litGlsl, diffusePS: TUFT_ALBEDO_GLSL, litUserDeclarationPS: `${LIT_GLSL}\nvarying vec4 vAcBlade;\nvarying float vAcCare;\n` },
+  wgsl: { ...TUFT_VERTEX_WGSL, ...litWgsl, diffusePS: TUFT_ALBEDO_WGSL, litUserDeclarationPS: `${LIT_WGSL}\nvarying vAcBlade: vec4f;\nvarying vAcCare: f32;\n` }
 });

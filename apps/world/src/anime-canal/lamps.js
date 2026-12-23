@@ -1,12 +1,12 @@
 import * as pc from 'playcanvas';
-import { zoneLamps } from './zone-map.js';
+import { campusLamps } from './campus-map.js';
 import { PlantMesh, createCulledDraw, instanceRows } from './trees.js';
 import { pickVisible } from './view-cull.js';
 import { addChunks } from './shader-common.js';
 import { hideFromCamera } from './hide.js';
 import { LAMP_CHUNKS } from './plant-shader.js';
 
-// The cream lamps of the canal paths: one post, two arches, two hanging globes.
+// The cream lamps of the campus paths: one post, two arches, two hanging globes.
 // They stand on today's lamp posts and leave the night module's lights alone.
 
 function lampMesh() {
@@ -49,8 +49,8 @@ function globe(mesh, [x, y, z], r, part = 1, rings = 5, segments = 7) {
   }
 }
 
-export function createAnimeLamps({ app }) {
-  const device = app.graphicsDevice, lamps = zoneLamps(), root = new pc.Entity('AnimeCanalLamps');
+export function createAnimeLamps({ app, groundAt = () => 0 }) {
+  const device = app.graphicsDevice, lamps = campusLamps(), root = new pc.Entity('AnimeCanalLamps');
   const material = new pc.StandardMaterial();
   material.name = 'anime-canal-lamp';
   material.specular.set(0, 0, 0); material.gloss = 0; material.cull = pc.CULLFACE_NONE;
@@ -63,7 +63,7 @@ export function createAnimeLamps({ app }) {
   const items = lamps.map(lamp => {
     const pole = lamp.center ?? lamp.head;
     // Arches run along the road, so both globes hang over the kerb line.
-    return { x: pole.x, y: 0, z: pole.z, yaw: Math.atan2(lamp.head.z - pole.z, lamp.head.x - pole.x) + Math.PI / 2, scale: 1.04 };
+    return { x: pole.x, y: 0, z: pole.z, yaw: Math.atan2(lamp.head.z - pole.z, lamp.head.x - pole.x) + Math.PI / 2, scale: 1.04, extra: [0, 0, 0, groundAt(pole.x, pole.z)] };
   });
   const spheres = items.map(({ x, z }) => ({ x, y: 2.3, z: -z, radius: 2.6 }));
   root.enabled = false;

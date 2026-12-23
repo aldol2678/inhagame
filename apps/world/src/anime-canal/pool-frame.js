@@ -1,4 +1,4 @@
-import { canalPool } from './zone-map.js';
+import { canalPool } from './campus-map.js';
 
 // The canal is a slightly skewed rectangle. `a` runs along it (towards the main
 // hall), `b` across it; both are measured from the middle in game units.

@@ -1,71 +1,51 @@
 import * as pc from 'playcanvas';
-import { CENTRAL_CANAL_COLORS } from '../campus-grounds.js';
-import { addChunks } from './shader-common.js';
+import { collectGround, groundTiles } from './ground-tiles.js';
 import { GROUND_CHUNKS } from './ground-shader.js';
+import { addChunks } from './shader-common.js';
 
-// Every flat surface of the pilot area keeps its mesh and height. Only the
-// paint changes: one material reads the world position and the zone map.
+const finish = steps => { let step; do step = steps.next(); while (!step.done); return step.value; };
 
-// Today's flat colours -> 0 grass, 1 paving, 2 asphalt, 3 blue rim, 4 field stone (uAcKind in the shader).
-const KIND_BY_COLOR = Object.freeze({
-  '#86995b': 0, '#829558': 0, '#78915a': 0, '#869b64': 0, '#8b9274': 0, '#829b58': 0,
-  '#b4b4a8': 1, '#9d998a': 4, '#817e71': 4,
-  '#747d7b': 2, '#555f5d': 2,
-  '#397b9b': 3, '#4b8397': 3
-});
-export const groundKindOf = name => {
-  const hex = /#[0-9a-f]{6}$/i.exec(name ?? '')?.[0]?.toLowerCase();
-  return hex ? KIND_BY_COLOR[hex] : undefined;
-};
-
-export function createGroundMaterials() {
-  const cache = new Map();
-  return {
-    materialFor(original, kind) {
-      if (cache.has(original)) return cache.get(original);
-      const material = new pc.StandardMaterial();
-      material.name = `anime-canal-ground:${original.name}`;
-      material.diffuse.copy(original.diffuse);
-      material.specular.set(0, 0, 0);
-      material.gloss = 0;
-      addChunks(material, GROUND_CHUNKS);
-      material.setParameter('uAcKind', kind);
-      material.update();
-      cache.set(original, material);
-      return material;
-    },
-    setLite(lite) {
-      for (const material of cache.values()) if (material.getDefine('AC_LITE') !== lite) { material.setDefine('AC_LITE', lite); material.update(); }
-    },
-    destroy() { for (const material of cache.values()) material.destroy(); cache.clear(); }
-  };
+/** One material for every flat surface: kind and colour come with the vertices. */
+export function createGroundMaterial() {
+  const material = new pc.StandardMaterial();
+  material.name = 'anime-canal-ground';
+  material.specular.set(0, 0, 0);
+  material.gloss = 0;
+  material.diffuseVertexColor = true;
+  material.vertexColorGamma = true;
+  addChunks(material, GROUND_CHUNKS);
+  material.update();
+  return material;
 }
 
-/** Finds today's flat canal surfaces and swaps their material while the look runs. */
-export function createAnimeGround({ base, zoneRect, exclude = new Set() }) {
-  const materials = createGroundMaterials(), swaps = [], replaced = [];
-  base.forEach(entity => {
-    if (!entity.render || exclude.has(entity.name)) return;
-    for (const instance of entity.render.meshInstances) {
-      const { center, halfExtents } = instance.aabb;
-      if (center.y + halfExtents.y > .62 || center.y - halfExtents.y < -.3) continue;
-      const minX = center.x - halfExtents.x, maxX = center.x + halfExtents.x;
-      const minZ = -center.z - halfExtents.z, maxZ = -center.z + halfExtents.z;
-      if (maxX < zoneRect.minX || minX > zoneRect.minX + zoneRect.size || maxZ < zoneRect.minZ || minZ > zoneRect.minZ + zoneRect.size) continue;
-      // The low planting beside the water is drawn again with leaves in plants.js.
-      if (instance.material?.name.endsWith(CENTRAL_CANAL_COLORS.hedge)) { replaced.push(instance); continue; }
-      const kind = groundKindOf(instance.material?.name);
-      if (kind === undefined) continue;
-      swaps.push({ instance, before: instance.material, after: materials.materialFor(instance.material, kind) });
-    }
+/**
+ * The ground of the whole campus as a few large tiles. Today's pieces stay where
+ * they are and only stop drawing while the look runs. `field` is the height field
+ * the tiles are cut along.
+ */
+export function createAnimeGround({ app, base, field = null, scene = collectGround(base) }) {
+  const material = createGroundMaterial(), root = new pc.Entity('AnimeGround'), meshes = finish(groundTiles(app.graphicsDevice, scene, field));
+  root.enabled = false;
+  app.root.addChild(root);
+  meshes.forEach((mesh, i) => {
+    const entity = new pc.Entity(`anime_ground_${i}`);
+    entity.addComponent('render', { type: 'asset', castShadows: false, receiveShadows: true, meshInstances: [new pc.MeshInstance(mesh, material)] });
+    root.addChild(entity);
   });
+  const old = [...scene.pieces, ...scene.hedges];      // the low hedges beside the water are drawn again in plants.js
   return {
-    count: swaps.length,
-    setPolicy({ lite }) { materials.setLite(lite); },
-    setActive(active) {
-      for (const { instance, before, after } of swaps) instance.material = active ? after : before;
-      for (const instance of replaced) instance.visible = !active;
+    /** What this module draws instead of today's campus. */
+    covers: new Set(old),
+    status: () => ({ tiles: meshes.length, pieces: scene.pieces.length, faces: scene.faces.count }),
+    setPolicy({ lite }) {
+      if (material.getDefine('AC_LITE') === lite) return;
+      material.setDefine('AC_LITE', lite);
+      material.update();
     },
-    destroy() { this.setActive(false); materials.destroy(); }
+    setActive(active) {
+      root.enabled = active;
+      for (const instance of old) instance.visible = !active;
+    },
+    destroy() { this.setActive(false); root.destroy(); for (const mesh of meshes) mesh.destroy(); material.destroy(); }
   };
 }
