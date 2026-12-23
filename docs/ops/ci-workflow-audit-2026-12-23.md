@@ -216,7 +216,25 @@ PR 내용과 무관하게 막히는 suite
 - 명령이 다른 suite는 3개이고 이유를 파일에 적었습니다: `north-walkway`(의도된 축소), `photo-mode`(3개 job을 matrix로 합침), `guestbook-load-retry`(재사용 workflow를 풀어 씀).
 - 단독 파일과 `legacy` 줄을 함께 지우면 이 계약 테스트는 통과합니다. 한쪽만 지우면 실패합니다. 단독 YAML을 직접 읽는 World 테스트 27개 파일과 G 대상 11개·핵심 workflow의 계약 테스트는 3단계에서 옮겨야 합니다.
 
+빈틈 보강 (#485 병합 뒤, main `8787f10` 기준)
+- 이온이 #485에서 재현한 빈틈입니다. job의 `if`, `needs`, `continue-on-error`, 제한 시간, 브라우저 설치를 바꿔도 계약 검사가 통과했습니다.
+- `suite-contract.json`에 suite마다 `execution`을 더했습니다. job의 조건·의존 관계·제한 시간·runner, Node·브라우저·글꼴 설치, checkout 대상, 증거 업로드가 들어 있습니다. 그룹이 다르게 실행하는 3개(`life-housing`, `photo-mode`, `guestbook-load-retry`)는 `groupExecution`과 이유를 적었습니다.
+- 그룹의 선택 job과 각 job의 선택 조건은 정해진 형태와 글자까지 같아야 합니다. workflow의 trigger, 권한, 동시 실행 설정도 봅니다.
+- YAML을 읽는 코드는 모르는 키를 만나면 넘기지 않고 실패합니다. 나중에 누가 새 설정을 넣으면 계약에 적어야 통과합니다.
+- 검사 하나를 건너뛰거나 실패를 숨기는 변경 18종을 47개 workflow의 가능한 자리마다 하나씩 넣는 테스트를 더했습니다. 3,012가지를 모두 잡습니다. 보강 전 코드는 같은 변경 중 927가지를 잡았습니다.
+- 공용 harness가 불러오는 `harness-source.mjs`와 `housing-sofa-cancellation-policy.mjs`를 공용 경로에 넣었습니다. 전에는 이 파일만 바꾸면 40개 suite 중 9개와 1개만 돌았습니다.
+- suite의 스모크가 불러오는데 경로에 없던 파일 13쌍(파일 10개)을 `groupPaths`로 이었습니다. 두 가지 모두 빠지면 실패하는 테스트가 있습니다.
+- 그룹 workflow 7개는 `paths`에 줄만 늘었습니다. 저장소 파일 2,792개를 하나씩 바꿨다고 보고 비교하면 빠진 suite는 0건, 늘어난 선택은 83건입니다. 단독 workflow는 바꾸지 않았습니다.
+
+이온의 M26 경로 연결 (이번에 넣지 않음)
+- 이온의 로컬 후보 M26(`cc324972`)에서 새 TS/JS 34쌍 중 14쌍은 단독으로 바꾸면 그룹 suite가 하나도 선택되지 않습니다. 이온의 측정이고, 파일이 main에 없어 여기서는 재현하지 못했습니다.
+- 없는 파일의 경로를 먼저 넣으면 이름이 바뀌어도 알 수 없습니다. 그 코드를 main에 넣는 PR에서 함께 잇는 것이 맞습니다. `main.js`에서 떼어 낸 파일이면 지금 `main.js`가 고르는 19개 suite가 기준입니다.
+- 이을 때는 `suite-contract.json`의 `groupPaths`, `group-filter.mjs`, 그룹 workflow의 `paths` 세 곳을 고칩니다. 하나라도 빠지면 테스트가 실패합니다.
+
 남은 한계
-- 브라우저·글꼴 설치와 아티팩트, 제한 시간(step의 `timeout-minutes` 제외)은 명령 비교에 넣지 않았습니다.
-- `suite-contract.*`만 고친 PR은 그룹 workflow를 깨우지 않고 Public만 돕니다. 경로 추가는 workflow 변경이라 다음 단계에서 합니다.
-- job 단위의 `if`, `needs`, `continue-on-error`가 바뀌어도 잡지 못합니다(이온 검수). 단독 workflow의 자동 실행을 빼기 전에 보강해야 합니다.
+- step의 순서는 비교하지 않습니다. 정적 `import`만 따라가므로 HTML이나 문자열로 여는 파일은 경로 테스트가 보지 못합니다.
+- `src/` 제품 코드가 어느 suite에도 연결되지 않은 경우는 검사하지 않습니다. 원래 단독 workflow의 경로를 그대로 옮긴 결과입니다.
+- `reusable-browser-qa.yml`의 내용은 비교하지 않습니다. 단독 `guestbook-load-retry`만 쓰고, 그룹은 쓰지 않습니다.
+- `suite-contract.*`만 고친 PR은 그룹 workflow를 깨우지 않습니다. 계약 테스트는 모든 PR의 Public에서 돕니다.
+- 계약과 workflow를 같은 PR에서 함께 고치면 통과합니다. 그 변경이 맞는지는 사람이 검토해야 합니다.
+- 두 방식의 실제 실행 결과가 같은지는 아직 재지 않았습니다. 단독 workflow의 자동 실행을 빼기 전에 해야 합니다.

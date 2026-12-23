@@ -73,6 +73,7 @@ on:
       - 'apps/world/tests/browser/wardrobe-inventory-retry-*'
       - 'apps/world/tests/browser/package*.json'
       - 'apps/world/tests/browser/harness.mjs'
+      - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
       - '.github/ci/group-filter.mjs'
       - '.github/ci/group-filter.test.mjs'
       - '.github/ci/phone-surface-scope.mjs'

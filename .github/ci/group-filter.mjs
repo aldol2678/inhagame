@@ -8,13 +8,16 @@ import { pathToFileURL } from 'node:url';
 import { matchPath } from './phone-surface-scope.mjs';
 
 // Files every World browser suite consumes: each one installs from this lockfile and
-// each smoke imports the shared harness. A change runs every suite of every group.
+// each smoke imports the shared harness, which imports the two helpers after it (group-filter.test.mjs
+// follows those imports). A change runs every suite of every group.
 // Other widely used files (main.js, styles.css) are NOT listed here: a suite runs for
 // them only if the workflow it replaces already declared them, so a group never fans
 // out wider than its original workflows did.
 export const SHARED_PATHS = Object.freeze([
   'apps/world/tests/browser/package*.json',
-  'apps/world/tests/browser/harness.mjs'
+  'apps/world/tests/browser/harness.mjs',
+  'apps/world/tests/browser/harness-source.mjs',
+  'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
 ]);
 // CI plumbing every group depends on.
 const COMMON_INFRA = Object.freeze([
@@ -25,7 +28,8 @@ const COMMON_INFRA = Object.freeze([
 ]);
 
 // Suite path lists are the trigger paths of the workflows each group replaces, minus
-// the replaced workflow file itself; suite-contract.json records the originals. `legacy`
+// the replaced workflow file itself, plus the contract's `groupPaths`: scripts a suite's
+// smokes load that the original never listed. suite-contract.json records both. `legacy`
 // names those workflows while they still exist: delete an entry together with its file.
 export const GROUPS = Object.freeze({
   places: Object.freeze({
@@ -60,7 +64,8 @@ export const GROUPS = Object.freeze({
         'apps/world/tests/backgate-restoration*.test.mjs',
         'apps/world/tests/browser/backgate-infill-*',
         'apps/world/tests/browser/backgate-road-*',
-        'apps/world/tests/browser/backgate-restoration-*'
+        'apps/world/tests/browser/backgate-restoration-*',
+        'apps/world/tests/browser/backgate-shopfront-qa-plan.mjs'
       ],
       
       'jeongseok-interior': [
@@ -70,7 +75,8 @@ export const GROUPS = Object.freeze({
         'apps/world/src/rooms/room-world-adapter.js',
         'apps/world/src/main.js',
         'apps/world/tests/jeongseok-interior.test.mjs',
-        'apps/world/tests/browser/jeongseok-interior-smoke.mjs'
+        'apps/world/tests/browser/jeongseok-interior-smoke.mjs',
+        'apps/world/tests/browser/jeongseok-synthetic-access.mjs'
       ],
       'north-landmark': [
         'apps/world/src/north-*',
@@ -81,7 +87,9 @@ export const GROUPS = Object.freeze({
         'apps/world/src/roadview-details.js',
         'apps/world/data/reality/north-landmark-restoration.provenance.json',
         'apps/world/tests/*north-landmark*',
-        'apps/world/tests/browser/north-landmark-*'
+        'apps/world/tests/browser/north-landmark-*',
+        'apps/world/tests/browser/hall-library-integration-null-smoke.mjs',
+        'apps/world/tests/browser/hall-library-hosted-views.js'
       ],
       'north-walkway': [
         'apps/world/src/north-walkway-*',
@@ -90,7 +98,8 @@ export const GROUPS = Object.freeze({
         'apps/world/src/minimap/minimap-data.js',
         'apps/world/src/render-chunk-registry.js',
         'apps/world/tests/*north-walkway*',
-        'apps/world/tests/browser/north-walkway-*'
+        'apps/world/tests/browser/north-walkway-*',
+        'apps/world/tests/browser/north-landmark-null-smoke.mjs'
       ]
     })
   }),
@@ -291,7 +300,9 @@ export const GROUPS = Object.freeze({
         'apps/world/tests/*visual-parity*',
         'apps/world/tests/library-garden-geometry.test.mjs',
         'apps/world/tests/back-alley-geometry-contract.test.mjs',
-        'apps/world/tests/browser/campus-visual-parity-*'
+        'apps/world/tests/browser/campus-visual-parity-*',
+        'apps/world/tests/browser/hall-library-integration-null-smoke.mjs',
+        'apps/world/tests/browser/hall-library-hosted-views.js'
       ],
       'full-map-readability': [
         'apps/world/src/minimap/**',
@@ -463,7 +474,8 @@ export const GROUPS = Object.freeze({
         'apps/world/tests/browser/furniture-showroom-*',
         'apps/world/tests/furniture-shop-showroom.test.mjs',
         'apps/world/tests/furniture-shop-preview-lifecycle.test.mjs',
-        'apps/world/tests/browser/furniture-preview-ownership.test.mjs'
+        'apps/world/tests/browser/furniture-preview-ownership.test.mjs',
+        'apps/world/tests/browser/world-time-request-evidence.mjs'
       ]
     })
   }),
@@ -599,7 +611,8 @@ export const GROUPS = Object.freeze({
         'apps/world/tests/browser/graphics-parallel-smoke.mjs',
         'apps/world/tests/browser/biryong-night-pixel-policy.mjs',
         'apps/world/tests/biryong-night-readability.test.mjs',
-        'apps/world/tests/graphics-parallel-smoke-contract.test.mjs'
+        'apps/world/tests/graphics-parallel-smoke-contract.test.mjs',
+        'apps/world/tests/browser/settings-navigation.mjs'
       ],
       'guestbook-load-retry': [
         'apps/world/src/guestbook/**',
@@ -621,7 +634,8 @@ export const GROUPS = Object.freeze({
         'apps/world/tests/jeongseok-entry-geometry.test.mjs',
         'apps/world/tests/fixtures/hall-library-candidate-source-manifest.json',
         'apps/world/tests/browser/hall-library-*',
-        'apps/world/data/reality/hall-library-integration.provenance.json'
+        'apps/world/data/reality/hall-library-integration.provenance.json',
+        'apps/world/tests/browser/material-profile-smoke.mjs'
       ],
       'player-activity-audio': [
         '.github/ci/phone-surface-scope*.mjs',
@@ -656,7 +670,10 @@ export const GROUPS = Object.freeze({
         'apps/world/build-recast-shadow.sh',
         'apps/world/tests/runtime-diagnostics.test.mjs',
         'apps/world/tests/browser/runtime-diagnostics-*',
-        'apps/world/tests/browser/harness*.mjs'
+        'apps/world/tests/browser/harness*.mjs',
+        'apps/world/tests/browser/settings-navigation.mjs',
+        'apps/world/tests/browser/lobby-layout-smoke.mjs',
+        'apps/world/tests/browser/mobile-hud-smoke.mjs'
       ],
       'ui-icons-runtime': [
         'apps/world/src/ui/ui-icon-runtime.js',
