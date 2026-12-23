@@ -2755,6 +2755,14 @@ window.__INHAGAME_POND_WEATHER__ = Object.freeze({
   status: () => chunkRenderer.getPondWeatherStatus()
 });
 const streaming = new RenderChunkStreaming(registry,chunkRenderer,{intervalMs:250});
+// Pilot look for the central canal. Off unless a preview host opens ?look=anime.
+if (previewHost && startupParams.get('look') === 'anime') {
+  import('./anime-canal/start.js').then(({ startAnimeCanal }) => startAnimeCanal({
+    app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams,
+    isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong && !lobbyWorld.active,
+    getSnowAccumulation: () => snowWeatherEffects.getAccumulation()
+  })).catch(error => console.warn('Anime canal look unavailable:', error));
+}
 const inkyungSideEvent = createInkyungMechanicalDuckEvent();
 if (previewHost && startupParams.get("inkyungDuckEvent") === "1") inkyungSideEvent.setUnlocked(true);
 const inkyungDucks = createInkyungDuckSystem({

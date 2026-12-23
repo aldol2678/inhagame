@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { ANIME_CANAL_TIER_POLICY as POLICY, ANIME_CANAL_ZONE as ZONE, animeCanalTierPolicy, animeCanalWeight } from '../src/anime-canal/policy.js';
+
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const HOOK = "if (previewHost && startupParams.get('look') === 'anime') {";
+const MIB = 1024 * 1024;
+
+test('the pilot stays behind one switch that only preview hosts read, and is off by default', () => {
+  const main = read('../src/main.js');
+  assert.equal(main.split('anime-canal').length - 1, 1, 'main.js mentions the pilot once');
+  const at = main.indexOf(HOOK);
+  assert.ok(at > 0 && main.indexOf("import('./anime-canal/start.js')") > at, 'loaded inside the switch only');
+  assert.match(main, /const previewHost = [^;]*localhost/);
+  const walk = folder => readdirSync(new URL(folder, import.meta.url), { withFileTypes: true }).flatMap(entry =>
+    entry.isDirectory() ? (entry.name === 'anime-canal' ? [] : walk(`${folder}${entry.name}/`)) : /\.m?js$/.test(entry.name) ? [`${folder}${entry.name}`] : []);
+  const users = walk('../src/').filter(path => read(path).includes('anime-canal'));
+  assert.deepEqual(users, ['../src/main.js'], 'no other module pulls the pilot in');
+  assert.ok(!read('../campus/index.html').includes('anime-canal'), 'nothing is preloaded');
+});
+
+test('the production build leaves the pilot out', () => {
+  const patch = read('../release/cloudflare-live/campus.patch');
+  assert.ok(patch.includes(`-${HOOK}`), 'the release patch removes the switch');
+  assert.ok(!/^\+.*anime-canal/m.test(patch));
+  assert.ok(!read('../release/cloudflare-live/reference.json').includes('anime-canal'));
+});
+
+test('every graphics tier has its own budget and phones get the cheap shaders', () => {
+  const order = ['very_low', 'low', 'medium', 'high', 'ultra'];
+  assert.deepEqual(Object.keys(POLICY), order);
+  for (const key of ['leafCards', 'coreRings', 'treeFar', 'plantDensity', 'grassTufts'])
+    for (let i = 1; i < order.length; i++) assert.ok(POLICY[order[i]][key] >= POLICY[order[i - 1]][key], `${key} grows with the tier`);
+  for (const name of order) {
+    const phone = name === 'very_low' || name === 'low';
+    assert.equal(POLICY[name].lite, phone);
+    assert.equal(POLICY[name].paintedBuildingShadows, phone, 'phones draw no shadow map, so buildings paint theirs');
+  }
+  assert.equal(animeCanalTierPolicy('unknown'), POLICY.medium);
+});
+
+test('the look covers the canal and is gone before the next district', () => {
+  assert.equal(animeCanalWeight(ZONE.center), 1);
+  assert.equal(animeCanalWeight({ x: ZONE.center.x + ZONE.inner, z: ZONE.center.z }), 1);
+  assert.equal(animeCanalWeight({ x: ZONE.center.x, z: ZONE.center.z - ZONE.outer }), 0);
+  assert.equal(animeCanalWeight(null), 0);
+  assert.equal(animeCanalWeight({ x: NaN, z: 0 }), 0);
+  let last = 1;
+  for (let d = ZONE.inner; d <= ZONE.outer; d++) {
+    const now = animeCanalWeight({ x: ZONE.center.x + d, z: ZONE.center.z });
+    assert.ok(now <= last && last - now < .06, 'fades without a visible step');
+    last = now;
+  }
+});
+
+test('the added pictures are the baked ones, are recorded, and fit the download goal', () => {
+  const folder = new URL('../assets/anime-canal/', import.meta.url), names = readdirSync(folder).sort();
+  assert.deepEqual(names, ['brush.webp', 'clouds.webp', 'paint.webp', 'skyline.webp']);
+  const recorded = new Map(JSON.parse(read('../../../ASSET_PROVENANCE.json')).assets.map(asset => [asset.path, asset]));
+  let pictures = 0;
+  for (const name of names) {
+    const bytes = readFileSync(new URL(name, folder)), entry = recorded.get(`apps/world/assets/anime-canal/${name}`);
+    pictures += bytes.length;
+    assert.ok(entry, `${name} has a provenance entry`);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.sha256, name);
+    assert.match(entry.provenance, /bake-anime-canal-textures\.py/);
+  }
+  const code = readdirSync(new URL('../src/anime-canal/', import.meta.url)).reduce((sum, name) => sum + readFileSync(new URL(`../src/anime-canal/${name}`, import.meta.url)).length, 0);
+  assert.ok(pictures + code < 2 * MIB, `${pictures + code} bytes`);
+  assert.match(read('../../../NOTICE.md'), /Central canal anime look/);
+});

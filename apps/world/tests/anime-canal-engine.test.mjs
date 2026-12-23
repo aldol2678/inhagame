@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { nullApp } from './helpers/anime-canal-app.mjs';
+import { ANIME_CANAL_TIER_POLICY as POLICY, ANIME_CANAL_ZONE as ZONE } from '../src/anime-canal/policy.js';
+import { planTrees } from '../src/anime-canal/tree-plan.js';
+
+const { pc, app } = await nullApp();
+const load = name => import(`../src/anime-canal/${name}.js`);
+const [{ createAnimeTrees }, { createAnimeGrass, createAnimePlanting }, { createAnimeLamps }, { createAnimeFacades, isGlassMaterial }, { createAnimeGround }, { hideFromCamera }, { CENTRAL_CANAL_COLORS }] = await Promise.all(
+  [load('trees'), load('plants'), load('lamps'), load('facades'), load('ground'), load('hide'), import('../src/campus-grounds.js')]);
+const view = { eye: { x: 26, y: 2, z: 42 }, forward: { x: 0, y: 0, z: -1 }, right: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 }, tanX: 1.2, tanY: .7 };
+
+function box(name, material, [x, y, z], [w, h, d]) {
+  const entity = new pc.Entity(name), instance = new pc.MeshInstance(pc.Mesh.fromGeometry(app.graphicsDevice, new pc.BoxGeometry()), material);
+  entity.addComponent('render', { type: 'asset', meshInstances: [instance] });
+  entity.setLocalScale(w, h, d); entity.setLocalPosition(x, y, z);
+  return { entity, instance };
+}
+function paint(name) { const material = new pc.StandardMaterial(); material.name = name; return material; }
+
+test('hiding an object remembers its layers although the engine reuses the array', () => {
+  const { entity } = box('old tree', paint('leaf'), [0, 0, 0], [1, 1, 1]);
+  app.root.addChild(entity);
+  const before = [...entity.render.layers], kept = hideFromCamera(entity.render);
+  assert.ok(before.length > 0);
+  assert.equal(entity.render.layers.length, 0);
+  assert.equal(entity.enabled && entity.render.enabled, true, 'its own on/off state is not touched');
+  entity.render.layers = kept;
+  assert.deepEqual([...entity.render.layers], before);
+  entity.destroy();
+});
+
+test('changing the graphics tier while the look is on never draws a freed mesh', () => {
+  const trees = planTrees([{ x: 14, z: -58, index: 0, bankRow: true }, { x: 38, z: -40, index: 1, bankRow: true }, { x: 4, z: -30, index: 2 }]);
+  const pines = createAnimeTrees({ app, trees }), parts = [pines, createAnimePlanting({ app, material: pines.material }), createAnimeGrass({ app }), createAnimeLamps({ app })];
+  for (const part of parts) part.setActive(true);
+  for (const tier of ['high', 'medium', 'low', 'very_low', 'ultra', 'very_low', 'high']) {
+    for (const part of parts) { part.setPolicy?.(POLICY[tier]); part.follow?.(view); }
+    let drawn = 0;
+    app.root.forEach(entity => {
+      if (!/^(anime_canal_|AnimeCanalGrass)/.test(entity.name)) return;
+      for (const { mesh } of entity.render?.meshInstances ?? []) {
+        drawn++;
+        assert.ok(mesh.vertexBuffer && mesh.indexBuffer[0], `${entity.name} on ${tier}`);
+      }
+    });
+    assert.ok(drawn >= 5, `${tier}: ${drawn}`);
+    assert.equal(!!app.root.findByName('AnimeCanalGrass').render, POLICY[tier].grassTufts > 0);
+  }
+  for (const part of parts) part.destroy();
+  for (const name of ['AnimeCanalTrees', 'AnimeCanalPlanting', 'AnimeCanalGrass', 'AnimeCanalLamps']) assert.equal(app.root.findByName(name), null, name);
+});
+
+test('buildings and ground take the new paint and give today\'s materials back', () => {
+  const base = new pc.Entity('base'), streamed = new pc.Entity('streamed'), chunk = new pc.Entity('RC_1_1');
+  app.root.addChild(base); app.root.addChild(streamed); streamed.addChild(chunk);
+  const near = [ZONE.center.x, 4, -ZONE.center.z], wall = paint('campus-material-wall:#ddd6c4'), grass = paint('campus-material-neutral:#86995b'), hedgePaint = paint(`campus-material-foliage:${CENTRAL_CANAL_COLORS.hedge}`), detail = paint('campus-material-glass:#548d99');
+  const house = box('house', wall, near, [10, 8, 10]), away = box('away', wall, [near[0] + 400, 4, near[2]], [10, 8, 10]), lawn = box('lawn', grass, [near[0], 0, near[2]], [40, .02, 40]), hedge = box('hedge', hedgePaint, [near[0], .2, near[2]], [4, .3, 1]), window = box('window', detail, near, [1, 2, 1]);
+  for (const { entity } of [house, away, lawn, hedge]) base.addChild(entity);
+  chunk.addChild(window.entity);
+  const facades = createAnimeFacades({ base, streamed, zoneRect: ZONE.map }), ground = createAnimeGround({ base, zoneRect: ZONE.map });
+  const chunks = material => material.getShaderChunks(pc.SHADERLANGUAGE_GLSL).size + material.getShaderChunks(pc.SHADERLANGUAGE_WGSL).size;
+  for (let round = 0; round < 2; round++) {
+    facades.setActive(true); ground.setActive(true); facades.scan();
+    assert.notEqual(house.instance.material, wall);
+    assert.notEqual(lawn.instance.material, grass);
+    assert.equal(hedge.instance.visible, false, 'the new hedge takes its place');
+    assert.equal(away.instance.material, wall, 'other districts keep their paint');
+    assert.equal(window.instance.material, detail, 'fading layers keep their own material');
+    assert.ok(chunks(detail) > 0);
+    facades.setPolicy({ lite: round === 0 });
+    facades.setActive(false); ground.setActive(false);
+    assert.equal(house.instance.material, wall);
+    assert.equal(lawn.instance.material, grass);
+    assert.equal(hedge.instance.visible, true);
+    assert.equal(chunks(detail), 0);
+    assert.equal(chunks(wall), 0, 'the shared material is never edited');
+  }
+  facades.destroy(); ground.destroy(); base.destroy(); streamed.destroy();
+  assert.ok(isGlassMaterial('campus-material-glass:#548d99') && !isGlassMaterial('campus-material-wall:#ddd6c4') && !isGlassMaterial(undefined));
+});
+
+test('WebGL2 and WebGPU shaders use the same inputs and helpers, on chunks the pinned engine has', async () => {
+  const [plant, ground, facade, sky, water] = await Promise.all(['plant-shader', 'ground-shader', 'facade-shader', 'sky-shader', 'water-shader'].map(load));
+  const chunked = { leaf: plant.LEAF_CHUNKS, lamp: plant.LAMP_CHUNKS, tuft: plant.TUFT_CHUNKS, ground: ground.GROUND_CHUNKS, facade: facade.FACADE_CHUNKS };
+  const whole = {
+    sky: [sky.SKY_VERTEX_GLSL + sky.SKY_FRAGMENT_GLSL, sky.SKY_VERTEX_WGSL + sky.SKY_FRAGMENT_WGSL],
+    water: [water.WATER_VERTEX_GLSL + water.WATER_FRAGMENT_GLSL, water.WATER_VERTEX_WGSL + water.WATER_FRAGMENT_WGSL],
+    ...Object.fromEntries(Object.entries(chunked).map(([name, { glsl, wgsl }]) => [name, [Object.values(glsl).join('\n'), Object.values(wgsl).join('\n')]]))
+  };
+  const names = (text, pattern) => [...new Set([...text.replace(/\/\/.*$/gm, '').matchAll(pattern)].map(match => match[1].replace(/Sampler$/, '')))].sort();
+  for (const [name, [glsl, wgsl]] of Object.entries(whole)) {
+    assert.deepEqual(names(wgsl, /\b(uAc\w+)/g), names(glsl, /\b(uAc\w+)/g), `${name} inputs`);
+    const helpers = names(wgsl, /\b(ac[A-Z]\w*)\s*\(/g);
+    for (const helper of names(glsl, /\b(ac[A-Z]\w*)\s*\(/g)) assert.ok(helpers.includes(helper), `${name}: ${helper} in WGSL`);
+    for (const language of [glsl, wgsl]) assert.equal((language.match(/[({[]/g) ?? []).length, (language.match(/[)}\]]/g) ?? []).length, `${name} brackets`);
+  }
+  const engine = readFileSync(new URL('../vendor/playcanvas/2.22.4/playcanvas.min.mjs', import.meta.url), 'utf8');
+  for (const [name, { glsl, wgsl }] of Object.entries(chunked)) for (const chunk of new Set([...Object.keys(glsl), ...Object.keys(wgsl)]))
+    assert.ok((engine.match(new RegExp(`\\b${chunk}\\b`, 'g')) ?? []).length >= 2, `${name}: the engine no longer has ${chunk}`);
+});
