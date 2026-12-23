@@ -1,15 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
 import {LIBRARY_FRONT,BUILDINGS,LIBRARY_ROOF_PARTS} from '../src/basic-campus.js';
-import {LIBRARY_APPROACHES,ROADVIEW_OBSTACLES,libraryStairHeight,roadviewGroundHeight} from '../src/roadview-layout.js';
+import {LIBRARY_APPROACHES,LIBRARY_BALCONY_HALF,ROADVIEW_OBSTACLES,libraryStairHeight,roadviewGroundHeight} from '../src/roadview-layout.js';
 import {fillLibraryApproaches,fillJeongseokEntry,JEONGSEOK_ENTRY_LAYOUT as L,JEONGSEOK_ENTRY_EVIDENCE as E,JEONGSEOK_ENTRY_COLORS as C} from '../src/jeongseok-entry-geometry.js';
 import {fillPhotoLibraryFront} from '../src/photo-hall-library-geometry.js';
 import {canOccupy} from '../src/world-collision.js';
 import {WALK_SHAPE,PLAYER_ORIGIN_Y,HUMAN_HEIGHT} from '../src/player-dimensions.js';
 
-const capture=fn=>{const boxes=[],quads=[],tubes=[];fn({box:(...args)=>boxes.push(args),quad:(...args)=>quads.push(args),tube:(...args)=>tubes.push(args)});return {boxes,quads,tubes};};
+const capture=fn=>{const boxes=[],quads=[],tubes=[];fn({box:(...args)=>boxes.push(args),quad:(...args)=>quads.push(args),triangle:(...args)=>quads.push(args),tube:(...args)=>tubes.push(args)});return {boxes,quads,tubes};};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
 const o=LIBRARY_FRONT.at(0,0),t=LIBRARY_FRONT.at(1,0),v=LIBRARY_FRONT.at(0,1);
 const local=p=>({u:(p[0]-o.x)*(t.x-o.x)+(p[2]-o.z)*(t.z-o.z),y:p[1],v:(p[0]-o.x)*(v.x-o.x)+(p[2]-o.z)*(v.z-o.z)});
@@ -75,11 +74,14 @@ test('existing reader, door and safe return retain full walking-capsule clearanc
 test('canonical landing, each step and parapet render exactly at the existing ground/collision heights',()=>{
   for(const approach of LIBRARY_APPROACHES){
     const {boxes,tubes}=capture(b=>fillLibraryApproaches(b,[approach]));
-    const walking=boxes.slice(0,1+approach.steps);
-    assert.equal(walking.length,approach.steps+1);assert.ok(tubes.length>0);
-    for(const [,p,size] of walking){
+    const front=approach.id==='library_front', count=1+approach.steps*(front?2:1);
+    const stone=boxes.filter(([color])=>color===C.stone);
+    const walking=stone.slice(0,count);
+    assert.equal(stone.length,count+(front?0:2));assert.ok(tubes.length>0);
+    for(const [i,[,p,size]] of walking.entries()){
       const q=approach.frame.local({x:p[0],z:p[2]});
-      close(size[0],approach.frame.length-2*approach.inset);
+      const full=approach.frame.length-2*approach.inset;
+      close(size[0],front&&i>0?(full-2*LIBRARY_BALCONY_HALF)/2:full);
       close(p[1]+size[1]/2,libraryStairHeight(approach,q.out));
       close(p[1]+size[1]/2,roadviewGroundHeight(p[0],p[2]));
       close(p[1]-size[1]/2,0);
@@ -87,10 +89,18 @@ test('canonical landing, each step and parapet render exactly at the existing gr
   }
 });
 
-test('complete curtain-wall quad streams remain exact to pre-exterior main, including upper triangles',()=>{
-  // SHA256 of the pure quad streams from immutable tree 96155632b0301631744bae69b9dd6f02e9d990b5.
-  const expected={BASE:'3508c45e261a3bc6111fc297afc150f4996f21cb0150f0dfaf43eab02e156215',DETAIL:'2ba0df24b4946499ee7e0e58b58c6abac5e3243ded9aed310a3dae4c545d911c'};
-  for(const tier of ['BASE','DETAIL'])assert.equal(createHash('sha256').update(JSON.stringify(capture(b=>fillPhotoLibraryFront(b,tier)).quads)).digest('hex'),expected[tier]);
+test('curtain-wall facets meet without gaps and keep their full height and entry clearance',()=>{
+  const base=capture(b=>fillPhotoLibraryFront(b,'BASE')).quads;
+  const curtain=base.filter(([color,a,b,c,d])=>[a,b,c,d].every(p=>p[1]>=3&&p[1]<=13.5)&&Math.max(a[1],b[1],c[1],d[1])===13.5);
+  assert.equal(curtain.length,7);
+  for(let i=1;i<curtain.length;i++){
+    assert.deepEqual(curtain[i-1][2],curtain[i][1]);
+    assert.deepEqual(curtain[i-1][3],curtain[i][4]);
+  }
+  const detail=capture(b=>fillPhotoLibraryFront(b,'DETAIL')).quads;
+  assert.equal(detail.length,287,'mullions preserve the three-panel rhythm in each bay');
+  assert.ok([...base,...detail].flatMap(([, ...points])=>points.map(local)).every(q=>
+    q.y>=1&&q.y<=15&&Math.abs(q.u)<=6.300001&&q.v<L.facadeV-L.facadeDepth/2-.08));
 });
 
 test('closed entrance glazing has independent depth, seated doors and no coincident old facade',()=>{
@@ -115,10 +125,10 @@ test('closed entrance glazing has independent depth, seated doors and no coincid
 });
 
 test('entry drawing never mutates geometry authorities or introduces access, lighting or physics state',()=>{
-  const before=JSON.stringify({BUILDINGS,LIBRARY_ROOF_PARTS,LIBRARY_APPROACHES,ROADVIEW_OBSTACLES});
+  const before=JSON.stringify({BUILDINGS,LIBRARY_ROOF_PARTS,LIBRARY_APPROACHES,LIBRARY_BALCONY_HALF,ROADVIEW_OBSTACLES});
   for(const tier of ['BASE','NEAR','DETAIL'])capture(b=>fillJeongseokEntry(b,tier));
   capture(b=>fillLibraryApproaches(b));
-  assert.equal(JSON.stringify({BUILDINGS,LIBRARY_ROOF_PARTS,LIBRARY_APPROACHES,ROADVIEW_OBSTACLES}),before);
+  assert.equal(JSON.stringify({BUILDINGS,LIBRARY_ROOF_PARTS,LIBRARY_APPROACHES,LIBRARY_BALCONY_HALF,ROADVIEW_OBSTACLES}),before);
   const source=readFileSync(new URL('../src/jeongseok-entry-geometry.js',import.meta.url),'utf8');
   assert.doesNotMatch(source,/addComponent|setInterval|setTimeout|onEnter|purchase_|createJeongseok|fetch\(/);
   const renderer=readFileSync(new URL('../src/main-hall-blockout.js',import.meta.url),'utf8');

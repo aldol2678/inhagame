@@ -6,7 +6,7 @@ import { fillMainGateRoads } from '../src/main-gate-road-geometry.js';
 import { fillBackGatePaving } from '../src/back-gate-geometry.js';
 import { fillBackApproaches } from '../src/back-approach-geometry.js';
 import { fillCulturePaving } from '../src/culture-street-geometry.js';
-import { fillNorthSideGate } from '../src/north-side-gate-geometry.js';
+import { fillNorthSideGatePaving } from '../src/north-side-gate-geometry.js';
 import { fillInteriorBase } from '../src/market-interior-geometry.js';
 import { fillBackStreetPaving } from '../src/back-street-geometry.js';
 import { fillNorthRoads, fillFiveGardenPaths } from '../src/north-campus-geometry.js';
@@ -29,7 +29,7 @@ const cases=[
   ['back gate paving',fillBackGatePaving,FLAT_GROUND_Y.UNDERLAY],
   ['back approaches',fillBackApproaches,FLAT_GROUND_Y.UNDERLAY],
   ['culture street paving',fillCulturePaving,FLAT_GROUND_Y.UNDERLAY],
-  ['north side gate paving',fillNorthSideGate,FLAT_GROUND_Y.UNDERLAY],
+  ['north side gate paving',fillNorthSideGatePaving,FLAT_GROUND_Y.UNDERLAY],
   ['market interior paving',fillInteriorBase,FLAT_GROUND_Y.UNDERLAY],
   ['back street paving',fillBackStreetPaving,FLAT_GROUND_Y.UNDERLAY],
   ['north campus roads',fillNorthRoads,FLAT_GROUND_Y.UNDERLAY],

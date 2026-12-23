@@ -118,11 +118,33 @@ test('new solid envelope clears fixed campus obstacles and retains the C-buildin
   if(p.minY>=q.maxY||p.maxY<=q.minY||!q.polygon)continue;
   assert.equal(overlap(p.polygon,q.polygon),false,`${p.id} / ${q.id}`);
  }
- const restoredUpperIds=['bldg_05_clock_core','bldg_60th_tower'];
+ const restoredUpperIds=['bldg_05_clock_core','bldg_60th_tower','bldg_hitech_tower'];
  const restored=fixed.filter(p=>restoredUpperIds.includes(p.id));
  assert.deepEqual(restored.map(p=>p.id).sort(),restoredUpperIds);
  assert.ok(restored.every(p=>p.minY>=12),'restored skyline has no ground footprint delta');
- assert.equal(fixed.length-restored.length,854,'all pre-restoration non-student physical obstacles retained');
+ const trunks=fixed.filter(p=>p.id.startsWith('inkyung_trunk_'));
+ assert.equal(trunks.length,11,'only the 11 rendered pond trunks add obstacles');
+ const {HALL_ROCKET_COLLIDER}=await import('../src/main-hall-memorials.js');
+ const plinth=fixed.filter(p=>p.id==='hall_ita7cr');
+ assert.deepEqual(plinth,[HALL_ROCKET_COLLIDER],'exactly one new memorial collider, at the rocket plinth');
+ const {IIAC_WAYFINDING_COLLIDER}=await import('../src/back-approach-layout.js');
+ const iiac=fixed.filter(p=>p.id===IIAC_WAYFINDING_COLLIDER.id);
+ assert.deepEqual(iiac,[IIAC_WAYFINDING_COLLIDER],'one explicitly authorized IIAC wayfinding pole');
+ // The segmented Jeongseok walls replace four old solid bands; its balcony and
+ // planters use the same single set of obstacles as the visible scene.
+ const approvedLibraryParts=[
+  ['library_balcony_guard_',16],['library_front_shoulder_',2],['library_front_cheek_',12],
+  ['library_front_handrail_',12],['library_forecourt_bed_',2]
+ ];
+ let addedLibrary=0;
+ for(const [prefix,count] of approvedLibraryParts){
+  const parts=fixed.filter(p=>p.id.startsWith(prefix));
+  assert.equal(parts.length,count,prefix);
+  assert.equal(new Set(parts.map(p=>p.id)).size,count,prefix+' unique');
+  addedLibrary+=parts.length;
+ }
+ assert.ok(!fixed.some(p=>/^library_front_side_(?:rail_)?[01]$/.test(p.id)), 'old four solid bands are removed');
+ assert.equal(fixed.length-restored.length-trunks.length-plinth.length-iiac.length-addedLibrary,854-4,'all other pre-restoration non-student physical obstacles retained');
  const c=fixed.find(p=>p.id==='bldg_c_0');assert.ok(c);
  const distance=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz)));return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz);};
  let gap=Infinity;

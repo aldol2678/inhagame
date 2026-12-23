@@ -19,7 +19,7 @@ const defaultWait = ms => new Promise(resolve => setTimeout(resolve, ms));
 // merge, the runtime starts with the base 20 and reports the expansion as UNAVAILABLE. Integrity
 // failures (hash, decision, validation) are never retried.
 export async function loadNpcPopulation({ fetcher = fetch, urls = NPC_POPULATION_URLS,
-  retryDelays = [1000, 3000], wait = defaultWait, onExpansionError = () => {} } = {}) {
+  crowdSpike = false, retryDelays = [1000, 3000], wait = defaultWait, onExpansionError = () => {} } = {}) {
   const expansionJson = fetcher(urls.expansion)
     .then(response => response.ok ? response.json() : Promise.reject(Error(`HTTP ${response.status}`)))
     .catch(error => ({ error }));
@@ -47,8 +47,8 @@ export async function loadNpcPopulation({ fetcher = fetch, urls = NPC_POPULATION
   const expansion = await expansionJson;
   if (!expansion?.error) {
     try {
-      const merged = mergeCampusPopulation(sourceBatch, baseRoster, expansion);
-      return { batch: validateDevCandidate(merged.batch), roster: merged.roster, hash, expansion: 'READY' };
+      const merged = mergeCampusPopulation(sourceBatch, baseRoster, expansion, { crowdSpike });
+      return { batch: validateDevCandidate(merged.batch, { crowdSpike }), roster: merged.roster, hash, expansion: 'READY' };
     } catch (error) {
       onExpansionError(error);
     }

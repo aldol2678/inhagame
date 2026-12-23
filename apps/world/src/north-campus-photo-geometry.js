@@ -23,16 +23,19 @@ function archedBays(b,ring,indices,height,{hole=false,fullGlass=false,tier='NEAR
     // from the uninterrupted tall glazing photographed around Agora.
     box(b,f,c.darkGlass,u,(spring+.5)/2,width,spring-.5);
     let previous=point(f,u+radius,spring,.105),center=point(f,u,spring,.105);
-    for(let j=1;j<=6;j++){
-     const angle=j*Math.PI/6,p=point(f,u+radius*Math.cos(angle),spring+radius*Math.sin(angle),.105);
-     b.triangle(c.glass,center,p,previous);b.triangle(c.glass,center,previous,p);
-     b.tube(c.stone,previous,p,.065,4);previous=p;
+    const segments=fullGlass?10:6;
+    for(let j=1;j<=segments;j++){
+     const angle=j*Math.PI/segments,p=point(f,u+radius*Math.cos(angle),spring+radius*Math.sin(angle),.105);
+     const glazing=fullGlass?c.darkGlass:c.glass;
+     b.triangle(glazing,center,p,previous);b.triangle(glazing,center,previous,p);
+     b.tube(c.stone,previous,p,fullGlass?.093:.065,4);previous=p;
     }
-    for(let floor=0;floor<4;floor++){
+    if(!fullGlass)for(let floor=0;floor<4;floor++){
      const y=1.2+floor*(height-2.6)/4;
-     box(b,f,c.glass,u,y,width,fullGlass?1.8:1.12,.13,.08);
-     if(!fullGlass)box(b,f,c.stone,u,y+.87,width,.6,.17,.10);
+     box(b,f,c.glass,u,y,width,1.12,.13,.08);
+     box(b,f,c.stone,u,y+.87,width,.6,.17,.10);
     }
+    if(fullGlass)box(b,f,c.joint,u,spring/2,.045,spring-.1,.17,.04);
     for(const side of [-1,1])box(b,f,c.trim,u+side*(radius+.08),spring/2,.14,spring,.16,.15);
    }else if(tier==='DETAIL'){
     // Thin window divisions only: main bay silhouette survives DETAIL unload.

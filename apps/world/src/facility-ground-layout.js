@@ -1,14 +1,27 @@
 import { polygonOverlap } from './polygon-collision.js';
 import { aircraftTreeClear } from './landmark-detail-layout.js';
 
-// A painted annulus has only upward-facing horizontal quads, never tube sidewalls.
-export function stadiumTrack(w,d,point) {
-  const alongU=w>=d, radius=Math.min(w,d)/2-.6, width=3.6;
-  const ring=r=>Array.from({length:128},(_,i)=>{
+// The 3D lane paint and 2D map share the same exact oval boundary.
+const TRACK_WIDTH=3.6;
+const trackRadius=(w,d)=>Math.min(w,d)/2-.6;
+function stadiumRing(w,d,point,r){
+  const alongU=w>=d;
+  return Array.from({length:128},(_,i)=>{
     const a=i/128*Math.PI*2;
     return point(Math.cos(a)*r+(alongU?Math.sign(Math.cos(a))*(w-d)/2:0),
       Math.sin(a)*r+(!alongU?Math.sign(Math.sin(a))*(d-w)/2:0));
   });
+}
+
+export function stadiumTrackRings(w,d,point){
+  const r=trackRadius(w,d);
+  return [stadiumRing(w,d,point,r+TRACK_WIDTH),stadiumRing(w,d,point,r)];
+}
+
+// A painted annulus has only upward-facing horizontal quads, never tube sidewalls.
+export function stadiumTrack(w,d,point) {
+  const radius=trackRadius(w,d),width=TRACK_WIDTH;
+  const ring=r=>stadiumRing(w,d,point,r);
   const strip=(inner,outer,y,color)=>{
     const a=ring(inner),b=ring(outer);
     return a.map((p,i)=>{

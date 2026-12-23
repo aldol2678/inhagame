@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
-// The stair mesh batch imports the renderer only to build GPU meshes; these checks read its plain arrays.
-registerHooks({resolve(s,c,next){return s==='playcanvas'?{url:'data:text/javascript,export const unused=1',shortCircuit:true}:next(s,c)}});
+import './helpers/use-vendored-playcanvas.mjs';
+// Resolve the runtime modules after the test loader has registered.
 const { fillHallStairs } = await import('../src/main-hall-stairs.js');
 const { FacilityMeshBatch } = await import('../src/facility-mesh-batch.js');
-const { HALL_FOUNDATION_HEIGHT, MAIN_HALL_APPROACH: hall } = await import('../src/main-hall-approach.js');
+const { HALL_FOUNDATION_HEIGHT, MAIN_HALL_APPROACH: hall, HALL_STAIR_FLIGHTS } = await import('../src/main-hall-approach.js');
 const { campusReliefHeight, forEachReliefTriangle } = await import('../src/campus-relief.js');
 const { HALL_ENTRY_WALK } = await import('../src/main-hall-walkway-layout.js');
 const { AGORA, roadviewGroundHeight: ground } = await import('../src/roadview-layout.js');
+const { IIAC_HITECH_WALK } = await import('../src/back-approach-layout.js');
+const { INKYUNG_NORTH_SHORE } = await import('../src/inkyung-north-shore-layout.js');
 const { NORTH_APPROACHES } = await import('../src/north-campus-layout.js');
 const { campusNavPolylines, isCampusSegmentClear } = await import('../src/navigation/campus-navigation.js');
 const { PlayerController } = await import('../src/player-controller.js');
@@ -21,7 +22,7 @@ const at=(side,out)=>hall.frame.at(hall.frame.length/2+side,out);
 test('every upward stone tread and planted bank triangle supports the player at its face',()=>{
   const batch=fillHallStairs(new FacilityMeshBatch());
   const heights=new Set();
-  for(const color of ['#d2cfc2','#bcb7a7','#84905e']){
+  for(const color of ['#d2cfc2','#84905e','#706d60','#8a8172','#989081']){
     const {positions,indices,normals}=batch.groups.get(color);
     for(let i=0;i<indices.length;i+=3){
       const tri=indices.slice(i,i+3).map(k=>positions.slice(3*k,3*k+3));
@@ -44,11 +45,11 @@ test('every upward stone tread and planted bank triangle supports the player at 
 test('walk up, jump on the landing, then descend without losing ground contact',()=>{
   globalThis.window={addEventListener(){}};
   globalThis.document={getElementById(){return null;}};
-  let p={...at(0,hall.landing+hall.run+1),y:1.15};
+  let p={...at(HALL_STAIR_FLIGHTS[0].u,hall.landing+hall.run+1),y:1.15};
   const entity={getLocalPosition:()=>({...p}),setLocalPosition(x,y,z){p={x,y,z};},setLocalEulerAngles(){}};
   const controller=new PlayerController(entity,{bindInput:false});
   const walk=out=>{
-    const to=at(0,out);
+    const to=at(HALL_STAIR_FLIGHTS[0].u,out);
     for(let i=0;i<400;i++){
       const dx=to.x-p.x,dz=to.z-p.z,d=Math.hypot(dx,dz);
       if(d<.08){controller.clearAssistedMovement();return;}
@@ -74,9 +75,21 @@ test('landform triangles and grounding coincide throughout the campus and tie in
     assert.ok((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])>0);
   });
   assert.ok(ways.size>=10 && triangles>500);
+  // Only these two paths intentionally drape over the relief mesh; do not
+  // relax the flat-approach check for any other existing route.
+  const draped=new Set([IIAC_HITECH_WALK.id,INKYUNG_NORTH_SHORE.id]);
   for(const line of campusNavPolylines())for(let k=1;k<line.points.length;k++){
-    const a=line.points[k-1],b=line.points[k],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z));
-    for(let i=0;i<=n;i++)close(campusReliefHeight(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n),0,line.id);
+    const a=line.points[k-1],b=line.points[k],distance=Math.hypot(b.x-a.x,b.z-a.z);
+    const n=Math.ceil(distance/(draped.has(line.id)?.10:1));
+    let previous;
+    for(let i=0;i<=n;i++){
+      const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n,y=campusReliefHeight(x,z);
+      if(!draped.has(line.id)){close(y,0,line.id);continue;}
+      close(ground(x,z),y,line.id+' follows the rendered relief');
+      assert.ok(Math.abs(y)<=.20,line.id+' modest relief');
+      if(previous!==undefined)assert.ok(Math.abs(y-previous)<=.08*distance/n+1e-6,line.id+' no abrupt grade break');
+      previous=y;
+    }
   }
   for(const e of SPORTS_SIDE_ENTRIES){const p=e.frame.at(e.u,-e.run-.2);close(ground(p.x,p.z),SPORTS_FLOOR);}
   for(const e of GARDEN_ENTRANCES){const p=e.frame.at(e.u,e.run+.2);close(ground(p.x,p.z),GARDEN_FLOOR);}

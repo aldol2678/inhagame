@@ -61,5 +61,5 @@ test('back gate planting clears roads and buildings and geometry stays finite',(
   assert.ok(BACK_TREES.length>0);
   for(const p of BACK_TREES){assert.ok(backRoadTreeClear(p,1.4));for(const b of buildings)assert.ok(!polygonOverlap(p.x,p.z,b.polygon,1.4));}
   let count=0;const primitive=(color,...values)=>{count++;assert.match(color,/^#[0-9a-f]{6}$/i);assert.ok(values.flat(Infinity).every(Number.isFinite));};
-  fillBackGateStructure({box:primitive,tube:primitive,crown:primitive});assert.ok(count>30&&count<200);
+  fillBackGateStructure({box:primitive,tube:primitive,crown:primitive,triangle:primitive});assert.ok(count>264&&count<420);
 });

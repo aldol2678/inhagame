@@ -54,7 +54,8 @@ test('actual paving keeps five independent color groups and exact expanded trian
  assert.equal(source.size,5);assert.equal(indexed.size,5);assert.deepEqual([...indexed.keys()],[...source.keys()]);
  let before=0,after=0,triangles=0;
  for(const [color,g]of source){const compact=indexed.get(color);assert.deepEqual(expanded(compact),expanded(g),color);assert.equal(compact.indices.length,g.indices.length,color);assert.ok(compact.positions.length<=g.positions.length,color);before+=g.positions.length/3;after+=compact.positions.length/3;triangles+=g.indices.length/3;}
- assert.ok(after<before);assert.equal(triangles,379);assert.deepEqual(source,snapshot);assert.deepEqual(indexWalkwayPavingGroups(source),indexed);assert.equal(new Set([...indexed.values()].map(g=>g.positions)).size,5);
+ assert.ok(after<before);assert.equal(triangles,441); // Replaces the 12-face disk with 74 flush cover faces.
+ assert.deepEqual(source,snapshot);assert.deepEqual(indexWalkwayPavingGroups(source),indexed);assert.equal(new Set([...indexed.values()].map(g=>g.positions)).size,5);
 });
 test('group admission rejects missing unknown colors without source mutation',()=>{
  const source=capture(),snapshot=structuredClone(source);assert.throws(()=>indexWalkwayPavingGroups({}),/five reviewed/);

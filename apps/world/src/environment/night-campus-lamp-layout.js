@@ -13,6 +13,7 @@ import {
   segmentWidth
 } from '../road-pole-clearance.js';
 import { polygonOverlap } from '../polygon-collision.js';
+import { STUDENT_WORLD_COLLIDERS } from '../student-center-connected-data.js';
 import { POND_RING, edgeFrame } from '../roadview-layout.js';
 
 export const CAMPUS_NIGHT_LAMP_POLICY = Object.freeze({
@@ -46,7 +47,9 @@ export const CAMPUS_NIGHT_LAMP_POLICY = Object.freeze({
 
 export const CAMPUS_NIGHT_LAMP_POLE_CLEARANCE = 0.18;
 
+const plazaStairs = STUDENT_WORLD_COLLIDERS.filter(p => p.sourceName.startsWith('PlazaCurve'));
 const obstacles = [
+  ...plazaStairs,
   ...FACILITY_COLLIDERS,
   ...BUILDINGS.map(building => ({ polygon: building.vertices }))
 ];
@@ -220,7 +223,22 @@ function sampleInkyungPromenade(lamps, stats) {
     .slice(0, policy.maxInkyungLamps);
 
   for (let sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
-    const localFrame = frameAt(frame, samples[sampleIndex], policy.inkyungCenterOffset + sideOffset);
+    const u = samples[sampleIndex];
+    const offset = policy.inkyungCenterOffset + sideOffset;
+    const original = frameAt(frame, u, offset);
+    const overlapsStair = point => plazaStairs.some(p => polygonOverlap(point.x, point.z, p.polygon, .28));
+    let localFrame = original, shift = 0;
+    // Keep the promenade rhythm unless a fixture actually lands on a new tread.
+    if (overlapsStair(original.at(0))) {
+      for (const delta of [1.5,-1.5,3,-3,4.5,-4.5,6,-6]) {
+        if (u + delta < 3 || u + delta > frame.length - 3) continue;
+        const candidate = frameAt(frame, u + delta, offset);
+        const center = candidate.at(0);
+        if (isCampusLampPoleClear(center) && farEnough(center, lamps)) {
+          localFrame = candidate; shift = delta; break;
+        }
+      }
+    }
     const center = localFrame.at(0);
     stats.candidates++;
     if (!isCampusLampPoleClear(center)) {
@@ -231,7 +249,7 @@ function sampleInkyungPromenade(lamps, stats) {
       stats.covered++;
       continue;
     }
-    stats.direct++;
+    if (shift) stats.shifted++; else stats.direct++;
     lamps.push(createLamp({
       id: `campus_night_inkyung_promenade_${sampleIndex}`,
       sourceKind: 'inkyung-promenade',
@@ -239,7 +257,8 @@ function sampleInkyungPromenade(lamps, stats) {
       side: 1,
       corridorHalfWidth: width / 2,
       poleLateralOffset: sideOffset,
-      placement: 'direct'
+      placement: shift ? 'shifted' : 'direct',
+      shift
     }));
   }
 }

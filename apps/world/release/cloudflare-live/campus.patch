@@ -508,15 +508,13 @@
        onChange: () => lobbyPresenceSummary.update()
      });
      lobbyPresenceSummary.update();
-@@ -4135,7 +4152,10 @@
+@@ -4135,7 +4152,8 @@
  await waitForWorldRender({
    app,
    ready: character.ready.then(() => {
--    if (character.modelState !== "glb" || character.dragonModelState !== "glb") {
-+    // Restore patch 2026-11-23: annyongi GLB is withheld (design-review-pending), so the
-+    // designed primitive fallback ("fallback") must pass the boot gate like "glb" does.
-+    // Only a state that never settled still blocks boot.
-+    if (!["glb", "fallback"].includes(character.modelState) || !["glb", "fallback"].includes(character.dragonModelState)) {
-       throw Object.assign(new Error("Required character model unavailable"), { code: "ASSET_LOAD_FAILED" });
+-    if (character.modelState !== "glb") {
++    // Preserve the guest build’s existing walking-model fallback on asset failure.
++    if (!["glb", "fallback"].includes(character.modelState)) {
+       throw Object.assign(new Error("Required walking character model unavailable"), { code: "ASSET_LOAD_FAILED" });
      }
      worldLoading?.setEssentialReady(true);

@@ -17,6 +17,11 @@ function corner(a,b,out){
 }
 const front=frames[3],road=roadSegment(481241685,2).frame;
 export const LIBRARY_FRONT_STAIR={inset:1.8,landing:1.4,run:6.6};
+export const LIBRARY_FORECOURT=Object.freeze({
+  halfWidth:front.length/2-LIBRARY_FRONT_STAIR.inset,
+  stairToe:LIBRARY_FRONT_STAIR.landing+LIBRARY_FRONT_STAIR.run,
+  roadEdge:11.79
+});
 const northStart=frames[0].at(5,.7);
 const northGardenJoin=nearestPolylinePoint(northStart,GARDEN_LIBRARY_PATHS[2]);
 const upper=[node(northStart,0),...frames.slice(0,-1).map((f,i)=>node(corner(f,frames[i+1],.7),LIBRARY_ENTRY_HEIGHT)),
@@ -50,6 +55,9 @@ export const LIBRARY_ROUTE_CELLS=LIBRARY_ROUTE_LINES.flatMap(line=>{
     polygon:[side(i,-1),side(i+1,-1),side(i+1,1),side(i,1)],
     rails:line.rails&&i<pts.length-2}));
 });
+// Clad only the outer edge of the existing elevated stone terrace.
+const sidePath=LIBRARY_ROUTE_CELLS.find(q=>q.id==='library_upper_walk_1');
+export const LIBRARY_SIDE_RETAINING_FACE=Object.freeze({a:sidePath.polygon[3],b:sidePath.polygon[2]});
 // The library-side planted ground rises from the road to the upper walk.
 // Keep the road level and leave the front stairs and building footprint clear.
 const bankInnerV=u=>-10.4-3.1*Math.max(0,Math.min(1,(u-15)/5));
@@ -57,7 +65,13 @@ const bankPoint=(u,t)=>{
   const v=-3.7+(bankInnerV(u)+3.7)*t;
   const north=Math.max(0,Math.min(1,(u-7.5)/2.5));
   const south=Math.max(0,Math.min(1,(42.5-u)/7));
-  return {...road.at(u,v),y:LIBRARY_ENTRY_HEIGHT*north*south*t};
+  const p=road.at(u,v),q=front.local(p),a=LIBRARY_FORECOURT;
+  const setback=Math.max(Math.abs(q.u-front.length/2)-a.halfWidth,a.stairToe-q.out,q.out-a.roadEdge);
+  // Flatten the lower apron before tessellating the bank. Include one bank cell
+  // of margin so no green triangle can bridge above the pavers; rejoin the slope
+  // outside the public walking surface with a shallow shoulder.
+  const blend=Math.min(1,Math.max(0,(setback-1.7)/.9));
+  return {...p,y:LIBRARY_ENTRY_HEIGHT*north*south*t*blend};
 };
 const bankBlocked=p=>{
   if(polygonOverlap(p.x,p.z,ring))return true;

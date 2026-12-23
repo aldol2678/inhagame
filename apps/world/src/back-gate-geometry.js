@@ -1,3 +1,4 @@
+import { fillGateBollard } from './campus-props/placed-props.js';
 import { BACK_GATE_FRAME as gate, BACK_GATE_BOXES, BACK_SEGMENTS, BACK_TREES } from './back-gate-layout.js';
 import { roadSurface } from './campus-road-geometry.js';
 import { FLAT_GROUND_Y as G } from './flat-ground-surface.js';
@@ -61,8 +62,7 @@ export function fillBackGateStructure(b){
   box(b,gate,metal,-3,.47,2.34,.42,.48,.04);
   // Low bollards mark the edge; no crossbar closes either pedestrian opening.
   for(const u of [-9,-7.5,-5,-1,1.5,3]){
-    b.tube(metal,point(gate,u,1.25,0),point(gate,u,1.25,.43),.055,6);
-    b.tube(yellow,point(gate,u,1.25,.31),point(gate,u,1.25,.36),.058,6);
+    fillGateBollard(b,{...gate.at(u,1.25),y:0,yaw:gate.yaw*Math.PI/180},'round',metal,yellow);
   }
   for(const p of BACK_TREES){
     b.tube('#6c5942',[p.x,0,p.z],[p.x,2.8,p.z],.14,6);

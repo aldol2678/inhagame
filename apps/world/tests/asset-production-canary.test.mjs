@@ -71,7 +71,7 @@ test("main wires production canary only into the local character and disables it
   assert.match(main, /createCharacter\(app, player, \{[\s\S]*?assetCanary: assetProductionCanary\.canary,[\s\S]*?assetCanarySubjectKey: assetProductionCanary\.subjectKey/);
   assert.match(main, /__INHAGAME_ASSET_PRODUCTION_CANARY__/);
   assert.match(main, /assetProductionCanary:/);
-  assert.match(remote, /createCharacter\(app, entity\);/);
+  assert.match(remote, /createCharacter\(app, entity, \{\s*deferDragon: true\s*\}\);/);
   assert.doesNotMatch(remote, /assetCanary|asset-production-canary/);
 });
 

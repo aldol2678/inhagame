@@ -1,0 +1,9 @@
+# Campus field pass: High-Tech upper wing, Hawaii junction and Inkyung north shore
+
+- **High-Tech Center:** The production data selects the neutral five-floor blockout, so the generic high-tech tower rule was not active. Add one shared render/collision volume for the upper wing. Preserve the existing ground polygon, entry canopy and footpaths. The modeled height and upper footprint are qualitative fits, not measurements. The [university campus guide](https://inhanuri.tistory.com/1274) records B1–15 and the [university's access instructions](https://fvt.inha.ac.kr/fvt/boardview/5/288) distinguish the tall building with the university name on it from the low wing entrance. [April 2026 Naver ground view](https://map.naver.com/p/search/인하대학교%20학생회관?c=17.00,0,0,2,adh&p=d2tU1mqcN-sWK564bvVJ_Q,62,10,80,Float) gives the upper wing's relation to the entry. Only the exterior is in scope.
+- **Hawaii–Inha Park junction:** Paint the existing north and Law School road arms, add an irregular curved edge and low plantings. No new crossing route, vertical curb blocker or reproduction of the unlocated sculpture.
+- **Inkyung Lake:** Refinement of only the existing north shore approach, based on the [April 2026 Naver ground view](https://map.naver.com/p/search/인하대학교%20학생회관?c=17.00,0,0,2,adh&p=rxc2yxdhHz98DdXP-WrRhg,-89.68,10,80,Float). Keep water, seats, fishing points, and ground/path geometry pinned.
+
+Only procedure-generated meshes and lettering are used, not embedded reference photographs. No deployment.
+
+The final candidate rendered all three locations in local Chromium WebGL2 (1280×720 and 844×390; no page errors). Compared with the previous review commit, serialized navigation nodes/edges/lines, fishing spots and collision data (excluding only the added upper-wing collider) are byte-identical. Rebuilt 1,015 deployable files reproducibly. Not tested on mobile hardware.

@@ -30,7 +30,7 @@ test('portrait Full Map keeps controls outside the drawable map surface', () => 
 test('desktop keeps overlay controls and short landscape uses a separate rail', () => {
   assert.match(css, /\.full-map-stage\s*\{[^}]*position:\s*relative;[^}]*min-width:\s*0;/s);
   assert.match(css, /\.full-map-controls\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*12px;/s);
-  assert.match(css, /body \.full-map-controls\s*\{[^}]*position:\s*static;[^}]*width:\s*68px;[^}]*flex-direction:\s*column;/s,
+  assert.match(css, /body \.full-map-controls\s*\{[^}]*position:\s*static;[^}]*width:\s*var\(--ls-full-map-rail\);[^}]*flex-direction:\s*column;/s,
     'short landscape controls do not consume drawable map area');
 });
 
@@ -64,23 +64,23 @@ test('only visible collision-resolved labels extend their POI click target', () 
 test('Full Map short-landscape rules have their own parseable media block', () => {
   const dedicated = css.slice(css.indexOf('/* Full Map short-landscape: independent of the legacy HUD block. */'));
   assert.ok(css.includes('/* Full Map short-landscape: independent of the legacy HUD block. */'));
-  assert.match(dedicated, /^\/\* Full Map short-landscape:[^]*?\*\/\s*@media \(pointer: coarse\) and \(orientation: landscape\) and \(max-height: 500px\) \{/);
+  assert.match(dedicated, /^\/\* Full Map short-landscape:[^]*?\*\/\s*@media \(orientation: landscape\) and \(max-height: 500px\) \{/);
   assert.match(dedicated, /body \.full-map-stage\s*\{[^}]*max-width:\s*none/);
-  assert.match(dedicated, /--ls-full-map-size:\s*min\(430px, calc\(var\(--ls-full-map-available-height\) - 60px - var\(--full-map-search-height\)\)\)/);
+  assert.match(dedicated, /--ls-full-map-size:\s*min\(430px, var\(--ls-full-map-map-cap\), calc\(var\(--ls-full-map-available-height\) - 60px - var\(--full-map-search-height\)\)\)/);
 });
 
 
 test('short-landscape toolbar has a fixed compact rail and single-line action labels', () => {
   const dedicated = css.slice(css.indexOf('/* Full Map short-landscape: independent of the legacy HUD block. */'));
-  assert.match(dedicated, /body \.full-map-controls\s*\{[^}]*width:\s*68px/s);
+  assert.match(dedicated, /body \.full-map-controls\s*\{[^}]*width:\s*var\(--ls-full-map-rail\)/s);
   assert.match(dedicated, /body \.full-map-controls button\s*\{[^}]*white-space:\s*nowrap/s);
 });
 
 test('short-landscape map size subtracts card chrome and guidance height', () => {
   const dedicated = css.slice(css.indexOf('/* Full Map short-landscape: independent of the legacy HUD block. */'), css.indexOf('/* FULL-MAP-LANDSCAPE:end */'));
   assert.match(dedicated, /--ls-full-map-available-height:\s*calc\(100dvh - max\(12px, env\(safe-area-inset-top\)\) - max\(12px, env\(safe-area-inset-bottom\)\)\)/);
-  assert.match(dedicated, /--ls-full-map-size:\s*min\(430px, calc\(var\(--ls-full-map-available-height\) - 60px - var\(--full-map-search-height\)\)\)/);
-  assert.match(dedicated, /--ls-full-map-size:\s*min\(390px, calc\(var\(--ls-full-map-available-height\) - 106px - var\(--full-map-search-height\)\)\)/);
+  assert.match(dedicated, /--ls-full-map-size:\s*min\(430px, var\(--ls-full-map-map-cap\), calc\(var\(--ls-full-map-available-height\) - 60px - var\(--full-map-search-height\)\)\)/);
+  assert.match(dedicated, /--ls-full-map-size:\s*min\(390px, var\(--ls-full-map-map-cap\), calc\(var\(--ls-full-map-available-height\) - 106px - var\(--full-map-search-height\)\)\)/);
 });
 
 
@@ -104,8 +104,22 @@ test('only the visible Campus search row reserves map height', () => {
 
 test('very short landscape places Campus search in the header without shrinking the map rail', () => {
   const compact = css.slice(css.indexOf('/* FULL-MAP-COMPACT-SEARCH:start */'), css.indexOf('/* FULL-MAP-COMPACT-SEARCH:end */'));
-  assert.match(compact, /@media \(pointer: coarse\) and \(orientation: landscape\) and \(min-width: 568px\) and \(max-height: 340px\)/);
+  assert.match(compact, /@media \(orientation: landscape\) and \(min-width: 568px\) and \(max-height: 500px\)/);
   assert.match(compact, /--full-map-search-height:\s*0px/);
   assert.match(compact, /body \.full-map-search\s*\{[^}]*position:\s*absolute[^}]*top:\s*7px[^}]*left:\s*185px[^}]*right:\s*58px/s);
   assert.match(compact, /body \.full-map-search-input, body \.full-map-search-clear\s*\{[^}]*min-height:\s*36px/s);
+});
+
+test('short landscape keeps the map toolbar beside the drawing for touch and mouse', () => {
+  const block = css.slice(css.indexOf('/* Full Map short-landscape:'), css.indexOf('/* FULL-MAP-LANDSCAPE:end */'));
+  assert.match(block, /@media \(orientation: landscape\) and \(max-height: 500px\)/);
+  assert.match(block, /grid-template-columns:\s*var\(--ls-full-map-size\) var\(--ls-full-map-rail\)/);
+  assert.match(block, /--ls-full-map-rail:\s*84px/);
+  assert.match(block, /body \.full-map-controls button\s*\{[^}]*white-space:\s*nowrap/);
+});
+
+test('landscape search shares the header at 844 by 390 as well as 568 by 320', () => {
+  const compact = css.slice(css.indexOf('/* FULL-MAP-COMPACT-SEARCH:start */'), css.indexOf('/* FULL-MAP-COMPACT-SEARCH:end */'));
+  assert.match(compact, /@media \(orientation: landscape\) and \(min-width: 568px\) and \(max-height: 500px\)/);
+  assert.match(compact, /--full-map-search-height:\s*0px/);
 });

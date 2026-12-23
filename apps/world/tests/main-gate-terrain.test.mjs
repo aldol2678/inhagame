@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {polygonOverlap} from '../src/polygon-collision.js';
+import {campusReliefHeight} from '../src/campus-relief.js';
 import assert from 'node:assert/strict';
 import { MAIN_GATE_LEVELS as L, gateCurbFaces, gateArrowTriangles, MAIN_GATE_TERRAIN_VISTAS,
   MAIN_GATE_CAMPUS_LINK_IDS, MAIN_GATE_CAMPUS_LINK_LEVELS, MAIN_GATE_CENTRAL_POOL_ID, gateCentralPoolRimFaces } from '../src/main-gate-terrain-layout.js';
@@ -66,15 +68,15 @@ test('gate campus links stay flush and central pool rim corners share exactly on
 
 test('actual campus ground renderer clips every legacy gate overlap and retains other paths',()=>{
   const quads=[],segments=[];
-  class Batch { quad(color,...points){quads.push({color,points});} finish(){} }
+  class Batch { quad(color,...points){quads.push({color,points});} crown(){} finish(){} }
   const source=readFileSync(new URL('../src/campus-grounds.js',import.meta.url),'utf8')
-    .replace(/^import .*;$/gm,'').replaceAll('export function','function');
+    .replace(/^import .*;$/gm,'').replaceAll('export function','function').replaceAll('export const','const');
   const render=new Function('pc','SITE_FEATURES','polygon','segment','surface','box','pondWaterMaterial',
     'CAMPUS_PATH_WIDTHS','FacilityMeshBatch','roadSurface','roadFrame','MAIN_GATE_CAMPUS_LINK_IDS','L',
-    'MAIN_GATE_CENTRAL_POOL_ID','gateCentralPoolRimFaces','gateGroundOverlaps','fillLegacyGateGround','MAIN_HALL_WALKWAY_SOURCE_IDS',source+';return buildCampusGrounds;')(
+    'MAIN_GATE_CENTRAL_POOL_ID','gateCentralPoolRimFaces','gateGroundOverlaps','fillLegacyGateGround','MAIN_HALL_WALKWAY_SOURCE_IDS','polygonOverlap','campusReliefHeight',source+';return buildCampusGrounds;')(
       {Application:{getApplication:()=>({graphicsDevice:{}})}},SITE_FEATURES,()=>{},(_root,id)=>segments.push(id),x=>x,
       ()=>{},()=>{},CAMPUS_PATH_WIDTHS,Batch,roadSurface,roadFrame,MAIN_GATE_CAMPUS_LINK_IDS,
-      MAIN_GATE_CAMPUS_LINK_LEVELS,MAIN_GATE_CENTRAL_POOL_ID,gateCentralPoolRimFaces,gateGroundOverlaps,fillLegacyGateGround,MAIN_HALL_WALKWAY_SOURCE_IDS);
+      MAIN_GATE_CAMPUS_LINK_LEVELS,MAIN_GATE_CENTRAL_POOL_ID,gateCentralPoolRimFaces,gateGroundOverlaps,fillLegacyGateGround,MAIN_HALL_WALKWAY_SOURCE_IDS,polygonOverlap,campusReliefHeight);
   render({});
   assert.ok(quads.some(q=>q.color==='#747d7b'));
   for(const q of quads.filter(q=>['#747d7b','#b4b4a8'].includes(q.color)))
@@ -88,7 +90,7 @@ test('actual campus ground renderer clips every legacy gate overlap and retains 
       const flush=(i===1&&MAIN_GATE_CAMPUS_LINK_IDS.includes(feature.id))||MAIN_HALL_WALKWAY_SOURCE_IDS.includes(feature.id);
       assert.equal(segments.includes(`${feature.id}_${i}`),!clipped&&!flush,'legacy segment '+feature.id+'_'+i);
     }
-  assert.equal(quads.filter(q=>q.color==='#c8c7b4').length,12);
+  assert.equal(quads.filter(q=>q.color==='#397b9b').length,12);
 });
 
 test('spawn, zebra, opening and lawn axis roundtrip preserve movement and per-frame ground Y',()=>{

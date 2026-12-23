@@ -30,7 +30,8 @@ const SHOWROOM_END = '/* SHOWROOM-SHORT-LANDSCAPE:end */';
 const showroomStartIndex = css.indexOf(SHOWROOM_START), showroomEndIndex = css.indexOf(SHOWROOM_END);
 const showroomSection = css.slice(showroomStartIndex, showroomEndIndex + SHOWROOM_END.length);
 const beforeWithoutExceptions = before.replace(mapSection, '').replace(compactSection, '').replace(lobbySection, '').replace(showroomSection, '');
-const mapBlock = mapSection.slice(mapSection.indexOf(QUERY) + QUERY.length, mapSection.lastIndexOf('}'));
+const MAP_QUERY = '@media (orientation: landscape) and (max-height: 500px) {';
+const mapBlock = mapSection.slice(mapSection.indexOf(MAP_QUERY) + MAP_QUERY.length, mapSection.lastIndexOf('}'));
 const section = css.slice(startIndex, endIndex + END.length);
 // The override lives in exactly one media block; `body` is the inside of that block.
 const blockOpen = section.indexOf(QUERY);
@@ -48,7 +49,8 @@ function sourceFiles(dir, out = []) {
 
 test('landscape HUD remains last while Full Map owns an isolated earlier media block', () => {
   assert.ok(startIndex > 0 && endIndex > startIndex, 'LANDSCAPE-HUD markers exist');
-  assert.equal(css.split(QUERY).length - 1, 2, 'one HUD block and one isolated Full Map block');
+  assert.equal(css.split(QUERY).length - 1, 1, 'only the HUD uses the coarse-pointer landscape rule');
+  assert.equal(mapSection.split(MAP_QUERY).length - 1, 1, 'Full Map also covers short landscape with a fine pointer');
   assert.ok(css.indexOf(MAP_START) >= 0 && css.indexOf(MAP_END) < startIndex);
   const mapSelectors = [...mapBlock.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|})\s*([^{}]+)\{/g)]
     .flatMap(match => match[1].split(','));
@@ -221,15 +223,17 @@ test('menu and settings drawers fit a short screen (3-column menu, scrollable se
 
 test('Full Map fits short landscape viewports without reserving an empty desktop detail column', () => {
   assert.match(mapBlock, /body \.full-map-card \{/);
-  assert.match(mapBlock, /--ls-full-map-size: min\(430px, calc\(var\(--ls-full-map-available-height\) - 60px - var\(--full-map-search-height\)\)\);/);
+  assert.match(mapBlock, /--ls-full-map-size: min\(430px, var\(--ls-full-map-map-cap\), calc\(var\(--ls-full-map-available-height\) - 60px - var\(--full-map-search-height\)\)\);/);
+  assert.match(mapBlock, /--ls-full-map-map-cap: calc\(var\(--ls-full-map-width\) - var\(--ls-full-map-rail\) - 206px\);/);
+  assert.match(mapBlock, /body \.full-map-card:has\(\.full-map-info\[hidden\]\) \{[^}]*--ls-full-map-map-cap: calc\(var\(--ls-full-map-width\) - var\(--ls-full-map-rail\) - 32px\);/s);
   assert.match(mapBlock, /body \.full-map-card:has\(\.full-map-info\[hidden\]\) \{[^}]*width: fit-content;/s,
     'closed info panel does not reserve the desktop detail column');
-  assert.match(mapBlock, /body \.full-map-body \{[^}]*width: fit-content;[^}]*margin-inline: auto;[^}]*grid-template-columns: calc\(var\(--ls-full-map-size\) \+ 76px\) minmax\(170px, 210px\);/s);
-  assert.match(mapBlock, /body \.full-map-body:has\(> \.full-map-info\[hidden\]\) \{\s*grid-template-columns: calc\(var\(--ls-full-map-size\) \+ 76px\);/);
+  assert.match(mapBlock, /body \.full-map-body \{[^}]*width: fit-content;[^}]*margin-inline: auto;[^}]*grid-template-columns: calc\(var\(--ls-full-map-size\) \+ var\(--ls-full-map-rail\) \+ 8px\) minmax\(170px, 210px\);/s);
+  assert.match(mapBlock, /body \.full-map-body:has\(> \.full-map-info\[hidden\]\) \{\s*grid-template-columns: calc\(var\(--ls-full-map-size\) \+ var\(--ls-full-map-rail\) \+ 8px\);/);
   assert.match(mapBlock, /body \.full-map-surface \{[^}]*width: var\(--ls-full-map-size\);[^}]*height: var\(--ls-full-map-size\);[^}]*aspect-ratio: 1;/s,
     'map remains square so SVG geometry and percentage marker layers stay aligned');
   assert.match(mapBlock, /body \.full-map-info \{[^}]*max-height: var\(--ls-full-map-size\);[^}]*overflow-y: auto;/s);
-  assert.match(mapBlock, /body \.full-map-controls \{[^}]*position: static;[^}]*width: 68px;[^}]*flex-direction: column;[^}]*transform: none;/s);
+  assert.match(mapBlock, /body \.full-map-controls \{[^}]*position: static;[^}]*width: var\(--ls-full-map-rail\);[^}]*flex-direction: column;[^}]*transform: none;/s);
   assert.match(before, /\.full-map-surface \{[^}]*aspect-ratio: 1;/s,
     'portrait and desktop Full Map base contract remains unchanged');
 });

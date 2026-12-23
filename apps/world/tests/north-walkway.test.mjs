@@ -51,7 +51,15 @@ test('existing north surfaces own the restoration; base pieces are finite, disjo
 
 test('four gate paths, lane centres and footprint remain pinned; relocated clock still has one owner',()=>{
  assert.deepEqual(SIDE_GATE_PATHS.map(s=>s.id),['side_gate_entry','side_gate_anniversary','side_gate_five','side_gate_five_north']);
- const digest=p=>createHash('sha256').update(readFileSync(new URL(p,import.meta.url))).digest('hex');
+ const digest=p=>{
+  let bytes=readFileSync(new URL(p,import.meta.url),'utf8');
+  // Normalize only the explicitly added High-Tech upper-wing dispatch.
+  // Everything else in this file must still match the old ground owner hash.
+  if(p==='../src/campus-facilities.js')bytes=bytes
+   .replace("import { hitechTowerParts } from './hitech-tower-geometry.js';\n",'')
+   .replace("  if(f.id==='bldg_hitech')return hitechTowerParts(f);\n",'');
+  return createHash('sha256').update(bytes).digest('hex');
+ };
  // File-level preservation protects ground coordinates and original colliders,
  // with the user-authorized elevated clock relocation tested independently.
  // in addition to the historical hashes in north-landmark-restoration.test.

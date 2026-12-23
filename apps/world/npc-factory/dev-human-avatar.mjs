@@ -1,4 +1,5 @@
 import * as pc from 'playcanvas';
+import {registerNpcRefresh} from './npc-model-refresh.mjs';
 import { npcWorldScale } from './npc-dimensions.mjs';
 
 // Reusable procedural people for the localhost inspection scene. No external model or identity asset.
@@ -130,8 +131,14 @@ export function createHumanAvatar(root, actor, appearance) {
     part(avatar, 'MessengerBag', 'box', [.38, .94, .06], [.34, .33, .22], accent);
     part(avatar, 'MessengerStrap', 'box', [0, 1.33, .19], [.045, .68, .04], accent, [0, 0, 30]);
   } else if (appearance.accessory === 'scarf') {
-    part(avatar, 'ScarfNeck', 'cylinder', [0, 1.67, .04], [.3, .16, .28], accent);
-    part(avatar, 'ScarfTail', 'box', [.17, 1.41, .25], [.1, .39, .06], accent);
+    // Woo Tae-o's collar must sit under the chin in both procedural render tiers.
+    if (actor.id === 'INKYUNG-NPC-026') {
+      part(avatar, 'ScarfNeck', 'cylinder', [0, 1.60, .083], [.27, .09, .28], accent);
+      part(avatar, 'ScarfTail', 'box', [.066, 1.45, .196], [.079, .30, .035], accent);
+    } else {
+      part(avatar, 'ScarfNeck', 'cylinder', [0, 1.67, .04], [.3, .16, .28], accent);
+      part(avatar, 'ScarfTail', 'box', [.17, 1.41, .25], [.1, .39, .06], accent);
+    }
   } else if (appearance.accessory === 'badge') {
     part(avatar, 'Badge', 'box', [.18, 1.45, .245], [.17, .14, .04], accent);
   } else {
@@ -143,6 +150,6 @@ export function createHumanAvatar(root, actor, appearance) {
   const marker = part(avatar, 'SelectedMarker', 'cylinder', [0, .035, 0], [1.0, .025, 1.0], '#ffe66a');
   const worldScale = npcWorldScale(appearance.height);
   avatar.setLocalScale(worldScale, worldScale, worldScale);
-  return { avatar, marker, identityMarker, actor, appearance, arms, legs, worldScale,
-    face: Object.freeze({ head, eyes: Object.freeze(eyes), brows: Object.freeze(brows), mouth: mouthNode }) };
+  return registerNpcRefresh({ avatar, marker, identityMarker, actor, appearance, arms, legs, worldScale,
+    face: Object.freeze({ head, eyes: Object.freeze(eyes), brows: Object.freeze(brows), mouth: mouthNode }) });
 }

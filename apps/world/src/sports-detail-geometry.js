@@ -1,5 +1,5 @@
 import { polygonOverlap } from './polygon-collision.js';
-import { stadiumTrack } from './facility-ground-layout.js';
+import { stadiumTrack, stadiumTrackRings } from './facility-ground-layout.js';
 
 // Fit the source ring, including its split long edges. The longest individual
 // edge is not necessarily the field axis. Court dimensions are visual estimates.
@@ -26,6 +26,10 @@ export function sportsFrame(f){
   }
   return {w,d,at,yaw:-Math.atan2(at(1,0).z-at(0,0).z,at(1,0).x-at(0,0).x)*180/Math.PI};
 }
+// stadiumTrack extends 3 units beyond the nominal fitted half extents.
+const stadiumTrackFrame=({w,d,at})=>[w-6,d-6,at];
+export const stadiumMapRings=f=>stadiumTrackRings(...stadiumTrackFrame(sportsFrame(f)));
+
 export function fillSports(batch,f,tier='BASE'){
   const {w,d,at,yaw}=sportsFrame(f),white='#eee9d8',p=(u,y,v)=>{const q=at(u,v);return [q.x,y,q.z];};
   const paint=(a,b,width=.055)=>{
@@ -47,8 +51,7 @@ export function fillSports(batch,f,tier='BASE'){
     }
   };
   if(f.style==='stadium'){
-    // stadiumTrack adds 3 units beyond its nominal short-side half extent.
-    const tw=w-6,td=d-6,b=td*.78;
+    const [tw,td]=stadiumTrackFrame({w,d,at}),b=td*.78;
     // Fit the painted corners inside the inner oval, leaving .2 units of grass.
     // Include half the line width, not just the pitch centerline.
     const radius=td/2-.6-.2,halfWidth=b/2+.055/2;

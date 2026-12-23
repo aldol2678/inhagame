@@ -2,6 +2,7 @@ import { WALKWAY_SURFACES, WALKWAY_COLORS as C, WALKWAY_PROPS, WALKWAY_WALL_PROP
 import { emitSurface, intersectSurface, surfaceRect } from './north-walkway-surface.js';
 import { FLAT_GROUND_Y as G } from './flat-ground-surface.js';
 import { QA } from './public-qa-geometry.js';
+import { fillPlazaManhole } from './campus-props/plaza-manhole.js';
 
 function clipped(b,s,color,u0,u1,v0,v1,y){
   const rect=surfaceRect(s.frame,u0,u1,v0,v1);
@@ -22,12 +23,7 @@ export function fillWalkwayPaving(b){
         const u=f.length*t;clipped(b,s,C.metal,u-.20,u+.20,1.65,1.95,G.DETAIL);
         for(let i=0;i<5;i++)clipped(b,s,C.plaza,u-.18+i*.08,u-.15+i*.08,1.67,1.93,G.DETAIL+.001);
       }
-      const center=f.at(f.length*.74,max*.72),r=.32;
-      for(let i=0;i<12;i++){
-        const at=a=>({x:center.x+r*Math.cos(a),z:center.z+r*Math.sin(a)});
-        const ring=[center,at(i*Math.PI/6),at((i+1)*Math.PI/6)];
-        for(const mask of s.rings){const cut=intersectSurface(ring,mask);if(cut.length)emitSurface(b,C.metal,cut,G.DETAIL);}
-      }
+      fillPlazaManhole(b,s,f.at(f.length*.74,max*.72));
       // Flat visual edging; no invented surveyed curb height or stair collision.
       clipped(b,s,C.plaza,f.length+.12,f.length+.3,.35,max,G.DETAIL);
     }

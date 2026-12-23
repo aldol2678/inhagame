@@ -34,6 +34,7 @@ for(const [i,p]of V09_PRIMITIVES.entries()){
  if(/^SC1_(PublicWing|ServiceSpine|CultureWing|RoundedCulture|BackService)$/.test(p.name))q=cuts(q,[...roomCuts,coreClear]);
  if(p.name==='SC2_MainMass')q=cuts(q,[[-23,4.03,-26.2,22.2,8.85,.5],rearDoor,door2,coreClear]);
  if(p.name==='RoundedCoreTower')q=cuts(q,[coreClear]);
+ if(p.name==='TerraceRailL'||p.name.startsWith('Rail_2F_L'))q=cuts(q,[[-29.55,3.98,11.5,-19.80,5.8,12.4]]);
  if(p.name==='SC2_TERRACE')q=cuts(q,[[-6,3.4,11.485,6,4.2,13.1]]);
  if(p.name==='CoreAFloor')q=cuts(q,[coreHole]);
  if(p.name==='CafeLeft')q=cuts(q,[rearDoor]);
@@ -48,13 +49,47 @@ add('CafeSeamBridge',[-7.1,3.85,.49,7.1,4.03,1.01]);
 // Macro Core B and the photo red slab from the prior candidate remain solid.
 add('CandidateCoreB',[23,0,-13.5,30,16,-6.5],'wall',false);
 add('CandidateRedCore',[27.2,3.5,-7.9,28.4,14.5,-3.7],'red',false);
+// Pond-view left wing, within the large 7호관 source outline on the C-building
+// side. Fold, setbacks and height are approximated from the overhead and
+// oblique 2026-11-04 inha_univ photos, not a measured structural plan.
+function leftWing(name,y0,y1,ring,material='wall'){
+ parts.push({id:name,sourceName:name,section:'exterior',material,minY:y0,maxY:y1,
+  polygon:ring.map(([x,z])=>({x,z})),support:false});
+}
+leftWing('PondLeftWingUpperNeck',8.05,14.30,[[28.1,-9.1],[37.6,-1.1],[37.6,19.5],[28.1,-6.6]]);
+leftWing('PondLeftWingUpperFold',4.65,14.30,[[37.6,-1.1],[48.4,-1.9],[48.4,32.6],[37.6,19.5]]);
+leftWing('PondLeftWingUpperEnd',4.65,14.30,[[48.4,-1.9],[65.7,-1.9],[65.7,33.2],[48.4,32.6]]);
+leftWing('PondLeftWingLowerFold',0,4.65,[[38.0,1.1],[48.4,.3],[48.4,23.6],[38.0,11.5]]);
+leftWing('PondLeftWingLowerEnd',0,4.65,[[48.4,.3],[64.0,.3],[64.0,25.4],[48.4,23.6]]);
+for(const [x,z] of [[39.6,18.0],[45,24.15],[51.0,30.6],[57,31.05],[63.7,31.18]]){
+ leftWing('PondLeftWingColumn'+x,0,4.65,[[x-.28,z-.31],[x+.28,z-.31],[x+.28,z+.31],[x-.28,z+.31]],'concrete');
+}
+
+// A fan from the original terrace opening to the wider paved forecourt.
+ // Each tread uses the very same convex polygon for rendering and body
+ // collision. Its conservative inscribed rectangle is the walking support.
+const plazaTreads=15, plazaRise=4.045/plazaTreads;
+const section=i=>{
+ const u=i/plazaTreads,v=Math.max(0,(u-.20)/.80),spread=v*v*(3-2*v);
+ return {left:-29.3-6.40*spread,right:-20.3+.12*spread,z:13+i*.84};
+};
+for(let i=0;i<plazaTreads;i++){
+ const a=section(i),b=section(i+1),y=4.045-i*plazaRise,name='PlazaCurveTread'+i;
+ const polygon=[{x:a.left,z:a.z},{x:a.right,z:a.z},{x:b.right,z:b.z},{x:b.left,z:b.z}];
+ parts.push({id:name,sourceName:name,section:'exterior',material:'plazaStair',
+  minY:i<3?y-.17:-.015,maxY:y,polygon,support:true,
+  footing:{x0:Math.max(a.left,b.left),x1:Math.min(a.right,b.right),z0:a.z,z1:b.z}});
+}
+add('RoofServiceWing',[53,14.30,6,58.1,16.25,12.5],'roofService',false);
+add('RoofServiceMain',[9,22.55,-22.9,13.4,25.25,-17.9],'roofService',false);
+
 // Thin guard volumes bound the new Core A hole; rear landing is left open.
 add('CoreHoleGuardL',[-27.30,4.03,-14.2,-27.20,5.13,-2],'metal',false);
 add('CoreHoleGuardR',[-20.80,4.03,-14.2,-20.70,5.13,-2],'metal',false);
 // A radius-square can straddle two 0.25 m risers on the original 0.85 m
 // interior treads. Allow a 0.55 m vertical spread under that square, but never
 // an uncovered horizontal gap; center advance remains limited to 0.30 m.
-export const supports=parts.filter(p=>p.support).map(p=>({...bounds(p.polygon),height:p.maxY,id:p.id}));
+export const supports=parts.filter(p=>p.support).map(p=>({...(p.footing||bounds(p.polygon)),height:p.maxY,id:p.id}));
 export const solids=parts.map((p,i)=>({...p,id:p.id+':'+i}));
 const localShape={radius:R,footOffset:WALK_SHAPE.footOffset*2,headOffset:WALK_SHAPE.headOffset*2};
 export const STUDENT_CONNECTED=freeze({status:'ISOLATED_CONNECTED_CANDIDATE',offsetWorld:[2.2,-7.15],rotationDelta:0,scale:1,interpretation:'Conceptual historical/gameplay interior, including inferred doorways and safety cutouts. Not a current surveyed plan.',prisms:solids,supports,openings:{door1,door2,rearDoor,coreHole},shape:localShape,maxStepMeters:RISE,footprintDropMeters:FOOTPRINT_DROP});

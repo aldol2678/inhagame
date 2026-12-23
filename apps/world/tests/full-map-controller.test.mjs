@@ -684,3 +684,17 @@ test('selection subscription follows markers and source invalidation without cha
   assert.equal(r.controller.selectStoredPlace({poiId:'poi.main',x:9,z:9}).x,r.definitions[0].x);
   off();r.controller.selectPoi(r.definitions[1]);assert.equal(seen.at(-1),'poi.main');r.controller.destroy();
 });
+
+test("the gym's old and current names select the same current-name destination", () => {
+  const r = rig();
+  r.definitions.push({ ...r.definitions[0], poiId: "poi.hyunkyung-gym", title: "현경체육관",
+    searchAliases: ["하와이교포기념관"] });
+  r.controller.open();
+  for (const name of ["현경체육관", "하와이 교포 기념관"]) {
+    search(r, name);
+    assert.deepEqual(results(r).map(node => node.textContent), ["현경체육관 · 이동 가능"]);
+    results(r)[0].dispatch("click");
+    assert.equal(r.controller.selectedPoi.poiId, "poi.hyunkyung-gym");
+    assert.equal(r.controller.destination, null);
+  }
+});

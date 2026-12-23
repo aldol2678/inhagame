@@ -6,6 +6,7 @@ import { mainGateProductionStructure } from './editor/main-gate-production.js';
 import { FACILITY_COLLIDERS } from './campus-facilities.js';
 import { HALL_FOUNDATION_HEIGHT } from './main-hall-approach.js';
 import { ROADVIEW_OBSTACLES } from './roadview-layout.js';
+import { IIAC_WAYFINDING_COLLIDER } from './back-approach-layout.js';
 import { BACK_GATE_COLLIDERS } from './back-gate-layout.js';
 import { BACK_STREET_COLLIDERS } from './back-street-layout.js';
 import { BACK_ALLEY_COLLIDERS } from './back-alley-layout.js';
@@ -18,6 +19,7 @@ import { BACK_FURNITURE_COLLIDERS, BACK_WALL_COLLIDERS } from './back-furniture-
 import { BACK_ROADSIDE_COLLIDERS } from './back-roadside-layout.js';
 import { AIRCRAFT_COLLIDERS } from './landmark-detail-layout.js';
 import { BIRYONG_COLLIDERS } from './biryong/biryong-layout.js';
+import { HALL_ROCKET_COLLIDER } from './main-hall-memorials.js';
 import { MAIN_GATE_GUESTBOOK_COLLIDER } from './guestbook/guestbook-world.js';
 import { MAIN_GATE_CAMPUS_BIKE_COLLIDER } from './mounts/campus-bike-world.js';
 import { CULTURE_COLLIDERS } from './culture-street-layout.js';
@@ -46,7 +48,9 @@ export const OBSTACLES = Object.freeze([
   ...DORM_1_FENCES,
   ...AIRCRAFT_COLLIDERS,
   ...BIRYONG_COLLIDERS,
+  HALL_ROCKET_COLLIDER,
   ...BACK_GATE_COLLIDERS,
+  IIAC_WAYFINDING_COLLIDER,
   ...BACKGATE_TRANSIT_COLLIDERS,
   ...BACK_STREET_COLLIDERS,
   ...BACK_ALLEY_COLLIDERS,

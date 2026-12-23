@@ -1,10 +1,11 @@
 import { FacilityMeshBatch } from './facility-mesh-batch.js';
 import { fillCampusRoadBatch } from './campus-road-geometry.js';
+import { fillHawaiiJunction } from './hawaii-park-geometry.js';
 
 import { buildNorthWalkwayRoads } from './north-walkway-renderer.js';
 import { fillBackGatePaving, fillBackGateStructure } from './back-gate-geometry.js';
 import { fillBackStreetBase, fillBackStreetPaving, fillBackStreetSignals, fillBackStreetNear, fillBackStreetDetail } from './back-street-geometry.js';
-import { fillBackApproaches } from './back-approach-geometry.js';
+import { fillBackApproaches, fillIIACWayfinding, iiacWayfindingRecords } from './back-approach-geometry.js';
 import { fillBackAlleyBase, fillBackAlleyNear, fillBackAlleyDetail } from './back-alley-geometry.js';
 import { fillBackWestBase, fillBackWestNear, fillBackWestDetail } from './back-west-geometry.js';
 import { fillNorthSideGate } from './north-side-gate-geometry.js';
@@ -22,6 +23,7 @@ import { fillBackgateTransit, backgateTransitSignRecords } from './transit/backg
 export function buildCampusRoads(root) {
   fillMainGateRoads(new FacilityMeshBatch()).finish(root,'main_gate_dorm1_roads',{castShadows:false});
   fillCampusRoadBatch(new FacilityMeshBatch()).finish(root,'campus_roads',{castShadows:false});
+  fillHawaiiJunction(new FacilityMeshBatch()).finish(root,'hawaii_junction',{castShadows:false});
   buildNorthWalkwayRoads(root);
   fillBackGatePaving(new FacilityMeshBatch()).finish(root,'back_gate_roads',{castShadows:false});
   fillBackGateStructure(new FacilityMeshBatch()).finish(root,'back_gate_structure');
@@ -29,6 +31,8 @@ export function buildCampusRoads(root) {
   fillBackStreetBase(new FacilityMeshBatch()).finish(root,'back_street_base');
   fillBackStreetSignals(new FacilityMeshBatch()).finish(root,'back_street_signals');
   fillBackApproaches(new FacilityMeshBatch()).finish(root,'back_street_approaches',{castShadows:false});
+  fillIIACWayfinding(new FacilityMeshBatch()).finish(root,'iiac_park_wayfinding');
+  buildStreetSigns(root,iiacWayfindingRecords(),'iiac_park_wayfinding_text');
   fillCulturePaving(new FacilityMeshBatch()).finish(root,'culture_street_paving',{castShadows:false});
   fillCultureBase(new FacilityMeshBatch()).finish(root,'culture_street_base');
   buildCultureSigns(root,[],{canopy:true});

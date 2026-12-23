@@ -78,7 +78,7 @@ test('library curtain glass and denser mullions remain in their existing tier an
   const base=capture(b=>api.fillPhotoLibraryFront(b,'BASE'));
   const detail=capture(b=>api.fillPhotoLibraryFront(b,'DETAIL'));
   assert.deepEqual(capture(b=>api.fillPhotoLibraryFront(b,'NEAR')),[]);
-  assert.equal(base.length,7*6,'seven existing closed glass bays');
+  assert.equal(base.length,7*5+2,'seven joined bays use only two exterior endcaps');
   // Horizontal seams are split at vertical mullions, avoiding overlapping quads.
   assert.ok(detail.length>=100&&detail.length<320,'fine curtain-wall grid');
   assert.ok(detail.every(f=>f.color===api.PHOTO_HALL_LIBRARY_COLORS.mullion));
@@ -138,18 +138,18 @@ test('curved library roof replaces its box within the exact source roof volume',
   for(const tier of ['NEAR','DETAIL'])assert.deepEqual(capture(b=>api.fillPhotoLibraryRoof(b,part,tier)),[]);
 });
 
-test('historical grey canopy soffit tiles the unchanged canopy volume without overlap', {skip:!ready},()=>{
+test('contoured entry canopy tiles the original plan without holes or low obstructions', {skip:!ready},()=>{
   const part=LIBRARY_ROOF_PARTS.find(p=>p.id==='library_entry_canopy');
   const faces=capture(b=>api.fillPhotoLibraryRoof(b,part,'BASE'));
   const underside=faces.filter(f=>normal(f.vertices)[1]<-1e-8);
   assert.ok(underside.length>=16,'grey panel grid');
   assert.ok(underside.some(f=>f.color===JEONGSEOK_ENTRY_COLORS.panel));
-  assert.ok(underside.some(f=>f.color===JEONGSEOK_ENTRY_COLORS.joint));
-  close(underside.reduce((s,f)=>s-normal(f.vertices)[1],0),part.width*part.depth,'soffit has no overlapping panels or gaps');
+  assert.ok(underside.some(f=>f.color===api.PHOTO_HALL_LIBRARY_COLORS.soffitJoint));
+  close(underside.filter(f=>f.color!==api.PHOTO_HALL_LIBRARY_COLORS.soffitJoint).reduce((s,f)=>s-normal(f.vertices)[1],0),part.width*part.depth,'soffit has no overlapping panels or gaps');
   for(const face of faces)for(const p of face.vertices){
     const [u,y,v]=libraryLocal(p);
     assert.ok(Math.abs(u-part.u)<=part.width/2+1e-7&&Math.abs(v-part.v)<=part.depth/2+1e-7);
-    assert.ok(y>=part.y-part.height/2-1e-7&&y<=part.y+part.height/2+1e-7);
+    assert.ok(y>=part.y-part.height/2-.53&&y<=part.y+part.height/2+1e-7);
   }
   assert.deepEqual(capture(b=>api.fillPhotoLibraryRoof(b,LIBRARY_ROOF_PARTS[0],'BASE')),[],'pavilion renderer stays untouched');
 });
@@ -187,4 +187,13 @@ test('renderer replaces only observed front details and roof parts without extra
   assert.match(roadview,/fillPhotoLibraryWest\(batch,tier\)/,'west hook has a real geometry owner');
   assert.doesNotMatch(roadview,/buildLibraryWest\(\.\.\._args\).*return undefined/,'west hook is no longer a no-op');
   assert.doesNotMatch(source,/addComponent\(['"](?:light|collision|rigidbody)/);
+});
+
+test('library glass has a continuous outward curve and a darker lower band',()=>{
+  const base=capture(b=>api.fillPhotoLibraryFront(b,'BASE'));
+  const glass=base.filter(face=>glassColors().has(face.color)&&normal(face.vertices)[0]*-tz+normal(face.vertices)[2]*tx>0);
+  const lower=glass.filter(f=>f.color===api.PHOTO_HALL_LIBRARY_COLORS.darkGlass&&Math.max(...f.vertices.map(p=>p[1]))<=3);
+  assert.ok(lower.length>=7,'the dark lower glass band is visible even at BASE');
+  const sections=lower.map(f=>f.vertices.map(libraryLocal)).map(v=>[Math.min(...v.map(p=>p[0])),Math.max(...v.map(p=>p[0]))]).sort((a,b)=>a[0]-b[0]);
+  for(let i=1;i<sections.length;i++)close(sections[i][0],sections[i-1][1],'no open seam between curved panels');
 });

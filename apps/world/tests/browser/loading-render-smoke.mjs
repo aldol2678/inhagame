@@ -7,6 +7,13 @@ let page;
 try {
   page = await smoke.context.newPage();
   const fatal = smoke.watch(page);
+  let carrierRequests = 0, releaseCarrier;
+  const holdCarrier = new Promise(resolve => { releaseCarrier = resolve; });
+  await page.route('**/assets/annyongi-flight-v1.glb', async route => {
+    carrierRequests++;
+    await holdCarrier;
+    await route.continue();
+  });
   let releaseModel;
   const hold = new Promise(resolve => { releaseModel = resolve; });
   await page.route('**/assets/induck-v3.glb', async route => { await hold; await route.continue(); });
@@ -37,6 +44,30 @@ try {
     const d = window.__INHAGAME_P0__, s = d.getStatus();
     return d.lobbyWorld.active === false && !s.cinematic?.active && d.controller.inputEnabled;
   }, null, { timeout: TIMEOUT_MS });
+  assert.equal(carrierRequests, 0, 'optional carrier must not be requested before walking');
+  const start = await page.evaluate(() => {
+    const p = window.__INHAGAME_P0__.player.getLocalPosition(); return [p.x, p.z];
+  });
+  const thumb = await page.locator('#joystick').boundingBox();
+  assert.ok(thumb, 'touch joystick is present after guest entry');
+  const cdp = await smoke.context.newCDPSession(page);
+  const startTouch = { x: thumb.x + thumb.width / 2, y: thumb.y + thumb.height / 2, id: 1 };
+  const moveTouch = { ...startTouch, y: thumb.y + thumb.height * .1 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [startTouch] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [moveTouch] });
+  try {
+    await Promise.race([page.waitForFunction(([x, z]) => {
+      const p = window.__INHAGAME_P0__.player.getLocalPosition();
+      return Math.hypot(p.x - x, p.z - z) > 2.1;
+    }, start, { timeout: 15000 }), fatal]);
+  } finally {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  await Promise.race([page.waitForFunction(() => window.__INHAGAME_P0__.character.dragonModelState === 'loading', null, { timeout: 10000 }), fatal]);
+  assert.equal(await page.evaluate(() => window.__INHAGAME_P0__.controller.inputEnabled), true);
+  releaseCarrier();
+  await Promise.race([page.waitForFunction(() => window.__INHAGAME_P0__.character.dragonModelState === 'glb', null, { timeout: TIMEOUT_MS }), fatal]);
+  assert.equal(carrierRequests, 1);
   assert.deepEqual(smoke.problems, []);
   console.log('mobile loading render smoke: PASS', JSON.stringify(status));
 } catch (error) {
@@ -45,6 +76,6 @@ try {
     state: document.getElementById('world-loading')?.dataset.state,
     message: document.getElementById('world-loading-message')?.textContent,
     world: window.__INHAGAME_P0__?.getStatus()
-  })));
+  })).catch(() => null));
   throw error;
 } finally { await smoke.close(); }

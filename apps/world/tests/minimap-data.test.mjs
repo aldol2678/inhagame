@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { BIRYONG_PLAZA_PATHS } from "../src/biryong/biryong-layout.js";
 import { BUILDINGS, SITE_FEATURES } from "../src/basic-campus.js";
 import { FACILITIES } from "../src/campus-facilities.js";
 import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from "../src/campus-road-layout.js";
-import { BACK_APPROACH_ROADS } from "../src/back-approach-layout.js";
+import { INKYUNG_NORTH_SHORE } from "../src/inkyung-north-shore-layout.js";
+import { BACK_APPROACH_ROADS, IIAC_HITECH_WALK, STUDENT_BACK_GATE_WALK } from "../src/back-approach-layout.js";
 import { INTERIOR_PATHS } from "../src/market-interior-plan.js";
 import { GATE_DORM_ROADS, GATE_DORM_PATHS, GATE_DORM_CROSSINGS } from '../src/main-gate-road-layout.js';
 import { GARDEN_LIBRARY_ROAD_LINK } from "../src/library-garden-layout.js";
@@ -74,7 +76,9 @@ test("M0 geometry includes runtime-aligned roads, authored paths, green and wate
     + (LIBRARY_ROUTE_LINES.find(line => line.id === "garden_library_north_link")?.nodes.length ?? 1) - 1;
   assert.equal(geometry.filter(item => item.kind === MINIMAP_GEOMETRY_KIND.ROAD).length, expectedRoadSegments + 1, 'curb-derived gate forecourt is an additional road polygon');
   assert.deepEqual(geometry.find(item => item.id === 'maproad.main_gate_forecourt').rings, [MAIN_GATE_FORECOURT_RING]);
-  assert.equal(geometry.filter(item => item.kind === MINIMAP_GEOMETRY_KIND.PATH).length, expectedPathSegments - 3 + 11, 'three legacy gate segments suppressed; five north lanes, four side-gate paths and two physical joins added');
+  const plazaSegments = BIRYONG_PLAZA_PATHS.reduce((sum,p)=>sum+p.points.length-1,0);
+  const campusLinkSegments = [STUDENT_BACK_GATE_WALK, IIAC_HITECH_WALK, INKYUNG_NORTH_SHORE].reduce((sum, route) => sum + route.points.length - 1, 0);
+  assert.equal(geometry.filter(item => item.kind === MINIMAP_GEOMETRY_KIND.PATH).length, expectedPathSegments - 3 + 11 + campusLinkSegments + plazaSegments, 'three legacy gate segments suppressed; five north lanes, four side-gate paths and two physical joins added');
   assert.ok(ids.has("mappath.garden_library_road_link.0"), "J05 physical walkway is visible on the map");
   assert.ok(ids.has("mappath.garden_library_north_link.0"), "J10 physical walkway is visible on the map");
   assert.ok(ids.has("maproad.anniversary_back_gate_link.0"), "J12/J15 physical bypass is visible on the map");
@@ -114,6 +118,7 @@ test("M0 POI set includes the first dormitory housing entrance", () => {
     "poi.pond-gazebo",
     "poi.dorm-1",
     "poi.building-5",
+    "poi.hyunkyung-gym",
     "poi.back-gate",
     "poi.biryong-tower",
     "poi.biryong-echo-stone"
@@ -180,7 +185,7 @@ test("Back Gate becomes normal when its owner resolves AVAILABLE without changin
   const back = data.poiRegistry().get("poi.back-gate");
   assert.equal(back.gateState, MAP_GATE_STATE.AVAILABLE);
   assert.equal(back.presentation, MAP_POI_PRESENTATION.NORMAL);
-  assert.equal(data.poiRegistry().size, 12);
+  assert.equal(data.poiRegistry().size, 13);
 });
 
 test("future reserved Spawn IDs are not guessed into the M0 map", () => {
@@ -195,7 +200,7 @@ test("data source status remains read-only and contains no network persistence c
   const status = data.status();
   assert.equal(status.geometryCount, data.geometry().length);
   // 울림돌 is Full Map only; 비룡탑 joins the Mini-map set.
-  assert.equal(status.poiCount, 11);
+  assert.equal(status.poiCount, 12);
   assert.deepEqual(status.errors, []);
 });
 
@@ -209,5 +214,36 @@ test("existing Woonam and Inkyung gazebo landmarks share the FACILITIES position
     assert.equal(poi.sourceRef.id, facility.id);
     assert.deepEqual({ x: poi.x, z: poi.z }, facility.footprintCenter);
     assert.equal(poi.presentation, MAP_POI_PRESENTATION.NORMAL);
+  }
+});
+
+test('the gym POI resolves from the existing facility and keeps both names', async () => {
+  const { M0_MINIMAP_POI_DEFINITIONS, createMiniMapDataSource } = await import('../src/minimap/minimap-data.js');
+  const { FACILITIES } = await import('../src/campus-facilities.js');
+  const record=M0_MINIMAP_POI_DEFINITIONS.find(p=>p.poiId==='poi.hyunkyung-gym');
+  assert.equal(record.title,'현경체육관');
+  assert.deepEqual(record.searchAliases,['하와이교포기념관']);
+  assert.equal(record.sourceRef.id,'bldg_hawaii');
+  assert.equal(FACILITIES.find(f=>f.id===record.sourceRef.id).name,record.title);
+  const poi=createMiniMapDataSource().poiRegistry().get(record.poiId);
+  assert.deepEqual(poi.searchAliases,record.searchAliases);
+  assert.ok(Number.isFinite(poi.x) && Number.isFinite(poi.z));
+  assert.equal(poi.presentation,MAP_POI_PRESENTATION.NORMAL);
+});
+
+
+test("map draws all three campus paths using their existing centers and widths", () => {
+  const geometry = byId(createMiniMapDataSource().geometry());
+  for (const route of [STUDENT_BACK_GATE_WALK, IIAC_HITECH_WALK, INKYUNG_NORTH_SHORE]) {
+    for(let i=1;i<route.points.length;i++){
+      const id = `mappath.${route.id}.${i-1}`;
+      const record=geometry.get(id);
+      assert.ok(record,id);
+      assert.equal(record.kind,MINIMAP_GEOMETRY_KIND.PATH);
+      const [ring]=record.rings;
+      const {x,z}=centre(ring),a=route.points[i-1],b=route.points[i];
+      assert.ok(Math.hypot(x-(a.x+b.x)/2,z-(a.z+b.z)/2)<1e-7,id);
+      assert.ok(Math.abs(Math.hypot(ring[0].x-ring[3].x,ring[0].z-ring[3].z)-route.width)<1e-7,id);
+    }
   }
 });

@@ -148,6 +148,7 @@ const lawnSideGap = add(ECHO_CENTER, toEcho, ECHO_STONE_RING_RADIUS + 0.5);
 export const BIRYONG_PLAZA_PATHS = Object.freeze([
   Object.freeze({
     id: 'biryong_plaza_walk',
+    width: 1.3,
     points: Object.freeze([
       add(BIRYONG_CENTER, dir(330), 5.6),
       add(BIRYONG_CENTER, dir(280), 4.3),

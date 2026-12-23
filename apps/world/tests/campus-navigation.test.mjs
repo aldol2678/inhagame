@@ -13,6 +13,7 @@ import { createNavigationState, NAV_STATUS } from "../src/navigation/navigation-
 import { ROUTE_MODE } from "../src/navigation/route-solver.js";
 import { createMiniMapDataSource } from "../src/minimap/minimap-data.js";
 import { MAIN_GATE_SPAWN, BACK_GATE_SPAWN } from "../src/campus-spawn.js";
+import { HALL_UPPER_WALK } from "../src/main-hall-walkway-layout.js";
 import { MAIN_ENTRANCE } from "../src/basic-campus.js";
 import { FIVE, FIVE_SOUTH_ENTRY_APPROACH } from "../src/north-campus-layout.js";
 import { DORM_1_CAMPUS_RETURN } from "../src/dorm1-layout.js";
@@ -88,7 +89,7 @@ test("M3C main gate to Main Hall follows the promenade, not the western ring roa
 
 test("M3A POI destinations resolve to doorway/forecourt approach anchors", () => {
   const hall = nav.poiTarget(pois.find(poi => poi.poiId === "poi.main-hall"));
-  assert.equal(hall.approach.x, MAIN_ENTRANCE.x);
+  assert.deepEqual(hall.approach,HALL_UPPER_WALK.points[1]);
   assert.equal(hall.source, "POI");
   assert.equal(hall.mapSourceId, CAMPUS_NAV_SPACE);
   const five = nav.poiTarget(pois.find(poi => poi.poiId === "poi.building-5"));

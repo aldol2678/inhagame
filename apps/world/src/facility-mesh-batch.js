@@ -4,14 +4,15 @@ import { surface } from './campus-render-kit.js';
 // Static facade details share one mesh per material instead of one draw call per window.
 export class FacilityMeshBatch {
   constructor() { this.groups = new Map(); }
-  triangle(color,a,b,c) {
+  triangle(color,a,b,c,vertexNormals) {
     let g=this.groups.get(color);
     if(!g){g={positions:[],normals:[],indices:[]};this.groups.set(color,g);}
     const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
     const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n);
     if(len<1e-9)return;
     const offset=g.positions.length/3;g.positions.push(...a,...b,...c);
-    for(let i=0;i<3;i++)g.normals.push(...n.map(x=>x/len));
+    if(vertexNormals)g.normals.push(...vertexNormals.flat());
+    else for(let i=0;i<3;i++)g.normals.push(...n.map(x=>x/len));
     g.indices.push(offset,offset+1,offset+2);
   }
   quad(color,a,b,c,d) { this.triangle(color,a,b,c);this.triangle(color,a,c,d); }

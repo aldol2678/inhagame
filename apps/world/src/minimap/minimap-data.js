@@ -11,7 +11,8 @@ import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from "../campus-road-layout.js";
 import { LANDMARKS, WORLD_BOUNDS } from "../campus-layout.js";
 import { geoToWorld } from "../geo-coordinates.js";
 import { getCanonicalLandmark, projectPolygon } from "../reality-adapter.js";
-import { BACK_APPROACH_ROADS } from "../back-approach-layout.js";
+import { INKYUNG_NORTH_SHORE } from "../inkyung-north-shore-layout.js";
+import { BACK_APPROACH_ROADS, IIAC_HITECH_WALK, STUDENT_BACK_GATE_WALK } from "../back-approach-layout.js";
 import { CULTURE_BUILDINGS } from "../culture-street-layout.js";
 import { MARKET_MAP_BUILDINGS } from "../back-market-layout.js";
 import { INTERIOR_BUILDINGS } from "../market-interior-layout.js";
@@ -23,7 +24,8 @@ import { LIBRARY_ROUTE_LINES } from "../library-route-layout.js";
 import { MAIN_HALL_WALKWAYS } from "../main-hall-walkway-layout.js";
 import { ANNIVERSARY_BACK_GATE_LINKS } from "../north-campus-layout.js";
 import { SPAWN_ID, SPAWN_STATE, createSpawnRegistry } from "../lobby/spawn-registry.js";
-import { BIRYONG_PLACE_ID, BIRYONG_PLACE_ZONE_ID, ECHO_CENTER } from "../biryong/biryong-layout.js";
+import { stadiumMapRings } from "../sports-detail-geometry.js";
+import { BIRYONG_PLACE_ID, BIRYONG_PLACE_ZONE_ID, BIRYONG_PLAZA_PATHS, ECHO_CENTER } from "../biryong/biryong-layout.js";
 import {
   MAP_DISCOVERY_STATE,
   MAP_GATE_STATE,
@@ -172,6 +174,17 @@ function buildGeometry() {
     kind:MINIMAP_GEOMETRY_KIND.PATH,source:'SIDE_GATE_PATHS',style:'path'
   });
 
+  // Draw the same three paths the campus navigation graph and terrain use.
+  for(const path of [STUDENT_BACK_GATE_WALK,IIAC_HITECH_WALK,INKYUNG_NORTH_SHORE]){
+    addCorridorSegments(add,{id:path.id,vertices:path.points,width:path.width,
+      kind:MINIMAP_GEOMETRY_KIND.PATH,source:'CAMPUS_PEDESTRIAN_LINKS',style:'path'});
+  }
+  // Match the southeast plaza's existing 3D paving, without adding unbuilt alleys
+  // or marking the navigation graph's inferred junctions as physical paths.
+  for (const path of BIRYONG_PLAZA_PATHS) {
+    addCorridorSegments(add,{id:path.id,vertices:path.points,width:path.width,
+      kind:MINIMAP_GEOMETRY_KIND.PATH,source:'BIRYONG_PLAZA_PATHS',style:'plaza_path'});
+  }
   for (const road of [...BACK_APPROACH_ROADS,...INTERIOR_PATHS]) {
     addCorridorSegments(add, {id:road.id,vertices:road.vertices,width:road.width,
       kind:MINIMAP_GEOMETRY_KIND.ROAD,source:road.estimated?"INTERIOR_PATHS":"BACK_APPROACH_ROADS",style:"road"});
@@ -217,6 +230,10 @@ function buildGeometry() {
         facility.rings,
         facility.style ?? null
       ));
+      if (facility.id === 'fac_stadium') {
+        add(geometryRecord('mapground.stadium_track', MINIMAP_GEOMETRY_KIND.GROUND,
+          'SPORTS_TRACK', stadiumMapRings(facility), 'stadium_track'));
+      }
     }
   }
 
@@ -381,6 +398,18 @@ export const M0_MINIMAP_POI_DEFINITIONS = Object.freeze([
     placeZoneId: "AREA_BUILDING_5_WEST",
     iconKey: "building-5",
     priority: 82,
+    labelMode: "NONE",
+    surfaces: Object.freeze([MAP_SURFACE.MINIMAP, MAP_SURFACE.FULL_MAP])
+  }),
+  Object.freeze({
+    poiId: "poi.hyunkyung-gym",
+    title: "현경체육관",
+    searchAliases: Object.freeze(["하와이교포기념관"]),
+    kind: "BUILDING",
+    sourceRef: Object.freeze({ type: MINIMAP_SOURCE_TYPE.WORLD_FEATURE, id: "bldg_hawaii" }),
+    placeZoneId: "AREA_EAST_SUPPORT",
+    iconKey: "landmark",
+    priority: 62,
     labelMode: "NONE",
     surfaces: Object.freeze([MAP_SURFACE.MINIMAP, MAP_SURFACE.FULL_MAP])
   }),
