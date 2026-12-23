@@ -415,7 +415,11 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
     onConversationOpen: syncConversationLifecycle,
     onConversationClose: syncConversationLifecycle
   });
+  // An account change resets the two clients one after the other. Publishing in between would pair
+  // the new account's Main 1 with the previous account's Main 2.
+  let questAccountChanging = false;
   const publishQuestState = () => {
+    if (questAccountChanging) return;
     try { onQuestStateChange({ quest: quest.status(), main2Quest: main2Quest.status() }); }
     catch { /* HUD consumers cannot block quest progress. */ }
   };
@@ -433,8 +437,12 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
     aiSignedIn = Boolean(signedIn);
     try { tmlMain2Shadow.resetScope(aiSignedIn ? 'SIGNED_IN_OR_SWITCHED' : 'SIGNED_OUT'); }
     catch { /* shadow scope reset is diagnostic-only */ }
-    quest.setSignedIn(aiSignedIn);
-    main2Quest.setSignedIn(aiSignedIn);
+    questAccountChanging = true;
+    try {
+      quest.setSignedIn(aiSignedIn);
+      main2Quest.setSignedIn(aiSignedIn);
+    } finally { questAccountChanging = false; }
+    publishQuestState();
     playerRelationship.setSignedIn(aiSignedIn);
     for (const [id, label] of nameplates) {
       const actor = first.actors.find(item => item.id === id);
