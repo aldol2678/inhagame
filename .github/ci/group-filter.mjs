@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { matchPath } from './phone-surface-scope.mjs';
+import { inheritedSuitePaths, CONTRACT_INFRA_PATHS } from './world-path-contract.mjs';
 
 // Files every World browser suite consumes: each one installs from this lockfile and
 // each smoke imports the shared harness, which imports the two helpers after it (group-filter.test.mjs
@@ -20,7 +21,7 @@ export const SHARED_PATHS = Object.freeze([
   'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
 ]);
 // CI plumbing every group depends on.
-const COMMON_INFRA = Object.freeze([
+export const BASE_COMMON_INFRA = Object.freeze([
   '.github/ci/group-filter.mjs',
   '.github/ci/group-filter.test.mjs',
   '.github/ci/phone-surface-scope.mjs',
@@ -31,7 +32,7 @@ const COMMON_INFRA = Object.freeze([
 // the replaced workflow file itself, plus the contract's `groupPaths`: scripts a suite's
 // smokes load that the original never listed. suite-contract.json records both. `legacy`
 // names those workflows while they still exist: delete an entry together with its file.
-export const GROUPS = Object.freeze({
+export const BASE_GROUPS = Object.freeze({
   places: Object.freeze({
     workflow: 'world-places-browser.yml',
     name: 'World places browser QA',
@@ -738,6 +739,12 @@ export const GROUPS = Object.freeze({
     })
   })
 });
+
+// Keep the original paths visible for safety checks; additions never narrow them.
+export const GROUPS = Object.freeze(Object.fromEntries(Object.entries(BASE_GROUPS).map(([id, group]) =>
+  [id, Object.freeze({ ...group, suites: Object.freeze(Object.fromEntries(Object.entries(group.suites).map(([suite, paths]) =>
+    [suite, Object.freeze(inheritedSuitePaths(suite, paths))]))) })])));
+const COMMON_INFRA = Object.freeze([...BASE_COMMON_INFRA, ...CONTRACT_INFRA_PATHS]);
 
 export const outputKey = suite => suite.replaceAll('-', '_');
 export function runAllPaths(groupId) {

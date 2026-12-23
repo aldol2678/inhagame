@@ -3,9 +3,13 @@
 // workflow files, so those files can later be retired without losing the record.
 // This module only reads that data and extracts the same shape from workflow YAML.
 import { readFileSync } from 'node:fs';
+import { inheritedSuitePaths } from './world-path-contract.mjs';
 
-export const loadContract = () =>
-  JSON.parse(readFileSync(new URL('./suite-contract.json', import.meta.url), 'utf8'));
+export function loadContract() {
+  const contract = JSON.parse(readFileSync(new URL('./suite-contract.json', import.meta.url), 'utf8'));
+  return { ...contract, suites: Object.fromEntries(Object.entries(contract.suites).map(([suite, entry]) =>
+    [suite, { ...entry, paths: inheritedSuitePaths(suite, entry.paths) }])) };
+}
 // Trigger paths by workflow display name; null for anything unknown or malformed.
 export function contractPaths(contract, workflowName) {
   const entry = Object.values(contract?.suites ?? {}).find(suite => suite.name === workflowName);

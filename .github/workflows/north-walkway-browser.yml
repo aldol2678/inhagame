@@ -10,6 +10,11 @@ on:
       - 'apps/world/tests/*north-walkway*'
       - 'apps/world/tests/browser/north-walkway-*'
       - '.github/workflows/north-walkway-browser.yml'
+      - 'apps/world/tests/browser/harness.mjs'
+      - 'apps/world/tests/browser/harness-source.mjs'
+      - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
+      - 'apps/world/src/rooms/furniture-visual-assets.js'
+      - 'apps/world/src/rooms/character-furniture-assets.js'
 permissions:
   contents: read
 concurrency:

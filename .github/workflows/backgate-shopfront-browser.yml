@@ -9,6 +9,11 @@ on:
       - 'apps/world/tests/backgate-shopfront*.test.mjs'
       - 'apps/world/tests/browser/backgate-shopfront-*'
       - '.github/workflows/backgate-shopfront-browser.yml'
+      - 'apps/world/tests/browser/harness.mjs'
+      - 'apps/world/tests/browser/harness-source.mjs'
+      - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
+      - 'apps/world/src/rooms/furniture-visual-assets.js'
+      - 'apps/world/src/rooms/character-furniture-assets.js'
 permissions:
   contents: read
 concurrency:

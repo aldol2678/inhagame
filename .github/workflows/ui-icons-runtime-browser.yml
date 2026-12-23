@@ -8,6 +8,11 @@ on:
       - 'apps/world/tests/ui-icon-runtime.test.mjs'
       - 'apps/world/tests/browser/ui-icon-runtime-smoke.mjs'
       - '.github/workflows/ui-icons-runtime-browser.yml'
+      - 'apps/world/tests/browser/harness.mjs'
+      - 'apps/world/tests/browser/harness-source.mjs'
+      - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
+      - 'apps/world/src/rooms/furniture-visual-assets.js'
+      - 'apps/world/src/rooms/character-furniture-assets.js'
 permissions:
   contents: read
 concurrency:

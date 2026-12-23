@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { declaredPaths, matchPath } from './phone-surface-scope.mjs';
 // Public CI runs this file on every pull request, so the suite contract is checked there too.
 import './suite-contract.test.mjs';
+import './suite-job-control.test.mjs';
+import './world-path-contract.test.mjs';
 
 const scoped = [
   'graphics-integration-browser.yml',
