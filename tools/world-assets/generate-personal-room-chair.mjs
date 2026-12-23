@@ -28,8 +28,11 @@ export function generatePersonalRoomChairGlb() {
   for (const part of PERSONAL_ROOM_CHAIR_PARTS) {
     if (!shapeAccessors.has(part.shape)) {
       const geometry = buildPersonalRoomChairGeometry(part.shape);
+      // Opposing faces cancel at the axes. V8 versions leave different rounding
+      // residues there, which survive Float32 conversion as tiny nonzero values.
+      const normals = geometry.normals.map(n => Math.abs(n) < Number.EPSILON ? 0 : n);
       shapeAccessors.set(part.shape, {
-        attributes: { POSITION: accessor(geometry.positions, 'VEC3', 5126, 34962, true), NORMAL: accessor(geometry.normals, 'VEC3', 5126, 34962), TEXCOORD_0: accessor(geometry.uvs, 'VEC2', 5126, 34962) },
+        attributes: { POSITION: accessor(geometry.positions, 'VEC3', 5126, 34962, true), NORMAL: accessor(normals, 'VEC3', 5126, 34962), TEXCOORD_0: accessor(geometry.uvs, 'VEC2', 5126, 34962) },
         indices: accessor(geometry.indices, 'SCALAR', 5123, 34963)
       });
     }
