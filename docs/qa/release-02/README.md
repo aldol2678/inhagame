@@ -1,5 +1,7 @@
 # RELEASE-02 릴리스 검증 정상화 기록 (2026-11-25)
 
+> 2026-12-23에 `main` 9d28dcd를 합쳤다. 달라진 점은 맨 아래 [main 9d28dcd 반영](#main-9d28dcd-반영-2026-12-23)에 있고, 그 위의 내용은 2026-11-25 당시 기록이다.
+
 기준은 `main` 67f2632(#466 병합)이다. RELEASE-01 기록과 수정 후보는 Draft PR #467에 그대로 있고, 이 브랜치는 그 위가 아니라 `main`에서 따로 만들었다.
 
 ## 결과
@@ -119,3 +121,51 @@ RELEASE-01의 연속 플레이를 이 브랜치의 빌드에 다시 돌렸다(�
     node apps/world/scripts/verify-cloudflare-live.mjs
     (cd apps/world/tests/browser && npm ci --ignore-scripts)
     WORLD_SMOKE_DISABLE_WEBGPU=1 node apps/world/tests/browser/lobby-layout-smoke.mjs
+
+## main 9d28dcd 반영 (2026-12-23)
+
+`main`이 46커밋 앞서 있어 합쳤다. 기존 커밋은 고치지 않았다.
+
+| 검사 (Node 24.19, 컨테이너) | main 9d28dcd | 이 브랜치 |
+| --- | --- | --- |
+| `node --test apps/world/tests/*.test.mjs` | 26개 실패 | 5224개 중 0개 실패, 9개 건너뜀(환경 변수가 있어야 도는 검사) |
+| `node apps/world/qa.mjs` | `#open-shop` 단언에서 중단 | 끝까지 통과 |
+| `scripts/public-ci.sh`의 나머지 단계 | 비교하지 않음 | 단계별로 나눠 실행, 모두 통과 |
+| `verify-cloudflare-live.mjs` | 비교하지 않음 | 통과 |
+
+### 충돌 4건
+
+| 파일 | 결정 |
+| --- | --- |
+| `src/rooms/room-registry.js` | main을 따름. main이 복귀 지점을 이미 계단 아래 평지로 옮겼다. 이 브랜치의 수정은 필요 없어졌다 |
+| `tests/pond-surroundings.test.mjs` | main을 따름. 낚시터를 실제 지형 높이와 비교하므로 5mm 허용치보다 엄격하다. 위 "낚시터 높이" 항목은 이것으로 끝났다 |
+| `tests/campus-relief.test.mjs` | main의 단언을 그대로 두고, 엔진은 main이 추가한 `helpers/use-vendored-playcanvas.mjs`로 불러온다 |
+| `release/cloudflare-live/reference.json` | main 값에서 다시 계산. main과 다른 공개 파일은 `styles.css`와 그 버전 문자열이 든 `campus/index.html` 두 개뿐이다 |
+
+### main에서 새로 생긴 실패 — 5건과 `qa.mjs` 1곳
+
+2026-11-28~29의 캠퍼스 보완 작업에 맞춰 갱신되지 않은 검사다. 제품 코드는 바꾸지 않았다. 승인된 변경분을 떼어내면 예전 값이 나오는지 확인하고, 변경분은 따로 단언한다.
+
+| 검사 | 원인 | 조치 |
+| --- | --- | --- |
+| `campus-photo-banks` (파일 전체) | `playcanvas`를 찾지 못해 로드되지 않음 | 위 도우미 사용. 단언은 그대로 |
+| `main-hall-walkways` · 도로망 크기 | 후문·하이테크센터·인경호 북쪽 보행로 추가 | 세 보행로를 빼면 기존 192/218, 넣으면 210/237임을 단언 |
+| `north-landmark-restoration` · pinned ground facilities… | 체육관 이름이 `현경체육관`으로 바뀜 | 이름만 되돌리면 기존 해시 `d13b6d…`. 새 이름은 `matching-tree.test.mjs`가 단언 |
+| `north-landmark-restoration` · surroundings integration… | 보행로와 지상 충돌체 추가 | 추가된 간선을 경로별 개수로 단언. 빼면 기존 187/212와 해시 `9959b3…`, `ae7322…`가 그대로다 |
+| `flat-ground-render-alignment` · back approaches | 새 보행로 두 개가 지형을 따라 올라감 | 기존 포장면은 0.030 이하 그대로. 두 보행로는 실제 지면에서 0.031~0.034 위에 있는지 새 테스트로 단언 |
+| `qa.mjs` 옷장 구간 | e41ff89가 MCM 이벤트를 종료해 보상 뒤 재조회가 사라짐 | 이벤트가 실행되지 않고 보상 경로가 없음을 단언 |
+
+**새 값으로 다시 기록한 해시가 하나 있다.** 지상 충돌체 해시 `86e934…`에는 재건된 정석학술정보관 앞 계단 옆면 2개와 학생회관 부품의 일련번호가 들어 있어 그대로 재현할 수 없다. 67f2632에서 이 둘을 뺀 862개의 해시 `a838b2…`를 구했고, 지금 코드에서도 같은 값이 나온다. 새로 생긴 충돌체 32개는 개수로 단언하고, 정석학술정보관 쪽은 `jeongseok-*` 테스트가 맡는다.
+
+### 브라우저 검사
+
+예전 Actions 실행에서 원인이 분명하지 않던 검사를 CI와 같은 설정(Chrome, WebGPU 끔)으로 컨테이너에서 한 번씩 돌렸다.
+
+- 통과: `graphics-parallel`, `personal-room-visual-foundation`, `personal-room-seating`, `mounted-photo-maps`(desktop), `photo-mode-campus`, `lobby-layout`.
+- 이전 실패는 앞의 세 검사와 starter-furniture에서 렌더링·스크린샷 대기 시간 초과, mounted-photo에서 전체 시간 초과, photo-mode에서 `/api/world-time` 요청 중단이었다. 느린 러너 탓으로 보이지만 확정하지는 못했다.
+- `starter-furniture`: 전용 DB가 필요해 돌리지 않았다. 이 워크플로는 main에서 삭제됐다.
+- `private-character`: #479가 해시와 내려받기 방식을 고쳤다. 위 404 항목의 원인은 없어졌고, 결과는 Actions에서 확인해야 한다.
+- main에서도 같은 위치에서 실패: `npc-shop-routing`, `wardrobe-inventory-retry`, `main2-status-recovery`, `jeongseok-interior`. 이 PR에서 고치지 않았다.
+- 돌리지 않음: `biryong-cloud-sync`, `biryong-map-guidance`(GitHub 러너 전용), `campus-visual-parity`.
+
+#483과 겹치는 파일은 없다.
