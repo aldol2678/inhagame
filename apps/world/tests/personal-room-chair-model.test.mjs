@@ -201,6 +201,14 @@ test("self-authored GLB is deterministic, dependency-free and bounded to the fix
     const primitive = gltf.meshes[node.mesh].primitives[0], positions = gltf.accessors[primitive.attributes.POSITION];
     assert.equal(gltf.materials[primitive.material].name, part.material);
     assert.equal(positions.componentType, 5126); assert.equal(positions.type, 'VEC3');
+    const normals = gltf.accessors[primitive.attributes.NORMAL];
+    assert.equal(normals.count, positions.count);
+    const offset = gltf.bufferViews[normals.bufferView].byteOffset;
+    for (let i = 0; i < normals.count; i++) {
+      const xyz = [0, 1, 2].map(axis => binary.readFloatLE(offset + i * 12 + axis * 4));
+      assert.ok(xyz.every(n => n === 0 || Math.abs(n) >= Number.EPSILON), 'canonical zero components');
+      assert.ok(Math.abs(Math.hypot(...xyz) - 1) < 1e-6, 'unit normal');
+    }
     const view = gltf.bufferViews[positions.bufferView], expected = buildPersonalRoomChairGeometry(part.shape).positions;
     let partTop = -Infinity, backMinZ = Infinity;
     for (let i = 0; i < positions.count; i++) for (let axis = 0; axis < 3; axis++) {

@@ -25,8 +25,8 @@ const COMMON_INFRA = Object.freeze([
 ]);
 
 // Suite path lists are the trigger paths of the workflows each group replaces, minus
-// the replaced workflow file itself. `legacy` names those workflows while they still
-// exist so the tests can prove no original trigger was dropped.
+// the replaced workflow file itself; suite-contract.json records the originals. `legacy`
+// names those workflows while they still exist: delete an entry together with its file.
 export const GROUPS = Object.freeze({
   places: Object.freeze({
     workflow: 'world-places-browser.yml',

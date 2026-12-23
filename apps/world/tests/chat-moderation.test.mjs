@@ -67,15 +67,22 @@ test('ChatFeed with the filter: banned incoming is dropped, clean is shown', () 
   feed.setPlaceZone('zone-a');
   const sender = { sessionId: 's1', userId: 'u1', displayName: '테스트', placeZoneId: 'zone-a' };
   const at = { x: 0, y: 0, z: 0 };
+  let changes = 0;
+  feed.onChange(() => changes++);
   assert.equal(
     feed.receive({ sender, placeZoneId: 'zone-a', text: '시발', position: at, receiverPosition: at }),
     'moderated',
   );
   assert.equal(feed.entries.length, 0);
   assert.equal(feed.stats.moderated, 1);
+  assert.equal(feed.stats.shown, 0);
+  assert.equal(feed.bubbleFor(sender.sessionId), null);
+  assert.equal(changes, 0);
   assert.equal(
     feed.receive({ sender, placeZoneId: 'zone-a', text: '안녕하세요', position: at, receiverPosition: at }),
     'shown',
   );
   assert.equal(feed.entries.length, 1);
+  assert.equal(feed.bubbleFor(sender.sessionId), '안녕하세요');
+  assert.equal(changes, 1);
 });

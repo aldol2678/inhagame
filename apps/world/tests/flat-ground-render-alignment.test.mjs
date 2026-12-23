@@ -14,7 +14,12 @@ import { roadviewGroundHeight } from '../src/roadview-layout.js';
 
 // The back gate and High-Tech Center walks follow the terrain, so they are measured from
 // the ground under each vertex in their own test, not from y=0.
-const TERRAIN_WALK_COLORS=new Set(['#aaa69e','#938173','#96938c','#bcb7aa','#a48a73','#9e998d']);
+// Stone, border and seam are separate layers on each walk.
+const TERRAIN_WALK_LIFT=new Map([
+  ['#aaa69e',.031],['#938173',.032],['#96938c',.034],
+  ['#bcb7aa',.031],['#a48a73',.032],['#9e998d',.034]
+]);
+const TERRAIN_WALK_COLORS=new Set(TERRAIN_WALK_LIFT.keys());
 
 function captureSurface(run) {
   const vertices=[];
@@ -52,8 +57,9 @@ test('flat walkable render layers stay inside their documented near-ground envel
 test('terrain-following back approach walks keep a thin constant lift over the real ground',()=>{
   const walks=captureSurface(fillBackApproaches).filter(({color})=>TERRAIN_WALK_COLORS.has(color));
   assert.deepEqual(new Set(walks.map(({color})=>color)),TERRAIN_WALK_COLORS);
-  for(const {p:[x,y,z]} of walks){
+  for(const {color,p:[x,y,z]} of walks){
     const lift=y-roadviewGroundHeight(x,z);
     assert.ok(lift>=.031-1e-9&&lift<=.034+1e-9,'walk leaves the ground: '+lift);
+    assert.ok(Math.abs(lift-TERRAIN_WALK_LIFT.get(color))<=1e-9,'incorrect lift for '+color+': '+lift);
   }
 });

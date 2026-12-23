@@ -1,14 +1,11 @@
-import test from 'node:test';
+import engineTest from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
-import {realEngine,waitReady,ENGINE_AVAILABLE} from './helpers/inkyung-daily-environment.mjs';
+import {realEngine,waitReady} from './helpers/inkyung-daily-environment.mjs';
 import {createInputFocusManager,INPUT_FOCUS_POLICY} from '../src/input/input-focus-manager.js';
 import {createInputFocusOwner} from '../src/input/input-focus-owner.js';
 import {selectContextAction} from '../src/context-action.js';
 import {createInkyungDailyLayout} from '../src/inkyung-daily-layout.mjs';
-const url=new URL('../src/inkyung-daily-npcs.mjs',import.meta.url);
-const module=ENGINE_AVAILABLE&&existsSync(url)?await import(url):{};
-const engineTest=(name,run)=>test(name,{skip:!ENGINE_AVAILABLE?'Set PLAYCANVAS_TEST_MODULE to PlayCanvas 2.22.4 for actual GLB/NullGraphicsDevice validation':false},run);
+const module=await import('../src/inkyung-daily-npcs.mjs');
 async function setup(extra={}){
  assert.equal(typeof module.createInkyungDailyNpcs,'function','official ambient app adapter is missing');
  const env=await realEngine(),layout=createInkyungDailyLayout(),focus=createInputFocusManager();
@@ -22,6 +19,7 @@ async function setup(extra={}){
 engineTest('real GLBs move and share canonical ground; dialogue brakes/hides phone then resumes without new camera/player',async()=>{
  const q=await setup();try{
  q.tick(.05);await waitReady(q.layer);assert.equal(q.layer.status().ready,true);
+ assert.deepEqual(q.models.toSorted(),['refresh-72/bench-sit.glb','refresh-72/phone-call.glb','refresh-72/phone-walk.glb']);
  assert.equal(q.root.children.length,1,'one isolated layer');assert.equal(q.app.root.findComponents('camera').length,0);
  q.tick(1);const a=q.layer.status().actors.phone;assert(a.speed>0);q.near('phone');
  const action=q.layer.getContextAction();assert(action.label.includes('휴대폰'));assert.equal(action.trigger(),true);
@@ -69,6 +67,23 @@ engineTest('far/lobby state never loads assets; failed assets leave campus usabl
  q.tick(.05);await waitReady(q.layer);assert.equal(q.layer.status().ready,false);assert.equal(q.layer.getContextAction(),null);assert(q.focus.can('MOVEMENT'));assert.equal(q.root.children.length,0);
  }finally{q.dispose()}
 });
+engineTest('missing refreshed models fall back to the three original local GLBs',async()=>{
+ const requested=[];
+ const q=await setup({loadAsset:async url=>{
+  if(url.includes('/refresh-72/')){
+   requested.push(url.split('/').at(-1));
+   throw new Error('refreshed model unavailable');
+  }
+  return new Promise((resolve,reject)=>q.app.assets.loadFromUrl(url,'container',
+   (error,asset)=>error?reject(error):resolve(asset)));
+ }});
+ try{
+  q.tick(.05);await waitReady(q.layer);
+  assert.equal(q.layer.status().ready,true);
+  assert.deepEqual(requested.toSorted(),['bench-sit.glb','phone-call.glb','phone-walk.glb']);
+  assert.deepEqual(q.models.toSorted(),requested.toSorted().map(file=>'inkyung-daily-v031/'+file));
+ }finally{q.dispose()}
+});
 engineTest('late asset completion after destroy cannot resurrect the layer or input listeners',async()=>{
  const releases=[];const q=await setup({loadAsset:()=>new Promise(resolve=>releases.push(resolve))});try{
  q.tick(.05);q.layer.destroy();for(const release of releases)release(null);await new Promise(r=>setTimeout(r,0));assert.equal(q.layer.status().loading,false);assert.equal(q.root.children.length,0);assert(q.focus.can('MOVEMENT'));assert.equal(q.layer.getContextAction(),null);
@@ -99,6 +114,10 @@ engineTest('shared host action focus restores after HUD refresh, but cancellatio
 engineTest('dialog labels are filled before focus and live text is not rewritten on every animation frame',async()=>{
  const q=await setup();try{
  q.tick(.05);await waitReady(q.layer);q.near('call');const close=q.document.getElementById('inkyung-daily-close');let atFocus='';const focus=close.focus.bind(close);
+ const [icon,label]=close.children;
+ assert.equal(icon.namespaceURI,'http://www.w3.org/2000/svg');
+ assert.equal(icon.getAttribute('aria-hidden'),'true');
+ assert.equal(label.textContent,'대화 끝내기');
  close.focus=(...args)=>{atFocus=q.document.getElementById('inkyung-daily-speaker').textContent;focus(...args)};
  q.layer.getContextAction().trigger();assert.equal(atFocus,'통화 중인 학생');q.tick(.5);
  const line=q.document.getElementById('inkyung-daily-line');let writes=0,value=line.textContent;

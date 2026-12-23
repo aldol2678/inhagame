@@ -100,6 +100,10 @@ test('surroundings integration preserves exact-main path shape and all ground co
   id:c.id.replace(/^(student:.*):\d+$/,'$1'),...(c.id==='bldg_01'&&{maxY:hall.height})}));
  assert.equal(kept.length,862);
  assert.equal(digest(kept),'a838b2a484cd6ad43ad469c8ff245fed96851fd89fe5a6c5f507289bdbe3a75e');
+ // Also pin the complete 9d28dcd graph and all 926 colliders, including the
+ // six later walks and 64 added or rebuilt ground parts excluded above.
+ assert.equal(digest(live),'97dceba23e86ae72806ec46e53acccdb41f167686173b9d25f55d84dc2936f56');
+ assert.equal(digest(ground),'79230ecaed60e6d5f500efe2f37122252c036c01e7f9dbc888d438edc9eef12b');
  const promoted=graph.edges.filter(e=>e.source==='MAIN_HALL_WALKWAYS');
  assert.deepEqual(promoted.map(e=>e.lineId).sort(),['main_hall_walkway_east','main_hall_walkway_west']);
  assert.ok(promoted.every(e=>e.kind==='PATH'));
