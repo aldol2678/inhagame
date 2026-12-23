@@ -1,9 +1,11 @@
 import { OBSTACLES, WORLD_BOUNDS } from '../campus-layout.js';
 import { campusNavGraphData, createCampusNavigation } from '../navigation/campus-navigation.js';
 import { NAV_EDGE_KIND, createNavGraph, largestNavComponent } from '../navigation/nav-graph.js';
+import { ROUTE_MODE, createRouteSolver } from '../navigation/route-solver.js';
 import { polygonOverlap } from '../polygon-collision.js';
 import { atlasWays } from './atlas.js';
-import { addedSolids } from './solids.js';
+import { FRONT_DOOR, FRONT_WAYS, frontAt } from './library-front.js';
+import { addedSolids, keptSolids } from './solids.js';
 import { finish } from './steps.js';
 
 // Where the guide of the map may lead while the look is on: every path it knows
@@ -43,14 +45,16 @@ function squares() {
 function* solidPlaces() {
   const all = squares();
   let n = 0;
-  for (const { polygon, minY = 0, maxY = 0 } of [...OBSTACLES, ...addedSolids()]) {
+  for (const { polygon, minY = 0, maxY = 0 } of [...keptSolids(OBSTACLES), ...addedSolids()]) {
     if (!(polygon?.length > 2) || maxY < 1.2 || minY > .5) continue;
     const xs = polygon.map(p => p.x), zs = polygon.map(p => p.z);
     all.put(polygon, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs));
     if (++n % 400 === 0) yield;
   }
   const blocked = ({ x, z }, reach = 0) => { for (const polygon of all.near(x - reach, x + reach, z - reach, z + reach)) if (polygonOverlap(x, z, polygon, reach)) return true; return false; };
-  return { blocked, clear(a, b) { for (let k = 0, many = Math.ceil(away(a, b) / .5) || 1; k <= many; k++) if (blocked({ x: a.x + (b.x - a.x) * k / many, z: a.z + (b.z - a.z) * k / many }, CLEAR)) return false; return true; } };
+  /** Whether a wall stands between two places, however near to them. */
+  const between = (a, b) => { const many = Math.ceil(away(a, b) / .12) || 1; for (let k = 1; k < many; k++) if (blocked({ x: a.x + (b.x - a.x) * k / many, z: a.z + (b.z - a.z) * k / many }, .05)) return true; return false; };
+  return { blocked, between, clear(a, b) { for (let k = 0, many = Math.ceil(away(a, b) / .5) || 1; k <= many; k++) if (blocked({ x: a.x + (b.x - a.x) * k / many, z: a.z + (b.z - a.z) * k / many }, CLEAR)) return false; return true; } };
 }
 
 /** The parts of a line inside the world. */
@@ -110,6 +114,8 @@ export function* guideGraphSteps() {
     }
     if (n % 16 === 15) yield;
   }
+  // Up to the doors of 정석, which today's guide leaves to the people themselves.
+  for (const [n, way] of FRONT_WAYS.entries()) way.map(([u, v]) => nodeAt(frontAt(u, v))).forEach((node, i, chain) => { if (i) lay(chain[i - 1], node, { kind: NAV_EDGE_KIND.PATH, source: 'ANIME_ATLAS', lineId: `terrace_${n}` }); });
   yield;
 
   // Streets of the open map end where the game's own ways begin; close those gaps.
@@ -162,15 +168,29 @@ export function* guideGraphSteps() {
     addEdge(a, b, { kind: NAV_EDGE_KIND.CONNECTOR, source: 'JUNCTION', lineId: 'bridge.atlas' });
   }
   yield;
-  return { data: largestNavComponent({ schema: today.schema, nodes, edges }), blocked: solid.blocked };
+  return { data: largestNavComponent({ schema: today.schema, nodes, edges }), blocked: solid.blocked, between: solid.between };
 }
 
 /** The guide of the campus over the joined network. A place inside one of the added houses is no goal. */
 export function* guideSteps() {
-  const { data, blocked } = yield* guideGraphSteps(), guide = createCampusNavigation({ graph: createNavGraph(data) });
-  const { minX, maxX, minZ, maxZ } = WORLD_BOUNDS;
+  const { data, blocked, between } = yield* guideGraphSteps(), graph = createNavGraph(data), guide = createCampusNavigation({ graph });
+  const { minX, maxX, minZ, maxZ } = WORLD_BOUNDS, door = Object.freeze(frontAt(...FRONT_DOOR));
+  // Where the streets would lead far around, the game's guide goes straight over open ground. Not through a wall, though.
+  const solver = Object.freeze({
+    ...guide.solver,
+    solve(from, to) {
+      const way = guide.solver.solve(from, to);
+      if (way.mode !== ROUTE_MODE.DIRECT || !between(from, to)) return way;
+      const around = createRouteSolver(graph, { directDistance: 0, snapMaxDistance: way.distance * .999 }).solve(from, to);
+      return around.mode === ROUTE_MODE.NETWORK ? around : way;
+    }
+  });
   return Object.freeze({
-    ...guide,
+    ...guide, solver,
+    poiTarget(poi, space) {
+      const target = guide.poiTarget(poi, space);
+      return target?.poiId === 'poi.jungseok' ? Object.freeze({ ...target, approach: door, arrivalRadius: 2 }) : target;
+    },
     mapPointTarget(point, space) {
       const answer = guide.mapPointTarget(point, space);
       if (answer.reason === 'BLOCKED' && !(point.x > minX && point.x < maxX && point.z > minZ && point.z < maxZ)) return Object.freeze({ supported: false, reason: 'OFF_NETWORK' });

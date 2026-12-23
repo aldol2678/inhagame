@@ -64,11 +64,11 @@ function* lookSteps(world) {
     const field = installedLift() ? yield* loadLiftSteps() : null, groundAt = field?.heightAt, letters = groundAt && letteringLevel(groundAt);
     const lift = field && keep(createLift({ app, camera, field, getPlayerPosition, levelOf: entity => entity.name === LETTERING ? letters : ownLevel(entity) }));
     yield;
-    const plants = growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA), letter => letter.charCodeAt(0))));
+    const plants = growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA), letter => letter.charCodeAt(0))), { hills: !!lift });
     yield;
     const today = collectGround(base);
     yield;
-    const scene = yield* roadSteps(today), buildings = keep(yield* animeBuildingSteps({ app, hills: !!lift, heightAt: groundAt }));
+    const scene = yield* roadSteps(today, { hills: !!lift }), buildings = keep(yield* animeBuildingSteps({ app, hills: !!lift, heightAt: groundAt }));
     const isDrawnAnew = entity => isOldPlant(entity.name) || buildings.replaces(entity);
     yield;
     const prisms = buildingOutlines(buildings.blocks), maps = keep(yield* paintedMapSteps({ app, scene, plants, prisms, field }));
@@ -90,7 +90,7 @@ function* lookSteps(world) {
     yield;
     const facades = keep(yield* animeFacadeSteps({ base, streamed: parent, covered: ground.covers, isDrawnAnew }));
 
-    const solids = keep(createSolids({ getPlayerPosition }));
+    const solids = keep(createSolids({ hills: !!lift, getPlayerPosition }));
     yield;
     const mapView = world.screenMaps ? [keep(yield* mapViewSteps(world))] : [];      // both maps on the screen
     yield;

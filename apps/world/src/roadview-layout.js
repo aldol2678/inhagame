@@ -187,7 +187,12 @@ export function libraryApproachHeight(x,z){
   return 0;
 }
 
+// A look that draws the campus with other ground may say how high people walk on it; null leaves a place as it is.
+let raised=null;
+export function setRaisedGround(height=null) { raised=height; }
 export function roadviewGroundHeight(x,z) {
+  const raisedHeight=raised?.(x,z)??null;
+  if(raisedHeight!==null)return raisedHeight;
   const sportsHeight=stadiumGroundHeight(x,z);
   if(sportsHeight!==null)return sportsHeight;
   const gardenHeight=libraryGardenGroundHeight(x,z);

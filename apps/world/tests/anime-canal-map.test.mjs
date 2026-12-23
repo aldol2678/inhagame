@@ -10,7 +10,7 @@ import { polygonOverlap } from '../src/polygon-collision.js';
 
 // Both maps on the screen while the look is shown: the corrected campus, its names and a guide who knows its streets.
 await nullApp();
-const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids }, { finish }] = await Promise.all([
+const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }] = await Promise.all([
   'atlas', 'atlas-shapes', 'guide', 'map-names', 'map-view', 'solids', 'steps'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
 const points = list => list.reduce((sum, { rings }) => sum + rings.reduce((all, ring) => all + ring.length, 0), 0);
@@ -68,7 +68,7 @@ test('the guide keeps every path it knew, joins the real streets and leads throu
   for (const id of reached) for (const other of next.get(id)) reached.add(other);
   assert.equal(reached.size, data.nodes.length, 'one can get from everywhere to everywhere');
 
-  const solid = [...OBSTACLES, ...addedSolids()].filter(({ polygon, minY = 0, maxY = 0 }) => polygon?.length > 2 && maxY >= 1.2 && minY <= .5).map(({ polygon }) => {
+  const solid = [...keptSolids(OBSTACLES), ...addedSolids()].filter(({ polygon, minY = 0, maxY = 0 }) => polygon?.length > 2 && maxY >= 1.2 && minY <= .5).map(({ polygon }) => {
     const xs = polygon.map(({ x }) => x), zs = polygon.map(({ z }) => z);
     return { polygon, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
   });

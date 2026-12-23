@@ -14,6 +14,7 @@ export const POOL_ID = 'site_218220690';
 export const PATH_RANGE = 2;      // red: campus units from the asphalt edge, +-2
 // Blue is one of these codes: 0 no grass, NEAR paving with grass right beside it,
 // from FIRST on grass: how it is kept (row of GRASS_CARE) and its height from -1 to +1.
+// Beds that lie higher than that get no tufts, which would stick out of their walls.
 export const GRASS_CODE = Object.freeze({ near: 4, first: 8, heights: 61, step: 30 });
 export const SLOPE_RANGE = .75;   // relief: how far the ground climbs per unit, +-.75
 
@@ -185,7 +186,7 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
     const beside = !grass(k) && [-1, 0, 1].some(b => j + b >= 0 && j + b < rows && [-1, 0, 1].some(a => i + a >= 0 && i + a < columns && grass(k + b * columns + a)));
     data[k * 4] = Math.round(clamp01((isRoad(k) ? -near[k] : near[k]) / PATH_RANGE * .5 + .5) * 255);
     data[k * 4 + 1] = Math.round(foot[k] * 255);
-    data[k * 4 + 2] = grass(k) ? grassCode(paints[look[k]].paint, top[k]) : beside ? GRASS_CODE.near : 0;
+    data[k * 4 + 2] = grass(k) && Math.abs(top[k]) <= 1 ? grassCode(paints[look[k]].paint, top[k]) : grass(k) || beside ? GRASS_CODE.near : 0;
     data[k * 4 + 3] = Math.round(glow[k] * 255);
   }
 }

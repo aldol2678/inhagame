@@ -1,5 +1,6 @@
 import { campusReliefHeight } from '../campus-relief.js';
 import { hallApproachHeight } from '../main-hall-approach.js';
+import { frontWalk } from './library-front.js';
 import { ANIME_CANAL_LEAVES } from './palette.js';
 import { PLANT_KINDS, PLANT_SHAPES, lumpsOf } from './plant-shapes.js';
 
@@ -35,9 +36,9 @@ export function unpackPlants(bytes) {
 
 const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-/** Adds what drawing needs: the ground of the game under each plant, or the bank before 본관, and a number of its own. */
-export function growPlants(plants) {
-  return plants.map(plant => Object.freeze({ ...plant, y: Math.max(campusReliefHeight(plant.x, plant.z), hallApproachHeight(plant.x, plant.z)), tint: hash(plant.z, plant.x), radius: PLANT_SHAPES[plant.kind].crown.radius * plant.size }));
+/** Adds what drawing needs: the ground of the game under each plant, the bank before 본관 or the terrace before 정석, and a number of its own. */
+export function growPlants(plants, { hills = true } = {}) {
+  return plants.map(plant => Object.freeze({ ...plant, y: (hills ? frontWalk(plant.x, plant.z) : null) ?? Math.max(campusReliefHeight(plant.x, plant.z), hallApproachHeight(plant.x, plant.z)), tint: hash(plant.z, plant.x), radius: PLANT_SHAPES[plant.kind].crown.radius * plant.size }));
 }
 
 /** The leaf clouds of one plant in campus space, y above its own ground; at most `count`, larger ones where there are more. */

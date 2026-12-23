@@ -4,6 +4,7 @@ import { AGORA, POND_RING } from '../roadview-layout.js';
 import { CAMPUS_FRAME } from './campus-map.js';
 import { HALLS_ROAD, HALLS_ROAD_WIDTH, LAW_AISLE, PLANE_WALK, PLANE_WALK_WIDTH } from './campus-ways.js';
 import { HALL_BANK, HALL_PORCH, hallStrip } from './hall-front.js';
+import { BED, bedLevel, FLIGHT, FLIGHTS, flightSides, frontAt, frontOf, frontRing, LAWN_BEDS, LOOKOUT, pavingLevel, RAMP, rampLevel, stripEdge, TERRACE, terraceEdge, WAY } from './library-front.js';
 import { REAL_ZONES } from './real-ground.js';
 import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
 import { sports } from './sports-plan.js';
@@ -90,8 +91,8 @@ function libraryRoad(s) {
   s.line(beside(LIBRARY, 1.78), { width: .1 }); s.line(beside(LIBRARY, 2.92), { width: .1, paint: PAINT.kerb });
   const main = along(LIBRARY[2], LIBRARY[3]), fork = along(GATE_LANE[0], GATE_LANE[1]), down = along([-26.57, -46.49], [-22.17, -53.98]);
   s.limit(20, main.at(38.6, .1), main.at(50, .1)); s.word('천천히', main.at(36.4, .1), main.at(50, .1), { size: .7 });
-  s.strip(PAINT.road, [main.at(16), main.at(34)], -2.9, -1.6);
-  s.bays(main.at(16.6, -2.85), main.at(33.4, -2.85), { deep: 1.2, pitch: 3 });
+  s.strip(PAINT.road, [main.at(10.4), main.at(45)], -2.9, -1.6);
+  s.bays(main.at(11, -2.85), main.at(44.4, -2.85), { deep: 1.2, pitch: 3 });
   // The planted island in the fork, with a cobbled way through it.
   s.bed(rounded([[-27.97, -47.31], [-31.1, -49.1], [-24.5, -53.1]], .7), PAINT.soil);
   s.strip(PAINT.cobble, [[-29.35, -48.15], [-26.35, -51.95]], -.42, .42, LEVEL.fill);
@@ -100,6 +101,67 @@ function libraryRoad(s) {
   s.limit(20, fork.at(3.2), fork.at(0), { radius: .8 });
   const lawns = along(LIBRARY[3], WEST[1]);
   s.arrow(lawns.at(4), lawns.at(6.6), { crossed: true }); s.arrow(lawns.at(21.8), lawns.at(19.2)); s.arrow(lawns.at(35.6), lawns.at(33));
+}
+
+/**
+ * The terrace before the library, five metres above its road, with pale bands in
+ * the paving; the promenade that leads on to the junction, the way with low steps
+ * down to the lane at the other end, and the place between the two stairs.
+ */
+function libraryFront(s) {
+  const lay = (paint, corners, y = LEVEL.paving) => s.area(paint, frontRing(corners), y), level = ([x, z]) => pavingLevel(frontOf(x, z)[0]);
+  const inner = u => u < -5.1 ? WAY.from : u < -3.65 ? 1.2 - (u + 5.1) * .79 : u < 8.5 ? .02 : u < 11.4 ? -4.2 : u < 30.9 ? -2.7 : u < 41.4 ? -.05 : .28;
+  const outer = u => Math.abs(u - LOOKOUT.middle) < LOOKOUT.half ? terraceEdge(u) - .02 : TERRACE.edge - .02;
+  s.raised(level, () => {
+    // Fields of beige slabs between pale bands, one every ten metres and one along the edge.
+    const ends = [], curb = .42, band = .24;
+    for (let u = -9; u < 80; u += 5) ends.push(u - band, u + band);
+    const stops = [...new Set([TERRACE.south, ...ends.filter(u => u < TERRACE.north), -5.1, -3.65, 0, 8.5, 11.4, 30.9, 41.4, 66, ...Array.from({ length: 9 }, (_, k) => LOOKOUT.middle - LOOKOUT.half + k), TERRACE.north])].sort((a, b) => a - b);
+    stops.slice(1).forEach((b, k) => {
+      const a = stops[k], m = (a + b) / 2, pale = ends.some((from, n) => n % 2 === 0 && m > from && m < ends[n + 1]), sides = [a + 1e-6, b - 1e-6];
+      const [i, j] = sides.map(inner), [o, q] = sides.map(outer);
+      lay(pale ? PAINT.kerb : PAINT.sandstone, [[a, i], [b, j], [b, q - curb], [a, o - curb]]);
+      lay(PAINT.kerb, [[a, o - curb], [b, q - curb], [b, q], [a, o]]);
+    });
+    // The way down: platforms the colour of sand with bands of grey stone steps between them.
+    const drops = WAY.drops.map(([u]) => u);
+    drops.slice(1).forEach((b, k) => {
+      const a = drops[k], stairs = k === 2 || k === 4 || k === 6;
+      lay(stairs ? PAINT.slab : PAINT.sandstone, [[a, WAY.from], [b, WAY.from], [b, WAY.to], [a, WAY.to]]);
+      if (stairs) for (let n = 0; n < 5; n++) { const u = a + (b - a) * (n + .5) / 5; lay(PAINT.edge, [[u - .035, WAY.from], [u + .035, WAY.from], [u + .035, WAY.to], [u - .035, WAY.to]], LEVEL.fill); }
+    });
+  });
+  s.raised(([x, z]) => bedLevel(Math.max(TERRACE.edge, frontOf(x, z)[1])), () => {
+    lay(PAINT.lawn, [[BED.south, TERRACE.edge], [BED.north, TERRACE.edge], [BED.north, BED.edge], [BED.south, BED.edge]]);
+    lay(PAINT.lawn, [[BED.south, WAY.to], [TERRACE.south, WAY.to], [TERRACE.south, TERRACE.edge], [BED.south, TERRACE.edge]]);
+  });
+  // On the hills themselves: slabs under the stairs and along their feet, the place between them, the ramp and the garden paths.
+  const { from, to } = FLIGHT, [[a0, a1], [b0, b1]] = FLIGHTS.map(flight => flightSides(flight, to));
+  for (const flight of FLIGHTS) { const [t0, t1] = flight.top, [f0, f1] = flight.foot; lay(PAINT.slab, [[t0, from - .6], [t1, from - .6], [f1, to], [f0, to]]); }
+  lay(PAINT.slab, [[a0 - .3, to - .15], [b1 + .3, to - .15], [b1 + .3, stripEdge(b1) + .02], [a0 - .3, stripEdge(a0) + .02]]);
+  lay(PAINT.sandstone, [[a1, to - .1], [b0, to - .1], ...Array.from({ length: 9 }, (_, k) => { const u = b0 - (b0 - a1) * k / 8; return [u, terraceEdge(u) - .3]; })]);
+  const [r0, r1] = RAMP.sides;
+  s.raised(([x, z]) => rampLevel(...frontOf(x, z)), () => { for (let v = RAMP.foot; v < .2; v += 1.15) { const end = Math.min(.2, v + 1.15); lay(PAINT.slab, [[r0, v], [r1, v], [r1, end], [r0, end]]); } });
+  s.line(frontRing([[44.2, -14.5], [40.9, -16.1], [44.1, -16.2]]), { paint: PAINT.slab, width: 1.25, y: LEVEL.paving });
+  // At its northern end the promenade lies on the ground and meets the road.
+  const { north, edge } = TERRACE, corner = [[78.75, .28], [79.3, 1.1], [79.5, edge], [79.85, 6.6], [80.45, stripEdge(80.45)]];
+  lay(PAINT.sandstone, [[north, .28], corner[0], corner[1], corner[2], [north, edge]]); lay(PAINT.kerb, [[75.76, .28], [76.24, .28], [76.24, edge], [75.76, edge]], LEVEL.bed);
+  lay(PAINT.sandstone, [[north, edge], ...corner.slice(2), [north + 3.4, stripEdge(77.4)], [north + .8, 6.4]]);
+  s.line(frontRing(corner), { paint: PAINT.kerb, width: .2, y: LEVEL.bed });
+  // A strip of gravel at the foot of the walls.
+  for (const foot of [[[-12.06, 3.9], [-12.06, 6.76], [-4.74, 6.76], [-4.74, 4.32], [5.6, 4.32]], [[34.8, 4.32], [north, 4.32]]]) s.line(frontRing(foot), { paint: PAINT.edge, width: .32, y: LEVEL.paving });
+}
+
+/** On the lawn across the road: a paved half-moon with white bands, right opposite the doors, between two beds of clipped hedges. */
+function libraryLawn(s) {
+  const { middle } = LOOKOUT, edge = 14.75, turn = (radius, from, to, steps) => curve([middle, edge], radius, from, to, steps), moon = (paint, radius, y) => s.area(paint, frontRing(turn(radius, 0, 180, 14)), y);
+  for (const { from, to } of LAWN_BEDS) {
+    const before = to < middle, side = before ? to : from, sign = before ? -1 : 1;           // the corner towards the half-moon is cut off
+    s.bed(frontRing([[before ? from : to, 15], [side - sign * .5, 15], [side + sign * 1.1, 17.9], [before ? from : to, 17.9]]), PAINT.soil);
+  }
+  s.bed(rounded(frontRing([[5.5, 15.5], [7.3, 15.5], [7.3, 17.3], [5.5, 17.3]]), .85), PAINT.soil, .14);
+  moon(PAINT.kerb, 3.55, LEVEL.paving); moon(PAINT.sandstone, 3.3, LEVEL.bed); moon(PAINT.kerb, 2.2, LEVEL.fill); moon(PAINT.sandstone, 1.95, LEVEL.line);
+  for (const angle of [36, 72, 108, 144]) { const a = angle * Math.PI / 180, at = r => { const { x, z } = frontAt(middle + Math.cos(a) * r, edge + Math.sin(a) * r); return [x, z]; }; s.line([at(2.15), at(3.4)], { paint: PAINT.kerb, width: .16, y: LEVEL.letter }); }
 }
 
 /** The road in front of the main hall, the east road beside its lawn, and the stone plaza at the flying dragon tower. */
@@ -196,8 +258,8 @@ function libraryWest(s) {
 
 /** Where five roads meet south of 5호관. */
 function junction(s) {
-  s.area(PAINT.road, rounded([[10.4, 46.4], [16.4, 39.6], [21.8, 39.3], [41.6, 50.5], [40.8, 54.4], [31, 58.8], [23, 58], [14.4, 55.8]], 1));
-  s.zebra([10.9, 45.7], [12.7, 49.3], 1.5); s.zebra([15.9, 40.7], [19.4, 38.9], 1.5); s.zebra([25.9, 42.3], [24.3, 45.4], 1.5); s.zebra([12.4, 54], [15.6, 54.8], 1.5);
+  s.area(PAINT.road, rounded([[10.4, 46.4], [16.4, 39.6], [21.8, 39.3], [41.6, 50.5], [40.8, 54.4], [31, 58.8], [23, 58], [14.4, 55.8]], 1), LEVEL.lot);
+  s.zebra([11.12, 46.09], [12.7, 49.3], 1.5); s.zebra([16.71, 40.25], [19.4, 38.9], 1.5); s.zebra([25.9, 42.3], [24.3, 45.4], 1.5); s.zebra([12.4, 54], [15.6, 54.8], 1.5);
   s.zebra([24.3, 38], [26, 41.2], 1.5);
 }
 
@@ -291,12 +353,12 @@ function collegeFront(s) {
   s.bays(f.at(24.6, 1.7), f.at(39.4, 1.7), row); s.bays(f.at(2, 1.7), f.at(13.9, 1.7), row); s.bays(f.at(40, 5.7), f.at(4.6, 5.7), row);
 }
 
-export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, hallFront, hallBack, cafeYard, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk });
+export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, libraryFront, libraryLawn, hallFront, hallBack, cafeYard, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk });
 
-/** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out. */
-export function* roadSteps(scene, { real = true } = {}) {
+/** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out, `hills: false` the terrace that needs them. */
+export function* roadSteps(scene, { real = true, hills = true } = {}) {
   const sheets = new Sheets(scene);
-  for (const zone of Object.values(ROAD_ZONES)) { zone(sheets); yield; }
+  for (const zone of Object.values(ROAD_ZONES)) if (hills || zone !== libraryFront) { zone(sheets); yield; }
   if (real) for (const zone of Object.values(REAL_ZONES)) { yield* zone(sheets); yield; }
   return yield* sheets.overSteps(scene);
 }

@@ -115,20 +115,23 @@ export function createAnimeGrass({ app }) {
   const material = new pc.StandardMaterial();
   material.name = 'anime-canal-grass';
   material.specular.set(0, 0, 0); material.gloss = 0; material.cull = pc.CULLFACE_NONE;
-  material.setAttribute('aAcSeed', pc.SEMANTIC_ATTR11);
+  material.setAttribute('aAcSeed', pc.SEMANTIC_ATTR11); material.setAttribute('aAcReach', pc.SEMANTIC_ATTR8);
   addChunks(material, TUFT_CHUNKS);
   material.update();
 
   // Nine bent blades; the wide base hides the joint with the painted ground.
-  const positions = [], normals = [], indices = [];
+  const positions = [], normals = [], reaches = [], indices = [];
   for (let i = 0; i < 9; i++) {
     const a = i / 9 * Math.PI * 2 + rand(i) * .8, r = .12 + rand(i + 9) * .62, lean = .18 + rand(i + 4) * .40, high = .62 + rand(i + 2) * .38, w = .085;
     const cx = Math.cos(a) * r, cz = Math.sin(a) * r, px = -Math.sin(a) * w, pz = Math.cos(a) * w, at = positions.length / 3;
     positions.push(cx - px, 0, cz - pz, cx + px, 0, cz + pz, cx + Math.cos(a) * lean, high, cz + Math.sin(a) * lean);
     normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+    for (let k = 0; k < 3; k++) reaches.push(Math.cos(a) * (r + lean + .6), Math.sin(a) * (r + lean + .6));
     indices.push(at, at + 1, at + 2);
   }
-  const mesh = pc.createMesh(device, positions, { normals, indices });
+  const mesh = new pc.Mesh(device);
+  mesh.setPositions(positions); mesh.setNormals(normals); mesh.setVertexStream(pc.SEMANTIC_ATTR8, reaches, 2); mesh.setIndices(indices);
+  mesh.update();
   mesh.incRefCount();   // otherwise the engine frees it with the first patch when the tier changes
   entity.enabled = false;
   app.root.addChild(entity);

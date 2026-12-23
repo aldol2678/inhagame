@@ -179,6 +179,7 @@ const CARE_GLSL = GRASS_CARE.map(care => `vec3(${care.map(n).join(', ')})`);
 const TUFT_VERTEX_GLSL = Object.freeze({
   litUserDeclarationVS: `
 attribute vec4 aAcSeed;      // place in the patch, size, tone
+attribute vec2 aAcReach;     // how far the blade reaches from the middle of its tuft
 varying vec4 vAcBlade;       // height on the blade, tone, place
 uniform vec4 uAcPatch;       // campus centre x, z, patch size, 1 when on
 uniform vec4 uAcWind;
@@ -210,6 +211,9 @@ vec4 getPosition() {
   float edge = max(max(acFall(.0, .45, abs(path - 1.15)), acFall(.0, .35, path - .24)), acFall(.0, .5, rim - .24));
   float tall = (.050 + .034 * aAcSeed.z + edge * .034) * (1.0 - .30 * uAcWeather.y) * grows * (1.0 - smoothstep(.62, .98, length(rel) / (size * .5)));
   float turn = aAcSeed.w * 6.2832, c = cos(turn), s = sin(turn);
+  // No blade hangs over a kerb beside the lawn.
+  vec2 reach = place + vec2(aAcReach.x * c - aAcReach.y * s, aAcReach.x * s + aAcReach.y * c) * (tall * 1.9 + .10);
+  tall *= step(${n(GRASS_CODE.first)}, texelFetch(uAcPlan, ivec2(clamp(acPlanUv(reach), vec2(0.0), vec2(.9999)) * cells), 0).b * 255.0 + .5);
   vec3 blade = vertex_position.xyz;
   float gust = sin(uAcWind.x * 1.4 + place.x * .5 + place.y * .37) * .5 + sin(uAcWind.x * 3.1 + place.x * 1.7) * .25;
   vec2 flatPos = vec2(blade.x * c - blade.z * s, blade.x * s + blade.z * c) * (tall * 1.9 + .10) * step(.001, tall);
@@ -420,6 +424,7 @@ const CARE_WGSL = GRASS_CARE.map(care => `vec3f(${care.map(n).join(', ')})`);
 const TUFT_VERTEX_WGSL = Object.freeze({
   litUserDeclarationVS: `
 attribute aAcSeed: vec4f;
+attribute aAcReach: vec2f;
 varying vAcBlade: vec4f;
 uniform uAcPatch: vec4f;
 uniform uAcWind: vec4f;
@@ -452,10 +457,12 @@ fn getPosition() -> vec4f {
   let rim = max(over.x, over.y);
   let grows = step(0.0, code) * step(.24, path) * step(.24, rim) * step(dAcCare, 1.5);
   let edge = max(max(acFall(.0, .45, abs(path - 1.15)), acFall(.0, .35, path - .24)), acFall(.0, .5, rim - .24));
-  let tall = (.050 + .034 * aAcSeed.z + edge * .034) * (1.0 - .30 * uniform.uAcWeather.y) * grows * (1.0 - smoothstep(.62, .98, length(rel) / (size * .5)));
+  var tall = (.050 + .034 * aAcSeed.z + edge * .034) * (1.0 - .30 * uniform.uAcWeather.y) * grows * (1.0 - smoothstep(.62, .98, length(rel) / (size * .5)));
   let turn = aAcSeed.w * 6.2832;
   let c = cos(turn);
   let s = sin(turn);
+  let reach = place + vec2f(aAcReach.x * c - aAcReach.y * s, aAcReach.x * s + aAcReach.y * c) * (tall * 1.9 + .10);
+  tall = tall * step(${n(GRASS_CODE.first)}, textureLoad(uAcPlan, vec2i(clamp(acPlanUv(reach), vec2f(0.0), vec2f(.9999)) * cells), 0).b * 255.0 + .5);
   let blade = vertex_position.xyz;
   let gust = sin(uniform.uAcWind.x * 1.4 + place.x * .5 + place.y * .37) * .5 + sin(uniform.uAcWind.x * 3.1 + place.x * 1.7) * .25;
   var flatPos = vec2f(blade.x * c - blade.z * s, blade.x * s + blade.z * c) * (tall * 1.9 + .10) * step(.001, tall);

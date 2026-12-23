@@ -7,6 +7,7 @@
 // trees stand where satellite pictures are green and along the large streets;
 // which kinds they are is made up.
 import { LAW_AISLE, PLANE_WALK } from '../src/anime-canal/campus-ways.js';
+import { BENCH, frontAt, LAWN_BEDS, LOOKOUT } from '../src/anime-canal/library-front.js';
 import { fromCanal } from '../src/anime-canal/pool-frame.js';
 import { inCourts, inStadium } from '../src/anime-canal/sports-ground.js';
 
@@ -172,11 +173,24 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   single('maple:crimson plane:amber plane:olive ginkgo:gold', shore.garden, [.7, .8], { exact: true });
   grove('maple:crimson*3 maple:wine*2 maple:coral*2 ginkgo:gold*3 round:pine*3 pine:pine ball:shrub*4 clump:wine', [-30.6, 31.6, -18, 53.6, 6.4, 42.6, -4.6, 21.4], 3.8, [.62, .84], { inset: 1.2, clear: .4 });
   row('ginkgo:gold*4 maple:amber', { building: building('bldg_jungseok') }, [-2.2, -4], 5.2, [.62, .78]);
-  // The stepped bank in front of the library: clipped pines and balls, red maples by the road.
-  grove('round:pine*4 dome:pine*3 shelf:pine*2 ball:shrub*6 ball:moss*3', [-22.4, -22.6, -14.4, -23, 1.6, 6.4, 3, 12.6, -5, 13.6, -12.4, 3.4, -19.4, 4, -26, -10.6], 3, [.5, .64], { inset: .6 });
-  for (const colour of ['476446', '5a704a', '708057']) swap(`library_canonical_approaches_${colour}`, 'ball:shrub');
+  // On its terrace: clipped hedges before the two blocks, balls beside the doors, narrow trees along the promenade, one in the round bench.
+  const lib = (u, v) => frontAt(u, v), potted = { paved: true, tight: true };
+  for (const [from, to] of [[1.1, 8.4], [32, 39.4]]) row('hedge:shrub', { line: [lib(from, .5), lib(to, .5)] }, 0, 1.45, [.5, .5], potted);
+  single('ball:shrub', [10.4, 12.6, 14.8, 27.5, 29.7].map(u => lib(u, -.7)), [.72, .8], { exact: true });
+  single('redwood:moss*3 redwood:shrub', [47.6, 51.3, 55, 58.7, 62.4, 66.1, 69.8, 73.3].map(u => lib(u, 3.5)), [.36, .42], potted);
+  single('round:leaf', [lib(BENCH.u, BENCH.v)], [.74, .78], { exact: true });
+  single('maple:rust', [lib(83.8, -2.2)], [.95, 1]);
+  // The bed at its south-western end, a few balls below the wall, round trees on the bank along the promenade.
+  single('ginkgo:lemon', [lib(-8.8, 5.2)], [.74, .78], { tight: true });
+  single('maple:amber', [lib(-6.2, 5.5)], [.4, .44], { tight: true });
+  single('ball:wine*3 ball:dusk', [lib(-11, 4.8), lib(-10.8, 5.9), lib(-7.6, 6), lib(-5.6, 4.9)], [.7, .85], { tight: true });
+  row('ball:shrub*3 ball:moss*2 ball:olive', { line: [lib(-3.4, 5.4), lib(5.4, 5.4)] }, [0, .5], 2.4, [.68, .86], { tight: true });
+  row('maple:bronze*3 maple:amber*2 maple:rust', { line: [lib(57, 6.3), lib(74, 6.3)] }, [0, -.6], 5.4, [.42, .52]);
+  // Across the road: parallel clipped hedges in two beds, with a dark red ball at the end beside the lane.
+  for (const { from, to } of LAWN_BEDS) for (const [n, v] of [15.55, 16.45, 17.35].entries()) row('hedge:shrub', { line: [lib(from + .5 + (from > LOOKOUT.middle ? .5 * (2 - n) : 0), v), lib(to - .5 - (to < LOOKOUT.middle ? .5 * (2 - n) : 0), v)] }, 0, 1.45, [.74, .74], { tight: true, foot: .1 });
+  single('shelf:pine', [lib(6.3, 16.3)], [.5, .54], { tight: true });
+  single('ball:wine', [lib(6.9, 16.9), lib(5.9, 16.9)], [.62, .7], { tight: true });
   for (const colour of ['617449', '637449', '71834d']) swap(`hawaii_junction_${colour}`, 'ball:shrub ball:moss');
-  row('maple:crimson*3 maple:coral maple:wine', { road: 'road_481241685', from: 1, to: 4 }, [-3.5, -5.2], 4.4, [.54, .66]);
   row('maple:crimson*3 maple:wine*2', { line: list([-59.4, -31.4, -36.6, -44.6]) }, [.2, 1.4], 2.2, [.5, .58]);
   row('maple:crimson*2 maple:wine*3', { line: list([-59.4, -31.4, -36.6, -44.6]) }, [2.7, 3.8], 2.3, [.5, .58], { start: 1.1 });
   grove('ginkgo:gold*2 maple:crimson maple:amber*2 ball:shrub*4 clump:wine round:pine*2', lawn('lmk_hawaii_park'), 4.6, [.56, .74], { inset: 1.6 });

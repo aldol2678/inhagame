@@ -1,3 +1,4 @@
+import { LIFT_GLSL, LIFT_WGSL } from './lift-shader.js';
 import { ANIME_CANAL_SURFACES as C } from './palette.js';
 import {
   glColor, LIT_AMBIENT_GLSL, LIT_AMBIENT_WGSL, LIT_DIFFUSE_GLSL, LIT_DIFFUSE_WGSL, LIT_GLSL, LIT_WGSL, wgColor, wgTexture
@@ -21,19 +22,21 @@ const VERTEX_GLSL = Object.freeze({
 attribute vec4 aAcCell;     // bays and floors counted from the lower left, and the size of one
 attribute vec4 aAcSpan;     // height of what juts out above, how far it does, packed: a number of its own and how far the house stands above its mesh, packed: style, bays, floors
 uniform highp sampler2D uAcStyles;
-uniform vec4 uAcLift;
 uniform float uAcLevel;
+uniform float uAcFollow;    // 1: every corner stands on the ground under it, in place of one floor for all
 varying vec4 vAcCell;
 varying vec4 vAcSpan;
 ${MAKES.map(i => `varying vec4 vAcMake${i};`).join('\n')}
-`,
+${LIFT_GLSL}`,
   transformVS: `
 vec4 getPosition() {
   dModelMatrix = getModelMatrix();
   vec3 world = (dModelMatrix * vec4(getLocalPosition(vertex_position.xyz), 1.0)).xyz;
   dPositionW = world;
 #ifndef SHADOW_PASS
-  world.y += uAcLift.x * (uAcLevel + floor((aAcSpan.z + .5) / 64.0) / 64.0 - uAcLift.y);
+  float acLevel = uAcLevel + floor((aAcSpan.z + .5) / 64.0) / 64.0;
+  if (uAcFollow > .5) { acLevel = acHeight(world); }
+  world.y += uAcLift.x * (acLevel - uAcLift.y);
 #endif
   return matrix_viewProjection * vec4(world, 1.0);
 }
@@ -53,19 +56,21 @@ const VERTEX_WGSL = Object.freeze({
 attribute aAcCell: vec4f;
 attribute aAcSpan: vec4f;
 var uAcStyles: texture_2d<uff>;
-uniform uAcLift: vec4f;
 uniform uAcLevel: f32;
+uniform uAcFollow: f32;
 varying vAcCell: vec4f;
 varying vAcSpan: vec4f;
 ${MAKES.map(i => `varying vAcMake${i}: vec4f;`).join('\n')}
-`,
+${LIFT_WGSL}`,
   transformVS: `
 fn getPosition() -> vec4f {
   dModelMatrix = getModelMatrix();
   var world = (dModelMatrix * vec4f(getLocalPosition(vertex_position.xyz), 1.0)).xyz;
   dPositionW = world;
 #ifndef SHADOW_PASS
-  world.y = world.y + uniform.uAcLift.x * (uniform.uAcLevel + floor((aAcSpan.z + .5) / 64.0) / 64.0 - uniform.uAcLift.y);
+  var acLevel = uniform.uAcLevel + floor((aAcSpan.z + .5) / 64.0) / 64.0;
+  if (uniform.uAcFollow > .5) { acLevel = acHeight(world); }
+  world.y = world.y + uniform.uAcLift.x * (acLevel - uniform.uAcLift.y);
 #endif
   return uniform.matrix_viewProjection * vec4f(world, 1.0);
 }

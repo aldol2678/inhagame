@@ -8,6 +8,7 @@ import { roadviewGroundHeight } from '../src/roadview-layout.js';
 import { STYLES, stylePixels, STYLE_TEXELS } from '../src/anime-canal/building-styles.js';
 import { insideRing } from '../src/anime-canal/campus-map.js';
 import { HALL_BANK, hallStrip } from '../src/anime-canal/hall-front.js';
+import { addedSolids, keptSolids } from '../src/anime-canal/solids.js';
 import { LIFT_HOUSES } from '../src/anime-canal/lift-data.js';
 import { MAIN_HALL_APPROACH } from '../src/main-hall-approach.js';
 
@@ -21,7 +22,7 @@ app.root.addChild(campus);
 const { base } = new CampusChunkRenderer(app, campus, registry), streamed = new pc.Entity('streamed');
 campus.addChild(streamed);
 for (const tier of ['NEAR', 'DETAIL']) buildCampusFacilities(streamed, registry.chunks.flatMap(({ facilities }) => facilities), tier);
-const HOUSES = PLANNED.filter(id => id !== ON_HILLS), houses = new Map(HOUSES.map(id => { const shell = drawHouse(id); return [id, { shell, ...shell.finish() }]; }));
+const HOUSES = PLANNED.filter(id => !ON_HILLS.includes(id)), houses = new Map(HOUSES.map(id => { const shell = drawHouse(id); return [id, { shell, ...shell.finish() }]; }));
 
 /** The triangles of a drawn house in campus coordinates. */
 const trianglesOf = ({ position, index }) => Array.from({ length: index.length / 3 }, (_, t) => [0, 1, 2].map(k => { const i = index[t * 3 + k] * 3; return [position[i], position[i + 1], -position[i + 2]]; }));
@@ -74,7 +75,7 @@ test('nothing solid is drawn where people walk today', () => {
   // Up to the head of a person: past the walls they bump into there may only be what stands there today, and the rocks on the bank.
   const key = (x, z) => (Math.round(x * 2) + 2048) * 4096 + Math.round(z * 2) + 2048;
   const inTheWay = (x, y, z) => { const high = y - roadviewGroundHeight(x, z); return high > .3 && high < 1; };
-  const walls = OBSTACLES.map(({ polygon, minX, maxX, minZ, maxZ }) => {
+  const walls = [...keptSolids(OBSTACLES), ...addedSolids()].map(({ polygon, minX, maxX, minZ, maxZ }) => {
     const ring = polygon ?? [{ x: minX, z: minZ }, { x: maxX, z: minZ }, { x: maxX, z: maxZ }, { x: minX, z: maxZ }], [x0, x1, z0, z1] = ['x', 'z'].flatMap(axis => { const at = ring.map(p => p[axis]); return [Math.min(...at) - .5, Math.max(...at) + .5]; });
     return { ring, near: (x, z) => x > x0 && x < x1 && z > z0 && z < z1 };
   });
@@ -113,7 +114,7 @@ test('nothing solid is drawn where people walk today', () => {
 });
 
 test('the great stairs of 본관 lie on the bank people walk up, as solid steps', () => {
-  const front = trianglesOf(drawHouse(ON_HILLS).finish()), field = loadLiftField(), { crown, toe, steps, flights } = HALL_BANK;
+  const front = trianglesOf(drawHouse('bldg_01_front').finish()), field = loadLiftField(), { crown, toe, steps, flights } = HALL_BANK;
   const place = (x, z) => MAIN_HALL_APPROACH.frame.local({ x, z }), treads = new Set();
   for (const corners of front) {
     const [x, y, z] = [0, 1, 2].map(k => corners.reduce((sum, corner) => sum + corner[k], 0) / 3), { u, out } = place(x, z), along = u - MAIN_HALL_APPROACH.frame.length / 2;
@@ -142,16 +143,16 @@ test('a hole in the ground takes away what lies inside it and nothing else', () 
 });
 
 test('today\'s shells give way, and steps, ways and signs stay', () => {
-  const buildings = createAnimeBuildings({ app });
+  const buildings = createAnimeBuildings({ app, heightAt: loadLiftField().heightAt });
   assert.equal(buildings.status().houses, PLANNED.length);
   const names = new Map(), rings = [...houses.values()].flatMap(({ shell }) => shell.blocks.map(({ ring }) => ring));
   for (const root of [base, streamed]) root.forEach(node => { if (node.render) names.set(node.name, node); });
   const goes = name => { assert.ok(names.has(name), `${name} is no part of today's campus`); return buildings.replaces(names.get(name)); };
   for (const name of ['bldg_01', 'bldg_01_roof', 'bldg_05_body_0', 'bldg_05_roof_0', 'bldg_02_south_body_0', 'bldg_dorm1_body_0', 'bldg_hitech_tower']) if (names.has(name)) assert.ok(goes(name), name);
-  for (const name of ['student_center_plaza_lettering', 'library_canonical_approaches_476446']) assert.ok(!goes(name), name);
-  // The stairs of 본관 go with the hills: on flat ground today's stay, and nothing is drawn in their place.
-  const stairs = [...names.keys()].filter(name => /^hall_(stone_foundation|grand_stair_.*)$/.test(name)), flat = createAnimeBuildings({ app, hills: false });
-  assert.ok(stairs.length > 3 && stairs.every(goes) && !stairs.some(name => flat.replaces(names.get(name))));
+  for (const name of ['student_center_plaza_lettering']) assert.ok(!goes(name), name);
+  // The stairs of 본관 and 정석 go with the hills: on flat ground today's stay, and nothing is drawn in their place.
+  const stairs = [...names.keys()].filter(name => /^hall_(stone_foundation|grand_stair_.*)$|^library_canonical_approaches_/.test(name)), flat = createAnimeBuildings({ app, hills: false });
+  assert.ok(stairs.length > 6 && stairs.every(goes) && !stairs.some(name => flat.replaces(names.get(name))));
   assert.equal(flat.status().houses, HOUSES.length);
   flat.destroy();
   // Whatever of today still rises high above a house would show through the new one.

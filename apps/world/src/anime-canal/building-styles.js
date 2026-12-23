@@ -62,8 +62,8 @@ const TABLE = {
   hall_strip: window({ pier: .05, glass: .3, side: 0, sill: 0, head: 0, panes: [2, 3], line: .04, frame: '#8fa7a2', pane: '#2f5d5d', lit: .4, blind: 0 }),
 
   // --- 정석학술정보관: cream stone, green glass with white fins
-  lib_window: window({ pier: .4, glass: .17, side: .04, sill: .86, head: .52, panes: [2, 1], line: .05, frame: '#c9c2b3', pane: '#3f9580', blind: .3 }),
-  lib_glass: window({ pier: 0, band: .13, glass: .05, side: 0, sill: 0, head: 0, panes: [2, 3], line: .032, frame: '#a9d6c8', pane: '#1c6f69', lit: .45, blind: 0 }),
+  lib_window: window({ pier: .3, glass: .17, side: .04, sill: .52, head: .84, panes: [2, 1], line: .05, frame: '#c9c2b3', pane: '#3f9580', blind: .3 }),
+  lib_glass: window({ pier: 0, band: .13, glass: .05, side: 0, sill: 0, head: 0, panes: [2, 3], line: .028, frame: '#8fc4b7', pane: '#16504f', lit: .45, blind: 0 }),
   lib_light: window({ pier: 0, band: .12, glass: .05, side: 0, sill: 0, head: 0, panes: [3, 2], line: .032, frame: '#c4e6da', pane: '#3f9c8a', lit: .45, blind: 0 }),
   lib_cap: window({ pier: 0, band: .1, glass: .04, side: 0, sill: 0, head: 0, panes: [3, 1], line: .035, frame: '#2b7f75', pane: '#33ab9b', lit: .3, blind: 0 }),
   lib_terrace: window({ pier: 0, band: 1.02, glass: .5, side: 0, sill: 0, head: 0, panes: [6, 1], line: .03, frame: '#41504f', pane: '#264644', mirror: .7, lit: .4, blind: 0 }),

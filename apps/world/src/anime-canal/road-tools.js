@@ -1,6 +1,6 @@
 import { triangulatePolygon } from '../reality-adapter.js';
 import { besides, moved, wallFrom } from './building-shapes.js';
-import { drapeSteps } from './drape.js';
+import { ABOVE_LAWNS, drapeSteps } from './drape.js';
 import { GRASS_CARE, KIND } from './ground-kinds.js';
 import { strokesOf } from './lettering.js';
 
@@ -15,7 +15,7 @@ export const PAINT = Object.freeze({
   quarter: of(KIND.court, '#c5c0b3'),
   lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'),
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'),
-  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), cobble: of(KIND.paving, '#cdcbc3'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'),
+  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'),
   green: of(KIND.court, '#4f9a72'), mint: of(KIND.court, '#8fcf9f'), rose: of(KIND.court, '#e39a94'), blue: of(KIND.court, '#4a93d8'),
   edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0')
 });
@@ -76,12 +76,16 @@ export class Sheets {
     this.paints = [...paints]; this.rows = new Map(paints.map(({ kind, paint }, i) => [`${kind}:${paint}`, i]));
     this.corners = []; this.tags = []; this.holes = [];
     this.stalls = [];                                // every parking bay, for scripts/bake-anime-cars.mjs
+    this.floor = null;
   }
+
+  /** What `work` lays lies on a raised floor, not on the lawn: `heightAt([x, z])` above the lawns of the canal, flat over every triangle. */
+  raised(heightAt, work) { this.floor = heightAt; work(); this.floor = null; }
 
   /** Lays loose triangles, three pairs each. */
   lay({ kind, paint }, y, points) {
     const row = this.row({ kind, paint });
-    for (const [x, z] of points) this.corners.push(x, y, z);
+    for (const [x, z] of points) this.corners.push(x, this.floor ? ABOVE_LAWNS + this.floor([x, z]) + y : y, z);
     for (let k = 0; k < points.length; k += 3) this.tags.push(row);
   }
 

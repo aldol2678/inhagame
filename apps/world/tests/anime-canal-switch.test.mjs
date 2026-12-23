@@ -31,6 +31,9 @@ test('the production build leaves the pilot out', () => {
   // Nor may the published collision ask anybody else what stands on the campus.
   assert.match(patch, /^-export function setAddedObstacles/m);
   assert.ok(!/^[ +].*(campusObstacles|setAddedObstacles)/m.test(patch));
+  // Nor how high the ground is.
+  assert.match(patch, /^-export function setRaisedGround/m);
+  assert.ok(!/^[ +].*(setRaisedGround|raisedHeight)/m.test(patch));
   assert.ok(!read('../release/cloudflare-live/reference.json').includes('anime-canal'));
 });
 

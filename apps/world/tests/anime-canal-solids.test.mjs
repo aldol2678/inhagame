@@ -9,7 +9,7 @@ import { campusObstacles, cameraObstaclesNear, cameraSafeFraction, canOccupy, mo
 
 // What nobody walks through while the look is shown, and that nothing of it is left afterwards.
 await nullApp();
-const [{ addedSolids, createSolids }, { campusNavPolylines }, { CAGES, FENCES, inStadium, side, STAND }, spawn, transit, { createMiniMapDataSource }] = await Promise.all([
+const [{ addedSolids, createSolids, keptSolids }, { campusNavPolylines }, { CAGES, FENCES, inStadium, side, STAND }, spawn, transit, { createMiniMapDataSource }] = await Promise.all([
   import('../src/anime-canal/solids.js'), import('../src/navigation/campus-navigation.js'), import('../src/anime-canal/sports-ground.js'),
   import('../src/campus-spawn.js'), import('../src/mobility/transit-runtime.js'), import('../src/minimap/minimap-data.js')
 ]);
@@ -64,7 +64,7 @@ test('houses and fences hold people back while the look is shown, and let them p
 });
 
 test('the few obstacles near a place give the same answers as all of them', () => {
-  const whole = [...OBSTACLES, ...all], wide = WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX, deep = WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ;
+  const whole = [...keptSolids(OBSTACLES), ...all], wide = WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX, deep = WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ;
   solids.setActive(true);
   let blocked = 0, held = 0;
   for (let i = 0; i < 700; i++) {

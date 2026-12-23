@@ -8,6 +8,7 @@ import { cloudsOf, growPlants, packPlants, unpackPlants } from '../src/anime-can
 import { lumpsOf, PLANT_KINDS, PLANT_SHAPES } from '../src/anime-canal/plant-shapes.js';
 import { isOldPlant, OLD_PLANTS } from '../src/anime-canal/old-plants.js';
 import { insideRing } from '../src/anime-canal/campus-map.js';
+import { frontWalk } from '../src/anime-canal/library-front.js';
 import { beyond, LAND, landHeight, townPlan } from '../src/anime-canal/town-plan.js';
 import { BUILDINGS } from '../src/basic-campus.js';
 import { campusReliefHeight } from '../src/campus-relief.js';
@@ -36,7 +37,7 @@ test('every plant stands on the ground of the game, in a colour and shape of our
   const rings = BUILDINGS.map(({ vertices }) => vertices);
   for (const { kind, colour, x, z, y, size } of plants) {
     assert.ok(PLANT_SHAPES[kind] && ANIME_CANAL_LEAVES[colour] && size > .2 && size < 2.5, `${kind} ${colour} ${size}`);
-    assert.equal(y, Math.max(campusReliefHeight(x, z), hallApproachHeight(x, z)));
+    assert.equal(y, frontWalk(x, z) ?? Math.max(campusReliefHeight(x, z), hallApproachHeight(x, z)));
     assert.equal(beyond(x, z), 0, 'on the terrain');
     assert.ok(!rings.some(ring => insideRing(x, z, ring)), `${kind} at ${x}, ${z} stands in a house`);
   }
