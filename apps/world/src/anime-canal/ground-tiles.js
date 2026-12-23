@@ -1,7 +1,8 @@
 import * as pc from 'playcanvas';
 import { CENTRAL_CANAL_COLORS } from '../campus-grounds.js';
-import { groundPaint, KIND, slabLevel } from './ground-kinds.js';
+import { groundPaint, KIND, placePaint, slabLevel } from './ground-kinds.js';
 import { cutTriangles } from './lift-cut.js';
+import { besidePond } from './pond-frame.js';
 
 // Today's ground is some hundred and fifty flat pieces, each with a mesh and a
 // material of its own. The look draws the same triangles as a few large tiles
@@ -55,6 +56,11 @@ function readTriangles({ mesh, node }) {
  */
 export function collectGround(base) {
   const pieces = [], hedges = [], paints = [], known = new Map(), corners = [], tags = [], normals = [];
+  const tagOf = paint => {
+    const key = `${paint.kind}:${paint.paint}`;
+    if (!known.has(key)) { known.set(key, paints.length); paints.push(paint); }
+    return known.get(key);
+  };
   base.forEach(entity => {
     if (!entity.render) return;
     for (const instance of entity.render.meshInstances) {
@@ -72,15 +78,14 @@ export function collectGround(base) {
         if (n[1] > size * .8) level += size;
       }
       if (!all || (!bank && level < all * (thin ? .3 : LEVEL))) continue;
-      const key = `${paint.kind}:${paint.paint}`;
-      if (!known.has(key)) { known.set(key, paints.length); paints.push(paint); }
-      const tag = known.get(key), flat = slabLevel(group);
+      const tag = tagOf(paint), flat = slabLevel(group), other = placePaint(group, besidePond);
       for (let t = 0; t < read.count; t++) {
         const n = read.normals.subarray(t * 3, t * 3 + 3), size = Math.hypot(n[0], n[1], n[2]);
         if (size < 1e-7 || n[1] < -size * .5 || (thin && n[1] < size * .5)) continue;
         for (let k = 0; k < 9; k++) corners.push(flat !== null && k % 3 === 1 ? flat : read.corners[t * 9 + k]);
         for (let k = 0; k < 3; k++) normals.push(n[k] / size);
-        tags.push(tag);
+        const at = t * 9, own = other?.((read.corners[at] + read.corners[at + 3] + read.corners[at + 6]) / 3, (read.corners[at + 2] + read.corners[at + 5] + read.corners[at + 8]) / 3);
+        tags.push(own ? tagOf(own) : tag);
       }
       pieces.push(instance);
     }

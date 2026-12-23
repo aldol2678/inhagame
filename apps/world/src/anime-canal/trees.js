@@ -26,7 +26,7 @@ export function createLeafMaterial(name) {
 
 /** Leaf colour of one plant as a whole number, a little lighter, darker, redder or greener than its neighbours. */
 export function leafCode(colour, tint) {
-  const light = .93 + tint * .14, lean = (tint * 7.31 % 1 - .5) * .10;
+  const light = .93 + tint * .14, lean = /^(granite|slate)$/.test(colour) ? 0 : (tint * 7.31 % 1 - .5) * .10;
   return [1, 3, 5].reduce((code, at, i) => code * 256 + Math.min(255, Math.round(parseInt(ANIME_CANAL_LEAVES[colour].slice(at, at + 2), 16) * light * (1 + [lean, -lean, 0][i]))), 0);
 }
 

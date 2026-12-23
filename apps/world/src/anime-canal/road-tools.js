@@ -11,7 +11,7 @@ import { strokesOf } from './lettering.js';
 const [WILD, LAWN] = GRASS_CARE;
 const of = (kind, paint) => Object.freeze({ kind, paint });
 export const PAINT = Object.freeze({
-  wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'),
+  wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'), mud: of(KIND.soil, '#6f7350'),
   lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'),
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'),
   slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), cobble: of(KIND.paving, '#cdcbc3'), concrete: of(KIND.plaza, '#d2cec2'),

@@ -86,7 +86,10 @@ export const PLANT_SHAPES = Object.freeze({
     pads: [[.3, 4.5, -.2, 2.1, 1.6], ...ring(5, 2.7, 3.2, 2.0, 1.55, .3), ...ring(4, 4.4, 2.1, 1.7, 1.35, 1.1)] }),
   // Only the leaves of the matching tree: its forked trunk, where people sit, stays the one of the game.
   fork: shape({ leaf: 'broad', card: 1.05,
-    pads: [[-1.10, 3.04, -.10, .92, .58], [-.25, 3.24, .30, .92, .64], [1.22, 3.12, .10, .98, .62], [.62, 3.10, -.40, .92, .58], [.14, 3.62, .02, .86, .50]] })
+    pads: [[-1.10, 3.04, -.10, .92, .58], [-.25, 3.24, .30, .92, .64], [1.22, 3.12, .10, .98, .62], [.62, 3.10, -.40, .92, .58], [.14, 3.62, .02, .86, .50]] }),
+  // A length of rough boulders, long along x. No plant, but it is set out, culled and lit like one.
+  stones: shape({ leaf: 'stone', reach: .5,
+    pads: [[-.80, .08, .03, .24, .14], [-.38, .12, -.09, .30, .19], [.10, .09, .05, .25, .15], [.50, .13, -.06, .32, .20], [.88, .08, .04, .22, .13], [-.60, .05, .30, .16, .09], [-.14, .06, .28, .18, .10], [.34, .05, .32, .17, .09]] })
 });
 export const PLANT_KINDS = Object.freeze(Object.keys(PLANT_SHAPES));
 export const HEDGE_LENGTH = 1.5;

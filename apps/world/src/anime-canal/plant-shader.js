@@ -72,8 +72,9 @@ vec3 getWorldPosition() { return dPositionW; }
   litUserMainEndVS: `
   vAcUv = aAcCard.zw;
   vAcPart = aAcPart;
-  // Kind of plant, and its leaf colour from one whole number.
-  vAcTint = vec4(instance_line1.w, pow(floor(mod(vec3(instance_line2.w / 65536.0, instance_line2.w / 256.0, instance_line2.w), 256.0)) / 255.0, vec3(2.2)));
+  // Kind of plant, and its leaf colour from one whole number. Painted wood brings its own.
+  float code = aAcPart.x > 2.5 && aAcCard.z > .5 ? aAcCard.z : instance_line2.w;
+  vAcTint = vec4(instance_line1.w, pow(floor(mod(vec3(code / 65536.0, code / 256.0, code), 256.0)) / 255.0, vec3(2.2)));
 `
 });
 
@@ -127,6 +128,11 @@ void getAlbedo() {
   color = mix(color, mix(${glColor(C.petalDeep)}, ${glColor(C.petal)}, smoothstep(.2, .7, acMark.r)), petal);
   if (vAcPart.x > .5) color = deep * .85;
   if (vAcPart.x > 1.5) color = ${glColor(C.bark)} * (.66 + texture2DLod(uAcPaint, vec2(vAcUv.x * 2.0, vAcUv.y), 1.0).g * .62);
+  if (vAcPart.x > 2.5) {          // boulders, with moss at their foot, and painted wood
+    float worn = texture2DLod(uAcPaint, vec2(vPositionW.x + vPositionW.y, vPositionW.z) * .23, 0.0).r;
+    color = vAcTint.yzw * (.84 + worn * .26) * mix(.58, 1.0, height) * mix(1.0, mix(.70, 1.06, smoothstep(.30, .85, normal.y)), step(vAcUv.x, .5));
+    color = mix(color, ${glColor(C.hedgeDeep)}, smoothstep(.46, .60, worn) * acFall(.45, .95, height) * step(vAcUv.x, .5) * .75);
+  }
   float settled = smoothstep(1.02 - uAcWeather.y * .9, 1.16 - uAcWeather.y * .9, normal.y * .62 + leaf * .34 + height * .12) * step(.01, uAcWeather.y);
   color = mix(color, mix(${glColor(C.snowShade)}, ${glColor(C.snow)}, clamp(tone, 0.0, 1.0)), settled);
   color *= mix(1.0, .80, uAcWeather.x);
@@ -144,7 +150,7 @@ void getAlbedo() {
 float acKeyLight(vec3 normal, float facing) {
   float edge = facing * .5 + .5 + (vAcPart.x < .5 ? (acMark.r - .5) * .22 : 0.0);
   float key = smoothstep(.44, .62, edge) * mix(.62, 1.0, vAcPart.y);
-  if (vAcPart.x > 1.5) key = smoothstep(.45, .60, edge) * .72;
+  if (vAcPart.x > 1.5) key = smoothstep(.45, .60, edge) * (vAcPart.x > 2.5 ? .95 : .72);
   return key * mix(.55, 1.0, uAcLight.x);
 }
 float acOtherLight() { return .45; }
@@ -305,7 +311,8 @@ fn getWorldPosition() -> vec3f { return dPositionW; }
   litUserMainEndVS: `
   output.vAcUv = aAcCard.zw;
   output.vAcPart = aAcPart;
-  output.vAcTint = vec4f(instance_line1.w, pow(floor(vec3f(instance_line2.w / 65536.0, instance_line2.w / 256.0, instance_line2.w) % vec3f(256.0)) / 255.0, vec3f(2.2)));
+  let code = select(instance_line2.w, aAcCard.z, aAcPart.x > 2.5 && aAcCard.z > .5);
+  output.vAcTint = vec4f(instance_line1.w, pow(floor(vec3f(code / 65536.0, code / 256.0, code) % vec3f(256.0)) / 255.0, vec3f(2.2)));
 #ifdef AC_CARDS
   output.vAcHole = dAcHole;
 #endif
@@ -360,6 +367,11 @@ fn getAlbedo() {
   color = mix(color, mix(${wgColor(C.petalDeep)}, ${wgColor(C.petal)}, smoothstep(.2, .7, acMark.r)), petal);
   if (vAcPart.x > .5) { color = deep * .85; }
   if (isBark) { color = ${wgColor(C.bark)} * (.66 + textureSampleLevel(uAcPaint, uAcPaintSampler, vec2f(vAcUv.x * 2.0, vAcUv.y), 1.0).g * .62); }
+  if (vAcPart.x > 2.5) {
+    let worn = textureSampleLevel(uAcPaint, uAcPaintSampler, vec2f(vPositionW.x + vPositionW.y, vPositionW.z) * .23, 0.0).r;
+    color = vAcTint.yzw * (.84 + worn * .26) * mix(.58, 1.0, height) * mix(1.0, mix(.70, 1.06, smoothstep(.30, .85, normal.y)), step(vAcUv.x, .5));
+    color = mix(color, ${wgColor(C.hedgeDeep)}, smoothstep(.46, .60, worn) * acFall(.45, .95, height) * step(vAcUv.x, .5) * .75);
+  }
   let fallen = uniform.uAcWeather.y * .9;
   let settled = smoothstep(1.02 - fallen, 1.16 - fallen, normal.y * .62 + leaf * .34 + height * .12) * step(.01, uniform.uAcWeather.y);
   color = mix(color, mix(${wgColor(C.snowShade)}, ${wgColor(C.snow)}, clamp(tone, 0.0, 1.0)), settled);
@@ -376,7 +388,7 @@ fn getAlbedo() {
 fn acKeyLight(normal: vec3f, facing: f32) -> f32 {
   let edge = facing * .5 + .5 + select(0.0, (acMark.r - .5) * .22, vAcPart.x < .5);
   var key = smoothstep(.44, .62, edge) * mix(.62, 1.0, vAcPart.y);
-  if (vAcPart.x > 1.5) { key = smoothstep(.45, .60, edge) * .72; }
+  if (vAcPart.x > 1.5) { key = smoothstep(.45, .60, edge) * select(.72, .95, vAcPart.x > 2.5); }
   return key * mix(.55, 1.0, uniform.uAcLight.x);
 }
 fn acOtherLight() -> f32 { return .45; }

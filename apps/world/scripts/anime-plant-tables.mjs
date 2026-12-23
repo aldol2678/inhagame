@@ -86,8 +86,13 @@ export function plantTables({ road, lawn, building, shore }) {
   grove('maple:lime*4 maple:gold*3 maple:olive*3 ginkgo:gold*3 clump:wine ball:shrub*3 ball:moss*2', [45, 46.2, 62, 37.4, 96.4, 18.8, 95.4, 8.6, 69.6, 21.8, 60, 27, 45.4, 34.4], 2.7, [.6, .8], { inset: .5 });
   row('maple:gold*3 maple:lime*2 ginkgo:gold*2', { road: 'site_481241696', from: 0, to: 1 }, [5.4, 7], 3, [.62, .76]);
   // Two rows of balls beside the aircraft, red maples along the roads, planes at the north end.
-  row('ball:shrub*5 ball:moss*2', { road: 'site_481241658', from: 8, to: 9 }, [3.3, 4.6], 1.6, [.98, 1.18], { start: 2 });
-  row('ball:shrub*5 ball:moss*2', { road: 'site_481241658', from: 8, to: 9 }, [4.7, 6.2], 1.7, [.9, 1.1], { start: 2.8 });
+  // Low rows of boulders hold the edge of that lawn: one along the east road, two along the road to the pond.
+  row('stones:granite*3 stones:slate', { road: 'site_481241658', from: 8, to: 9 }, [2.9, 3.2], 1.6, [.7, .86], { start: 4 });
+  row('stones:granite*3 stones:slate', { road: 'site_481241696', from: 0, to: 1 }, [-3.3, -3.8], 1.6, [.7, .86], { start: 17 });
+  row('stones:granite*3 stones:slate', { road: 'site_481241696', from: 0, to: 1 }, [-5.1, -5.5], 1.6, [.7, .86], { start: 17.8 });
+  row('maple:crimson*3 maple:wine', { road: 'site_481241658', from: 8, to: 9 }, [2.3, 2.5], 4.6, [.4, .48], { start: 6, tight: true, foot: .4 });
+  row('ball:shrub*5 ball:moss*2', { road: 'site_481241658', from: 8, to: 9 }, [4, 5.2], 1.6, [.98, 1.18], { start: 2 });
+  row('ball:shrub*5 ball:moss*2', { road: 'site_481241658', from: 8, to: 9 }, [5.4, 6.9], 1.7, [.9, 1.1], { start: 2.8 });
   row('ball:shrub*5 ball:moss*2', { line: list([77.6, -21.6, 84.4, -9]) }, [-.2, -1.4], 1.6, [.95, 1.15]);
   row('maple:crimson*3 maple:wine', { road: 'site_481241692', from: 0, to: 1 }, [6.3, 7.8], 3.4, [.5, .6], { start: 70 });
   single('plane:olive plane:lime plane:amber', [84.8, 5, 88.8, 3, 92.8, .8], [.92, 1.04]);
@@ -98,9 +103,23 @@ export function plantTables({ road, lawn, building, shore }) {
 
   // ------------------------------------------------------ 인경호 (the pond) ----
   // Trunks the game already blocks keep their places to the centimetre.
-  single('plane:amber', shore.seats, [.82, .94], { exact: true });
-  shore.bank.forEach((p, i) => single(['maple:crimson', 'maple:lime', 'willow:sage', 'willow:sage', 'willow:lime', 'maple:coral', 'willow:sage'][i], [p], i > 1 ? [.96, 1.12] : [.86, .96], { exact: true }));
-  row('plane:amber*4 plane:olive*2 plane:bronze', { line: list([124, -1.6, 141.6, 35.15]) }, [0, .8], 3, [.8, .95], { tight: true });
+  single('plane:amber', shore.seats, [.96, 1.08], { exact: true });
+  shore.bank.forEach((p, i) => single(['maple:crimson', 'plane:lime', 'plane:olive', 'maple:lime', 'maple:crimson', 'willow:sage', 'maple:amber'][i], [p], i > 1 ? [.96, 1.12] : [.86, .96], { exact: true }));
+  // Crowns that hang over the western bank: a great red-brown one at the road end, then willows by the water.
+  single('plane:rust', [107.5, 14.6], [1.08, 1.12], { tight: true });
+  single('willow:sage*2 willow:olive', [113.2, 18.4, 119, 23.6, 122.9, 32.6], [1.02, 1.16], { tight: true });
+  row('plane:amber*4 plane:olive*2 plane:bronze', { line: list([124, -1.6, 141.6, 35.15]) }, [.2, .9], 3, [.92, 1.1], { tight: true });
+  single('willow:olive willow:sage', [122.9, 1.1, 127.3, 10.3, 135.4, 27.2], [.8, .92], { tight: true });
+  // Rough boulders along the water, half in it; between them clipped shrubs, close together on the side of the road.
+  const shoreline = (from, to) => ({ line: shore.ring.slice(from, to + 1).concat(to === shore.ring.length ? [shore.ring[0]] : []) });
+  row('stones:granite*3 stones:slate*2', shoreline(2, 5), -.3, 1.9, [.62, .9], { tight: true });
+  row('ball:shrub*4 ball:moss*2 ball:olive', shoreline(3, 5), [.1, .34], 1.15, [.74, .92], { tight: true, start: .4 });
+  row('stones:granite*3 stones:slate*2', shoreline(5, shore.ring.length), -.32, 1.62, [.78, 1.06], { tight: true, start: .5 });
+  row('stones:granite*2 stones:slate', shoreline(5, shore.ring.length), [.5, .9], 2.7, [.56, .74], { tight: true });
+  row('ball:moss*3 ball:olive*2 ball:shrub*2', shoreline(5, shore.ring.length), [1, 1.5], 3.3, [.7, .95], { tight: true });
+  row('stones:granite*3 stones:slate*2', shoreline(0, 1), -.3, 1.8, [.7, 1], { tight: true });
+  row('stones:granite*3 stones:slate*2', shoreline(1, 2), -.3, 1.75, [.7, 1.05], { tight: true });
+  row('ball:shrub*2 ball:moss*2 ball:olive', shoreline(1, 2), [.5, .9], 4.1, [.66, .85], { tight: true });
   grove('maple:crimson*2 maple:coral*2 maple:wine plane:amber*2 plane:olive*2 ginkgo:gold*3 willow:sage*2 clump:wine ball:shrub*2', [101.6, 8, 103.4, 18.6, 113.6, 37.6, 119.6, 48, 123.6, 46, 118.6, 30, 110.4, 21, 104.4, 14.4], 2.9, [.66, .94], { inset: .5 });
   grove('plane:amber*4 plane:olive*2 maple:crimson*3 maple:wine*2 maple:coral*2 pine:pine clump:wine', [120.6, 50, 128, 48.6, 142, 50.6, 142.4, 92, 138.6, 92, 129, 69], 3.7, [.72, .98], { inset: .8 });
   grove('pine:pine*3 plane:amber*3 plane:leaf*2 maple:crimson*2 maple:coral', [148, 52.6, 158, 58, 158, 72, 147.4, 78, 147, 64], 4, [.74, 1.0], { inset: .8 });
@@ -201,6 +220,7 @@ export function plantTables({ road, lawn, building, shore }) {
 /** Places that stay open whatever a table says: [x, z, radius]. Balls and hedges may come half as close. */
 export const KEEP_CLEAR = [
   [-4.1, -84.6, 3], [40, -118, 4], [-12.1, 64.4, 4], [111.7, .5, 3], [110, -2.7, 3], [105.2, -19.1, 2],   // guest book, start, target, boats, 비룡이
+  [128.9, 46, 2.4], [117.05, -3.8, 2.4],                                                                  // where the floats of the two fishing places land
   [89, -13.6, 6.2], [108.7, -14.8, 5.6], [102.2, -19.4, 3.2], [127.5, 37.3, 4.6], [26.1, -77.8, 3.4],      // aircraft, tower, its plaza, pavilion, 궁합나무
   [78, -63.4, 3.4], [87, -70.6, 4.2], [-43, -23, 5], [7, -83, 4.4]                                        // clearing in the grove, way to the green deck, sculptures, gate paving
 ];

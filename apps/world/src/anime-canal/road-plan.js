@@ -1,5 +1,6 @@
 import { SITE_FEATURES } from '../basic-campus.js';
 import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from '../campus-road-layout.js';
+import { POND_RING } from '../roadview-layout.js';
 import { CAMPUS_FRAME } from './campus-map.js';
 import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
 
@@ -18,6 +19,9 @@ function borders(s, terrain = [-181, -180, 308, 229.53]) {
   const { minX, minZ, width, depth } = CAMPUS_FRAME, maxX = minX + width, maxZ = minZ + depth, [x0, z0, x1, z1] = terrain;
   for (const [a, b, c, d] of [[minX, minZ, x0, maxZ], [x1, minZ, maxX, maxZ], [x0, minZ, x1, z0], [x0, z1, x1, maxZ]]) s.area(PAINT.wild, [[a, b], [c, b], [c, d], [a, d]], 0);
 }
+
+/** The bed of 인경호: nothing grows under its water. */
+function pondBed(s) { s.area(PAINT.mud, POND_RING.map(({ x, z }) => [x, z]), 0); }
 
 /** Straight pieces of a lane leave a wedge open where it turns; a round sheet below them fills it. */
 function bends(s) {
@@ -215,7 +219,7 @@ function gymLot(s) {
   s.zebra(m.at(39, -1.9), m.at(39, 1.9), 1.7);
 }
 
-export const ROAD_ZONES = Object.freeze({ borders, bends, canalRoads, gateSquare, libraryRoad, hallFront, hallBack, engineering, eveningLot, libraryWest, junction, studentSquare, gymLot });
+export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, hallFront, hallBack, engineering, eveningLot, libraryWest, junction, studentSquare, gymLot });
 
 /** Lays all of it over the ground that collectGround() found. */
 export function layRoads(scene) {

@@ -8,8 +8,9 @@ import { FACADE_CHUNKS } from './facade-shader.js';
 const GLASS = /glass:|#(548d99|396773|3d626b|486271|426574)$/i;
 export const isGlassMaterial = name => GLASS.test(name ?? '');
 
-// Colours that photographs show to be different: the artificial turf of the court between 6호관 and 9호관.
-const REAL = { '#408f88': '#3f9a66' }, colorOf = name => REAL[name?.match(/#[0-9a-f]{6}/i)?.[0].toLowerCase()];
+// Colours that photographs show to be different: the artificial turf of the court between 6호관 and 9호관,
+// and the slate roof over red-brown posts of the pavilion in 인경호.
+const REAL = { '#408f88': '#3f9a66', '#42514e': '#59626b', '#6e7974': '#7b848b', '#78917b': '#8a5445' }, colorOf = name => REAL[name?.match(/#[0-9a-f]{6}/i)?.[0].toLowerCase()];
 
 function dress(material) {
   addChunks(material, FACADE_CHUNKS);

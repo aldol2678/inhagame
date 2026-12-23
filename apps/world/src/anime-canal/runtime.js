@@ -14,6 +14,7 @@ import { createAnimeTrees } from './trees.js';
 import { createAnimeTown } from './town.js';
 import { landHeight, townPlan } from './town-plan.js';
 import { createAnimeWater } from './water.js';
+import { createAnimePond } from './pond.js';
 import { createAnimeGrass, createAnimePlanting } from './plants.js';
 import { createAnimeLamps } from './lamps.js';
 import { createAnimeBuildings } from './buildings.js';
@@ -49,16 +50,17 @@ export async function createAnimeCanal({
   const plants = growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA), letter => letter.charCodeAt(0))));
   const scene = layRoads(collectGround(chunkRenderer.base));
   const buildings = createAnimeBuildings({ app });
-  const maps = createPaintedMaps({ app, scene, plants, prisms: buildingOutlines(buildings.blocks), field });
+  const prisms = buildingOutlines(buildings.blocks), maps = createPaintedMaps({ app, scene, plants, prisms, field });
   const ground = createAnimeGround({ app, base: chunkRenderer.base, scene, field });
   const plan = townPlan(), town = createAnimeTown({ app, groundAt, plan });
   const trees = createAnimeTrees({ app, plants: [...plants, ...plan.plants], groundAt: groundAt && ((x, z) => landHeight(x, z, groundAt)) });
   const water = createAnimeWater({ app, base: chunkRenderer.base, plants });
+  const pond = createAnimePond({ app, plants, prisms, material: trees.material, groundAt });
   const planting = createAnimePlanting({ app, material: trees.material, groundAt });
   const grass = createAnimeGrass({ app });
   const lamps = createAnimeLamps({ app, groundAt });
   const facades = createAnimeFacades({ base: chunkRenderer.base, streamed: chunkRenderer.parent, covered: ground.covers, isDrawnAnew });
-  const parts = [ground, town, trees, water, planting, grass, lamps, buildings, facades];
+  const parts = [ground, town, trees, water, pond, planting, grass, lamps, buildings, facades];
   const oldSky = app.root.findByName('EnvironmentSkyVisuals');
   let requested = true, running = false, weight = 0, time = 0, destroyed = false;
 
@@ -115,7 +117,7 @@ export async function createAnimeCanal({
     lift?.setGain(weight);
     lift?.follow(dt);
     const view = viewOf(camera, device.width / Math.max(1, device.height), lift?.raise);
-    for (const part of parts) part.follow?.(view);
+    for (const part of parts) part.follow?.(view, dt);
     takeOverLayers();
     lift?.fit();
     const { right, up } = view;

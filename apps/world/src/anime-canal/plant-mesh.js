@@ -7,7 +7,7 @@ import { HEDGE_LENGTH, PLANT_SHAPES, lumpsOf } from './plant-shapes.js';
 
 const NEEDLES = [[0, 0], [.5, .5]], TILE = Object.freeze({ needle: NEEDLES, strand: NEEDLES, broad: [[.5, 0]] });
 const SOLID = [.711, .414];                        // a spot of the brush picture inside one leaf: no gaps, even tone
-export const PART = Object.freeze({ card: 0, core: 1, bark: 2 });
+export const PART = Object.freeze({ card: 0, core: 1, bark: 2, solid: 3 });
 /** A plant is drawn whole near the eye, with fewer and larger leaves further on, and as a few lumps far away. */
 export const LEVELS = Object.freeze(['near', 'middle', 'distant']);
 
@@ -57,6 +57,19 @@ export class PlantMesh {
       this.indices.push(a, c, b, a, d, c);
     }
   }
+  /** A flat face of stone or painted wood, `outward` telling its front. Without a colour it takes that of its plant. */
+  plane(points, outward, { color = null, light = 1 } = {}) {
+    const [u, v] = [points[1], points[2]].map(p => p.map((c, i) => c - points[0][i])), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const long = Math.hypot(...n) * (n[0] * outward[0] + n[1] * outward[1] + n[2] * outward[2] < 0 ? -1 : 1) || 1, own = color ? parseInt(color.slice(1), 16) : 0;
+    const ids = points.map((p, i) => this.vertex(p, n.map(c => c / long), [0, 0, own, 0], [PART.solid, Array.isArray(light) ? light[i] : light, .5, 0]));
+    for (let i = 2; i < ids.length; i++) this.indices.push(ids[0], ids[i - 1], ids[i]);
+  }
+  /** A box without its underside. */
+  slab([x0, x1], [y0, y1], [z0, z1], color) {
+    this.plane([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [0, 1, 0], { color });
+    for (const [side, z] of [[-1, z0], [1, z1]]) this.plane([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, side], { color });
+    for (const [side, x] of [[-1, x0], [1, x1]]) this.plane([[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]], [side, 0, 0], { color });
+  }
   /** Raises every point by the ground under it. Only for plants drawn at the origin. */
   settle(groundAt) {
     for (let i = 0; i < this.positions.length; i += 3) this.positions[i + 1] += groundAt(this.positions[i], -this.positions[i + 2]);
@@ -90,9 +103,29 @@ function hedgeMesh(mesh, leafCards, level) {
   return mesh;
 }
 
+/** Boulders with flat, broken faces, half sunk into the ground. */
+function stoneMesh(mesh, level) {
+  const { pads } = PLANT_SHAPES.stones, sides = { near: 6, middle: 5, distant: 4 }[level], outline = level === 'near' ? [[1, -.55], [.95, .56], [.56, 1]] : [[1.05, -.45], [.66, 1]];
+  (level === 'distant' ? pads.slice(0, 5) : pads).forEach(([x, y, z, r, v], i) => {
+    const high = y + v, rows = outline.map(([wide, up], row) => Array.from({ length: sides }, (_, k) => {
+      const a = (k + rand(i * 7 + k) * .6) / sides * Math.PI * 2, d = r * wide * (.86 + rand(i * 31 + row * 11 + k) * .28);
+      return [x + Math.cos(a) * d, high * (up + (row ? (rand(i * 17 + row * 5 + k) - .5) * .26 : 0)), z + Math.sin(a) * d];
+    }));
+    const top = rows.length - 1, lit = rows.map((_, row) => [.35, .8, 1][row === top ? 2 : row]), out = ([px, py, pz]) => [px - x, py - high * .3, pz - z];
+    for (let row = 0; row < top; row++) for (let k = 0; k < sides; k++) {
+      const [a, b] = [rows[row][k], rows[row][(k + 1) % sides]], [c, d] = [rows[row + 1][(k + 1) % sides], rows[row + 1][k]];
+      mesh.plane([a, b, c], out(a), { light: [lit[row], lit[row], lit[row + 1]] });
+      mesh.plane([a, c, d], out(a), { light: [lit[row], lit[row + 1], lit[row + 1]] });
+    }
+    mesh.plane(rows[top], [0, 1, 0]);
+  });
+  return mesh;
+}
+
 export function plantMesh(kind, { leafCards, coreRings, level = 'near' }) {
   const { pads: own, trunk, leaf, card, many } = PLANT_SHAPES[kind], mesh = new PlantMesh(), tiles = TILE[leaf];
   if (kind === 'hedge') return hedgeMesh(mesh, leafCards, level);
+  if (kind === 'stones') return stoneMesh(mesh, level);
   const near = level === 'near', distant = level === 'distant', pads = distant ? lumpsOf(own, 3) : own, hanging = leaf === 'strand', broad = leaf === 'broad';
   const low = Math.min(...pads.map(p => p[1])), high = Math.max(...pads.map(p => p[1]));
   pads.forEach((pad, index) => {
