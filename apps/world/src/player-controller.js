@@ -14,7 +14,7 @@ import { getMobilityByMountId } from "./mobility/mobility-registry.js";
 import { findGroundSummonPose, findNearbyGroundSummonPose } from "./mobility/ground-summon.js";
 import { OBSTACLES } from "./campus-layout.js";
 import { EXTERIOR_WORLD_BOUNDS as WORLD_BOUNDS } from "./world-exterior-bounds.js";
-import { moveAroundObstacles, resolveHeight, canOccupy } from "./world-collision.js";
+import { moveAroundObstacles, resolveHeight, canOccupy, campusObstacles } from "./world-collision.js";
 import { MOUNT_SHAPE, PLAYER_ORIGIN_Y } from './player-dimensions.js';
 import { roadviewGroundHeight } from './roadview-layout.js';
 import { constrainPondWalk, overPondWater } from './landmark-detail-layout.js';
@@ -1202,7 +1202,7 @@ export class PlayerController {
 
     const space = this.space;
     const obstacles = this.onBike
-      ? (space.obstacles ?? CAMPUS_OBSTACLES_WITHOUT_BIKE())
+      ? (space.obstacles ?? campusObstacles(pos, 0, CAMPUS_OBSTACLES_WITHOUT_BIKE()))
       : space.obstacles;
     const groundVehicleShape = (this.onKickboard || this.onKart) ? {
       radius: getMobilityByMountId(this.mountId).summonClearance.radius,

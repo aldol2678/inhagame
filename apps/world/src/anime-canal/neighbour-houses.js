@@ -60,25 +60,43 @@ function door(s, front, u, d, { high = 1.12, roof = true } = {}) {
   if (roof) bump(s, front, [Math.max(0, u - .8), Math.min(front.length, u + .8)], .6, [high + .2, high + .31], { color: '#a9b1b1' });
 }
 
-/** Room for cars under a house: open to the street, a pillar at its end and one in the middle when it is wide. */
-function parking(s, front, [u0, u1], low, y, deep, atEnd) {
-  const back = -Math.min(deep - .6, 3), wide = .3, grey = { color: '#8a8f8e', open: .5 };
+const PILLAR = .3, DOORWAY = 1.9;
+const turn = (a, b, p) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
+const crosses = (a, b, c, d) => turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0;
+/** Where a small apartment house stands on pillars with room for cars below: the stretch of its front, how deep and how high it is. */
+function carsBelow({ look, ring, walls, front, floors, busy, solid = false, high, d }) {
+  const deep = look === 'villa' && !busy && !solid && floors > 2 && front.length > 4.6 ? deepOf(ring, front) : 0;
+  if (deep <= 3.6 || d(8) >= .55) return null;
+  const part = d(3) < .5 ? [DOORWAY, front.length] : [0, front.length - DOORWAY], back = -Math.min(deep - .6, 3);
+  // It has to lie inside the house: no other wall may come near its back or its sides.
+  const free = [part[0] || .2, (part[0] + part[1]) / 2, part[1] === front.length ? part[1] - .2 : part[1]].every(u => {
+    const p = front.at(u, back - .3), q = front.at(u, -.1);
+    return walls.every(wall => wall === front || !crosses(p, q, wall.at(0), wall.at(wall.length)));
+  });
+  return free ? { part, back, high: high / floors } : null;
+}
+/** The pillars before it: one at the end of the house, one in the middle when it is wide. */
+const pillarsOf = ([u0, u1]) => [u0 > 0 ? u1 - PILLAR : u0, ...(u1 - u0 > 4.8 ? [(u0 + u1 - PILLAR) / 2] : [])];
+
+/** Room for cars under a house, open to the street. */
+function parking(s, front, { part: [u0, u1], back }, low, y) {
+  const wide = PILLAR, grey = { color: '#8a8f8e', open: .5 };
   s.wall(partOf(front, u0, u1, back), low, y, grey);
   s.wall(inward(front, u0, 0, back), low, y, grey); s.wall(inward(front, u1, back, 0), low, y, grey);
   s.level([area(front, [u0, u1], [back, 0])], y, { up: false, color: '#b5b4ab', open: .5 });
   const stone = { color: '#cfcabd' };
-  for (const u of [atEnd ? u1 - wide : u0, ...(u1 - u0 > 4.8 ? [(u0 + u1 - wide) / 2] : [])]) {
+  for (const u of pillarsOf([u0, u1])) {
     s.wall(partOf(front, u, u + wide), low, y, stone);
     s.wall(inward(front, u, -wide, 0), low, y, stone); s.wall(inward(front, u + wide, 0, -wide), low, y, stone);
   }
 }
 
 /** The ground floor of a front without a shop: a door near one end, beside it windows or room for cars. */
-function entry(s, front, low, y, d, { color, style, bay, deep = 0, open = false }) {
+function entry(s, front, low, y, d, { color, style, bay, cars = null }) {
   const long = front.length, half = Math.min(.85, long / 2), atLeft = d(3) < .5, u = long < 3.4 ? long / 2 : atLeft ? half + .2 : long - half - .2, a = Math.max(0, u - half), b = Math.min(long, u + half);
   const put = (from, to, look) => { if (to - from > .05) skin(s, partOf(front, from, to), low, 0, y, { color, ...look }); };
   put(a, b, { style: 'plain' });
-  if (open) { if (atLeft) { put(0, a, { style: 'plain' }); parking(s, front, [b, long], low, y, deep, true); } else { put(b, long, { style: 'plain' }); parking(s, front, [0, a], low, y, deep, false); } }
+  if (cars) { if (atLeft) put(0, a, { style: 'plain' }); else put(b, long, { style: 'plain' }); parking(s, front, cars, low, y); }
   else { put(0, a, { style, bay }); put(b, long, { style, bay }); }
   door(s, front, u, d);
 }
@@ -99,7 +117,7 @@ function shop(s, front, low, color, d, sign = null) {
 function villa(s, h) {
   const { ring, walls, front, floors, low, busy, d, high } = h, color = h.color ?? pick(VILLA, d(1)), size = sizeOf(ring), deep = deepOf(ring, front), tiled = !h.sign && floors <= 2 && isBox(walls) && size < 34 && d(2) < .62;
   // Many wear stone on the ground floor; the newer ones stand on pillars, with cars below.
-  const y1 = tiled ? high - .3 : high, first = floors > 1 ? y1 / floors : y1, above = floors - 1, foot = floors > 2 && d(9) < .5 ? pick(STONE, d(10)) : color, open = floors > 2 && front.length > 4.6 && deep > 3.6 && d(8) < .55;
+  const y1 = tiled ? high - .3 : high, first = floors > 1 ? y1 / floors : y1, above = floors - 1, foot = floors > 2 && d(9) < .5 ? pick(STONE, d(10)) : color, cars = carsBelow(h);
   for (const wall of walls) {
     if (wall === front && busy) {
       const y = shop(s, front, low, color, d, h.sign);
@@ -108,7 +126,7 @@ function villa(s, h) {
       continue;
     }
     const style = wall === front ? 'home' : 'home_small';
-    if (wall === front) entry(s, front, low, first, d, { color: foot, style, bay: 2.1, deep, open });
+    if (wall === front) entry(s, front, low, first, d, { color: foot, style, bay: 2.1, cars });
     else if (foot !== color) skin(s, wall, low, 0, first, { color: foot, style, bay: 2.3 });
     else { skin(s, wall, low, 0, y1, { color, style, bay: 2.3, floors }); continue; }
     if (above) skin(s, wall, first, first, y1, { color, style, bay: 2.3, floors: above });
@@ -260,9 +278,24 @@ const DRAW = Object.freeze({ villa, block, school, flats, tower, hall, market, c
  * fixed height, `front` the edge of the ring that faces the street, `busy` whether
  * people pass there, `sign` where a board has to hang: from, to, how far out, colour.
  */
-export function drawNeighbour(s, { ring, look, floors, height, front = 0, busy = false, low = 0, ...own }) {
+export function drawNeighbour(s, row) {
+  const house = houseOf(row);
+  DRAW[house.look](s, house);
+}
+
+function houseOf({ ring, look, floors, height, front = 0, busy = false, low = 0, ...own }) {
   const points = ring.map(p => Array.isArray(p) ? { x: p[0], z: p[1] } : p), walls = wallsOf(points), [x, z] = [points.reduce((sum, p) => sum + p.x, 0) / points.length, points.reduce((sum, p) => sum + p.z, 0) / points.length];
-  const house = { ...own, ring: points, walls, floors, busy, low: Math.min(-.12, low), d: dice(x, z), front: walls.find(({ index }) => index === front) ?? longest(walls) };
-  house.high = heightOf({ look, floors, height });
-  DRAW[look](s, house);
+  return { ...own, look, ring: points, walls, floors, busy, low: Math.min(-.12, low), d: dice(x, z), front: walls.find(({ index }) => index === front) ?? longest(walls), high: heightOf({ look, floors, height }) };
+}
+
+/**
+ * What of a house nobody walks through: its outline, or the floors above a place
+ * for cars, the ground floor around that place, and the pillars before it.
+ */
+export function solidParts(row) {
+  const house = houseOf(row), { ring, walls, front, high } = house, cars = carsBelow(house);
+  if (!cars) return [{ polygon: ring, minY: 0, maxY: high }];
+  const u0 = Math.max(.12, cars.part[0]), u1 = Math.min(front.length - .12, cars.part[1]), place = (u, v) => front.at(u, v);
+  const around = walls.flatMap(wall => wall === front ? [wall.at(0), place(u0, 0), place(u0, cars.back), place(u1, cars.back), place(u1, 0)] : [wall.at(0)]);
+  return [{ polygon: ring, minY: cars.high, maxY: high }, { polygon: around, minY: 0, maxY: cars.high }, ...pillarsOf(cars.part).map(u => ({ polygon: area(front, [u, u + PILLAR], [-PILLAR, 0]), minY: 0, maxY: cars.high }))];
 }

@@ -1,6 +1,6 @@
 import { block, Shell } from './building-shapes.js';
 import { METAL, WHITE } from './house-kit.js';
-import { CAGES, COURTS, FENCES, FLOOR, HARD_COURTS, inCourts, inStadium, LAWN_COURTS, PITCH, SHELTERS, side, SOUTH_RING, STAND, TENNIS_HALF, TERRACES, TERRACE_ACROSS } from './sports-ground.js';
+import { BALL_NET, CAGES, COURTS, FENCES, FLOOR, HARD_COURTS, HOUSES, inCourts, inStadium, LAWN_COURTS, PITCH, SHELTERS, side, STAND, TENNIS_HALF, TERRACES, TERRACE_ACROSS } from './sports-ground.js';
 
 // What stands on the sports grounds: goals, hoops, nets, fences, lamps, the covered
 // stand and the terraces, the arched roofs in the pine wood and the container house
@@ -56,9 +56,9 @@ function stadium(s) {
   goal(s, side(inStadium(from, middle - half), inStadium(from, middle + half)), 1.24, 1, .05, .37);
   goal(s, side(inStadium(to, middle + half), inStadium(to, middle - half)), 1.24, 1, .05, .37);
   // A net on posts keeps the balls from the courts.
-  const net = side(inStadium(64, 30.6), inStadium(64, 12.1));
+  const net = side(...BALL_NET);
   for (let k = 0; k <= 6; k++) stake(s, net, net.length * k / 6, 0, [0, 1.95], .045, DARK);
-  for (const y of [.12, .55, 1, 1.45, 1.9]) bar(s, at3(inStadium(64, 30.6), y), at3(inStadium(64, 12.1), y), y > 1.8 ? .022 : .013, WIRE);
+  for (const y of [.12, .55, 1, 1.45, 1.9]) bar(s, at3(BALL_NET[0], y), at3(BALL_NET[1], y), y > 1.8 ? .022 : .013, WIRE);
   for (const v of [26, 12]) goal(s, side(inStadium(68.4, v + .8), inStadium(68.4, v - .8)), .8, .55, .035, .4);
 
   // Hoops behind the end lines of the four courts, lamps beside them.
@@ -163,24 +163,22 @@ function shelter(s, p, q, lift) {
   s.shades([block(axis, [0, axis.length], [-wide, wide])], high + rise);
 }
 
-/** The white container house in the corner of the tennis lawn, and the small ones beside the hard courts. */
+/** The white container house in the corner of the tennis lawn, and the small one beside the hard courts. */
 function containers(s, lift) {
-  const row = side(inStadium(33.75, -8.7), inStadium(33.75, -15.8)), blue = '#4d86c4', glass = '#4c6a76';
-  for (const [a, b] of [[0, 3.35], [4.25, 7.1]]) {
-    lift(row.at((a + b) / 2, -.9));
-    const ring = block(row, [a, b], [-1.75, 0]);
-    for (const [y0, y1] of [[-.1, 1.38], [1.44, 2.83]]) {
+  const blue = '#4d86c4', glass = '#4c6a76';
+  for (const { along: [near, far], across: [from, to], high } of HOUSES) {
+    // The front faces the courts.
+    const front = side(inStadium(near, to), inStadium(near, from)), long = front.length, storeys = high > 2 ? 2 : 1, small = storeys === 1;
+    const wall = small ? side(inStadium(near, from), inStadium(far, from)) : front, deep = small ? to - from : far - near, ring = block(wall, [0, wall.length], [-deep, 0]);
+    lift(wall.at(wall.length / 2, -deep / 2));
+    for (let k = 0; k < storeys; k++) {
+      const y0 = k ? 1.44 : -.1, y1 = small ? high : k ? high : 1.38;
       s.body(ring, y0, y1, { color: '#f2f4f3' });
-      for (const v of [.02, -1.77]) s.box(row, [a, b], [v - .01, v + .01], [y1 - .22, y1 - .1], { color: blue });
-      s.box(row, [a + .35, b - .35], [0, .03], [y0 + .55, y1 - .3], { color: glass });
+      if (!small) for (const v of [.02, -deep - .02]) s.box(wall, [0, long], [v - .01, v + .01], [y1 - .22, y1 - .1], { color: blue });
+      s.box(wall, small ? [.2, wall.length - .2] : [.35, long - .35], [0, .03], [y0 + .55, small ? 1.1 : y1 - .3], { color: small ? TEAL : glass });
     }
-    s.shades([ring], 2.83);
+    s.shades([ring], high);
   }
-  const [, b, c] = SOUTH_RING, end = side(b, c);
-  lift(end.at(end.length - 4, -1.6));
-  const hut = block(end, [end.length - 5.4, end.length - 1.2], [-2, -.5]);
-  s.body(hut, -.1, 1.35, { color: '#f2f4f3' }); s.box(end, [end.length - 5.2, end.length - 1.4], [-2.03, -2], [.45, 1.1], { color: TEAL });
-  s.shades([hut], 1.35);
 }
 
 /**

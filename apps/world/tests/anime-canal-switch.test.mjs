@@ -28,6 +28,9 @@ test('the production build leaves the pilot out', () => {
   const patch = read('../release/cloudflare-live/campus.patch');
   assert.equal(patch.split(`-${HOOK}`).length - 1, 2, 'the release patch removes the switch');
   assert.ok(!/^\+.*anime-canal/m.test(patch));
+  // Nor may the published collision ask anybody else what stands on the campus.
+  assert.match(patch, /^-export function setAddedObstacles/m);
+  assert.ok(!/^[ +].*(campusObstacles|setAddedObstacles)/m.test(patch));
   assert.ok(!read('../release/cloudflare-live/reference.json').includes('anime-canal'));
 });
 

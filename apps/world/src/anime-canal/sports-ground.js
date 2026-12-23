@@ -82,5 +82,27 @@ export const FENCES = Object.freeze([
   ...around(lawnRing, { 0: [[13.5, 18.3]], 2: [[13.3, 18.1]] }, [{ screen: 1 }, { screen: 1 }, { screen: .5 }, { screen: 1 }, { screen: 1 }, { screen: 1 }], { kind: 'court', high: 1.8 }),
   ...around(hardRing, { 0: [gate(3.6, .9), gate(36.1, .9)] }, [{ screen: .5 }, { kind: 'wall' }, { screen: 1 }, { screen: .5 }], { kind: 'court', high: 1.8 })
 ]);
+/** A net on posts behind the northern goal keeps the balls from the courts. */
+export const BALL_NET = Object.freeze([inStadium(64, 30.6), inStadium(64, 12.1)]);
+/** Two pairs of white containers, one on the other, in the corner of the tennis lawn, and a small one beside the hard courts. */
+export const HOUSES = Object.freeze([
+  { along: [33.75, 35.5], across: [-12.05, -8.7], high: 2.83 }, { along: [33.75, 35.5], across: [-15.8, -12.95], high: 2.83 }, { along: [-23.85, -19.65], across: [4.5, 6], high: 1.35 }
+].map(Object.freeze));
 /** Where the game lets people down into the stadium, as stretches of its walls: east and west. The fences leave them open. */
 export const ENTRIES = Object.freeze([[17.6, 22.4], [25.6, 30.2]]);
+
+/** What of all this nobody walks through: { id, polygon, minY, maxY }. The gates of the fences are open. */
+export function addedSports() {
+  const thin = (from, to, a, b, half = .06) => { const wall = side(from, to); return [wall.at(a, half), wall.at(b, half), wall.at(b, -half), wall.at(a, -half)]; };
+  const ring = corners => corners.map(([x, z]) => ({ x, z })), stretches = (length, gates) => [...gates, [length, length]].reduce(({ out, from }, [a, b]) => ({ out: a - from > .1 ? [...out, [from, a]] : out, from: b }), { out: [], from: 0 }).out;
+  const fences = FENCES.flatMap(({ from, to, gates, high }, i) => stretches(side(from, to).length, gates).map(([a, b], k) => ({ id: `sports_fence_${i}_${k}`, polygon: thin(from, to, a, b), minY: 0, maxY: high })));
+  const nets = (at, { middles, from, to }) => middles.map(m => [at(m - TENNIS_HALF - .45, (from + to) / 2), at(m + TENNIS_HALF + .45, (from + to) / 2)]);
+  return [
+    ...fences,
+    ...[...nets(inStadium, LAWN_COURTS), ...nets((m, u) => inStadium(u, m), HARD_COURTS)].map(([p, q], k) => ({ id: `sports_net_${k}`, polygon: thin(p, q, 0, side(p, q).length, .04), minY: 0, maxY: .5 })),
+    { id: 'sports_ball_net', polygon: thin(...BALL_NET, 0, side(...BALL_NET).length), minY: FLOOR, maxY: FLOOR + 1.95 },
+    ...TERRACES.map((along, k) => ({ id: `sports_terrace_${k}`, polygon: ring(box(inStadium, along, TERRACE_ACROSS)), minY: FLOOR, maxY: 0 })),
+    { id: 'sports_stand', polygon: ring(box(inStadium, ...STAND)), minY: FLOOR, maxY: FLOOR + 2.85 },
+    ...HOUSES.map(({ along, across, high }, k) => ({ id: `sports_house_${k}`, polygon: ring(box(inStadium, along, across)), minY: 0, maxY: high }))
+  ];
+}

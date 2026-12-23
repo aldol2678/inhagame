@@ -15,7 +15,7 @@ reference.json의 files는 공개 경로와 리뷰한 SHA-256을 담는다. 비�
 
 캠퍼스 운영판은 PlayCanvas 2.22.4의 npm 배포본과 MIT 라이선스를 vendor/playcanvas/2.22.4에서 제공한다. 빌드는 src의 정적 JSON import를 공개 목록에 있는 원본 JSON에서 동기식 모듈 상수로 변환한다. 지도와 로더의 수정 버전은 캠퍼스 HTML이 참조하는 URL에 반영된다.
 
-애니메이션풍 새 모습(`src/anime-canal`)은 운영판에 넣지 않는다. campus.patch가 `src/main.js`의 스위치 두 곳(열두 줄)을 빼므로 운영 파일과 해시는 시범 전과 같다. 시범을 운영판에 넣기로 승인하면 이 부분을 campus.patch에서 지우고 새 파일과 해시를 reference.json에 등록한다.
+애니메이션풍 새 모습(`src/anime-canal`)은 운영판에 넣지 않는다. campus.patch가 `src/main.js`의 스위치와 `src/world-collision.js`·`src/player-controller.js`의 충돌 연결을 빼므로 운영 파일과 해시는 시범 전과 같다. 시범을 운영판에 넣기로 승인하면 이 부분을 campus.patch에서 지우고 새 파일과 해시를 reference.json에 등록한다.
 
 ## 아이패드 캠퍼스 입장 회귀 검사
 

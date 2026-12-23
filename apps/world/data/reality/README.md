@@ -124,9 +124,5 @@ To promote a physical mapping or footprint into the canonical Reality Base, at l
 Position data sourced from OpenStreetMap is used under the
 [Open Database License (ODbL)](https://www.openstreetmap.org/copyright).
 © OpenStreetMap contributors.
-What lies around the campus (`evidence/surroundings/source.json`, read only by the anime look)
-comes from Overture Maps 2026-12-16.0 (OpenStreetMap, ODbL; East Asian building outlines by
-Shi et al., [CC BY 4.0](https://doi.org/10.5281/zenodo.8174931)) and contains modified
-Copernicus Sentinel data 2026; its head names the source of every row.
 Government building GIS OpenAPI service sourced from the Ministry of Land, Infrastructure and Transport (국토교통부) via Public Data Portal (이용허락범위 제한 없음), with shapefile distribution under Open Government License Korea Type 1 (공공누리 제1유형: 출처표시).
 

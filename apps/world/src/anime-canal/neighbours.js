@@ -24,12 +24,12 @@ function boardOf(sign, front) {
   return [Math.min(...ys) - .07, Math.max(...ys) + .07, Math.max(.05, (p.x - from.x) * front.out.x + (p.z - from.z) * front.out.z - .03)];
 }
 
-/** Today's houses behind the campus as rows for drawNeighbour(). */
+/** Today's houses behind the campus as rows for drawNeighbour(). The game lets nobody into them, so none stands on pillars. */
 function oldHouses() {
   const signs = new Map(MARKET_SIGNS.map(sign => [sign.id, sign])), rows = [];
   const add = (id, ring, front, height, more = {}) => {
     const wall = wallsOf(ring).find(({ index }) => index === front), sign = wall && signs.get(id), n = rows.length;
-    rows.push({ id, ring, front, height, look: 'villa', floors: Math.max(1, Math.round(height / 1.5)), busy: !!sign, sign: sign ? [...boardOf(sign, wall), BOARDS[(n * 5 + 3) % BOARDS.length]] : undefined, letters: sign?.corners, ...more });
+    rows.push({ id, ring, front, height, solid: true, look: 'villa', floors: Math.max(1, Math.round(height / 1.5)), busy: !!sign, sign: sign ? [...boardOf(sign, wall), BOARDS[(n * 5 + 3) % BOARDS.length]] : undefined, letters: sign?.corners, ...more });
   };
   for (const { id, polygon, h } of [...MARKET_BUILDINGS, ...CULTURE_BUILDINGS, ...BACK_ALLEY_BLOCKS]) add(id, polygon, 0, h + .18);
   for (const { id, frame, front, w, d, h } of BACK_STREET_BLOCKS) add(id, [[-w / 2, front], [w / 2, front], [w / 2, front + d], [-w / 2, front + d]].map(([u, v]) => { const { x, z } = frame.at(u, v); return { x, z }; }), 0, h + .18);

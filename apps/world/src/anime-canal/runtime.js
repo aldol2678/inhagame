@@ -27,6 +27,7 @@ import { animeFacadeSteps } from './facades.js';
 import { viewOf } from './view-cull.js';
 import { hideFromCamera } from './hide.js';
 import { createLayerWatch } from './layer-watch.js';
+import { createSolids } from './solids.js';
 import { createLift, loadLiftSteps, ownLevel } from './lift.js';
 import { installedLift } from './lift-shader.js';
 import { warmUp } from './warm-up.js';
@@ -85,6 +86,9 @@ function* lookSteps(world) {
     yield;
     const facades = keep(yield* animeFacadeSteps({ base, streamed: parent, covered: ground.covers, isDrawnAnew }));
 
+    const solids = keep(createSolids({ getPlayerPosition }));
+    yield;
+
     // What the first pictures need, before anybody sees them: leaves, shade, and today's meshes cut along the hills.
     const policy = animeCanalTierPolicy(getGraphicsTier());
     yield* trees.policySteps(policy);
@@ -93,7 +97,7 @@ function* lookSteps(world) {
     if (lift) for (const root of [base, ...parent.children.filter(({ name }) => name?.startsWith('RC_'))]) yield* lift.prepare(root, ground.covers, isDrawnAnew);
     yield* warmUp({ app, camera, roots: app.root.children.filter(({ name }) => /^Anime/.test(name)), facades });
     yield NEXT_FRAME;
-    const look = runLook({ ...world, rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, buildings, facades, undo });
+    const look = runLook({ ...world, rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, buildings, facades, solids, undo });
     whole = true;
     return look;
   } finally { if (!whole) undo(); }
@@ -102,17 +106,17 @@ function* lookSteps(world) {
 /** Shows what was made, and goes on seeing to it every frame. */
 function runLook({
   app, chunkRenderer, camera, lightEntity, getPlayerPosition, getGraphicsTier, isOutdoors = () => true, tiers = null,
-  rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, buildings, facades, undo
+  rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, buildings, facades, solids, undo
 }) {
-  const device = app.graphicsDevice, { scope } = device, parts = [ground, town, trees, water, pond, planting, grass, lamps, buildings, facades];
+  const device = app.graphicsDevice, { scope } = device, parts = [ground, town, trees, water, pond, planting, grass, lamps, buildings, facades, solids];
   const oldSky = app.root.findByName('EnvironmentSkyVisuals'), shown = new Set();
   let requested = true, raised = false, weight = 0, time = 0, destroyed = false;
 
   // Each of these brings programs the graphics chip has not drawn with yet, so they
   // enter one per frame. On the flat campus every mixture of old and new fits
   // together; the hills rise last, under everything at once.
-  const show = part => () => { part.setActive(true); shown.add(part); };
-  const entrances = [...[ground, water, pond, buildings, trees, planting, facades, grass, lamps].map(show), () => { raised = true; }, show(town)];
+  const show = (...some) => () => { for (const part of some) { part.setActive(true); shown.add(part); } };
+  const entrances = [show(ground), show(water), show(pond), show(buildings, solids), show(trees), show(planting), show(facades), show(grass), show(lamps), () => { raised = true; }, show(town)];
   let entered = 0;
   const allowed = () => requested && (!tiers || tiers.includes(getGraphicsTier()));
 
