@@ -192,4 +192,4 @@ export function* sportsSteps(heightAt) {
   return [{ id: 'sports_stadium', shell: sunken, level: heightAt?.(...rim) ?? 0 }, { id: 'sports_grounds', shell: around, level: heightAt ? level : 0 }];
 }
 /** Today's goals, hoops, fences and benches, which stand elsewhere. */
-export const OLD_SPORTS = /^fac_(stadium|basketball|tennis|south_court)_details_/;
+export const OLD_SPORTS = /^fac_(stadium|basketball|tennis|south_court|biryong_parking)_details_/;

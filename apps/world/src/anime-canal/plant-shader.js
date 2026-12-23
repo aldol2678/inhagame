@@ -133,6 +133,10 @@ void getAlbedo() {
     color = vAcTint.yzw * (.84 + worn * .26) * mix(.58, 1.0, height) * mix(1.0, mix(.70, 1.06, smoothstep(.30, .85, normal.y)), step(vAcUv.x, .5));
     color = mix(color, ${glColor(C.hedgeDeep)}, smoothstep(.46, .60, worn) * acFall(.45, .95, height) * step(vAcUv.x, .5) * .75);
   }
+  if (vAcPart.x > 3.5) {          // lacquer and glass: the sky lies on what faces up or away
+    float away = 1.0 - clamp(dot(normalize(view_position - vPositionW), normal), 0.0, 1.0);
+    color = mix(vAcTint.yzw * mix(.52, 1.0, height), ${glColor(C.gloss)}, vAcPart.z * (away * away * .75 + smoothstep(.50, .95, normal.y) * .40));
+  }
   float settled = smoothstep(1.02 - uAcWeather.y * .9, 1.16 - uAcWeather.y * .9, normal.y * .62 + leaf * .34 + height * .12) * step(.01, uAcWeather.y);
   color = mix(color, mix(${glColor(C.snowShade)}, ${glColor(C.snow)}, clamp(tone, 0.0, 1.0)), settled);
   color *= mix(1.0, .80, uAcWeather.x);
@@ -371,6 +375,10 @@ fn getAlbedo() {
     let worn = textureSampleLevel(uAcPaint, uAcPaintSampler, vec2f(vPositionW.x + vPositionW.y, vPositionW.z) * .23, 0.0).r;
     color = vAcTint.yzw * (.84 + worn * .26) * mix(.58, 1.0, height) * mix(1.0, mix(.70, 1.06, smoothstep(.30, .85, normal.y)), step(vAcUv.x, .5));
     color = mix(color, ${wgColor(C.hedgeDeep)}, smoothstep(.46, .60, worn) * acFall(.45, .95, height) * step(vAcUv.x, .5) * .75);
+  }
+  if (vAcPart.x > 3.5) {
+    let away = 1.0 - clamp(dot(normalize(uniform.view_position - vPositionW), normal), 0.0, 1.0);
+    color = mix(vAcTint.yzw * mix(.52, 1.0, height), ${wgColor(C.gloss)}, vAcPart.z * (away * away * .75 + smoothstep(.50, .95, normal.y) * .40));
   }
   let fallen = uniform.uAcWeather.y * .9;
   let settled = smoothstep(1.02 - fallen, 1.16 - fallen, normal.y * .62 + leaf * .34 + height * .12) * step(.01, uniform.uAcWeather.y);

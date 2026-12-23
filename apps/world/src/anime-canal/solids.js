@@ -1,20 +1,24 @@
 import { polygonOverlap } from '../polygon-collision.js';
 import { WALK_SHAPE } from '../player-dimensions.js';
 import { setAddedObstacles } from '../world-collision.js';
+import { carSolids } from './car-list.js';
 import { solidParts } from './neighbour-houses.js';
 import { neighbourHouses } from './neighbours.js';
 import { addedSports } from './sports-ground.js';
 
 // What the look adds to the campus that nobody walks through: the real houses
-// around it, and the fences, terraces and small houses of the sports grounds. They
+// around it, the fences, terraces and small houses of the sports grounds, and the parked cars. They
 // are handed to the game's own collision while the look is shown and taken back
 // with it. Everything counts in the flat ground plan the game walks on.
 
-/** All of it as the obstacles the game knows: { id, polygon, minY, maxY }. */
-export const addedSolids = () => [
+const frozen = solid => Object.freeze({ ...solid, polygon: Object.freeze(solid.polygon.map(({ x, z }) => Object.freeze({ x, z }))) });
+/** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. */
+export const builtSolids = () => [
   ...neighbourHouses().filter(({ id }) => id.startsWith('real_')).flatMap(house => solidParts(house).map((part, k) => ({ id: `${house.id}_${k}`, ...part }))),
   ...addedSports()
-].map(solid => Object.freeze({ ...solid, polygon: Object.freeze(solid.polygon.map(({ x, z }) => Object.freeze({ x, z }))) }));
+].map(frozen);
+/** All of it. */
+export const addedSolids = () => [...builtSolids(), ...carSolids().map(frozen)];
 
 const CELL = 24, AROUND = 8, KEPT = 8;
 const boundsOf = solid => {

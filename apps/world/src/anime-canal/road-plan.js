@@ -2,7 +2,7 @@ import { SITE_FEATURES } from '../basic-campus.js';
 import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from '../campus-road-layout.js';
 import { AGORA, POND_RING } from '../roadview-layout.js';
 import { CAMPUS_FRAME } from './campus-map.js';
-import { HALLS_ROAD, HALLS_ROAD_WIDTH, PLANE_WALK, PLANE_WALK_WIDTH } from './campus-ways.js';
+import { HALLS_ROAD, HALLS_ROAD_WIDTH, LAW_AISLE, PLANE_WALK, PLANE_WALK_WIDTH } from './campus-ways.js';
 import { HALL_BANK, HALL_PORCH, hallStrip } from './hall-front.js';
 import { REAL_ZONES } from './real-ground.js';
 import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
@@ -44,8 +44,8 @@ function canalRoads(s) {
   const [w1, w2, e1, e2] = [along(WEST[0], WEST[1]), along(WEST[1], WEST[2]), along(EAST[0], EAST[1]), along(EAST[1], EAST[2])];
   // The kerb lies behind the cars, on their left as they are listed.
   s.bays(w1.at(1.6, -5.35), w1.at(30.8, -5.35), { ...CAR, lean: -LEAN });
-  s.bays(w2.at(7.6, -5.35), w2.at(36.2, -5.35), { ...CAR, lean: -LEAN });
-  s.bays(e1.at(30.6, 5.35), e1.at(-1.2, 5.35), { ...CAR, lean: -LEAN });
+  s.bays(w2.at(9, -5.35), w2.at(36.2, -5.35), { ...CAR, lean: -LEAN });
+  s.bays(e1.at(29.4, 5.35), e1.at(-1.2, 5.35), { ...CAR, lean: -LEAN });
   s.bays(e2.at(35.6, 5.35), e2.at(4.2, 5.35), { ...CAR, lean: -LEAN });
   const cap = (f, side, from, to) => s.area(PAINT.lattice, [f.at(from, 5.35 * side), ...Array.from({ length: 7 }, (_, k) => {
     const a = k * Math.PI / 12; return f.at(from + Math.sin(a) * (to - from), (5.35 - Math.cos(a) * 2.8) * side);
@@ -263,7 +263,35 @@ function planeWalk(s) {
   for (const [from, to] of [[57.4, 63.2], [65.2, 71.6]]) s.bed([p.at(from, half + .5), p.at(to, half + .5), p.at(to, half + 1.1), p.at(from, half + 1.1)], PAINT.soil, .1);
 }
 
-export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, hallFront, hallBack, cafeYard, engineering, eveningLot, libraryWest, sports, junction, studentSquare, planeWalk });
+/** Beside 로스쿨관: two rows of bays back to back with a planted strip between them, a third along the wood. */
+function lawLot(s) {
+  const f = along(LAW_AISLE[0], LAW_AISLE[1]), deep = 2.5;   // the house lies on the right
+  s.area(PAINT.lot, [f.at(-.1, -1.5), f.at(4, -1.5), f.at(4, -4.2), f.at(17.2, -4.2), f.at(17.2, 11.4), f.at(-1.2, 11.4), f.at(-.9, 8.9)]);
+  s.bed(rounded([f.at(.9, 4.3), f.at(.9, 5.5), f.at(14.9, 5.5), f.at(14.9, 4.3)], .5));
+  s.bays(f.at(14.7, 4.1), f.at(.9, 4.1), { deep, blue: [-1] });
+  s.bays(f.at(.9, 5.7), f.at(14.7, 5.7), { deep, blue: [0] });
+  s.bays(f.at(4.4, -4.1), f.at(16, -4.1), { deep });
+}
+
+/** 비룡주차장: double rows from the stadium to the far side, where the coaches stand. */
+function bigLot(s) {
+  const edge = along([-126.96, 31.04], [-96.72, 83.19]), at = (u, v) => edge.at(u, -v), deep = 2.5;
+  for (const [u, from, to] of [[53.2, 4, 43], [44.8, 4, 48], [36.4, 4, 48], [28, 4, 48], [19.6, 4, 44], [11.2, 4, 34]]) {
+    s.bays(at(u, from), at(u, to), { deep }); s.bays(at(u, to), at(u, from), { deep });
+  }
+  s.bays(at(.4, 4), at(.4, 20.6), { deep }); s.bays(at(63.3, 28.8), at(63.3, 18.4), { deep });
+  s.bays(at(21.4, 59.2), at(40, 59.2), { deep: 1.9, pitch: 6.2 });
+}
+
+/** Before the main building of 인하공전: a lane with cars along both kerbs, and a garden beyond it. */
+function collegeFront(s) {
+  const f = along([147, -63], [182.3, -82.3]), row = { deep: 1.05, pitch: 2.9 };
+  s.strip(PAINT.lane, [f.at(-1.2, 3.7), f.at(43.5, 3.7)], -2, 2, LEVEL.lot);
+  s.bed(rounded([f.at(4, 5.9), f.at(4, 9), f.at(40.6, 9), f.at(40.6, 5.9)], 1));
+  s.bays(f.at(24.6, 1.7), f.at(39.4, 1.7), row); s.bays(f.at(2, 1.7), f.at(13.9, 1.7), row); s.bays(f.at(40, 5.7), f.at(4.6, 5.7), row);
+}
+
+export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, hallFront, hallBack, cafeYard, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk });
 
 /** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out. */
 export function* roadSteps(scene, { real = true } = {}) {

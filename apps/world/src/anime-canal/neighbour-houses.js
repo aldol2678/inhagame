@@ -288,6 +288,19 @@ function houseOf({ ring, look, floors, height, front = 0, busy = false, low = 0,
   return { ...own, look, ring: points, walls, floors, busy, low: Math.min(-.12, low), d: dice(x, z), front: walls.find(({ index }) => index === front) ?? longest(walls), high: heightOf({ look, floors, height }) };
 }
 
+/** Where cars fit under a house on pillars: { x, z, yaw }, the front towards the back wall. Nothing for other houses. */
+export function carPlaces(row) {
+  const { front, ...house } = houseOf(row), cars = carsBelow({ front, ...house });
+  if (!cars) return [];
+  const [u0, u1] = [Math.max(.2, cars.part[0]), Math.min(front.length - .2, cars.part[1])], ends = pillarsOf(cars.part).flatMap(u => [u, u + PILLAR]).filter(u => u > u0 + .5 && u < u1 - .5);
+  const gaps = [u0, ...ends, u1], places = [];
+  for (let i = 0; i + 1 < gaps.length; i += 2) {
+    const [from, to] = [gaps[i], gaps[i + 1]], many = Math.floor((to - from) / 1.15);
+    for (let k = 0; k < many; k++) places.push({ ...front.at(from + (k + .5) * (to - from) / many, -1.45), yaw: Math.atan2(-front.out.z, -front.out.x) });
+  }
+  return places;
+}
+
 /**
  * What of a house nobody walks through: its outline, or the floors above a place
  * for cars, the ground floor around that place, and the pillars before it.

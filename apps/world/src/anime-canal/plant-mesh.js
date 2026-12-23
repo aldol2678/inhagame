@@ -7,7 +7,7 @@ import { HEDGE_LENGTH, PLANT_SHAPES, lumpsOf } from './plant-shapes.js';
 
 const NEEDLES = [[0, 0], [.5, .5]], TILE = Object.freeze({ needle: NEEDLES, strand: NEEDLES, broad: [[.5, 0]] });
 const SOLID = [.711, .414];                        // a spot of the brush picture inside one leaf: no gaps, even tone
-export const PART = Object.freeze({ card: 0, core: 1, bark: 2, solid: 3 });
+export const PART = Object.freeze({ card: 0, core: 1, bark: 2, solid: 3, gloss: 4 });
 /** A plant is drawn whole near the eye, with fewer and larger leaves further on, and as a few lumps far away. */
 export const LEVELS = Object.freeze(['near', 'middle', 'distant']);
 
@@ -58,10 +58,10 @@ export class PlantMesh {
     }
   }
   /** A flat face of stone or painted wood, `outward` telling its front. Without a colour it takes that of its plant. */
-  plane(points, outward, { color = null, light = 1 } = {}) {
+  plane(points, outward, { color = null, light = 1, part = PART.solid, shine = .5 } = {}) {
     const [u, v] = [points[1], points[2]].map(p => p.map((c, i) => c - points[0][i])), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
     const long = Math.hypot(...n) * (n[0] * outward[0] + n[1] * outward[1] + n[2] * outward[2] < 0 ? -1 : 1) || 1, own = color ? parseInt(color.slice(1), 16) : 0;
-    const ids = points.map((p, i) => this.vertex(p, n.map(c => c / long), [0, 0, own, 0], [PART.solid, Array.isArray(light) ? light[i] : light, .5, 0]));
+    const ids = points.map((p, i) => this.vertex(p, n.map(c => c / long), [0, 0, own, 0], [part, Array.isArray(light) ? light[i] : light, shine, 0]));
     for (let i = 2; i < ids.length; i++) this.indices.push(ids[0], ids[i - 1], ids[i]);
   }
   /** A box without its underside. */

@@ -98,7 +98,10 @@ comes from open data, cut, moved, simplified and redrawn for the game:
   `apps/world/src/anime-canal/real-map-data.js` are databases derived from it and
   are offered under the same license. So are the shapes of the maps on the screen
   (`apps/world/src/anime-canal/atlas-data.js`), which are traced from the ground
-  the game draws and name these sources on the map itself.
+  the game draws and name these sources on the map itself, and the places of the
+  parked cars (`apps/world/src/anime-canal/car-data.js`), which are computed from
+  the painted bays and those streets. The cars are invented: no real car, brand,
+  number plate or owner is shown.
 - Other house outlines: Shi et al., East Asian building dataset, Creative Commons
   Attribution 4.0 (https://doi.org/10.5281/zenodo.8174931,
   https://creativecommons.org/licenses/by/4.0/); changed as said above.

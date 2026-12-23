@@ -14,3 +14,5 @@ export const PLANE_WALK_WIDTH = 2.4;
  */
 export const HALLS_ROAD = Object.freeze([[62.9, -115.8], [65.6, -110.6], [70.2, -106.4], [75.4, -102.9], [80.1, -98.4], [83.2, -92.4], [85.7, -86], [88.4, -75.8], [93.2, -66.9], [97.9, -60.4], [102.4, -55.3], [105.7, -51.5]]);
 export const HALLS_ROAD_WIDTH = 2.8;
+/** Middle of the lane beside 로스쿨관's car park, from the road on; the house lies on the right. */
+export const LAW_AISLE = Object.freeze([[-26.7, -56.7], [-34.9, -72.9]].map(Object.freeze));

@@ -6,7 +6,7 @@
 // 2026 and 2025. They are read by eye: no tree was measured. Around the campus
 // trees stand where satellite pictures are green and along the large streets;
 // which kinds they are is made up.
-import { PLANE_WALK } from '../src/anime-canal/campus-ways.js';
+import { LAW_AISLE, PLANE_WALK } from '../src/anime-canal/campus-ways.js';
 import { fromCanal } from '../src/anime-canal/pool-frame.js';
 import { inCourts, inStadium } from '../src/anime-canal/sports-ground.js';
 
@@ -200,6 +200,9 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   row('plane:olive*3 plane:leaf*3 plane:amber', { line: list([-130, 6, -92, -16.4]) }, [-1, -4], 4.4, [.84, 1]);
   grove('plane:leaf*3 plane:olive*2 pine:pine*2 maple:amber*2 ginkgo:gold', [-72, -53, -62, -60, -52.6, -78, -40, -82, -41, -92, -78, -72], 4.2, [.8, 1.05], { inset: 1 });
   row('ball:shrub*4 ball:moss', { building: building('bldg_lawschool') }, [-1.0, -2.2], 2.6, [.95, 1.15]);
+  // Clipped balls in the strip between the two rows of cars beside it.
+  const [aisle, deep] = LAW_AISLE, reach = Math.hypot(deep[0] - aisle[0], deep[1] - aisle[1]), [ax, az] = [(deep[0] - aisle[0]) / reach, (deep[1] - aisle[1]) / reach], beside = (u, out) => at(aisle[0] + ax * u + az * out, aisle[1] + az * u - ax * out);
+  row('ball:shrub*3 ball:moss', { line: [beside(1.5, 4.9), beside(14.5, 4.9)] }, 0, 1.6, [.8, .92], { tight: true });
   grove('plane:leaf*2 maple:amber*2 pine:pine', [-121, -26, -112, -26, -96, -10, -94, -2, -112, 2, -124, -8], 4.6, [.7, .95], { inset: 1 });
   grove('plane:amber*2 plane:olive*2 maple:coral*2 pine:pine', [-100, 111, -92, 119, -64, 104, -62, 98, -80, 100], 4.2, [.7, .95], { inset: 1 });
 

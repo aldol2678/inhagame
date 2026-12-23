@@ -75,6 +75,7 @@ export class Sheets {
   constructor({ paints }) {
     this.paints = [...paints]; this.rows = new Map(paints.map(({ kind, paint }, i) => [`${kind}:${paint}`, i]));
     this.corners = []; this.tags = []; this.holes = [];
+    this.stalls = [];                                // every parking bay, for scripts/bake-anime-cars.mjs
   }
 
   /** Lays loose triangles, three pairs each. */
@@ -130,6 +131,7 @@ export class Sheets {
       }
     }
     if (front) this.line([f.at(first, deep), f.at(f.length - first, deep)], { paint });
+    for (let k = 0; k < count; k++) this.stalls.push({ ring: [foot(k), foot(k + 1), tip(k + 1), tip(k)], blue: blue.some(n => (n < 0 ? count + n : n) === k) });
     for (const k of blue.map(n => n < 0 ? count + n : n)) {
       this.lay(PAINT.sign, LEVEL.fill, [foot(k), tip(k), tip(k + 1), foot(k), tip(k + 1), foot(k + 1)]);
       const at = (a, b) => mix(mix(foot(k), foot(k + 1), a), mix(tip(k), tip(k + 1), a), b), wide = pitch > deep ? .16 : .56, high = pitch > deep ? .7 : .46;

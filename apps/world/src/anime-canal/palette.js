@@ -70,7 +70,7 @@ export const ANIME_CANAL_SURFACES = Object.freeze({
   pondLight: '#a5af66', pondDeep: '#587f56',
   pineMid: '#376a3e', pineDeep: '#163d3d', bark: '#80604c',
   hedgeSun: '#a5b549', hedgeDeep: '#4d7a36', petal: '#ffd52e', petalDeep: '#f2a51c',
-  lampMetal: '#f0eee6', lampGlow: '#ffd08a', snow: '#f3f7ff', snowShade: '#b9cbec'
+  lampMetal: '#f0eee6', lampGlow: '#ffd08a', gloss: '#c3e4f5', snow: '#f3f7ff', snowShade: '#b9cbec'
 });
 
 /** Sunlit colour of every kind of leaf; the shaders mix the middle and shaded tones from it. */
@@ -78,4 +78,9 @@ export const ANIME_CANAL_LEAVES = Object.freeze({
   pine: '#7e9c46', gold: '#f3c22f', lemon: '#e4d352', amber: '#df9c39', bronze: '#bd7c33', olive: '#a9a648', leaf: '#86a944', lime: '#b7c750',
   rust: '#b4633a', crimson: '#c6402e', wine: '#96383a', coral: '#e07a3e', shrub: '#6c9440', moss: '#92ad49', sage: '#a3b368', dusk: '#5f8a55',
   granite: '#d6d0c0', slate: '#b9b6aa'                     // boulders
+});
+
+/** Paint of parked cars. */
+export const ANIME_CANAL_CARS = Object.freeze({
+  white: '#f3f3ee', silver: '#cdd3d8', grey: '#8f98a2', black: '#474d5a', navy: '#47618f', sky: '#93bcd8', red: '#c9483c', cream: '#ddd2b8', green: '#6f9488', orange: '#dd8a45'
 });
