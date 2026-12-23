@@ -15,6 +15,11 @@ on:
       - 'apps/world/tests/furniture-shop-preview-lifecycle.test.mjs'
       - 'apps/world/tests/browser/furniture-preview-ownership.test.mjs'
       - '.github/workflows/shop-panel-focus-browser.yml'
+      - 'apps/world/tests/browser/harness.mjs'
+      - 'apps/world/tests/browser/harness-source.mjs'
+      - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
+      - 'apps/world/src/rooms/furniture-visual-assets.js'
+      - 'apps/world/src/rooms/character-furniture-assets.js'
 permissions:
   contents: read
 concurrency:

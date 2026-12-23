@@ -216,7 +216,28 @@ PR 내용과 무관하게 막히는 suite
 - 명령이 다른 suite는 3개이고 이유를 파일에 적었습니다: `north-walkway`(의도된 축소), `photo-mode`(3개 job을 matrix로 합침), `guestbook-load-retry`(재사용 workflow를 풀어 씀).
 - 단독 파일과 `legacy` 줄을 함께 지우면 이 계약 테스트는 통과합니다. 한쪽만 지우면 실패합니다. 단독 YAML을 직접 읽는 World 테스트 27개 파일과 G 대상 11개·핵심 workflow의 계약 테스트는 3단계에서 옮겨야 합니다.
 
+빈틈 보강 (#485 병합 뒤, main `8787f10` 기준)
+- 이온이 #485에서 재현한 빈틈입니다. job의 `if`, `needs`, `continue-on-error`, 제한 시간, 브라우저 설치를 바꿔도 계약 검사가 통과했습니다.
+- `suite-contract.json`에 suite마다 `execution`을 더했습니다. job의 조건·의존 관계·제한 시간·runner, Node·브라우저·글꼴 설치, checkout 대상, 증거 업로드가 들어 있습니다. 그룹이 다르게 실행하는 3개(`life-housing`, `photo-mode`, `guestbook-load-retry`)는 `groupExecution`과 이유를 적었습니다.
+- 그룹의 선택 job과 각 job의 선택 조건은 정해진 형태와 글자까지 같아야 합니다. workflow의 trigger, 권한, 동시 실행 설정도 봅니다.
+- YAML을 읽는 코드는 모르는 키를 만나면 넘기지 않고 실패합니다. 나중에 누가 새 설정을 넣으면 계약에 적어야 통과합니다.
+- 검사 하나를 건너뛰거나 실패를 숨기는 변경 18종을 47개 workflow의 가능한 자리마다 하나씩 넣는 테스트를 더했습니다. 3,012가지를 모두 잡습니다. 보강 전 코드는 같은 변경 중 927가지를 잡았습니다.
+- 공용 harness가 불러오는 `harness-source.mjs`와 `housing-sofa-cancellation-policy.mjs`를 공용 경로에 넣었습니다. 전에는 이 파일만 바꾸면 40개 suite 중 9개와 1개만 돌았습니다.
+- suite의 스모크가 불러오는데 경로에 없던 파일 13쌍(파일 10개)을 `groupPaths`로 이었습니다. 두 가지 모두 빠지면 실패하는 테스트가 있습니다.
+- 여기까지가 첫 후보 `08cd287`입니다. 저장소 파일 2,792개를 하나씩 바꿨다고 보고 main과 비교하면 빠진 suite는 0건, 늘어난 선택은 83건입니다.
+
+이온의 후보와 통합 (`435ec79f`, tree `2b31c092`)
+- 이온이 `08cd287`에서 잡히지 않는 변경 3종을 찾았습니다: 공용 설치 action의 Node 설정 변경, `npm ci`를 `echo npm ci`로 바꾸기, 설치 단계를 검사 뒤로 옮기기. 다시 넣어 보니 실제로 통과했습니다.
+- `suite-job-control.json`이 job 설정, 설치 순서, 공용 설치 action, `reusable-browser-qa.yml`을 고정합니다. 위 3종을 포함해 이온이 시험한 8종을 모두 잡습니다.
+- `world-path-contract.mjs`가 추가 경로의 목록입니다. 그룹과 단독 workflow가 이 목록을 함께 씁니다. `sync-world-paths.mjs --write`가 workflow의 `paths`를 채우고, 빠지면 테스트가 실패합니다.
+- `main.js`에서 떼어 낼 TS 37개와 생성 JS 37개를 미리 이었습니다. 지금 `main.js`가 고르는 19개 suite가 그대로 돕니다. 이 가운데 69개는 아직 main에 없습니다. 목록에 없는 모듈이 `tsconfig.json`에 들어오면 테스트가 실패합니다.
+- 공용 harness를 쓰는 33개 suite의 단독 workflow에도 harness 경로를 넣었습니다.
+- workflow에서 바뀐 것은 `paths` 줄 추가뿐입니다. `08cd287`과 비교해 빠진 선택은 0건입니다.
+
 남은 한계
-- 브라우저·글꼴 설치와 아티팩트, 제한 시간(step의 `timeout-minutes` 제외)은 명령 비교에 넣지 않았습니다.
-- `suite-contract.*`만 고친 PR은 그룹 workflow를 깨우지 않고 Public만 돕니다. 경로 추가는 workflow 변경이라 다음 단계에서 합니다.
-- job 단위의 `if`, `needs`, `continue-on-error`가 바뀌어도 잡지 못합니다(이온 검수). 단독 workflow의 자동 실행을 빼기 전에 보강해야 합니다.
+- 단독 workflow의 경로도 늘어서, 중복을 빼기 전까지는 실행이 늘어납니다. `furniture-visual-assets.js`만 바꿔도 그룹 29개와 단독 29개가 새로 돕니다.
+- job 설정이 `suite-contract.json`과 `suite-job-control.json` 두 곳에 있어 둘 다 고쳐야 합니다. 단독 workflow를 뺄 때 합치는 것이 좋습니다.
+- 정적 `import`만 따라가므로 HTML이나 문자열로 여는 파일은 경로 테스트가 보지 못합니다.
+- 위 목록에 없는 `src/` 제품 코드가 어느 suite에도 연결되지 않은 경우는 검사하지 않습니다.
+- 계약과 workflow를 같은 PR에서 함께 고치면 통과합니다. 그 변경이 맞는지는 사람이 검토해야 합니다.
+- 단독과 그룹의 실제 실행 결과가 같은지는 아직 재지 않았습니다. 단독 workflow의 자동 실행을 빼기 전에 해야 합니다.
