@@ -4,7 +4,8 @@ import { existsSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { SITE_FEATURES } from '../src/basic-campus.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
-import { campusNavPolylines, campusNavGraphData } from '../src/navigation/campus-navigation.js';
+import { campusNavPolylines, campusNavGraphData, CAMPUS_NAV_TOLERANCE, canConnectCampusJunction } from '../src/navigation/campus-navigation.js';
+import { buildNavGraph, largestNavComponent } from '../src/navigation/nav-graph.js';
 import { buildRoadNetworkAudit } from '../tools/road-network-audit.mjs';
 import { roadviewGroundHeight } from '../src/roadview-layout.js';
 import { canOccupy } from '../src/world-collision.js';
@@ -34,7 +35,12 @@ test('navigation consumes the same approaches instead of recreating virtual shor
   // Two former north-perimeter junctions now have explicit rendered walkway links.
   const audit=buildRoadNetworkAudit();assert.equal(audit.nav.virtualJunctionCount,7);assert.equal(audit.nav.droppedLineIds.length,0);
   // Two real stairs split the transverse lane and connect to the raised forecourt.
-  assert.equal(audit.nav.nodeCount,192);assert.equal(audit.nav.edgeCount,218);
+  // Three later walks (back gate, High-Tech Center, Inkyung north shore) only add to that network.
+  const laterWalks=['STUDENT_BACK_GATE_WALK','IIAC_HITECH_WALK','INKYUNG_NORTH_SHORE'];
+  const earlier=largestNavComponent(buildNavGraph({polylines:lines.filter(l=>!laterWalks.includes(l.source)),
+    mergeTolerance:CAMPUS_NAV_TOLERANCE.merge,junctionTolerance:CAMPUS_NAV_TOLERANCE.junction,canConnect:canConnectCampusJunction}));
+  assert.equal(earlier.nodes.length,192);assert.equal(earlier.edges.length,218);
+  assert.equal(audit.nav.nodeCount,210);assert.equal(audit.nav.edgeCount,237);
   assert.ok(!audit.nav.virtualJunctions.some(j=>j.lineId.startsWith('junction.main_hall_stairs_')||j.lineId==='junction.main_hall_upper_walk'));
   assert.ok(!audit.nav.virtualJunctions.some(j=>['junction.site_481241657','junction.site_258995842'].includes(j.lineId)));
   assert.ok(campusNavGraphData().edges.some(e=>e.lineId===ids[0]));

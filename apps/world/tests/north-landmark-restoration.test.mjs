@@ -25,10 +25,14 @@ const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('h
 // The walkway mission adds exactly two physical south-corner links. Keep the
 // original golden hashes for ALL previous polylines, instead of replacing them
 // with a new unreviewable snapshot. The live superset is tested separately.
-// The grand-stair restoration adds one authored walk from the cross-lane, through the
-// existing Main Hall anchor, onto the top landing. It is asserted on its own below and
-// removed here so every earlier polyline keeps its recorded hash.
-const LATER_APPROVED=['MAIN_HALL_APPROACH'];
+// The grand-stair restoration adds the Main Hall stair walks, and the field-reference
+// pass adds three pond, back gate and High-Tech Center walks. They are asserted on their
+// own below and removed here so every earlier polyline keeps its recorded hash.
+const LATER_WALKS=['STUDENT_BACK_GATE_WALK','IIAC_HITECH_WALK','INKYUNG_NORTH_SHORE'];
+const LATER_APPROVED=['MAIN_HALL_APPROACH',...LATER_WALKS];
+// Ground collision that pass added, and the Jeongseok library front it rebuilt.
+const LATER_GROUND=/^(inkyung_trunk_(seat|bank)_\d+|hall_ita7cr|iiac_park_wayfinding_pole|student:(PondLeftWing|PlazaCurveTread).*)$/;
+const REBUILT_GROUND=/^library_(front|balcony_guard|forecourt_bed)_/;
 const withoutLaterApproved=()=>largestNavComponent(buildNavGraph({
  polylines:campusNavPolylines().filter(l=>!LATER_APPROVED.includes(l.source)),
  mergeTolerance:CAMPUS_NAV_TOLERANCE.merge,junctionTolerance:CAMPUS_NAV_TOLERANCE.junction,
@@ -53,6 +57,8 @@ test('pinned ground facilities, previous colliders and approved navigation metad
  // matching-tree.test.mjs. Normalize only its approved location/provenance delta
  // back to the old point, retaining this original hash for everything else.
  const pinned=FACILITIES.map(({presentationAccuracy,...f})=>{
+  // The gym's current name is asserted by matching-tree.test.mjs.
+  if(f.id==='bldg_hawaii')return {...f,name:'하와이교포기념관'};
   if(f.id!=='lmk_matching_tree')return f;
   const {positionEvidencePath,...legacy}=f,center=geoToWorld(37.44828,126.65451);
   return {...legacy,lat:37.44828,lon:126.65451,
@@ -70,11 +76,11 @@ test('pinned ground facilities, previous colliders and approved navigation metad
 test('surroundings integration preserves exact-main path shape and all ground collision',()=>{
  // Independently derived from main 0f875b88 after #196, before #201 integration.
  // Ignore incidental graph IDs but retain each undirected geometric edge to 1e-8 WU.
- const live=campusNavGraphData(),hallWalk=live.edges.filter(e=>e.lineId==='main_hall_entry_walk');
- // The live graph is the pinned one plus the stair walk: two edges and one split of the cross-lane.
- assert.equal(live.nodes.length,190);assert.equal(live.edges.length,215);
- assert.equal(hallWalk.length,2);assert.ok(hallWalk.every(e=>e.kind==='PATH'&&e.source==='MAIN_HALL_APPROACH'));
- assert.deepEqual(live.edges.filter(e=>LATER_APPROVED.includes(e.source)),hallWalk);
+ const live=campusNavGraphData(),added=live.edges.filter(e=>LATER_APPROVED.includes(e.source)),count={};
+ for(const e of added){assert.equal(e.kind,'PATH');count[e.lineId]=(count[e.lineId]??0)+1;}
+ assert.equal(live.nodes.length,210);assert.equal(live.edges.length,237);
+ assert.deepEqual(count,{'main_hall_stairs_library-side':1,'main_hall_stairs_opposite-side':1,main_hall_upper_walk:2,
+  student_center_back_gate_walk:8,iiac_hitech_entrance_walk:7,inkyung_north_shore:4});
  const graph=withoutLaterApproved(),points=new Map(graph.nodes.map(n=>[n.id,[n.x,n.z].map(x=>x.toFixed(8)).join(',')]));
  const edges=graph.edges.map(e=>[points.get(e.a),points.get(e.b)].sort().join('|')).sort();
  assert.equal(graph.nodes.length,187);assert.equal(graph.edges.length,212);
@@ -83,11 +89,17 @@ test('surroundings integration preserves exact-main path shape and all ground co
  const roads=CAMPUS_ROADS.map(({id,vertices,width,shoulder})=>({id,vertices,width,shoulder}));
  assert.equal(digest({paths,roads}),'0c0be0db6814556e0703ee548e6e12e57dff20a9fb2077e761ac063d059d39de');
  const ground=OBSTACLES.filter(c=>(c.minY??0)<=.5);
- assert.equal(ground.length,864);
+ assert.equal(ground.length,926);assert.equal(ground.filter(c=>LATER_GROUND.test(c.id)).length,32);
  // The same restoration lifts only the Main Hall collider by its new foundation.
  const hall=BUILDINGS.find(b=>b.id==='bldg_01');
  assert.equal(ground.find(c=>c.id==='bldg_01').maxY,hall.height+HALL_FOUNDATION_HEIGHT);
- assert.equal(digest(ground.map(c=>c.id==='bldg_01'?{...c,maxY:hall.height}:c)),'86e9348b1156f4eacd7d86d9b5ef5703b24b81895e04527075e8b2dbd3d21987');
+ // Everything else keeps its geometry. The former hash 86e9348b... also covered two library
+ // stair sides that no longer exist and the Student Center's running part numbers, so this
+ // one was recorded from main 67f26326 (864 colliders, still 86e9348b...) without them.
+ const kept=ground.filter(c=>!LATER_GROUND.test(c.id)&&!REBUILT_GROUND.test(c.id)).map(c=>({...c,
+  id:c.id.replace(/^(student:.*):\d+$/,'$1'),...(c.id==='bldg_01'&&{maxY:hall.height})}));
+ assert.equal(kept.length,862);
+ assert.equal(digest(kept),'a838b2a484cd6ad43ad469c8ff245fed96851fd89fe5a6c5f507289bdbe3a75e');
  const promoted=graph.edges.filter(e=>e.source==='MAIN_HALL_WALKWAYS');
  assert.deepEqual(promoted.map(e=>e.lineId).sort(),['main_hall_walkway_east','main_hall_walkway_west']);
  assert.ok(promoted.every(e=>e.kind==='PATH'));

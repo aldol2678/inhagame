@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FacilityMeshBatch } from '../src/facility-mesh-batch.js';
-import { fillHallStairs } from '../src/main-hall-stairs.js';
-import { fillPondSurroundingsBase } from '../src/pond-surroundings-geometry.js';
-import { MAIN_HALL_APPROACH as H, HALL_STAIR_FLIGHTS, hallApproachHeight } from '../src/main-hall-approach.js';
-import { POND_RING,edgeFrame,roadviewGroundHeight } from '../src/roadview-layout.js';
-import { INKYUNG_DOCK,INKYUNG_WATER_Y } from '../src/mounts/duck-boat-motion.js';
-import { FISHING_SPOTS,FISHING_SPOT_RADIUS } from '../src/activity/fishing-spots.js';
-import { polygonOverlap } from '../src/polygon-collision.js';
+import './helpers/use-vendored-playcanvas.mjs';
+// Resolve the runtime modules after the test loader has registered.
+const { FacilityMeshBatch } = await import('../src/facility-mesh-batch.js');
+const { fillHallStairs } = await import('../src/main-hall-stairs.js');
+const { fillPondSurroundingsBase } = await import('../src/pond-surroundings-geometry.js');
+const { MAIN_HALL_APPROACH: H, HALL_STAIR_FLIGHTS, hallApproachHeight } = await import('../src/main-hall-approach.js');
+const { POND_RING,edgeFrame,roadviewGroundHeight } = await import('../src/roadview-layout.js');
+const { INKYUNG_DOCK,INKYUNG_WATER_Y } = await import('../src/mounts/duck-boat-motion.js');
+const { FISHING_SPOTS,FISHING_SPOT_RADIUS } = await import('../src/activity/fishing-spots.js');
+const { polygonOverlap } = await import('../src/polygon-collision.js');
 const verts=(b,color)=>{
   const p=b.groups.get(color)?.positions??[];
   return Array.from({length:p.length/3},(_,i)=>p.slice(3*i,3*i+3));

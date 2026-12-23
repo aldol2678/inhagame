@@ -744,7 +744,10 @@ console.log("Inventory P0 static contracts PASS");
     "the wardrobe uses exactly the loadout authority RPCs");
   assert.doesNotMatch(loadoutClientSource, /createClient\(/, "no loadout-owned Supabase client");
   assert.match(m3MainSource, /void loadout\.refresh\("purchase"\)/, "shop purchase re-reads the loadout");
-  assert.match(m3MainSource, /void loadout\.refresh\("reward"\)/, "MCM reward re-reads the loadout");
+  // The MCM event was archived with its NPCs, so its reward no longer needs a loadout re-read.
+  assert.doesNotMatch(m3MainSource, /createMcm2026MinigameRuntime|createMcm2026EventRuntime/, "the archived MCM event starts no run");
+  assert.match(m3MainSource, /const mcmMinigame = Object\.freeze\(\{[^;]*status: \(\) => \(\{ retired: true, active: false/,
+    "the archived MCM event exposes no reward path");
   assert.match(m3MainSource, /ownerId:\s*"wardrobe"[\s\S]*INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
     "an open wardrobe suspends world actions through InputFocusManager");
   assert.match(campusCss, /body\[data-lobby-shell="true"\] > #wardrobe-panel,/, "the lobby shell hides the wardrobe");
