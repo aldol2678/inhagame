@@ -1,0 +1,157 @@
+import { INTERIOR_GROUNDS } from '../market-interior-plan.js';
+import { triangulatePolygon } from '../reality-adapter.js';
+import { CAMPUS_FRAME } from './campus-map.js';
+import { CORE, realMap, stretch, within } from './real-map.js';
+import { along, PAINT, parted } from './road-tools.js';
+
+// The ground around the middle of the campus as the open map has it: paved
+// quarters, greens as satellites see them, and every street in its real place and
+// joined to the others. It lies below the roads the game draws itself, so those
+// keep their paint. How wide a street is and how its lanes are marked is estimated.
+
+const FRAME = [CAMPUS_FRAME.minX, CAMPUS_FRAME.minZ, CAMPUS_FRAME.minX + CAMPUS_FRAME.width, CAMPUS_FRAME.minZ + CAMPUS_FRAME.depth];
+const BOX = [[FRAME[0], FRAME[1]], [FRAME[2], FRAME[1]], [FRAME[2], FRAME[3]], [FRAME[0], FRAME[3]]];
+// Two millimetres of height keep two sheets apart; the lift spreads them with the distance.
+const LOW = Object.freeze({ ground: .004, green: .007, walk: .010, lane: .012, road: .014, main: .016, fill: .0175, line: .0185 });
+const ABOVE_LAWN = .02;            // the few new ways inside the campus cross its lawns
+const LOOK = Object.freeze({
+  main: { paint: PAINT.road, y: LOW.main }, express: { paint: PAINT.lot, y: LOW.main }, road: { paint: PAINT.road, y: LOW.road }, half: { paint: PAINT.road, y: LOW.road },
+  lane: { paint: PAINT.lane, y: LOW.lane }, walk: { paint: PAINT.cobble, y: LOW.walk }, track: { paint: PAINT.sand, y: LOW.walk }
+});
+const BIG = new Set(['main', 'road', 'half']);
+
+const trianglesOf = ring => { const list = triangulatePolygon(ring.map(([x, z]) => ({ x, z }))).map(k => ring[k]); return Array.from({ length: list.length / 3 }, (_, k) => list.slice(k * 3, k * 3 + 3)); };
+const flat = ([x, z]) => [x, 0, z], fan = piece => piece.slice(2).flatMap((p, k) => [piece[0], piece[k + 1], p]).map(([x, , z]) => [x, z]);
+
+/** Lays any simple ring, as far as it lies in the frame and, if asked, outside the middle of the campus. */
+function layIn(s, paint, ring, y, spare = null) {
+  for (const triangle of trianglesOf(ring)) {
+    const inner = parted(triangle.map(flat), BOX)?.inner;
+    if (!inner) continue;
+    let pieces = [inner];
+    for (const hole of spare ?? []) pieces = pieces.flatMap(piece => parted(piece, hole)?.around ?? [piece]);
+    for (const piece of pieces) s.lay(paint, y, fan(piece));
+  }
+}
+
+/** Outside the middle of the campus the ground is paved. */
+function quarters(s) {
+  const lowest = CORE.reduce((k, [, z], i) => z < CORE[k][1] ? i : k, 0), highest = CORE.reduce((k, [, z], i) => z > CORE[k][1] ? i : k, 0), [x0, z0, x1, z1] = FRAME;
+  const chain = (from, to) => { const out = []; for (let i = from; ; i = (i + 1) % CORE.length) { out.push(CORE[i]); if (i === to) return out; } };
+  s.repaint([[x0, z0], [CORE[lowest][0], z0], ...chain(lowest, highest), [CORE[highest][0], z1], [x0, z1]], PAINT.wild, PAINT.quarter);
+  s.repaint([[x1, z1], [CORE[highest][0], z1], ...chain(highest, lowest), [CORE[lowest][0], z0], [x1, z0]], PAINT.wild, PAINT.quarter);
+}
+
+/** The game's own alleys behind the shops are guesses that join no street: they turn into the yards they cross. */
+function yards(s) { for (const { polygon } of INTERIOR_GROUNDS) s.repaint(polygon.map(({ x, z }) => [x, z]), PAINT.road, PAINT.tiles); }
+
+const GROUNDS = Object.freeze({ pitch: PAINT.sand, parking: PAINT.lot, construction: PAINT.soil, playground: PAINT.rose });
+/** Greens, sports grounds, car parks and building sites. */
+function greens(s) {
+  const { greens: list, grounds } = realMap(), core = trianglesOf(CORE);
+  for (const { use, ring } of grounds) if (GROUNDS[use]) layIn(s, GROUNDS[use], ring, LOW.ground);
+  for (const { dense, ring } of list) layIn(s, dense > .58 ? PAINT.wild : PAINT.lawn, ring, LOW.green, core);
+}
+
+/** Every place where streets meet, with their arms in turn around it. */
+function crossings() {
+  const places = new Map();
+  for (const street of realMap().streets) {
+    if (street.kind === 'walk' || street.kind === 'track') continue;
+    const { points } = street;
+    points.forEach((p, i) => {
+      const key = p.join();
+      if (!places.has(key)) places.set(key, { at: p, arms: [] });
+      for (const q of [points[i - 1], points[i + 1]]) if (q) places.get(key).arms.push({ street, half: street.wide / 2, length: Math.hypot(q[0] - p[0], q[1] - p[1]), turn: Math.atan2(q[1] - p[1], q[0] - p[0]) });
+    });
+  }
+  return [...places.values()].filter(({ arms }) => arms.length > 2 || new Set(arms.map(({ street }) => street)).size > 1).map(place => ({ ...place, arms: place.arms.sort((a, b) => a.turn - b.turn) }));
+}
+
+const stationsOf = points => points.reduce((out, p, i) => { out.push(i ? out[i - 1] + Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) : 0); return out; }, []);
+/** What is left of a stretch without some others. */
+const besides = ([from, to], breaks) => breaks.reduce((parts, [a, b]) => parts.flatMap(([p, q]) => b <= p || a >= q ? [[p, q]] : [[p, a], [b, q]].filter(([u, v]) => v - u > .8)), [[from, to]]);
+
+/** Lays something and cuts off what sticks out of the frame. */
+function inFrame(s, lay) {
+  const from = s.tags.length;
+  lay();
+  const corners = s.corners.splice(from * 9), tags = s.tags.splice(from), [x0, z0, x1, z1] = FRAME;
+  tags.forEach((tag, t) => {
+    const c = corners.slice(t * 9, t * 9 + 9), points = [0, 3, 6].map(k => c.slice(k, k + 3)), out = points.some(([x, , z]) => x < x0 || x > x1 || z < z0 || z > z1), inner = out ? parted(points, BOX)?.inner : points;
+    for (let k = 2; k < (inner?.length ?? 0); k++) { s.corners.push(...inner[0], ...inner[k - 1], ...inner[k]); s.tags.push(tag); }
+  });
+}
+
+/** Asphalt, pavement and lane markings of all streets the game does not have. */
+const streets = s => inFrame(s, () => layStreets(s));
+function layStreets(s) {
+  const meeting = crossings(), at = new Map(meeting.map(place => [place.at.join(), place]));
+  for (const street of realMap().streets) {
+    const { kind, wide, walk, points, open } = street, { paint, y } = LOOK[kind], half = wide / 2;
+    if (!open.length) continue;
+    const stations = stationsOf(points), others = points.flatMap((p, i) => (at.get(p.join())?.arms ?? []).filter(arm => arm.street !== street).map(arm => ({ s: stations[i], half: arm.half, big: BIG.has(arm.street.kind) })));
+    const near = (reach, big) => others.filter(other => !big || other.big).map(other => [other.s - other.half - reach, other.s + other.half + reach]);
+    for (const [from, to] of open) {
+      const part = stretch(points, from, to), up = within(stretch(points, (from + to) / 2, to)[0], CORE) ? ABOVE_LAWN : 0;
+      s.strip(paint, part, -half, half, y + up);
+      if (kind === 'walk' || kind === 'track') continue;
+      const rim = walk || .26;
+      for (const side of [-1, 1]) s.strip(walk ? PAINT.cobble : PAINT.kerb, part, half * side, (half + rim) * side, LOW.walk + up);
+      if (kind === 'lane') continue;
+      const mark = (reach, big, line) => { for (const [a, b] of besides([from, to], near(reach, big))) line(stretch(points, a, b)); }, look = { y: LOW.line + up };
+      const dashes = (line, out) => { const p = beside(line, out); for (let i = 1; i < p.length; i++) s.dashes(p[i - 1], p[i], { dash: 1.5, gap: 2.5, ...look }); };
+      const edge = half - .4;
+      mark(.9, false, line => { for (const side of [-1, 1]) s.strip(kind === 'express' && side < 0 ? PAINT.yellow : PAINT.white, line, (edge - .06) * side, (edge + .06) * side, look.y); });
+      if (kind === 'main') mark(1.2, true, line => { s.strip(PAINT.yellow, line, -.17, -.05, look.y); s.strip(PAINT.yellow, line, .05, .17, look.y); for (const side of [-1, 1]) dashes(line, half * .5 * side); });
+      else if (kind === 'road') mark(1.2, true, line => s.strip(PAINT.yellow, line, -.07, .07, look.y));
+      else mark(1.2, true, line => dashes(line, 0));
+    }
+  }
+  corners(s, meeting);
+}
+const beside = (points, out) => points.map((p, i) => {
+  const [a, b] = [points[Math.max(0, i - 1)], points[Math.min(points.length - 1, i + 1)]], long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return [p[0] + (b[1] - a[1]) / long * out, p[1] - (b[0] - a[0]) / long * out];
+});
+
+/** Rounded kerbs where two streets meet, and zebra crossings where big ones do. */
+function corners(s, meeting) {
+  for (const { at: [x, z], arms } of meeting) {
+    if (!(x > FRAME[0] + 4 && x < FRAME[2] - 4 && z > FRAME[1] + 4 && z < FRAME[3] - 4) || arms.every(({ street }) => !street.open.length)) continue;
+    const up = within([x, z], CORE) ? ABOVE_LAWN : 0;
+    arms.forEach((a, i) => {
+      const b = arms[(i + 1) % arms.length], bend = ((b.turn - a.turn) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      if (bend < .35 || bend > 2.7) return;
+      // The left edge of a meets the right edge of b.
+      const from = [Math.cos(a.turn), Math.sin(a.turn)], to = [Math.cos(b.turn), Math.sin(b.turn)], along1 = (b.half + a.half * Math.cos(bend)) / Math.sin(bend), along2 = (a.half + b.half * Math.cos(bend)) / Math.sin(bend);
+      const corner = [x + from[0] * along1 - from[1] * a.half, z + from[1] * along1 + from[0] * a.half], small = Math.min(a.half, b.half), radius = small > 2.4 ? 2.6 : small > 1.6 ? 1.5 : .9;
+      const reach = Math.min(radius / Math.tan(bend / 2), a.length - along1 - .3, b.length - along2 - .3);
+      if (!(reach > .15)) return;
+      const p = [corner[0] + from[0] * reach, corner[1] + from[1] * reach], q = [corner[0] + to[0] * reach, corner[1] + to[1] * reach], n = 5, arc = Array.from({ length: n + 1 }, (_, k) => { const t = k / n, u = 1 - t; return [p[0] * u * u + corner[0] * 2 * u * t + q[0] * t * t, p[1] * u * u + corner[1] * 2 * u * t + q[1] * t * t]; });
+      const { paint, y } = LOOK[(a.half < b.half ? a : b).street.kind];
+      for (let k = 1; k <= n; k++) s.lay(paint, y + up, [corner, arc[k - 1], arc[k]]);
+    });
+    if (arms.filter(({ street }) => BIG.has(street.kind)).length < 3) continue;
+    arms.forEach((arm, i) => {
+      if (!BIG.has(arm.street.kind) || !arm.street.open.length) return;
+      const across = Math.max(...arms.filter((_, k) => k !== i).map(other => { const sin = Math.abs(Math.sin(other.turn - arm.turn)); return sin > .4 ? (other.half + other.street.walk) / sin : 0; })), d = across + 1.7;
+      if (arm.length < d + 3) return;
+      const f = along([x, z], [x + Math.cos(arm.turn), z + Math.sin(arm.turn)]);
+      if (!onOpen(arm.street, f.at(d))) return;
+      s.zebra(f.at(d, -arm.half + .5), f.at(d, arm.half - .5), 2, { y: LOW.fill + up });
+      s.line([f.at(d + 1.9, .2), f.at(d + 1.9, arm.half - .4)], { width: .24, y: LOW.line + up });
+    });
+  }
+}
+/** Whether the look lays a street at a place on it. */
+function onOpen({ points, open }, [x, z]) {
+  const stations = stationsOf(points);
+  for (let i = 1; i < points.length; i++) {
+    const [ax, az] = points[i - 1], [bx, bz] = points[i], long = stations[i] - stations[i - 1], t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long;
+    if (t >= 0 && t <= long && Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / long < .5) return open.some(([from, to]) => stations[i - 1] + t > from + 1 && stations[i - 1] + t < to - 1);
+  }
+  return false;
+}
+
+export const REAL_ZONES = Object.freeze({ quarters, yards, greens, streets });

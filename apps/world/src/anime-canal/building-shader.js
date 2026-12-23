@@ -19,7 +19,7 @@ const MAKES = [0, 1, 2, 3, 4, 5];
 const VERTEX_GLSL = Object.freeze({
   litUserDeclarationVS: `
 attribute vec4 aAcCell;     // bays and floors counted from the lower left, and the size of one
-attribute vec4 aAcSpan;     // height of what juts out above, how far it does, a number of its own, and packed: style, bays, floors
+attribute vec4 aAcSpan;     // height of what juts out above, how far it does, packed: a number of its own and how far the house stands above its mesh, packed: style, bays, floors
 uniform highp sampler2D uAcStyles;
 uniform vec4 uAcLift;
 uniform float uAcLevel;
@@ -33,7 +33,7 @@ vec4 getPosition() {
   vec3 world = (dModelMatrix * vec4(getLocalPosition(vertex_position.xyz), 1.0)).xyz;
   dPositionW = world;
 #ifndef SHADOW_PASS
-  world.y += uAcLift.x * (uAcLevel - uAcLift.y);
+  world.y += uAcLift.x * (uAcLevel + floor((aAcSpan.z + .5) / 64.0) / 64.0 - uAcLift.y);
 #endif
   return matrix_viewProjection * vec4(world, 1.0);
 }
@@ -65,7 +65,7 @@ fn getPosition() -> vec4f {
   var world = (dModelMatrix * vec4f(getLocalPosition(vertex_position.xyz), 1.0)).xyz;
   dPositionW = world;
 #ifndef SHADOW_PASS
-  world.y = world.y + uniform.uAcLift.x * (uniform.uAcLevel - uniform.uAcLift.y);
+  world.y = world.y + uniform.uAcLift.x * (uniform.uAcLevel + floor((aAcSpan.z + .5) / 64.0) / 64.0 - uniform.uAcLift.y);
 #endif
   return uniform.matrix_viewProjection * vec4f(world, 1.0);
 }
@@ -118,13 +118,14 @@ vec3 acMirror(vec3 ray, float wobble) {
   return mix(uAcHaze * vec3(.27, .42, .40), sky, smoothstep(-.02, .12, ray.y + wobble));
 }
 void getAlbedo() {
+  // Numbers are the same all over a face, but arrive with a little noise.
+  float own = floor(vAcSpan.z + .5), raise = floor(own / 64.0), seed = own - raise * 64.0;
   vec3 normal = normalize(vNormalW), away = view_position - vPositionW;
-  away.y -= uAcLift.x * (uAcLevel - uAcLift.y);
+  away.y -= uAcLift.x * (uAcLevel + raise / 64.0 - uAcLift.y);
   float far = length(away), high = vPositionW.y;
   vec3 look = away / far;
   int kind = int(vAcMake0.w + .5);
-  // Numbers are the same all over a face, but arrive with a little noise.
-  float seed = floor(vAcSpan.z + .5), bundle = floor(vAcSpan.w + .5), floors = floor(bundle / 256.0);
+  float bundle = floor(vAcSpan.w + .5), floors = floor(bundle / 256.0);
   vec2 many = vec2(bundle - floors * 256.0, floors);
   vec2 size = vAcCell.zw, grain = max(fwidth(vAcCell.xy) * size, vec2(1e-4));
   vec2 place = vAcCell.xy * size, dab = normal.y > .7 ? place : vec2(place.x + seed * 3.7, high);
@@ -286,14 +287,16 @@ fn acMirror(ray: vec3f, wobble: f32) -> vec3f {
   return mix(uniform.uAcHaze * vec3f(.27, .42, .40), sky, smoothstep(-.02, .12, ray.y + wobble));
 }
 fn getAlbedo() {
+  let own = floor(vAcSpan.z + .5);
+  let raise = floor(own / 64.0);
+  let seed = own - raise * 64.0;
   let normal = normalize(vNormalW);
   var away = uniform.view_position - vPositionW;
-  away.y = away.y - uniform.uAcLift.x * (uniform.uAcLevel - uniform.uAcLift.y);
+  away.y = away.y - uniform.uAcLift.x * (uniform.uAcLevel + raise / 64.0 - uniform.uAcLift.y);
   let far = length(away);
   let high = vPositionW.y;
   let look = away / far;
   let kind = i32(vAcMake0.w + .5);
-  let seed = floor(vAcSpan.z + .5);
   let bundle = floor(vAcSpan.w + .5);
   let floors = floor(bundle / 256.0);
   let many = vec2f(bundle - floors * 256.0, floors);

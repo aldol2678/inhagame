@@ -113,8 +113,8 @@ void getAlbedo() {
   } else if (kind < 5.5) {
     color = own * (.90 + wash * .16 + (acDice(course) - .5) * .13 + (dab - .5) * .06);
     color = mix(color, color * vec3(.80, .78, .82), seam * .5);
-    color = mix(color, ${glColor(C.curb)} * 1.10, curb);
-    color = mix(color, color * .74, lip);
+    color = mix(color, ${glColor(C.curb)} * 1.10, acFall(.07, .11, path));      // bricks lie flush, between narrow stones
+    color = mix(color, color * .74, acFall(.0, .04, abs(path - .15)) * .8);
   } else if (kind < 7.5) {
     color = own * (.93 + wash * .12 + (dab - .5) * .04);
     hold = .45;
@@ -246,8 +246,8 @@ fn getAlbedo() {
   } else if (kind < 5.5) {
     color = own * (.90 + wash * .16 + (acDice(course) - .5) * .13 + (dab - .5) * .06);
     color = mix(color, color * vec3f(.80, .78, .82), seam * .5);
-    color = mix(color, ${wgColor(C.curb)} * 1.10, curb);
-    color = mix(color, color * .74, lip);
+    color = mix(color, ${wgColor(C.curb)} * 1.10, acFall(.07, .11, path));
+    color = mix(color, color * .74, acFall(.0, .04, abs(path - .15)) * .8);
   } else if (kind < 7.5) {
     color = own * (.93 + wash * .12 + (dab - .5) * .04);
     hold = .45;

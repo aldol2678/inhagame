@@ -3,6 +3,7 @@ import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from '../campus-road-layout.js';
 import { POND_RING } from '../roadview-layout.js';
 import { CAMPUS_FRAME } from './campus-map.js';
 import { HALL_BANK, HALL_PORCH, hallStrip } from './hall-front.js';
+import { REAL_ZONES } from './real-ground.js';
 import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
 import { finish } from './steps.js';
 
@@ -134,6 +135,14 @@ function hallBack(s) {
   s.steps([68.4, 33.2], [63.3, 25.2], 5.6);
 }
 
+/** Before the café: a few bays, and a brick way past a planted bed where the game has bare asphalt. */
+function cafeYard(s) {
+  const way = along([20.8, 41.7], [41.1, 52.7]);
+  s.strip(PAINT.brick, [way.at(7.4), way.at(21.4)], -1, 1, LEVEL.paving);
+  s.bed(rounded([way.at(10.6, -1.16), way.at(20, -1.16), way.at(19.2, -4.8), way.at(14.4, -5.3), way.at(11.6, -3.5)], .7));
+  s.bays([20.7, 44.4], [23.6, 50], { deep: 2.4 });
+}
+
 /** The road, yard and lots around the engineering buildings north of the main hall. */
 function engineering(s) {
   const west = along([71.17, 36.9], [41.06, 52.69]), east = along([99.43, 20.89], [71.17, 36.9]), lane = along([43.5, 52.4], [76.9, 111]);
@@ -228,12 +237,13 @@ function gymLot(s) {
   s.zebra(m.at(39, -1.9), m.at(39, 1.9), 1.7);
 }
 
-export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, hallFront, hallBack, engineering, eveningLot, libraryWest, junction, studentSquare, gymLot });
+export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, hallFront, hallBack, cafeYard, engineering, eveningLot, libraryWest, junction, studentSquare, gymLot });
 
-/** Lays all of it over the ground that collectGround() found. */
-export function* roadSteps(scene) {
+/** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out. */
+export function* roadSteps(scene, { real = true } = {}) {
   const sheets = new Sheets(scene);
   for (const zone of Object.values(ROAD_ZONES)) { zone(sheets); yield; }
+  if (real) for (const zone of Object.values(REAL_ZONES)) { zone(sheets); yield; }
   return sheets.over(scene);
 }
-export const layRoads = scene => finish(roadSteps(scene));
+export const layRoads = (scene, options) => finish(roadSteps(scene, options));

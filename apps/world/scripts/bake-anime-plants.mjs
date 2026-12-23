@@ -13,10 +13,10 @@ const load = async names => Object.assign({}, ...await Promise.all(names.map(nam
 const {
   MATCHING_TREE, SITE_FEATURES, BUILDINGS, FACILITIES, CAMPUS_ROADS, BACK_ROADS, BACK_TREES, BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_ROADSIDE_ASSETS, WALKWAY_PROPS, NORTH_LANES, FIVE_FRONT_TREES, GATE_DORM_CORRIDORS,
   GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, LIBRARY_APPROACHES, LIBRARY_FORECOURT, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK,
-  KIND, collectGround, layRoads, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps, insideRing, campusLamps, buildingOutlines, PLANT_SHAPES, HEDGE_LENGTH, cloudsOf, packPlants, unpackPlants, POND_RING
+  KIND, collectGround, layRoads, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps, insideRing, campusLamps, buildingOutlines, PLANT_SHAPES, HEDGE_LENGTH, cloudsOf, packPlants, unpackPlants, POND_RING, realMap, CORE
 } = await load(['matching-tree-layout', 'basic-campus', 'campus-facilities', 'campus-road-layout', 'back-gate-layout', 'back-furniture-layout', 'back-roadside-layout', 'north-campus-layout', 'main-gate-road-layout',
   'library-garden-layout', 'north-walkway-layout', 'campus-layout', 'roadview-layout', 'library-route-layout', 'campus-relief', 'main-hall-approach', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
-  'anime-canal/hall-front', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list']);
+  'anime-canal/hall-front', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list', 'anime-canal/real-map']);
 const OUT = new URL('../src/anime-canal/plant-data.js', import.meta.url);
 
 // ------------------------------------------------------- what the game has --
@@ -79,7 +79,7 @@ const posts = campusLamps().map(lamp => lamp.center ?? lamp.head);
 
 // ------------------------------------------------------------ the rules -----
 
-const LOW = new Set(['ball', 'hedge', 'clump', 'stones']), LONG = new Map([['hedge', HEDGE_LENGTH / 2], ['stones', .7]]), SOFT = new Set([KIND.grass, KIND.soil]), ROAD = new Set([KIND.asphalt, KIND.marking]);
+const LOW = new Set(['ball', 'hedge', 'clump', 'stones']), LONG = new Map([['hedge', HEDGE_LENGTH / 2], ['stones', .7]]), SOFT = new Set([KIND.grass, KIND.soil]), SLABS = new Set([KIND.grass, KIND.soil, KIND.paving]), ROAD = new Set([KIND.asphalt, KIND.marking]);
 const rules = {
   ball: { foot: .46, wall: .55, route: .85, thing: .4, lamp: .7 }, hedge: { foot: .22, wall: .3, route: 1.1, thing: .2, lamp: .4 }, clump: { foot: .8, wall: 1.3, route: 1.3, thing: .7, lamp: 1 },
   stones: { foot: .34, wall: .6, route: .9, thing: .4, lamp: .5 }
@@ -92,14 +92,14 @@ const inTheWay = plant => cloudsOf(plant).some(({ x, y, z, r, v }) => y - v < .8
   .some(a => ROAD.has(kindAt(x + Math.cos(a) * (r + .25), z + Math.sin(a) * (r + .25)))));
 
 /** Why a plant may not stand here, or null. */
-function trouble(plant, { tight = false, paved = false, inset = null, foot = (rules[plant.kind] ?? TREE).foot } = {}) {
+function trouble(plant, { tight = false, paved = false, slit = false, inset = null, foot = (rules[plant.kind] ?? TREE).foot } = {}) {
   const { kind, size, x, z, yaw } = plant, { wall, route, thing, lamp } = rules[kind] ?? TREE, low = LOW.has(kind);
-  if (x < WORLD_BOUNDS.minX || x > WORLD_BOUNDS.maxX || z < WORLD_BOUNDS.minZ || z > WORLD_BOUNDS.maxZ) return 'outside';
+  if (x < minX + 1 || x > minX + CAMPUS_FRAME.width - 1 || z < minZ + 1 || z > minZ + CAMPUS_FRAME.depth - 1) return 'outside';
   const spread = (LONG.get(kind) ?? 0) * (kind === 'hedge' ? 1 : size), ends = spread ? [-1, 0, 1].map(s => [x + Math.cos(yaw) * spread * s, z + Math.sin(yaw) * spread * s]) : [[x, z]];
   for (const [px, pz] of ends) {
     if (!paved) for (let k = 0; k < 9; k++) {
       const a = k * Math.PI / 4, r = k < 8 ? foot * (low ? size : 1) : 0;
-      if (!SOFT.has(kindAt(px + Math.cos(a) * r, pz + Math.sin(a) * r))) return 'ground';
+      if (!(slit ? SLABS : SOFT).has(kindAt(px + Math.cos(a) * r, pz + Math.sin(a) * r))) return 'ground';
     }
     const crown = low ? 0 : reachOf(plant) * .55;
     if (walls(px, pz).some(({ points }) => toRing(px, pz, points) < Math.max(wall, crown))) return 'wall';
@@ -171,7 +171,14 @@ const outlineOf = id => FACILITIES.find(f => f.id === id)?.rings[0] ?? BUILDINGS
 /** Rings counter-clockwise, so plus is inside a lawn and minus is outside a house. */
 const turned = ring => ringArea(ring) > 0 ? ring : [...ring].reverse();
 
+const points = line => line.map(([x, z]) => ({ x, z })), real = realMap();
 const tables = plantTables({
+  // The lawns in the middle of the campus have tables of their own.
+  core: points(CORE),
+  // As far as anybody can walk.
+  walked: points([[WORLD_BOUNDS.minX, WORLD_BOUNDS.minZ], [WORLD_BOUNDS.maxX, WORLD_BOUNDS.minZ], [WORLD_BOUNDS.maxX, WORLD_BOUNDS.maxZ], [WORLD_BOUNDS.minX, WORLD_BOUNDS.maxZ]]),
+  greens: real.greens.map(({ ring, dense }) => ({ dense, ring: points(ring) })),
+  streets: real.streets.filter(({ kind, walk }) => (kind === 'main' || kind === 'half') && walk > 1).map(({ name, wide, points: line }) => ({ name, line: points(line), out: wide / 2 + .62 })),
   lawn: id => turned(SITE_FEATURES.find(f => f.id === id)?.vertices ?? FACILITIES.find(f => f.id === id).rings[0]), building: id => turned(outlineOf(id)),
   shore: {
     matching: [{ ...MATCHING_TREE.center, yaw: Math.atan2(MATCHING_TREE.axis.z, MATCHING_TREE.axis.x) }], seats: pondSeatTrees().map(({ center }) => center), bank: pondBankTrees(), back: BACK_TREES, garden: GARDEN_TREES, fiveFront: FIVE_FRONT_TREES,
@@ -193,11 +200,11 @@ for (const [name, mix, grow = 1] of tables.swaps) for (const [i, { x, z, radius 
 for (const { mix, places, size, exact = false, tight = false, paved = false } of tables.singles) for (const [i, place] of places.entries()) {
   if (!i) sow(mix, places);
   const options = parse(mix), pick = exact ? { ...options[i % options.length], weight: 1 } : null;
-  const plant = grown(pick ? [pick] : options, size, place.yaw === undefined ? { x: place.x, z: place.z } : place), why = exact ? null : trouble(plant, { tight, paved });
+  const plant = grown(pick ? [pick] : options, size, place.yaw === undefined ? { x: place.x, z: place.z } : place), why = !exact ? trouble(plant, { tight, paved }) : plant.kind === 'hedge' && inTheWay(plant) ? 'road' : null;
   if (why) { note(`single ${mix.slice(0, 40)}`, why); continue; }
   planted.add({ ...plant, exact }); note(`single ${mix.slice(0, 40)}`, 'ok');
 }
-for (const { mix, along, offset, gap, size, start = gap / 2, tight = false, paved = false, foot, stations } of tables.rows) {
+for (const { mix, along, offset, gap, size, start = gap / 2, tight = false, paved = false, slit = false, foot, stations } of tables.rows) {
   sow(mix, along, offset);
   const options = parse(mix), line = lineOf(along), wide = Array.isArray(offset) ? offset : [offset, offset], hedge = LONG.has(options[0].kind), name = `row ${along.road ?? ''} ${mix.slice(0, 32)} ${offset}`;
   const places = stations ?? Array.from({ length: Math.max(0, Math.ceil((lengthOf(line) - start) / gap)) }, (_, i) => start + i * gap);
@@ -209,19 +216,19 @@ for (const { mix, along, offset, gap, size, start = gap / 2, tight = false, pave
       const p = lane[i];
       if (!p) continue;
       const plant = { ...own, x: p.x + p.ux * slip, z: p.z + p.uz * slip, yaw: hedge ? Math.atan2(p.uz, p.ux) : own.yaw };
-      const now = trouble(plant, { tight, paved, foot });
+      const now = trouble(plant, { tight, paved, slit, foot });
       if (!now) { planted.add(plant); note(name, 'ok'); return; }
       why ??= now;
     }
     note(name, why);
   });
 }
-for (const { mix, ring, gap, size, inset = 0, clear = 0 } of tables.groves) {
+for (const { mix, ring, gap, size, inset = 0, clear = 0, outside = [] } of tables.groves) {
   sow(mix, ring);
   const options = parse(mix), own = [], area = Math.abs(ringArea(ring)), xs = ring.map(p => p.x), zs = ring.map(p => p.z), name = `grove ${mix.slice(0, 40)}`;
   for (let n = Math.ceil(area / (gap * gap) * 14); n > 0; n--) {
     const x = between([Math.min(...xs), Math.max(...xs)]), z = between([Math.min(...zs), Math.max(...zs)]);
-    if (!insideRing(x, z, ring) || own.some(p => Math.hypot(p.x - x, p.z - z) < gap * (.86 + random() * .3))) continue;
+    if (!insideRing(x, z, ring) || outside.some(place => insideRing(x, z, place)) || own.some(p => Math.hypot(p.x - x, p.z - z) < gap * (.86 + random() * .3))) continue;
     if (clear && planted.near(x, z).some(p => !own.includes(p) && !LOW.has(p.kind) && Math.hypot(p.x - x, p.z - z) < clear)) continue;
     const plant = grown(options, size, { x, z });
     if (trouble(plant, { inset: inset ? { ring, by: inset } : null })) continue;

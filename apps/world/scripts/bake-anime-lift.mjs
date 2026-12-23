@@ -29,6 +29,7 @@ const { wideHeight } = await import('../src/anime-canal/land-heights.js');
 const { LIFT_GRID } = await import('../src/anime-canal/lift-shader.js');
 const { createLiftField, packLift, unpackLift } = await import('../src/anime-canal/lift-field.js');
 const { simplifyLift } = await import('./anime-lift-leaves.mjs');
+const { CORE, within } = await import('../src/anime-canal/real-map.js');
 
 const { minX, minZ, columns, rows } = LIFT_GRID;
 const OUT = new URL('../src/anime-canal/lift-data.js', import.meta.url);
@@ -273,7 +274,9 @@ for (const [x, z, height] of OPEN) eachPoint((k, a, b) => {
 });
 stretch(); soften(3);
 
-const { heights: flat, leaves } = simplifyLift(heights, k => level[k] ? 0 : weight[k] ? .04 : .1);
+// Around the campus the heights come from a coarse model: larger faces lose nothing there and keep the ground light.
+const inCore = k => within([k % columns + minX, Math.floor(k / columns) + minZ], CORE);
+const { heights: flat, leaves } = simplifyLift(heights, k => level[k] ? 0 : (weight[k] ? .04 : .1) * (inCore(k) ? 1 : weight[k] ? 2 : 2.5));
 const bytes = packLift(flat, leaves), back = createLiftField(unpackLift(bytes));
 let worst = 0;
 flat.forEach((h, k) => { worst = Math.max(worst, Math.abs(h - back.heights[k])); });

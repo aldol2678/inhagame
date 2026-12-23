@@ -120,6 +120,18 @@ const TABLE = {
   dorm_tall: window({ pier: .56, glass: .16, side: .02, sill: .72, head: .52, panes: [2, 2], line: .05, frame: '#f4f4f0', pane: '#3f6d74', blind: .45 }),
   dorm_bands: window({ pier: 0, band: .3, glass: .12, side: 0, sill: 0, head: 0, panes: [4, 1], line: .025, frame: '#7fb0ac', pane: '#2c6f6c', lit: .5, blind: 0 }),
 
+  // --- the houses around the campus (neighbour-houses.js)
+  home: window({ pier: .24, glass: .15, side: .02, sill: .5, head: .28, panes: [3, 1], line: .04, frame: '#f1f1ea', pane: '#4c7884', lit: .42, blind: .42 }),
+  home_small: window({ pier: .56, glass: .14, side: .04, sill: .68, head: .36, panes: [2, 1], line: .045, frame: '#eef0ea', pane: '#456b78', lit: .36, blind: .4 }),
+  home_stair: window({ pier: .3, glass: .1, side: 0, sill: .3, head: .3, panes: [2, 1], line: .04, frame: '#e9efec', pane: '#6fa0a8', lit: .6, blind: 0 }),
+  shop: window({ pier: .09, glass: .24, side: 0, sill: .12, head: .16, panes: [3, 1], line: .035, frame: '#57656a', pane: '#33565e', lit: .85, blind: .06 }),
+  shutter: surface(KIND.wall, { line: .015, fill: '#77868a' }),
+  office: window({ pier: .3, glass: .16, side: .02, sill: .58, head: .34, panes: [2, 1], line: .04, frame: '#e6ebe8', pane: '#3f6f7d', lit: .4, blind: .22 }),
+  office_band: window({ pier: .05, glass: .14, side: 0, sill: .6, head: .26, panes: [2, 1], line: .04, frame: '#dbe4e4', pane: '#38697a', lit: .45, blind: .2 }),
+  school: window({ pier: .2, glass: .18, side: .02, sill: .72, head: .36, panes: [4, 1], line: .04, frame: '#edf2ef', pane: '#3f8398', lit: .3, blind: .26 }),
+  balcony: window({ pier: .1, band: .12, glass: .26, side: .02, sill: .46, head: .12, panes: [4, 1], line: .035, frame: '#f0f2ee', pane: '#5b8d98', lit: .45, blind: .3 }),
+  tower_glass: window({ pier: .08, band: .2, glass: .1, side: 0, sill: .3, head: .06, panes: [2, 1], line: .035, frame: '#dfe9ea', pane: '#4d8ba1', lit: .5, blind: .12 }),
+
   // --- 4호관
   four: window({ pier: .2, glass: .18, side: .08, sill: .75, head: .45, panes: [3, 1], frame: '#dfe4e4', pane: '#2f5460' }),
   four_bars: window({ pier: .22, glass: .2, side: .04, sill: .55, head: .3, panes: [8, 2], line: .03, frame: '#8a9296', pane: '#3b4a50' }),

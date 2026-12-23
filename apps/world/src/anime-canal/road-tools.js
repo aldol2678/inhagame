@@ -11,10 +11,11 @@ import { strokesOf } from './lettering.js';
 const [WILD, LAWN] = GRASS_CARE;
 const of = (kind, paint) => Object.freeze({ kind, paint });
 export const PAINT = Object.freeze({
-  wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'), mud: of(KIND.soil, '#6f7350'),
+  wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'), mud: of(KIND.soil, '#6f7350'), sand: of(KIND.soil, '#cfb182'),
+  quarter: of(KIND.court, '#c5c0b3'),
   lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'),
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'),
-  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), cobble: of(KIND.paving, '#cdcbc3'), concrete: of(KIND.plaza, '#d2cec2'),
+  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), cobble: of(KIND.paving, '#cdcbc3'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'),
   green: of(KIND.court, '#4f9a72'), mint: of(KIND.court, '#8fcf9f'), rose: of(KIND.court, '#e39a94'), blue: of(KIND.court, '#4a93d8'),
   edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0')
 });
@@ -47,9 +48,9 @@ export const curve = ([x, z], radius, from, to, steps = 8) => Array.from({ lengt
   return [x + Math.cos(a) * radius, z + Math.sin(a) * radius];
 });
 
-/** Convex pieces of a triangle, corners as [x, y, z], that lie outside a convex ring; null when the ring does not touch it. */
-export function leftOutside(corners, ring) {
-  const turn = Math.sign(ring.reduce((sum, [x, z], i) => { const [p, q] = ring[(i + 1) % ring.length]; return sum + x * q - p * z; }, 0)), pieces = [];
+/** Parts a convex piece, corners as [x, y, z], along a convex ring: what lies in it (null when the two do not touch) and the pieces around it. */
+export function parted(corners, ring) {
+  const turn = Math.sign(ring.reduce((sum, [x, z], i) => { const [p, q] = ring[(i + 1) % ring.length]; return sum + x * q - p * z; }, 0)), around = [];
   let rest = corners;
   for (let i = 0; i < ring.length && rest.length > 2; i++) {
     const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], within = [], beyond = [];
@@ -59,11 +60,12 @@ export function leftOutside(corners, ring) {
       (a >= 0 ? within : beyond).push(p);
       if (a >= 0 !== b >= 0) { const t = a / (a - b), cut = p.map((v, n) => v + (q[n] - v) * t); within.push(cut); beyond.push(cut); }
     });
-    if (beyond.length > 2) pieces.push(beyond);
+    if (wide(beyond)) around.push(beyond);
     rest = within;
   }
-  return rest.length > 2 ? pieces : null;
+  return wide(rest) ? { inner: rest, around } : null;
 }
+const wide = piece => piece.length > 2 && Math.abs(piece.reduce((sum, [x, , z], i) => { const [p, , q] = piece[(i + 1) % piece.length]; return sum + x * q - p * z; }, 0)) > 1e-4;
 
 // A wheelchair in a box .7 wide and 1 high.
 const CHAIR = [[[.28, 1], [.36, 1]], [[.32, .84], [.36, .46], [.64, .46], [.78, .14], [.92, .18]], [[.34, .66], [.6, .66]],
@@ -77,10 +79,9 @@ export class Sheets {
 
   /** Lays loose triangles, three pairs each. */
   lay({ kind, paint }, y, points) {
-    const key = `${kind}:${paint}`;
-    if (!this.rows.has(key)) { this.rows.set(key, this.paints.length); this.paints.push({ kind, paint }); }
+    const row = this.row({ kind, paint });
     for (const [x, z] of points) this.corners.push(x, y, z);
-    for (let k = 0; k < points.length; k += 3) this.tags.push(this.rows.get(key));
+    for (let k = 0; k < points.length; k += 3) this.tags.push(row);
   }
 
   /** Any simple ring. */
@@ -144,9 +145,9 @@ export class Sheets {
   }
 
   /** A crossing walked from p to q; its bars lie along the road, `deep` long. */
-  zebra(p, q, deep = 1.6, { bar = .29, step = .56, paint = PAINT.white } = {}) {
+  zebra(p, q, deep = 1.6, { bar = .29, step = .56, paint = PAINT.white, y = LEVEL.fill } = {}) {
     const f = along(p, q), count = Math.max(2, Math.round(f.length / step)), first = (f.length - (count - 1) * step) / 2;
-    for (let k = 0; k < count; k++) { const u = first + k * step; this.strip(paint, [f.at(u - bar / 2), f.at(u + bar / 2)], -deep / 2, deep / 2, LEVEL.fill); }
+    for (let k = 0; k < count; k++) { const u = first + k * step; this.strip(paint, [f.at(u - bar / 2), f.at(u + bar / 2)], -deep / 2, deep / 2, y); }
   }
 
   /** A road hump from kerb p to kerb q with slanting bars in yellow and white. */
@@ -204,8 +205,21 @@ export class Sheets {
     this.word('119', f.at(-(rows * high * .5 + .22)), to, { size: .46, high: .82, gap: .16, width: .13, paint });
   }
 
+  /** The row of a paint in `paints`. */
+  row({ kind, paint }) {
+    const key = `${kind}:${paint}`;
+    if (!this.rows.has(key)) { this.rows.set(key, this.paints.length); this.paints.push({ kind, paint }); }
+    return this.rows.get(key);
+  }
+
   /** Leaves the ground out inside a convex ring, today's and the sheets, because something else is drawn there. */
-  hole(ring) { this.holes.push(ring); }
+  hole(ring) { this.holes.push({ ring }); }
+
+  /** Gives ground of one paint, today's and what lies as deep, another one inside a simple ring. */
+  repaint(ring, from, to) {
+    const corners = triangulatePolygon(ring.map(point)).map(k => ring[k]), was = this.row(from), will = this.row(to);
+    for (let k = 0; k < corners.length; k += 3) this.holes.push({ ring: corners.slice(k, k + 3), was, will });
+  }
 
   /** The scene with the sheets laid on top: today's faces first, the sheets from `laid` on. */
   over({ faces, ...scene }) {
@@ -218,29 +232,36 @@ export class Sheets {
   }
 }
 
-/** The faces in their order, without what lies inside some convex rings. */
+/** The faces in their order, cut along some convex rings: what lies inside is left out, or gets the paint `will` where it had `was`. */
 function cutOut(faces, holes) {
   if (!holes.length) return faces;
-  const boxes = holes.map(ring => { const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; });
-  const list = [];                                      // whole faces by number, cut ones as [number, three corners]
+  const boxes = holes.map(({ ring }) => { const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; });
+  const list = [];                                      // whole faces by number, cut ones as [number, paint, three corners]
   let laid = 0;
   for (let t = 0; t < faces.count; t++) {
     if (t === faces.laid) laid = list.length;
     const c = faces.corners.subarray(t * 9, t * 9 + 9), [x0, x1, z0, z1] = [Math.min(c[0], c[3], c[6]), Math.max(c[0], c[3], c[6]), Math.min(c[2], c[5], c[8]), Math.max(c[2], c[5], c[8])];
     let pieces = null;
     boxes.forEach((box, k) => {
-      if (x1 < box[0] || x0 > box[1] || z1 < box[2] || z0 > box[3]) return;
-      const before = pieces ?? [[0, 3, 6].map(i => [...c.subarray(i, i + 3)])], after = before.flatMap(piece => leftOutside(piece, holes[k]) ?? [piece]);
-      if (pieces || after.length !== 1 || after[0] !== before[0]) pieces = after;
+      const { ring, was, will } = holes[k];
+      if (x1 < box[0] || x0 > box[1] || z1 < box[2] || z0 > box[3] || (will !== undefined && (faces.tags[t] !== was || (t >= faces.laid && c[1] + c[4] + c[7] !== 0)))) return;
+      let touched = false;
+      const before = pieces ?? [{ tag: faces.tags[t], piece: [0, 3, 6].map(i => [...c.subarray(i, i + 3)]) }], after = before.flatMap(one => {
+        const cut = will !== undefined && one.tag !== was ? null : parted(one.piece, ring);
+        if (!cut) return [one];
+        touched = true;
+        return [...cut.around.map(piece => ({ tag: one.tag, piece })), ...will === undefined ? [] : [{ tag: will, piece: cut.inner }]];
+      });
+      if (touched) pieces = after;
     });
     if (!pieces) list.push(t);
-    else for (const piece of pieces) for (let k = 2; k < piece.length; k++) list.push([t, piece[0], piece[k - 1], piece[k]]);
+    else for (const { tag, piece } of pieces) for (let k = 2; k < piece.length; k++) list.push([t, tag, piece[0], piece[k - 1], piece[k]]);
   }
   const count = list.length, corners = new Float32Array(count * 9), tags = new Uint16Array(count), normals = new Float32Array(count * 3);
   list.forEach((face, i) => {
     const whole = typeof face === 'number', from = whole ? face : face[0];
-    corners.set(whole ? faces.corners.subarray(from * 9, from * 9 + 9) : face.slice(1).flat(), i * 9);
-    tags[i] = faces.tags[from]; normals.set(faces.normals.subarray(from * 3, from * 3 + 3), i * 3);
+    corners.set(whole ? faces.corners.subarray(from * 9, from * 9 + 9) : face.slice(2).flat(), i * 9);
+    tags[i] = whole ? faces.tags[from] : face[1]; normals.set(faces.normals.subarray(from * 3, from * 3 + 3), i * 3);
   });
-  return { count, corners, tags, normals, laid };
+  return { count, corners, tags, normals, laid: faces.count === faces.laid ? count : laid };
 }

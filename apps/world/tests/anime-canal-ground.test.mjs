@@ -31,7 +31,8 @@ test('lawns, roads, plazas and courts are found, and nothing that stands on them
     area.set(kind, (area.get(kind) ?? 0) + Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) / 2);
   }
   for (const name of ['grass', 'asphalt', 'paving', 'plaza', 'brick', 'court', 'marking', 'rim']) assert.ok(area.get(KIND[name]) > 10, `${name}: ${area.get(KIND[name])}`);
-  assert.ok(area.get(KIND.grass) > 150_000, 'the whole terrain');
+  assert.ok(area.get(KIND.grass) > 90_000, 'the lawns and woods');
+  assert.ok([...area.values()].reduce((sum, one) => sum + one) > CAMPUS_FRAME.width * CAMPUS_FRAME.depth, 'the whole terrain');
   assert.ok(scene.pieces.length > 100, `${scene.pieces.length}`);
   for (const { node, aabb } of scene.pieces) assert.ok(aabb.center.y + aabb.halfExtents.y < 1, `${node.name} is no ground`);
 });
@@ -60,7 +61,7 @@ test('the tiles show every bit of the ground once, in its own colour, cut along 
   const before = flatArea(scene.faces.corners, Uint32Array.from({ length: scene.faces.count * 3 }, (_, k) => k));
   assert.ok(Math.abs(area / before - 1) < .002, `${before} -> ${area}`);
   assert.ok([...seen].every(look => looks.has(look)));
-  assert.ok(step.value.length <= 20, `${step.value.length} draw calls`);
+  assert.ok(step.value.length <= 56, `${step.value.length} draw calls if all could be seen at once`);
 });
 
 test('the campus map knows grass, water, paths and lamp light', () => {

@@ -13,7 +13,7 @@ import { MAIN_HALL_APPROACH } from '../src/main-hall-approach.js';
 
 // The houses of the anime look as plain numbers, and what they take the place of.
 const { pc, app } = await nullApp();
-const [{ drawHouse, ON_HILLS, PLANNED }, { createAnimeBuildings }, { collectGround }, { layRoads }, { leftOutside }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }, { buildCampusFacilities }] =
+const [{ drawHouse, ON_HILLS, PLANNED }, { createAnimeBuildings }, { collectGround }, { layRoads }, { parted }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }, { buildCampusFacilities }] =
   await Promise.all([import('../src/anime-canal/building-plans.js'), import('../src/anime-canal/buildings.js'), import('../src/anime-canal/ground-tiles.js'), import('../src/anime-canal/road-plan.js'), import('../src/anime-canal/road-tools.js'), import('../src/anime-canal/lift.js'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js'), import('../src/facility-blockout.js')]);
 const campus = new pc.Entity('CampusCoordinateFrame'), registry = new RenderChunkRegistry();
 campus.setLocalScale(1, 1, -1);
@@ -133,12 +133,12 @@ test('a hole in the ground takes away what lies inside it and nothing else', () 
   const area = ring => Math.abs(ring.reduce((sum, [x, , z], i) => { const [p, , q] = ring[(i + 1) % ring.length]; return sum + x * q - p * z; }, 0)) / 2;
   const big = [[0, 1, 0], [10, 1, 0], [0, 3, 10]], hole = [[1, 1], [3, 1], [3, 2], [1, 2]];
   for (const ring of [hole, hole.toReversed()]) for (const corners of [big, big.toReversed()]) {
-    const pieces = leftOutside(corners, ring);
+    const pieces = parted(corners, ring).around;
     assert.ok(Math.abs(pieces.reduce((sum, piece) => sum + area(piece), 0) - (area(big) - 2)) < 1e-9);
     assert.ok(pieces.flat().every(([, y, z]) => Math.abs(y - 1 - z * .2) < 1e-9), 'the pieces stay in the plane of the triangle');
   }
-  assert.equal(leftOutside(big, [[20, 20], [21, 20], [21, 21]]), null, 'a triangle elsewhere stays whole');
-  assert.deepEqual(leftOutside([[1.2, 0, 1.2], [2, 0, 1.2], [1.2, 0, 1.8]], hole), [], 'nothing is left of one inside');
+  assert.equal(parted(big, [[20, 20], [21, 20], [21, 21]]), null, 'a triangle elsewhere stays whole');
+  assert.deepEqual(parted([[1.2, 0, 1.2], [2, 0, 1.2], [1.2, 0, 1.8]], hole).around, [], 'nothing is left of one inside');
 });
 
 test('today\'s shells give way, and steps, ways and signs stay', () => {

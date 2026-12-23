@@ -4,11 +4,12 @@ import { nullApp } from './helpers/anime-canal-app.mjs';
 import { campusReliefHeight } from '../src/campus-relief.js';
 import { roadviewGroundHeight } from '../src/roadview-layout.js';
 import { strokesOf } from '../src/anime-canal/lettering.js';
+import { finish } from '../src/anime-canal/steps.js';
 
 // The sheets the anime look lays over today's ground: roads, lots, beds, paint and letters.
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
-const [{ KIND, collectGround }, { layRoads, ROAD_ZONES }, { Sheets, PAINT, LEVEL }, { CAMPUS_FRAME, CAMPUS_MAP, GRASS_CODE, paintCampusMap }, { createAnimeSky }, { SKY_VERTEX_GLSL, SKY_VERTEX_WGSL }, { CampusChunkRenderer }, { RenderChunkRegistry }] =
+const [{ KIND, collectGround }, { layRoads, ROAD_ZONES }, { Sheets, PAINT, LEVEL }, { CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps }, { createAnimeSky }, { SKY_VERTEX_GLSL, SKY_VERTEX_WGSL }, { CampusChunkRenderer }, { RenderChunkRegistry }] =
   await Promise.all([load('ground-tiles'), load('road-plan'), load('road-tools'), load('campus-map'), load('sky'), load('sky-shader'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js')]);
 const campus = new pc.Entity('CampusCoordinateFrame');
 campus.setLocalScale(1, 1, -1);
@@ -16,15 +17,22 @@ app.root.addChild(campus);
 const EDGE = { minX: CAMPUS_FRAME.minX, maxX: CAMPUS_FRAME.minX + CAMPUS_FRAME.width, minZ: CAMPUS_FRAME.minZ, maxZ: CAMPUS_FRAME.minZ + CAMPUS_FRAME.depth };
 const { base } = new CampusChunkRenderer(app, campus, new RenderChunkRegistry()), today = collectGround(base), scene = layRoads(today);
 
-test('every part of the road plan lays something, and today\'s ground stays below it', () => {
+const areaOf = (faces, from, to) => {
+  let sum = 0;
+  for (let t = from; t < to; t++) { const [ax, , az, bx, , bz, cx, , cz] = faces.corners.subarray(t * 9, t * 9 + 9); sum += Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) / 2; }
+  return sum;
+};
+
+test('every part of the road plan lays or repaints something, and today\'s ground stays below it', () => {
   for (const [name, zone] of Object.entries(ROAD_ZONES)) {
     const sheets = new Sheets(today);
     zone(sheets);
-    assert.ok(sheets.tags.length > 6, `${name}: ${sheets.tags.length} triangles`);
+    assert.ok(sheets.tags.length + sheets.holes.length > 6, `${name}: ${sheets.tags.length} triangles`);
     assert.ok(sheets.corners.every(Number.isFinite), name);
   }
   assert.ok(scene.faces.count > today.faces.count + 4000);
-  assert.deepEqual(scene.faces.corners.subarray(0, 900), today.faces.corners.subarray(0, 900), 'today\'s faces come first, unchanged');
+  const before = areaOf(today.faces, 0, today.faces.count), after = areaOf(scene.faces, 0, scene.faces.laid);
+  assert.ok(after <= before && after > before * .997, `today's faces come first, cut but complete: ${before} -> ${after}`);
   assert.equal(scene.pieces, today.pieces);
 });
 
@@ -46,18 +54,17 @@ test('no sheet runs through a stair or a terrace', () => {
     const [ax, ay, az, bx, by, bz, cx, cy, cz] = scene.faces.corners.subarray(t * 9, t * 9 + 9), x = (ax + bx + cx) / 3, z = (az + bz + cz) / 3;
     // The plaza goes on below the steps of the dragon's column, the yard below those at the door of 60주년기념관.
     if ([[108.7, -14.8, 5.6], [54, 75, 3]].some(([u, v, r]) => Math.hypot(x - u, z - v) < r)) continue;
+    // The greens of the open map go on below the terrace behind 9호관.
+    if (scene.paints[scene.faces.tags[t]].kind === KIND.grass && Math.max(ay, by, cy) - campusReliefHeight(x, z) < .009) continue;
     assert.ok(roadviewGroundHeight(x, z) - (ay + by + cy) / 3 < .12, `buried at ${x.toFixed(1)}, ${z.toFixed(1)}: ${roadviewGroundHeight(x, z)}`);
   }
 });
 
 test('the ground reaches the edge of the campus on every side', () => {
-  const map = paintCampusMap({ ...scene, plants: [] }), kind = (x, z) => {
-    const i = Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step), j = Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step);
-    return map[(j * CAMPUS_MAP.columns + i) * 4 + 2];
-  };
+  const { kind } = finish(surfaceSteps(scene)), at = (x, z) => kind[Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step) * CAMPUS_MAP.columns + Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step)];
   for (let t = .02; t < 1; t += .05) {
     const x = EDGE.minX + CAMPUS_FRAME.width * t, z = EDGE.minZ + CAMPUS_FRAME.depth * t;
-    for (const [u, v] of [[x, EDGE.minZ + 1], [x, EDGE.maxZ - 1], [EDGE.minX + 1, z], [EDGE.maxX - 1, z]]) assert.ok(kind(u, v) >= GRASS_CODE.first, `bare at ${u}, ${v}`);
+    for (const [u, v] of [[x, EDGE.minZ + 1], [x, EDGE.maxZ - 1], [EDGE.minX + 1, z], [EDGE.maxX - 1, z]]) assert.notEqual(at(u, v), 255, `bare at ${u}, ${v}`);
   }
 });
 

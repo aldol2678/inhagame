@@ -8,7 +8,7 @@ import { besidePond } from './pond-frame.js';
 // material of its own. The look draws the same triangles as a few large tiles
 // with one material; colour and kind travel with the vertices.
 
-const TILE = 128;
+const TILE = 64;
 const TOP = .62, BOTTOM = -.95;    // what reaches higher or deeper is no ground
 const THIN = .075;                 // the sides of thinner slabs cannot be seen
 const LEVEL = .55;                 // this share of a piece has to be level

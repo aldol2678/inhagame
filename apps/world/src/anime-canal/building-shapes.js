@@ -39,7 +39,7 @@ export function moved(ring, by, { hole = false } = {}) {
 }
 
 /** Whether moving the walls left every one of them facing the same way. */
-const keepsShape = (before, after) => before.every((p, i) => {
+export const keepsShape = (before, after) => before.every((p, i) => {
   const q = before[(i + 1) % before.length], a = after[i], b = after[(i + 1) % after.length];
   return (q.x - p.x) * (b.x - a.x) + (q.z - p.z) * (b.z - a.z) > 0;
 });
@@ -96,6 +96,8 @@ export class Shell {
   position = []; normal = []; color = []; cell = []; span = []; index = [];
   /** The bodies that throw a shadow: {ring, height above the ground}. */
   blocks = [];
+  /** Houses that share a mesh may stand at levels of their own: how many 64ths of a unit above the level of the mesh. */
+  raise = 0;
   /** `floor` is how high the floor of the house lies above the ground it stands on. */
   constructor({ floor = 0 } = {}) { this.floor = floor; }
   get triangles() { return this.index.length / 3; }
@@ -119,7 +121,7 @@ export class Shell {
       this.normal.push(...normals[i]);
       this.color.push(...rgb, Math.round((Array.isArray(open) ? open[i] : open) * 255));
       this.cell.push(...(cells?.[i] ?? (level ? [x / size[0], z / size[1]] : [(x * along[0] + z * along[1]) / size[0], y / size[1]])), ...size);
-      this.span.push(top === TOP ? TOP : top + this.floor, eave, seed, kind);
+      this.span.push(top === TOP ? TOP : top + this.floor, eave, seed + 64 * this.raise, kind);
     });
     for (let k = 2; k < corners.length; k++) this.index.push(first, first + k - 1, first + k);
   }
@@ -211,7 +213,7 @@ export class Shell {
     this.shades(rings, y + rim);
     rings.forEach((ring, k) => {
       const hole = k > 0, outer = moved(ring, 0, { hole }), edge = moved(ring, -wide, { hole });
-      const inner = moved(ring, -wide - shade, { hole }), fits = keepsShape(outer, inner), inwards = (p, q) => { const { out } = wallFrom(p, q); return [-out.x, 0, -out.z]; };
+      const inner = moved(ring, -wide - shade, { hole }), fits = shade > 0 && keepsShape(outer, inner), inwards = (p, q) => { const { out } = wallFrom(p, q); return [-out.x, 0, -out.z]; };
       if (rim > 0) {
         this.strip(outer, edge, y + rim, y + rim, up, { color: cap });
         this.strip(edge, edge, y, y + rim, inwards, { color: cap }, .8);

@@ -3,8 +3,9 @@
 // road, a path, a doorstep, a bench or too close to a wall.
 //
 // Kinds, colours and rough places follow aerial and field photos of November
-// 2026 and 2025. They are read by eye: no tree was measured, and the fields the
-// game leaves empty around the campus are filled with invented woods.
+// 2026 and 2025. They are read by eye: no tree was measured. Around the campus
+// trees stand where satellite pictures are green and along the large streets;
+// which kinds they are is made up.
 import { fromCanal } from '../src/anime-canal/pool-frame.js';
 
 const at = (x, z) => ({ x, z });
@@ -18,9 +19,10 @@ const list = numbers => { const out = []; for (let i = 0; i < numbers.length; i 
  * Offsets are measured from the middle of a line, plus = left of its direction;
  * two numbers mean: the first place between them that is free.
  * `stations` are distances along the line, in place of equal steps. `paved` lets a
- * plant stand on asphalt or slabs, in a pot or a slit of its own.
+ * plant stand on asphalt or slabs, in a pot of its own, `slit` on slabs only.
+ * A grove keeps `outside` of a ring.
  */
-export function plantTables({ road, lawn, building, shore }) {
+export function plantTables({ road, lawn, building, shore, greens, streets, core, walked }) {
   const rows = [], groves = [], singles = [], swaps = [];
   const row = (mix, along, offset, gap, size, more = {}) => rows.push({ mix, along, offset, gap, size, ...more });
   const grove = (mix, ring, gap, size, more = {}) => groves.push({ mix, ring: Array.isArray(ring) && typeof ring[0] === 'number' ? list(ring) : ring, gap, size, ...more });
@@ -140,6 +142,13 @@ export function plantTables({ road, lawn, building, shore }) {
   row('ball:shrub*3 ball:moss*2', { line: list([75, 77.2, 80.6, 75.6, 74.2, 63.6, 60.6, 69.6]) }, [0, -.8], 1.8, [.85, 1.05]);
   grove('ball:shrub*4 ball:moss*2 clump:wine', [59, 70.6, 73, 62.6, 81, 75.6, 72, 79, 60.4, 80], 2.6, [.85, 1.1], { inset: .8 });
 
+  // A row of ginkgos on the bank between the lot behind 본관 and the lane before 4호관, dark pines among them.
+  grove('ginkgo:gold*5 ginkgo:lemon*3 round:pine', [30.4, 41.6, 41.6, 50.6, 60.6, 40.6, 58.6, 36.6, 44, 43, 41.2, 38.2], 3.3, [.78, 1], { inset: .9 });
+  // Ginkgos and dark pines in the bed beside the café.
+  single('ginkgo:gold', [30.6, 49.6, 34.9, 51.9], [.6, .72], { tight: true });
+  single('round:pine shelf:pine', [31.6, 51.6, 33.4, 53.1], [.6, .7], { tight: true });
+  single('ball:shrub ball:wine ball:moss', [32.6, 50.2, 36.6, 52.7, 35.9, 53.9, 32.2, 53.1], [.6, .75], { tight: true });
+
   // ------------------------------------------------- 5호관 and the north road ----
   row('plane:amber*4 plane:bronze*2 plane:olive*2', { road: 'road_481241675', to: 4 }, [-3.6, -5.6], 3.3, [.88, 1.04]);
   row('plane:amber*4 plane:gold plane:olive*2', { road: 'road_481241662', from: 0, to: 6 }, [3.6, 5.4], 3.3, [.88, 1.04], { start: 34 });
@@ -189,20 +198,14 @@ export function plantTables({ road, lawn, building, shore }) {
   row('ball:shrub*3 plane:leaf*2', { building: building('bldg_dorm1') }, [-1.4, -3.2], 3.6, [.9, 1]);
   row('plane:leaf*3 maple:coral*2 ball:shrub', { building: building('bldg_dorm2') }, [-2, -4], 4.4, [.8, 1]);
 
-  // --------------------------------------------- the empty fields around it ----
-  // Invented woods: the game has nothing here, the city has streets of houses.
-  const WOOD = 'copse:olive*4 copse:leaf*4 copse:dusk*4 copse:amber*3 copse:bronze*2 copse:lime*2 copse:rust', EDGE = 'plane:olive*3 plane:leaf*3 plane:amber*2 pine:pine*2 maple:coral redwood:rust';
-  const FIELDS = [
-    [152, -58, 238, -56, 262, -20, 304, -10, 304, -64, 296, -120, 268, -124, 262, -62, 150, -112, 142, -86],
-    [128, -112, 262, -124, 304, -128, 304, -176, 62, -176, 60, -156, 78, -146],
-    [-178, -176, 4, -176, 6, -146, -16, -122, -42, -106, -90, -100, -178, -96],
-    [-178, -92, -92, -96, -82, -68, -112, -40, -124, -30, -132, 4, -178, 30],
-    [-178, 226, 24, 226, 22, 162, -14, 160, -52, 138, -100, 142, -128, 124, -150, 112, -178, 106],
-    [186, 40, 304, 36, 304, 4, 182, 4], [178, 44, 212, 60, 300, 40, 300, 52, 226, 70, 206, 74]
-  ];
-  for (const ring of FIELDS) {
-    grove(WOOD, ring, 13.5, [.86, 1.34], { inset: 5 });
-    grove(EDGE, ring, 11, [.86, 1.16], { inset: 1.5, clear: 3 });
+  // ----------------------------------------------- the quarter around it ----
+  // Street trees in slits of the pavement, one row on each side.
+  for (const { line, out, name } of streets) for (const side of [1, -1]) row(name === '독배로' ? 'plane:olive*4 plane:leaf*3 plane:amber*2' : 'ginkgo:gold*4 ginkgo:lemon*2 ginkgo:lime*2 plane:olive', { line }, side * out, 4.6, [.72, .88], { slit: true });
+  // Woods where the green is dense, single trees where it is thin. Clumps reach down to the ground, so they stand only where nobody walks.
+  const WOOD = 'copse:olive*4 copse:leaf*4 copse:dusk*4 copse:amber*3 copse:bronze*2 copse:lime*2 copse:rust', EDGE = 'plane:olive*3 plane:leaf*3 plane:amber*2 pine:pine*2 maple:coral redwood:rust', THIN = 'plane:olive*3 plane:leaf*2 pine:pine*3 maple:amber*2 maple:coral ginkgo:gold*2';
+  for (const { ring, dense } of greens) {
+    if (dense > .58) { grove(WOOD, ring, 11, [.78, 1.16], { inset: 4.4, outside: [core, walked] }); grove(EDGE, ring, 5.8, [.8, 1.14], { inset: 1.2, clear: 2.6, outside: [core] }); }
+    else grove(THIN, ring, dense > .5 ? 6.4 : 8.2, [.7, .96], { inset: 1, clear: 3, outside: [core] });
   }
   // The bank before 본관: along its front from the middle, away from it. A clipped hedge on the shelf between
   // the boulders, clipped bushes and small pines beside the great flights.

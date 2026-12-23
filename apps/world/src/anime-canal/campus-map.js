@@ -37,6 +37,8 @@ export function insideRing(x, z, ring) {
 
 export const campusLamps = () => CAMPUS_NIGHT_LAMPS.filter(({ head }) => head);
 
+const LAID_ON = new Set([KIND.brick, KIND.paving, KIND.plaza]);
+
 /** Calls `visit(index, x, z, y)` for every map point under a triangle seen from above. */
 function eachUnder([ax, ay, az, bx, by, bz, cx, cy, cz], visit) {
   const { columns, rows, step } = CAMPUS_MAP, { minX, minZ } = CAMPUS_FRAME, area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
@@ -142,6 +144,11 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
     const long = Math.hypot(bx - ax, bz - az), inX = -(bz - az) / long, inZ = (bx - ax) / long, x = (ax + bx) / 2, z = (az + bz) / 2;
     return isRoad(pointAt(x + inX * .3, z + inZ * .3)) || isRoad(pointAt(x + inX * .7, z + inZ * .7));
   });
+  // Bricks and slabs laid on asphalt have an edge of their own, with the road outside.
+  edges.push(...(yield* edgeSteps(faces, t => t >= faces.laid && LAID_ON.has(paints[faces.tags[t]].kind))).filter(([ax, az, bx, bz]) => {
+    const long = Math.hypot(bx - ax, bz - az), outX = (bz - az) / long, outZ = -(bx - ax) / long, x = (ax + bx) / 2, z = (az + bz) / 2;
+    return isRoad(pointAt(x + outX * .5, z + outZ * .5)) && !isRoad(pointAt(x - outX * .5, z - outZ * .5));
+  }));
   yield;
   for (const [n, [ax, az, bx, bz]] of edges.entries()) {
     around(Math.min(ax, bx) - PATH_RANGE, Math.min(az, bz) - PATH_RANGE, Math.max(ax, bx) + PATH_RANGE, Math.max(az, bz) + PATH_RANGE,
@@ -157,10 +164,13 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
     if (n % 128 === 127) yield;
   }
   const WALL = 1.5;
-  for (const { ring } of walls) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[j], b = ring[i];
-    around(Math.min(a.x, b.x) - WALL, Math.min(a.z, b.z) - WALL, Math.max(a.x, b.x) + WALL, Math.max(a.z, b.z) + WALL,
-      (k, x, z) => { foot[k] = Math.max(foot[k], .72 * clamp01(1 - along(x, z, a.x, a.z, b.x, b.z) / WALL) ** 1.5); });
+  for (const [n, { ring }] of walls.entries()) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[j], b = ring[i];
+      around(Math.min(a.x, b.x) - WALL, Math.min(a.z, b.z) - WALL, Math.max(a.x, b.x) + WALL, Math.max(a.z, b.z) + WALL,
+        (k, x, z) => { foot[k] = Math.max(foot[k], .72 * clamp01(1 - along(x, z, a.x, a.z, b.x, b.z) / WALL) ** 1.5); });
+    }
+    if (n % 64 === 63) yield;
   }
   yield;
   for (const { head } of lamps) around(head.x - 11, head.z - 11, head.x + 11, head.z + 11, (k, x, z) => {

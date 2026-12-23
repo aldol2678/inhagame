@@ -14,6 +14,7 @@ import { campusReliefHeight } from '../src/campus-relief.js';
 import { hallApproachHeight } from '../src/main-hall-approach.js';
 import { MATCHING_TREE } from '../src/matching-tree-layout.js';
 import { WALKWAY_COLORS } from '../src/north-walkway-layout.js';
+import { EXTERIOR_WORLD_BOUNDS as WORLD_BOUNDS } from '../src/world-exterior-bounds.js';
 
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
@@ -86,13 +87,21 @@ test('the plants of today that give way are really there, and the matching tree 
 
 test('the town around the campus stands where nobody can walk and joins the terrain without a step', () => {
   const { houses, plants: greens } = townPlan(), ground = (x, z) => Math.max(-192, Math.min(320, x)) * .01 + 2;
-  assert.ok(houses.length > 500);
-  for (const { x, z, wide, deep, high } of [...houses, ...greens.map(green => ({ ...green, wide: 0, deep: 0, high: 1 }))]) {
-    assert.ok(beyond(x, z) - Math.hypot(wide, deep) / 2 > 0, `${x}, ${z}`);
-    assert.ok(high > 0 && high < 45);
+  assert.ok(houses.length > 1000 && greens.length > 500);
+  for (const { x, z, wide, deep, high, yaw } of houses) {
+    assert.ok(high > 0 && high < 100, `${high}`);
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const dx = u * wide / 2, dz = v * deep / 2, px = x + dx * Math.cos(yaw) + dz * Math.sin(yaw), pz = z - dx * Math.sin(yaw) + dz * Math.cos(yaw);
+      assert.ok(px < WORLD_BOUNDS.minX || px > WORLD_BOUNDS.maxX || pz < WORLD_BOUNDS.minZ || pz > WORLD_BOUNDS.maxZ, `a house at ${x}, ${z} reaches ${px}, ${pz}`);
+    }
   }
+  assert.ok(greens.every(({ x, z }) => beyond(x, z) > 0));
   assert.deepEqual(townPlan(), townPlan(), 'the same town every time');
   assert.equal(landHeight(100, 100, ground), ground(100, 100));
   assert.ok(Math.abs(landHeight(LAND.maxX + .01, 0, ground) - ground(LAND.maxX, 0)) < .001);
-  assert.equal(landHeight(LAND.maxX + LAND.settle, 0, ground), LAND.level);
+  assert.ok(Math.abs(landHeight(LAND.maxX + LAND.reach, 0, ground) - LAND.level) < 1e-6);
+  for (const [x, z, dx, dz] of [[LAND.maxX, 20, 1, 0], [LAND.minX, 60, -1, 0], [40, LAND.maxZ, 0, 1], [140, LAND.minZ, 0, -1]]) for (let away = 0; away < LAND.reach; away += 2) {
+    const [near, far] = [away, away + 2].map(d => landHeight(x + dx * d, z + dz * d, ground));
+    assert.ok(Math.abs(far - near) < 2, `a cliff ${away} beyond ${x}, ${z}: ${near} -> ${far}`);
+  }
 });

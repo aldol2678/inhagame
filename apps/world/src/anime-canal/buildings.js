@@ -3,6 +3,7 @@ import { BUILDING_CHUNKS } from './building-shader.js';
 import { drawHouse, ON_HILLS, PLANNED } from './building-plans.js';
 import { stylePixels, STYLES, STYLE_TEXELS } from './building-styles.js';
 import { LIFT_HOUSES } from './lift-data.js';
+import { neighbourSteps, OLD_QUARTER } from './neighbours.js';
 import { addChunks } from './shader-common.js';
 import { finish } from './steps.js';
 
@@ -19,19 +20,22 @@ function meshOf(device, { count, position, normal, color, cell, span, index }) {
 }
 
 /**
- * The houses of the campus, one mesh each. Today's shells stay where they are
- * and only leave the picture while the look runs; walls to bump into, doors and
- * signs are theirs. `hills` tells whether the ground rises and falls.
+ * The houses of the campus, one mesh each, and those around it, a few meshes for
+ * all. Today's shells stay where they are and only leave the picture while the
+ * look runs; walls to bump into, doors and signs are theirs. `hills` tells whether
+ * the ground rises and falls, `heightAt(x, z)` by how much.
  */
-export function* animeBuildingSteps({ app, hills = true }) {
+export function* animeBuildingSteps({ app, hills = true, heightAt = null }) {
   const device = app.graphicsDevice, shells = [];
   for (const id of PLANNED) {
     if (id === ON_HILLS && !hills) continue;
     const shell = drawHouse(id);
     yield;
-    shells.push({ id, shell, streams: shell.finish() });
+    shells.push({ id, shell, streams: shell.finish(), level: LIFT_HOUSES[id] ?? 0 });
     yield;
   }
+  const quarter = yield* neighbourSteps(heightAt);
+  for (const { id, shell, level } of quarter) { shells.push({ id, shell, streams: shell.finish(), level }); yield; }
   const root = new pc.Entity('AnimeBuildings'), material = new pc.StandardMaterial();
   root.enabled = false;
   app.root.addChild(root);
@@ -51,11 +55,11 @@ export function* animeBuildingSteps({ app, hills = true }) {
   material.update();
   let triangles = 0;
   const blocks = {};
-  const meshes = shells.map(({ id, shell, streams }) => {
+  const meshes = shells.map(({ id, shell, streams, level }) => {
     const mesh = meshOf(device, streams), entity = new pc.Entity(`anime_${id}`), instance = new pc.MeshInstance(mesh, material);
     triangles += shell.triangles;
     blocks[id] = shell.blocks;
-    instance.setParameter('uAcLevel', LIFT_HOUSES[id] ?? 0);
+    instance.setParameter('uAcLevel', level);
     entity.addComponent('render', { type: 'asset', castShadows: true, receiveShadows: true, meshInstances: [instance] });
     root.addChild(entity);
     return mesh;
@@ -73,9 +77,9 @@ export function* animeBuildingSteps({ app, hills = true }) {
   return {
     /** The bodies of every house, for the shade on the ground. */
     blocks,
-    status: () => ({ houses: meshes.length, triangles }),
+    status: () => ({ houses: meshes.length - quarter.length, quarter: quarter.length, triangles }),
     /** Whether a part of today's campus is drawn here instead, streamed parts too. */
-    replaces: ({ name, parent }) => name.startsWith(lettering) || own.test(name) || stairs.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
+    replaces: ({ name, parent }) => name.startsWith(lettering) || own.test(name) || OLD_QUARTER.test(name) || stairs.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
     setPolicy({ lite }) {
       if (material.getDefine('AC_LITE') === lite) return;
       material.setDefine('AC_LITE', lite);

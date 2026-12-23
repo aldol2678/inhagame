@@ -1,16 +1,19 @@
 import * as pc from 'playcanvas';
 import { addChunks } from './shader-common.js';
+import { finish } from './steps.js';
+import { TOWN_MAP, townMapSteps } from './town-map.js';
 import { beyond, LAND, landHeight, townPlan } from './town-plan.js';
 import { HOUSE_CHUNKS, LAND_CHUNKS } from './town-shader.js';
 import { createCulledDraw, instanceRows } from './trees.js';
 import { createSight, pickLevels } from './view-cull.js';
 
-const STEP = 16, UNDER = -.04;        // spacing of the land's points, and how far its edge lies below the campus
+const UNDER = -.04;                                  // how far the edge of the land lies below the campus
+const NEAR = 8, OUT = [8, 16, 32, 48, 64, 80, 96, 112, 128];   // spacing of its points along the campus, and their distances from it
 
-/** The land right outside the terrain, down to one level. The picture raises it by the edge of the campus, so that is taken off here. */
+/** The land right outside the terrain, over the hills down to one level. The picture raises it by the edge of the campus, so that is taken off here. */
 function landMesh(device, heightAt) {
-  const { minX, maxX, minZ, maxZ, reach } = LAND, positions = [], normals = [], indices = [], known = new Map();
-  const lines = (from, to) => Array.from({ length: (to - from) / STEP + 1 }, (_, i) => from + i * STEP), xs = lines(minX - reach, maxX + reach), zs = lines(minZ - reach, maxZ + reach);
+  const { minX, maxX, minZ, maxZ } = LAND, positions = [], normals = [], indices = [], known = new Map();
+  const lines = (from, to) => [...OUT.map(d => from - d).reverse(), ...Array.from({ length: (to - from) / NEAR + 1 }, (_, i) => from + i * NEAR), ...OUT.map(d => to + d)], xs = lines(minX, maxX), zs = lines(minZ, maxZ);
   const point = (x, z) => {
     const key = `${x},${z}`;
     if (!known.has(key)) {
@@ -64,9 +67,9 @@ function houseMesh(device, gable) {
 
 const code = hex => parseInt(hex.slice(1), 16);
 
-/** The neighbourhood: land beyond the terrain and low houses on it. Nothing of it can be reached or touched. */
-export function createAnimeTown({ app, groundAt = null, plan = townPlan() }) {
-  const device = app.graphicsDevice, root = new pc.Entity('AnimeTown'), heightAt = groundAt ?? (() => LAND.level);
+/** The neighbourhood: land beyond the terrain and the houses on it. Nothing of it can be reached or touched. */
+export function* animeTownSteps({ app, groundAt = null, plan = townPlan() }) {
+  const picture = yield* townMapSteps(), device = app.graphicsDevice, root = new pc.Entity('AnimeTown'), heightAt = groundAt ?? (() => LAND.level);
   root.enabled = false;
   app.root.addChild(root);
   const land = new pc.StandardMaterial(), wall = new pc.StandardMaterial();
@@ -76,6 +79,11 @@ export function createAnimeTown({ app, groundAt = null, plan = townPlan() }) {
     addChunks(material, chunks);
   }
   [11, 12, 14, 15].forEach((slot, i) => wall.setAttribute(`instance_line${i + 1}`, pc[`SEMANTIC_ATTR${slot}`]));
+  const map = new pc.Texture(device, {
+    name: 'anime-town-map', width: TOWN_MAP.columns, height: TOWN_MAP.rows, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR,
+    addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [picture]
+  });
+  land.setParameter('uAcTown', map);
   land.update(); wall.update();
   const ground = landMesh(device, heightAt), part = new pc.MeshInstance(ground, land), entity = new pc.Entity('anime_town_land');
   part.cull = false;                                   // it lies all around the camera
@@ -84,7 +92,7 @@ export function createAnimeTown({ app, groundAt = null, plan = townPlan() }) {
   const draws = [false, true].map(gable => {
     const houses = plan.houses.filter(house => house.gable === gable), mesh = houseMesh(device, gable);
     // instanceRows() scales evenly; a house has a width, a depth and a height of its own.
-    const rows = instanceRows(houses.map(({ x, z, yaw, wall: paint, roof, seed }) => ({ x, y: 0, z, yaw, extra: [code(paint), code(roof), seed, landHeight(x, z, heightAt)] })));
+    const rows = instanceRows(houses.map(({ x, z, yaw, wall: paint, roof, front, seed }) => ({ x, y: 0, z, yaw, extra: [code(paint), code(roof), front + seed * .99, landHeight(x, z, heightAt)] })));
     houses.forEach(({ wide, deep, high }, i) => [wide, high, deep].forEach((size, line) => { for (let k = 0; k < 3; k++) rows[i * 16 + line * 4 + k] *= size; }));
     const spheres = houses.map(({ x, z, wide, deep, high }) => ({ x, y: high / 2, z: -z, radius: Math.hypot(wide, deep, high) / 2 + 3 }));
     return { mesh, spheres, draw: createCulledDraw({ device, root, name: `anime_town_${gable ? 'gables' : 'flats'}`, mesh, material: wall, rows }) };
@@ -101,7 +109,9 @@ export function createAnimeTown({ app, groundAt = null, plan = townPlan() }) {
     setActive(active) { root.enabled = active; if (active) sight.forget(); },
     destroy() {
       for (const { draw, mesh } of draws) { draw.destroy(); mesh.destroy(); }
-      root.destroy(); ground.destroy(); land.destroy(); wall.destroy();
+      root.destroy(); ground.destroy(); land.destroy(); wall.destroy(); map.destroy();
     }
   };
 }
+/** The same in one go. */
+export const createAnimeTown = world => finish(animeTownSteps(world));

@@ -22,7 +22,7 @@ export function ownLevel(entity) {
   return null;
 }
 
-/** A cut copy of a mesh, or null when it already lies on one face. */
+/** A cut copy of a mesh, or null when it already lies on one face. `level` is the height it keeps, for all of it or for every place, or null. */
 function cutMesh(device, instance, field, level) {
   const { mesh, node } = instance, primitive = mesh.primitive[0];
   if (primitive.type !== pc.PRIMITIVE_TRIANGLES || !mesh.vertexBuffer) return null;
@@ -57,7 +57,7 @@ function cutMesh(device, instance, field, level) {
     let moved = false;
     for (let k = 0; k < at.length / 2; k++) {
       const [x, y, z] = position.data.slice(k * position.size, k * position.size + 3);
-      const up = level - field.heightAt(at[k * 2], at[k * 2 + 1]);
+      const up = (typeof level === 'function' ? level(at[k * 2], at[k * 2 + 1]) : level) - field.heightAt(at[k * 2], at[k * 2 + 1]);
       if (Math.abs(up) < 1e-4 || (up > 0 && m[1] * x + m[5] * y + m[9] * z + m[13] < FOOT)) continue;
       position.data[k * position.size + 1] += up / tall; moved = true;
     }
@@ -75,7 +75,7 @@ function cutMesh(device, instance, field, level) {
  * Raises and lowers the drawn campus. Nothing the game computes with is touched:
  * positions, walls, routes and saves stay on the flat plane.
  */
-export function createLift({ app, camera, field, getPlayerPosition }) {
+export function createLift({ app, camera, field, getPlayerPosition, levelOf = ownLevel }) {
   const shader = installedLift();
   if (!shader) return null;
   field ??= loadLiftField();
@@ -99,7 +99,7 @@ export function createLift({ app, camera, field, getPlayerPosition }) {
   function add(root, covered = null) {
     for (const instance of partsOf(root, covered)) { seen.add(instance); waiting.push(instance); }
   }
-  const cutNow = instance => cutMesh(app.graphicsDevice, instance, field, ownLevel(instance.node));
+  const cutNow = instance => cutMesh(app.graphicsDevice, instance, field, levelOf(instance.node));
   /** Cuts the parts under `root` before they are needed, one per step. Nothing in the picture changes yet. */
   function* prepare(root, covered = null, leaveOut = null) {
     for (const instance of partsOf(root, covered, leaveOut)) {
