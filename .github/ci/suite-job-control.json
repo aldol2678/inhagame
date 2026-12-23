@@ -54,6 +54,7 @@
             "run": [
               "|",
               "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx --no-install playwright install --with-deps chromium",
               "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
@@ -170,6 +171,7 @@
             "run": [
               "|",
               "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx --no-install playwright install --with-deps chromium",
               "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
@@ -395,7 +397,11 @@
           {
             "beforeChecks": 1,
             "working-directory": "apps/world/tests/browser",
-            "run": "npx playwright install --with-deps chromium"
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
           }
         ]
       }
@@ -432,6 +438,7 @@
             "run": [
               "|",
               "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx --no-install playwright install --with-deps chromium",
               "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
@@ -523,6 +530,7 @@
             "working-directory": "apps/world/tests/browser",
             "run": [
               "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx playwright install --with-deps chromium",
               "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
@@ -562,6 +570,7 @@
             "run": [
               "|",
               "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx --no-install playwright install --with-deps chromium",
               "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
@@ -655,6 +664,7 @@
             "run": [
               "|",
               "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx --no-install playwright install --with-deps chromium",
               "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
@@ -740,7 +750,11 @@
           {
             "beforeChecks": 0,
             "working-directory": "apps/world/tests/browser",
-            "run": "npx --no-install playwright install --with-deps chromium"
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps chromium"
+            ]
           }
         ]
       }
@@ -830,6 +844,7 @@
             "run": [
               "|",
               "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx --no-install playwright install --with-deps chromium",
               "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
@@ -869,6 +884,7 @@
             "working-directory": "apps/world/tests/browser",
             "run": [
               "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx playwright install --with-deps chromium",
               "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
             ]
@@ -984,7 +1000,11 @@
           },
           {
             "beforeChecks": 0,
-            "run": "cd apps/world/tests/browser && npx playwright install --with-deps chromium"
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "cd apps/world/tests/browser && npx playwright install --with-deps chromium"
+            ]
           }
         ]
       }
@@ -1080,7 +1100,11 @@
             "beforeChecks": 0,
             "if": "steps.phone_scope.outputs.skip != 'true'",
             "working-directory": "apps/world/tests/browser",
-            "run": "npx playwright install --with-deps chromium"
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
           }
         ]
       }
@@ -1298,7 +1322,11 @@
           {
             "beforeChecks": 0,
             "working-directory": "apps/world/tests/browser",
-            "run": "npx playwright install --with-deps webkit"
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" webkit",
+              "npx playwright install --with-deps webkit"
+            ]
           }
         ]
       }
@@ -1348,7 +1376,11 @@
             "beforeChecks": 0,
             "if": "steps.phone_scope.outputs.skip != 'true'",
             "working-directory": "apps/world/tests/browser",
-            "run": "npx playwright install --with-deps chromium"
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
           }
         ]
       }
@@ -1397,7 +1429,11 @@
             "beforeChecks": 0,
             "if": "steps.phone_scope.outputs.skip != 'true'",
             "working-directory": "apps/world/tests/browser",
-            "run": "npx playwright install --with-deps chromium"
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
           }
         ]
       }
@@ -1511,6 +1547,7 @@
             "run": [
               "|",
               "npm ci --ignore-scripts --no-audit --no-fund",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx playwright install --with-deps chromium"
             ]
           }
@@ -1545,7 +1582,11 @@
           {
             "beforeChecks": 0,
             "working-directory": "apps/world/tests/browser",
-            "run": "npx playwright install --with-deps chromium"
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
           }
         ]
       }
@@ -1663,6 +1704,7 @@
             "run": [
               "|",
               "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx --no-install playwright install --with-deps chromium",
               "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
             ]
@@ -1884,6 +1926,7 @@
             "run": [
               "|",
               "npm ci --ignore-scripts --no-audit --no-fund",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
               "npx playwright install --with-deps chromium"
             ]
           }
@@ -2999,7 +3042,11 @@
             "beforeChecks": 0,
             "if": "steps.phone_scope.outputs.skip != 'true'",
             "working-directory": "apps/world/tests/browser",
-            "run": "npx --no-install playwright install --with-deps --only-shell chromium"
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps --only-shell chromium"
+            ]
           }
         ]
       }
@@ -3530,7 +3577,11 @@
           },
           {
             "beforeChecks": 0,
-            "run": "cd apps/world/tests/browser && npx --no-install playwright install --with-deps --no-shell chromium"
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "cd apps/world/tests/browser && npx --no-install playwright install --with-deps --no-shell chromium"
+            ]
           }
         ]
       }
@@ -3615,6 +3666,9 @@
         ],
         "run": [
           "|",
+          "if [[ \" $PLAYWRIGHT_INSTALL_ARGS \" == *' --with-deps '* ]]; then",
+          "  bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" \"$PLAYWRIGHT_BROWSER\"",
+          "fi",
           "npx --no-install playwright install $PLAYWRIGHT_INSTALL_ARGS \"$PLAYWRIGHT_BROWSER\""
         ]
       },

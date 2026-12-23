@@ -111,6 +111,8 @@ const SETUP_LINE = [
   [/^npm ci( --[a-z-]+| apps\/world\/tests\/browser)*$/, () => ({ packages: true })],
   [/^(?:cd apps\/world\/tests\/browser && )?npx (?:--no-install )?playwright install((?: --[a-z-]+)*) (chromium|webkit)$/,
     ([, flags, browser]) => ({ browser, browserFlags: flags.trim() })],
+  // Only downloads what the next line installs, so it provides nothing by itself.
+  [/^bash "\$GITHUB_WORKSPACE\/\.github\/actions\/setup-world-browser\/prefetch-playwright-deps\.sh" (?:chromium|webkit)$/, () => ({})],
   [/^sudo apt-get update( -qq)?$/, () => ({})],
   [/^sudo apt-get install -y( --no-install-recommends)? fonts-noto-cjk$/, () => ({ koreanFonts: true })],
   [/^bash "\$GITHUB_WORKSPACE\/\.github\/actions\/setup-world-browser\/install-fonts-noto-cjk\.sh"( --no-install-recommends)?$/, () => ({ koreanFonts: true })]

@@ -20,6 +20,7 @@ on:
       - 'apps/world/tests/browser/package*.json'
       - '.github/workflows/collection-book-browser.yml'
       - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -43,6 +44,7 @@ jobs:
       - name: Install Chromium and Korean glyphs
         run: |
           cd apps/world/tests/browser
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
           npx --no-install playwright install --with-deps chromium
           bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Verify self-only projection and account guards

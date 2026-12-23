@@ -15,6 +15,7 @@ on:
       - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -36,7 +37,9 @@ jobs:
         with:
           node-version: '24.19.0'
       - run: npm ci --prefix apps/world/tests/browser --ignore-scripts --no-audit --no-fund
-      - run: cd apps/world/tests/browser && npx playwright install --with-deps chromium
+      - run: |
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
+          cd apps/world/tests/browser && npx playwright install --with-deps chromium
       - name: Full World regression and actual engine disposal
         run: |
           node --test apps/world/tests/*.test.mjs

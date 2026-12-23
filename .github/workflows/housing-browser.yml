@@ -29,6 +29,7 @@ on:
       - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -51,7 +52,9 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install pinned Chromium
         working-directory: apps/world/tests/browser
-        run: npx --no-install playwright install --with-deps chromium
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
+          npx --no-install playwright install --with-deps chromium
       - name: Verify furniture persistence and account isolation contracts
         run: node --test apps/world/tests/furniture-*.test.mjs apps/world/tests/personal-room*.test.mjs apps/world/tests/item-catalog.test.mjs
       - name: Verify room lifecycle and real chair container parsing

@@ -15,6 +15,7 @@ on:
       - 'apps/world/tests/browser/package*.json'
       - '.github/workflows/wardrobe-inventory-retry-browser.yml'
       - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -38,6 +39,7 @@ jobs:
       - name: Install Chromium and Korean glyphs
         run: |
           cd apps/world/tests/browser
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
           npx --no-install playwright install --with-deps chromium
           bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify wardrobe retry and account/focus contracts

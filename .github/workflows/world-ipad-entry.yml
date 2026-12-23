@@ -49,6 +49,7 @@ jobs:
         working-directory: apps/world/tests/browser
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" webkit
           npx playwright install --with-deps webkit
       - name: Tap into the compiled campus with external requests blocked
         run: |

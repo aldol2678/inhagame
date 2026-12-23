@@ -20,6 +20,7 @@ on:
       - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -39,7 +40,9 @@ jobs:
       - run: npm ci --prefix apps/world/tests/browser --ignore-scripts
       - name: Install Chromium
         working-directory: apps/world/tests/browser
-        run: npx playwright install --with-deps chromium
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
+          npx playwright install --with-deps chromium
       - name: Native keyboard focus and scroll preservation
         env:
           SHOP_FOCUS_HEAD_SHA: ${{ github.event.pull_request.head.sha }}

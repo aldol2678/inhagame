@@ -104,6 +104,7 @@ on:
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
       - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -277,7 +278,9 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install Playwright WebKit
         working-directory: apps/world/tests/browser
-        run: npx playwright install --with-deps webkit
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" webkit
+          npx playwright install --with-deps webkit
       - name: Verify boot-order ownership contract
         run: node --test apps/world/tests/world-bounds-boot-order.test.mjs
       - name: Verify iPad-class WebKit reaches Main Lobby

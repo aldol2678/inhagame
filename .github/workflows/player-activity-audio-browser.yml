@@ -93,6 +93,7 @@ on:
       - 'apps/world/src/rooms/character-furniture-assets.js'
       - '.github/ci/suite-contract.*'
       - '.github/ci/world-path-contract*'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -126,7 +127,9 @@ jobs:
       - name: Install Chromium
         if: steps.phone_scope.outputs.skip != 'true'
         working-directory: apps/world/tests/browser
-        run: npx playwright install --with-deps chromium
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
+          npx playwright install --with-deps chromium
       - name: Verify activity, room and hosted evidence contracts
         if: steps.phone_scope.outputs.skip != 'true'
         run: node --test apps/world/tests/player-activity-audio*.test.mjs apps/world/tests/world-audio.test.mjs apps/world/tests/room-transition*.test.mjs

@@ -11,6 +11,7 @@ on:
       - '.github/workflows/reusable-browser-qa.yml'
       - '.github/actions/setup-world-browser/**'
       - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:

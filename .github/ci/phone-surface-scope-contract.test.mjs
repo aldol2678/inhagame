@@ -9,6 +9,7 @@ import './suite-contract.test.mjs';
 import './suite-job-control.test.mjs';
 import './world-path-contract.test.mjs';
 import './korean-font-install.test.mjs';
+import './playwright-deps-prefetch.test.mjs';
 
 const scoped = [
   'graphics-integration-browser.yml',
