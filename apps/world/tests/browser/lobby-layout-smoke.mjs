@@ -19,7 +19,7 @@ async function assertLobbyLayout(page, { width, height, label }) {
   // The guest launch lobby shows who you are, the current quest and the entry button. The
   // population card, account figures and the still-locked Back Gate teaser are withheld.
   assert.equal(await page.locator("#world-lobby").getAttribute("data-guest-launch"), "", `${label}: guest launch lobby`);
-  for (const selector of ["#lobby-player-summary", "#lobby-quest-highlight", "#main-gate-start"]) {
+  for (const selector of ["#lobby-player-summary", "#lobby-menu-toggle", "#lobby-quest-highlight", "#main-gate-start"]) {
     assert.equal(await page.locator(selector).isVisible(), true, `${label}: ${selector} visible`);
   }
   for (const selector of ["#lobby-presence-summary", "#back-gate-locked"]) {
@@ -58,6 +58,7 @@ async function assertLobbyLayout(page, { width, height, label }) {
     };
     return {
       player: rect("lobby-player-summary"),
+      menu: rect("lobby-menu-toggle"),
       presence: rect("lobby-presence-summary"),
       quest: rect("lobby-quest-highlight"),
       main: rect("main-gate-start"),
@@ -70,7 +71,8 @@ async function assertLobbyLayout(page, { width, height, label }) {
         const r = document.querySelector(".world-lobby-player-stats")?.getBoundingClientRect();
         return r ? { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom } : null;
       })(),
-      scrollWidth: document.documentElement.scrollWidth,
+      // The fixed lobby can overflow while the document itself still fits.
+      scrollWidth: Math.max(document.documentElement.scrollWidth, document.getElementById("world-lobby").scrollWidth),
       scrollHeight: document.documentElement.scrollHeight
     };
   });
@@ -79,6 +81,9 @@ async function assertLobbyLayout(page, { width, height, label }) {
     `${label}: account EXP + wallet never appear for a guest, even when populated`);
   assert.ok(boxes.player && boxes.player.right <= width && boxes.player.height <= 120,
     `${label}: player card stays compact and on screen with a long nickname`);
+  assert.ok(boxes.menu && boxes.menu.width >= 44 && boxes.menu.height >= 44 &&
+    boxes.menu.x - boxes.player.right >= 4 && boxes.menu.right <= width,
+    `${label}: the full menu target fits next to a long nickname`);
   // The entry button now leads the column directly under the character stage; the quest card follows it.
   assert.ok(boxes.stage && boxes.main && boxes.main.y >= boxes.stage.bottom - 1,
     `${label}: MAIN_GATE stays below the reserved 3D character stage`);
@@ -94,6 +99,11 @@ async function assertLobbyLayout(page, { width, height, label }) {
     `${label}: the withheld Back Gate teaser reserves no space`);
   assert.ok(boxes.scrollWidth <= width && boxes.scrollHeight <= height,
     `${label}: lobby has no viewport overflow`);
+  const toggle = page.locator("#lobby-menu-toggle");
+  await toggle.click();
+  assert.equal(await page.locator("#offline-launch-notice").isVisible(), true);
+  await toggle.click();
+  assert.equal(await page.locator("#lobby-menu").isVisible(), false);
 }
 
 try {

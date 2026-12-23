@@ -46,7 +46,10 @@ test('hosted HUD oracle includes the first-tour card independently of the runtim
   assert.doesNotMatch(source, /BIRYONG_NPC_NAMEPLATE_HUD_SELECTOR/);
   assert.match(source, /hudSelectors\.join\(','\)/);
   assert.match(source, /tourHud/);
-  assert.match(source, /entry\.arrivalNameplates\.tourHud\.visible, true/);
+  assert.match(source, /entry\.arrivalNameplates\.tourHud, \{ present: true, visible: false, display: 'none' \}/);
+  assert.match(source, /entry\.visibleTourNameplates\.tourHud\.visible, true/);
+  assert.match(source, /assertNpcNameplateLayout\(entry\.visibleTourNameplates,/);
+  assert.match(source, /finally \{\s*await tourStyle\.evaluate\(style => style\.remove\(\)\)/);
 });
 
 test('hosted acceptance rejects omitted tour bounds and the actual landscape label intersection', async () => {

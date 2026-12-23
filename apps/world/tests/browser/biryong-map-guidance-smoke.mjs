@@ -1,7 +1,8 @@
 // Hosted-only real-browser acceptance. Never launch this script locally.
 // The unchanged shared harness supplies pinned PlayCanvas, disables Supabase,
 // stubs API calls and blocks every other off-origin request. All runtime owners
-// below are the real /campus/ app; only clock response/player setup is a fixture.
+// below are the real /campus/ app. The report identifies the clock, placement
+// and temporary first-tour visibility fixtures separately from normal captures.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -19,6 +20,7 @@ const { startSmoke, TIMEOUT_MS } = await import('./harness.mjs');
 const { worldTimePayload, NPC_WORLD_EPOCH_MS, NPC_WORLD_PERIOD_MS } = await import('../../npc-factory/npc-world-time-contract.mjs');
 const { createBiryongMapDataSource, BIRYONG_MAP_DESTINATIONS } = await import('../../src/biryong/biryong-map-data.js');
 const { BIRYONG_REALM_PLACE_ZONES } = await import('../../src/biryong/biryong-village-layout.js');
+const { M0_MINIMAP_POI_DEFINITIONS } = await import('../../src/minimap/minimap-data.js');
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
 const output = path.resolve(process.env.WORLD_BIRYONG_QA_OUTPUT || 'test-results/biryong-map-guidance');
@@ -38,6 +40,7 @@ const report = {
   scope: 'Actual offline Campus -> BIRYONG_REALM -> Campus, real map/navigation/NPC/dialogue/input owners; no account or Production endpoints',
   fixtures: ['The existing biryongRealm.enter debug entry starts the disposable region visit',
     'Only /api/world-time is overridden with the real contract at class_time, exposing all three public NPCs',
+    'After normal arrival, a separate layout probe displays the existing first-tour card for two rendered frames',
     'The station north-wall camera-regression placement, not a walked journey, changes/restores only the local player and camera; NPCs continue normally',
     'Player placement near live actorSnapshot positions and at the authored F1 stop; this does not claim a walked journey'],
   limits: ['Mobile is Chromium touch emulation at deviceScaleFactor 1, not physical-device QA',
@@ -135,7 +138,8 @@ async function readNpcNameplates(page) {
     const exclusions = [...document.querySelectorAll(hudSelectors.join(','))].filter(visibleHud)
       .map(element => ({ id: element.id || element.className, ...element.getBoundingClientRect().toJSON() }));
     const tourElement = document.getElementById('tour');
-    const tourHud = { present: Boolean(tourElement), visible: Boolean(tourElement && visibleHud(tourElement)) };
+    const tourHud = { present: Boolean(tourElement), visible: Boolean(tourElement && visibleHud(tourElement)),
+      display: tourElement && getComputedStyle(tourElement).display };
     const cameraPosition = d.orbit.camera.getPosition(), eye = d.player.getPosition().clone();
     eye.y += d.character.eyeHeight; // Same animated eye offset as main.js, in reflected world coordinates.
     const camera = { regionId: d.biryongRealm.status().regionId, indoor: Boolean(d.orbit.indoor),
@@ -321,7 +325,9 @@ try {
       assert.equal(entry.campusBefore.minimap.mapSourceId, 'campus');
       await action(page.locator('#minimap-open-map')); await page.locator('#full-map-panel').waitFor({ state: 'visible' });
       entry.campusMap = await readMap(page); assertMapLayout(entry.campusMap, `${name} Campus`);
-      assert.equal(entry.campusMap.pois.length, 12, 'Campus POIs include existing Woonam and gazebo landmarks');
+      assert.equal(entry.campusMap.pois.length, 13, 'Campus retains the original twelve POIs plus Hyunkyung Gym');
+      assert.deepEqual(entry.campusMap.pois.map(p => p.id).sort(), M0_MINIMAP_POI_DEFINITIONS.map(p => p.poiId).sort(),
+        'Campus shows every registered POI exactly once, including the Full Map-only echo stone');
       assert.equal(await page.locator('#full-map-search').isVisible(), true, 'Campus search is available');
       await page.locator('.full-map-search-input').fill('본관');
       await page.locator('.full-map-search-input').press('Enter');
@@ -357,9 +363,25 @@ try {
       assert.ok(entry.pixels.colors > 12 && entry.pixels.luminanceStddev > 1, 'nonblank actual rendered realm pixels');
       await page.evaluate(waitForRenderedFrames);
       entry.arrivalNameplates = await readNpcNameplates(page);
-      assert.equal(entry.arrivalNameplates.tourHud.visible, true, `${name}: real first-tour HUD coverage required`);
+      // #460 hid the upper quest prompts. A missing card or a stale exclusion must still fail.
+      assert.deepEqual(entry.arrivalNameplates.tourHud, { present: true, visible: false, display: 'none' });
+      assert.ok(!entry.arrivalNameplates.exclusions.some(surface => surface.id === 'tour'));
       assertNpcNameplateLayout(entry.arrivalNameplates, `${name} realm arrival`);
       await capture('realm-arrival');
+
+      // Keep the original overlap regression on the real card and live NPCs,
+      // separate from the unmodified arrival screenshot and the rest of the journey.
+      const tourStyle = await page.addStyleTag({ content: 'body > #tour:not([hidden]) { display: flex !important; }' });
+      try {
+        await page.evaluate(waitForRenderedFrames);
+        entry.visibleTourNameplates = await readNpcNameplates(page);
+        assert.equal(entry.visibleTourNameplates.tourHud.visible, true, `${name}: real first-tour HUD coverage required`);
+        assertNpcNameplateLayout(entry.visibleTourNameplates, `${name} visible first-tour card`);
+      } finally {
+        await tourStyle.evaluate(style => style.remove());
+      }
+      await page.evaluate(waitForRenderedFrames);
+      assert.deepEqual((await readNpcNameplates(page)).tourHud, entry.arrivalNameplates.tourHud);
       entry.manualInput = await verifyManualInput(page, smoke.context, mobile);
       await action(page.locator('#minimap-open-map')); await page.locator('#full-map-panel').waitFor({ state: 'visible' });
       assert.equal(await page.locator('#full-map-search').isHidden(), true, 'Biryong preserves its existing map layout');
