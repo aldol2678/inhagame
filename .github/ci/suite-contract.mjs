@@ -18,6 +18,15 @@ export function contractPaths(contract, workflowName) {
     ? [...paths, ...groupPaths] : null;
 }
 
+// A suite's standalone workflow is either still running next to its group, or retired: file
+// and `legacy` entry gone, and the contract entry says since when and why. The entry and the
+// group's jobs stay. Anything in between throws, so a check cannot disappear by accident.
+export function standaloneState({ workflow, retired }, legacyFile, exists) {
+  if (retired === undefined && legacyFile === workflow && exists) return 'active';
+  if (/^\d{4}-\d{2}-\d{2} \S/.test(retired ?? '') && legacyFile === undefined && !exists) return 'retired';
+  throw new Error(workflow + ': delete the file and its `legacy` entry together and record `retired`, or keep all of it');
+}
+
 const unquote = value => value.replace(/^(['"])(.*)\1$/, '$2');
 const indent = line => line.length - line.trimStart().length;
 const reject = (what, line) => { throw new Error('unsupported ' + what + ': ' + line.trim()); };

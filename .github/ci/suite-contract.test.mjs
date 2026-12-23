@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { GROUPS, outputKey, runAllPaths, select } from './group-filter.mjs';
 import { declaredPaths, GUARDED_WORKFLOWS, matchPath } from './phone-surface-scope.mjs';
-import { contractPaths, describeChecks, describeExecution, GUARD, loadContract, parseJobs, parseWorkflow, suiteJobs } from './suite-contract.mjs';
+import { contractPaths, describeChecks, describeExecution, GUARD, loadContract, parseJobs, parseWorkflow, standaloneState, suiteJobs } from './suite-contract.mjs';
 
 const contract = loadContract();
 const entries = Object.entries(contract.suites);
@@ -90,16 +90,34 @@ test('the contract covers exactly the grouped suites', () => {
   assert.equal(contractPaths(null, 'Unknown'), null);
 });
 
-// `legacy` lists the standalone workflows that still exist. Retiring one means deleting
-// the file and its `legacy` line together; its contract entry stays.
-test('standalone workflows still match the contract', () => {
-  for (const [suite, { group, workflow }] of entries) {
-    const file = GROUPS[group].legacy?.[suite];
-    assert.equal(existsSync(url(workflow)), file !== undefined, suite + ': retire the file and its legacy entry together');
-    if (!file) continue;
-    assert.equal(file, workflow, suite);
-    checkStandalone(suite, read(file));
+// Suites whose standalone workflow is gone: only the group runs them now. Adding one here is
+// a decision, so it is listed by hand next to `retired` in suite-contract.json.
+const RETIRED = [];
+test('standalone workflows match the contract until they are explicitly retired', () => {
+  // A retired suite has no second copy; losing its entry would lose the check itself.
+  assert.equal(entries.length, 40, 'a suite was added or dropped');
+  const retired = [];
+  for (const [suite, entry] of entries) {
+    const file = GROUPS[entry.group].legacy[suite];
+    if (standaloneState(entry, file, existsSync(url(entry.workflow))) === 'active') checkStandalone(suite, read(file));
+    else {
+      retired.push(suite);
+      const uploads = (entry.groupExecution ?? entry.execution).flatMap(job => job.actions).filter(({ uses }) => uses.startsWith('actions/upload-artifact@'));
+      assert.ok(uploads.length, suite + ' keeps no evidence');
+    }
   }
+  assert.deepEqual(retired.sort(), RETIRED);
+});
+
+test('a half-finished retirement is rejected', () => {
+  const workflow = 'x.yml', retired = '2026-12-23 the group runs it';
+  assert.equal(standaloneState({ workflow }, workflow, true), 'active');
+  assert.equal(standaloneState({ workflow, retired }, undefined, false), 'retired');
+  for (const [entry, legacyFile, exists] of [
+    [{ workflow }, undefined, false], [{ workflow }, workflow, false], [{ workflow }, undefined, true], [{ workflow }, 'y.yml', true],
+    [{ workflow, retired }, workflow, true], [{ workflow, retired }, workflow, false], [{ workflow, retired }, undefined, true],
+    [{ workflow, retired: '' }, undefined, false], [{ workflow, retired: '2026-12-23' }, undefined, false], [{ workflow, retired: true }, undefined, false]])
+    assert.throws(() => standaloneState(entry, legacyFile, exists), /retired/, JSON.stringify([entry, legacyFile, exists]));
 });
 
 test('every group reacts to exactly the contract paths', () => {
@@ -198,6 +216,14 @@ const EDITS = {
   'Node version': onLines(/node-version:/, line => [line.replace(/'[\d.]+'/, "'20.0.0'")]),
   'checked-out commit': onLines(/^ {10}ref:/, () => []),
   'missing evidence allowed': onLines(/if-no-files-found: error/, line => [line.replace('error', 'ignore')]),
+  'evidence renamed': onLines(/^ {10}name: /, line => [line + '-other']),
+  'evidence taken from elsewhere': onLines(/^ {10}path: [^|]/, line => [line + '-other']),
+  'evidence kept shorter': onLines(/retention-days:/, line => [line.replace(/\d+/, '1')]),
+  'evidence not uploaded': lines => stepStarts(lines).flatMap(start => {
+    const next = lines.findIndex((line, at) => at > start && line.trim() && line.search(/\S/) < 8);
+    const end = next < 0 ? lines.length : next;
+    return lines.slice(start, end).some(line => line.includes('actions/upload-artifact@')) ? [[...lines.slice(0, start), ...lines.slice(end)].join('\n')] : [];
+  }),
   'selector output': onLines(/steps\.filter\.outputs/, line => [line.replace(/\$\{\{.*/, "'false'")]),
   'selector command': onLines(/group-filter\.mjs [a-z-]+ >>/, line => [line + ' || true']),
   'failure ignored in a script': onLines(/^ {6}(?:- | {2})run: node /, line => [line + ' || true']),
