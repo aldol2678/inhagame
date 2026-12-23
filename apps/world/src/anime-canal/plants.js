@@ -2,7 +2,7 @@ import * as pc from 'playcanvas';
 import { SITE_FEATURES } from '../basic-campus.js';
 import { roadFrame } from '../campus-road-layout.js';
 import { campusReliefHeight } from '../campus-relief.js';
-import { hallApproachHeight, hallPoint } from '../main-hall-approach.js';
+import { hallPoint } from '../main-hall-approach.js';
 import { fromCanal } from './pool-frame.js';
 import { PlantMesh } from './plant-mesh.js';
 import { instanceBuffer } from './trees.js';
@@ -13,13 +13,11 @@ const rand = seed => { const v = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
 
 /** The clipped hedge that closes the main-hall end of the canal, in (a, b). */
 export const HEDGE_LINE = Object.freeze([[30.6, -3.72], [32.6, -3.62], [33.7, -2.9], [34.15, -1.4], [34.25, 0], [34.15, 1.4], [33.7, 2.9], [32.6, 3.62], [30.6, 3.72]]);
-/** Yellow flower mounds between the hedge and the hall road: a, b, radius. */
+/** Yellow flowers in the lawn at the top of the bank before 본관: along its front from the middle, away from it, radius. */
 export const FLOWER_MOUNDS = Object.freeze([
-  [37.1, -3.0, .62], [37.9, -2.3, .74], [37.2, -1.7, .66], [38.5, -3.1, .60], [38.7, -1.5, .72], [37.8, -.7, .70], [38.9, -.2, .62], [37.0, .3, .56], [38.2, .7, .64],
-  [37.4, 2.6, .58], [38.3, 3.0, .66], [37.7, 1.9, .50]
+  [-2.5, 11.95, .42], [-1.9, 11.85, .5], [-1.2, 11.9, .52], [-.6, 12, .44], [-2.3, 12.5, .5], [-1.6, 12.45, .56], [-.9, 12.55, .5],
+  [-2.6, 13.05, .46], [-1.9, 13.1, .5], [-1.1, 13.1, .52], [-.4, 13, .42]
 ]);
-/** The same flowers on the bank between the stairs of 본관: along the front from its middle, away from it, radius. */
-export const BANK_FLOWERS = Object.freeze([[-1.9, 2.62, .36], [-1.2, 2.8, .42], [-.4, 2.6, .40], [.45, 2.78, .44], [1.25, 2.6, .38], [1.95, 2.8, .40], [2.6, 2.62, .34]]);
 
 /** Same places as today's low planting between the west path and the water (campus-grounds.js). */
 export function shrubRow() {
@@ -67,14 +65,13 @@ function hedgeMesh(density) {
 
 function flowerMesh(density) {
   const mesh = new PlantMesh(), grow = 1 / Math.sqrt(density);
-  const bank = BANK_FLOWERS.map(([u, out, r]) => { const p = hallPoint(u, out); return [p.x, -p.z, r, hallApproachHeight(p.x, p.z)]; });
-  [...FLOWER_MOUNDS.map(([a, b, r]) => [...local(a, b), r, 0]), ...bank].forEach(([x, z, r, foot], m) => {
-    const v = r * .62;
-    mesh.core([x, foot + .05, z, r, v], 3, 8, .3);
+  FLOWER_MOUNDS.forEach(([u, out, r], m) => {
+    const p = hallPoint(u, out), x = p.x, z = -p.z, v = r * .62;
+    mesh.core([x, .05, z, r, v], 3, 8, .3);
     const count = Math.round((44 * r * r + 16) * density);
     for (let i = 0; i < count; i++) {
       const t = (i + .5) / count, ny = 1 - t * .92, flat = Math.sqrt(1 - ny * ny), turn = i * 2.39996 + m, n = [flat * Math.cos(turn), ny, flat * Math.sin(turn)], seed = m * 101 + i;
-      mesh.cardAt([x + n[0] * r * .92, foot + .06 + n[1] * v * .96, z + n[2] * r * .92], n, (rand(seed + 5) < .86 ? .20 + rand(seed) * .07 : .13) * grow, rand(seed + 5) < .86 ? [0, .5] : [.5, 0],
+      mesh.cardAt([x + n[0] * r * .92, .06 + n[1] * v * .96, z + n[2] * r * .92], n, (rand(seed + 5) < .86 ? .20 + rand(seed) * .07 : .13) * grow, rand(seed + 5) < .86 ? [0, .5] : [.5, 0],
         { light: .35 + ny * .65, seed, sway: .3, turn: (rand(seed + 2) - .5) * 1.6 });
     }
   });

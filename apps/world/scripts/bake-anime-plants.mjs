@@ -12,11 +12,11 @@ const { pc, app } = await nullApp();
 const load = async names => Object.assign({}, ...await Promise.all(names.map(name => import(`../src/${name}.js`))));
 const {
   MATCHING_TREE, SITE_FEATURES, BUILDINGS, FACILITIES, CAMPUS_ROADS, BACK_ROADS, BACK_TREES, BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_ROADSIDE_ASSETS, WALKWAY_PROPS, NORTH_LANES, FIVE_FRONT_TREES, GATE_DORM_CORRIDORS,
-  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, LIBRARY_APPROACHES, LIBRARY_FORECOURT, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry,
+  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, LIBRARY_APPROACHES, LIBRARY_FORECOURT, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK,
   KIND, collectGround, layRoads, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps, insideRing, campusLamps, buildingOutlines, PLANT_SHAPES, HEDGE_LENGTH, cloudsOf, packPlants, unpackPlants, POND_RING
 } = await load(['matching-tree-layout', 'basic-campus', 'campus-facilities', 'campus-road-layout', 'back-gate-layout', 'back-furniture-layout', 'back-roadside-layout', 'north-campus-layout', 'main-gate-road-layout',
   'library-garden-layout', 'north-walkway-layout', 'campus-layout', 'roadview-layout', 'library-route-layout', 'campus-relief', 'main-hall-approach', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
-  'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list']);
+  'anime-canal/hall-front', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list']);
 const OUT = new URL('../src/anime-canal/plant-data.js', import.meta.url);
 
 // ------------------------------------------------------- what the game has --
@@ -236,6 +236,12 @@ const onSteps = ({ x, z }) => {
   return roadviewGroundHeight(x, z) - campusReliefHeight(x, z) > .04 || (Math.abs(u - library.length / 2) < LIBRARY_FORECOURT.halfWidth + 1 && out > -1 && out < LIBRARY_FORECOURT.roadEdge);
 };
 planted.all = planted.all.filter(plant => chosen.has(plant) || !onSteps(plant) || (note('on steps', plant.kind), false));
+// Neither on the great flights before 본관, between them, nor on its porch.
+const onBank = plant => {
+  const { u, out } = MAIN_HALL_APPROACH.frame.local(plant), along = u - MAIN_HALL_APPROACH.frame.length / 2, { flights: [west, east], crown, toe } = HALL_BANK;
+  return (along > west[0] - 1 && along < east[1] + 1 && out > crown - 1 && out < toe + 1.4) || (Math.abs(along) < 22 && out > 0 && out < 6.7);
+};
+planted.all = planted.all.filter(plant => !onBank(plant) || (note('on the bank', plant.kind), false));
 sow('bank');
 for (const { mix, u, out, size, along = false } of tables.bank) {
   const [option] = parse(mix), a = hallPoint(0, 0), b = hallPoint(1, 0);

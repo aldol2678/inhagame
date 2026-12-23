@@ -63,7 +63,7 @@ function* lookSteps(world) {
     yield;
     const today = collectGround(base);
     yield;
-    const scene = yield* roadSteps(today), buildings = keep(yield* animeBuildingSteps({ app }));
+    const scene = yield* roadSteps(today), buildings = keep(yield* animeBuildingSteps({ app, hills: !!lift }));
     const isDrawnAnew = entity => isOldPlant(entity.name) || buildings.replaces(entity);
     yield;
     const prisms = buildingOutlines(buildings.blocks), maps = keep(yield* paintedMapSteps({ app, scene, plants, prisms, field }));

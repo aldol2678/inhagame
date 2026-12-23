@@ -30,7 +30,7 @@ test('every part of the road plan lays something, and today\'s ground stays belo
 
 test('the sheets lie flat on the ground that people walk on', () => {
   const highest = Math.max(...Object.values(LEVEL));
-  for (let t = today.faces.count; t < scene.faces.count; t++) {
+  for (let t = scene.faces.laid; t < scene.faces.count; t++) {
     const corners = scene.faces.corners.subarray(t * 9, t * 9 + 9), normal = scene.faces.normals.subarray(t * 3, t * 3 + 3);
     assert.ok(normal[1] > .9, `sheet ${t} leans: ${normal}`);
     for (let k = 0; k < 9; k += 3) {
@@ -42,7 +42,7 @@ test('the sheets lie flat on the ground that people walk on', () => {
 });
 
 test('no sheet runs through a stair or a terrace', () => {
-  for (let t = today.faces.count; t < scene.faces.count; t++) {
+  for (let t = scene.faces.laid; t < scene.faces.count; t++) {
     const [ax, ay, az, bx, by, bz, cx, cy, cz] = scene.faces.corners.subarray(t * 9, t * 9 + 9), x = (ax + bx + cx) / 3, z = (az + bz + cz) / 3;
     // The plaza goes on below the steps of the dragon's column, the yard below those at the door of 60주년기념관.
     if ([[108.7, -14.8, 5.6], [54, 75, 3]].some(([u, v, r]) => Math.hypot(x - u, z - v) < r)) continue;

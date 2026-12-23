@@ -1,16 +1,18 @@
 import { HALL_FRONT, LIBRARY_ROOF_PARTS } from '../basic-campus.js';
-import { hallApproachHeight, HALL_FOUNDATION_HEIGHT, HALL_STAIR_FLIGHTS, hallPoint } from '../main-hall-approach.js';
+import { HALL_FOUNDATION_HEIGHT, hallPoint } from '../main-hall-approach.js';
 import { fillJeongseokEntry } from '../jeongseok-entry-geometry.js';
 import { fillPhotoLibraryRoof } from '../photo-hall-library-geometry.js';
 import { block, inward, partOf, wallFrom } from './building-shapes.js';
+import { bankHeight, flightHeight, HALL_BANK, HALL_PORCH, porchHeight } from './hall-front.js';
 import { keep, RIM, wallsBy } from './house-kit.js';
+import { LIFT_HOUSES } from './lift-data.js';
 
 // 본관 and 정석학술정보관.
 
 /**
  * 본관. The nine columns of the front stand where people walk into them today;
  * the wall behind them steps back into the house. Its floor lies on the stone
- * foundation, which stays, like the great stairs before it.
+ * foundation, which is drawn with the stairs before it.
  */
 export function mainHall(s, { rings: [ring] }) {
   const stone = { color: '#dedad1' }, slabs = { ...stone, style: 'slabs', bay: 1.25, tall: .62 }, pale = '#eceae4', white = '#f0f1ef';
@@ -78,15 +80,82 @@ export function mainHall(s, { rings: [ring] }) {
   s.roof([[W(14).at(0), W(14).at(W(14).length - porch), W(16).at(porch), W(16).at(W(16).length)]], BACK, { color: white, cap: pale });
   s.coolers(back, [1, 6], [-4.6, -2.6], BACK);
 
-  // Boulders hold the bank between the two flights of stairs.
-  const [before, after] = HALL_STAIR_FLIGHTS, from = before.u + before.width / 2 + .3, to = after.u - after.width / 2 - .3;
-  for (const [out, step, size, row] of [[5.34, .62, .36, 0], [4.98, .56, .31, 1]]) for (let u = from + row * .28, k = 0; u < to; u += step, k++) {
-    const p = hallPoint(u, out + .07 * Math.sin(k * 2.7 + row)), wave = Math.sin(k * 1.9 + row * 2.1);
-    s.rock(p, hallApproachHeight(p.x, p.z) - HALL_FOUNDATION_HEIGHT, size * (1 + .16 * wave), ['#8f8578', '#7f776d', '#9c9184', '#88796a'][(k * 3 + row) % 4], k + row * 40);
-  }
-
   // Three flags over the middle.
   for (const [k, color] of [[-1, '#2f6db3'], [0, '#f5f5f1'], [1, '#d6453a']]) flag(s, front, door + k * 1.15, -1.4, MAIN + .2, 3.4 + (k ? 0 : .35), color, !k);
+}
+
+const BOULDERS = ['#8f8578', '#7f776d', '#9c9184', '#88796a'];
+
+/**
+ * What stands on the hills before 본관: the two great flights up the bank, the
+ * boulders between them, the low steps into the porch and the foundation of the
+ * house. Heights count from the lawns of the canal, not from the floor.
+ */
+export function mainHallFront(s, { vertices: ring }) {
+  const { road, crown, toe, steps, flights } = HALL_BANK, { half, from, to, floor } = HALL_PORCH;
+  const front = wallFrom(hallPoint(0, 0), hallPoint(1, 0)), pale = '#e6e3da', rise = '#c6c1b5', stone = '#b7b0a3';
+  const place = (u, y, out) => { const p = front.at(u, out); return [p.x, y, p.z]; };
+  const along = (u0, u1, points, normal, look) => {           // a sheet between two lines in planes across the front
+    for (let i = 1; i < points.length; i++) { const [[a, y], [b, z]] = [points[i - 1], points[i]]; s.face([place(u0, y, a), place(u1, y, a), place(u1, z, b), place(u0, z, b)], normal, look); }
+  };
+  /** Steps from one distance to another; every tread lies where the ground under it lies in the middle. */
+  const climb = (u0, u1, start, end, count, heightAt, low) => {
+    let below = low;
+    for (let k = 0; k < count; k++) {
+      const a = start + (end - start) * k / count, b = start + (end - start) * (k + 1) / count, y = heightAt((a + b) / 2);
+      along(u0, u1, [[a, below], [a, y]], [front.out.x, 0, front.out.z], { color: rise, open: .82 });
+      along(u0, u1, [[a, y], [b, y]], [0, 1, 0], { color: pale });
+      below = y;
+    }
+  };
+
+  // The great flights with a low stone cheek on both sides.
+  for (const [u0, u1] of flights) {
+    climb(u0, u1, toe, crown, steps, flightHeight, HALL_BANK.foot - .3);
+    const line = Array.from({ length: 13 }, (_, k) => { const out = toe + .25 + (crown - toe - .25) * k / 12; return [out, flightHeight(out) + .13]; });
+    for (const [near, far, side] of [[u0, u0 - .24, -1], [u1, u1 + .24, 1]]) {
+      along(near, far, line, [0, 1, 0], { color: stone });
+      for (let k = 1; k < line.length; k++) {
+        const [[a, y], [b, z]] = [line[k - 1], line[k]], out = front.along;
+        s.face([place(far, y - 1.1, a), place(far, z - 1.1, b), place(far, z, b), place(far, y, a)], [out.x * side, 0, out.z * side], { color: stone, open: .85 });
+        s.face([place(near, y - .3, a), place(near, z - .3, b), place(near, z, b), place(near, y, a)], [-out.x * side, 0, -out.z * side], { color: stone, open: .8 });
+      }
+      along(near, far, [[line[0][0], line[0][1] - 1], line[0]], [front.out.x, 0, front.out.z], { color: stone, open: .85 });
+    }
+    // Two pots with clipped bushes at the top.
+    for (const u of [u0 + .55, u1 - .55]) {
+      s.post(front, u, crown - .8, [road, road + .36], .22, { color: '#a98a72', sides: 8, lid: '#6d5a48' });
+      s.bush(front.at(u, crown - .8), road + .34, .3, '#6f9147');
+    }
+    s.level([block(front, [u0 - .24, u1 + .24], [crown - .45, crown])], road + .04, { color: pale });
+    along(u0 - .24, u1 + .24, [[crown, road - .4], [crown, road + .04]], [front.out.x, 0, front.out.z], { color: rise, open: .82 });
+  }
+
+  // Two walls of boulders, and dark earth between the stones.
+  const u0 = flights[0][1] + .3, u1 = flights[1][0] - .3;
+  for (const [near, far, low, high, rows] of [[13.62, 14.12, 1.55, 2.5, 2], [14.92, 15.62, .3, 1.5, 3]]) {
+    along(u0, u1, [[far - .1, low - .4], [near + .1, high - .06]], [front.out.x * .8, .6, front.out.z * .8], { color: '#6b6254', open: .7 });
+    for (let row = 0; row < rows; row++) for (let k = 0, u = u0 + .1 + (row % 2) * .3; u < u1; u += .62, k++) {
+      const t = (row + .5) / rows, wave = Math.sin(k * 1.9 + row * 2.1 + near), p = front.at(u, far + (near - far) * t + .06 * Math.sin(k * 2.7 + row));
+      s.rock(p, low + (high - low) * t - .06, .35 * (1 + .16 * wave), BOULDERS[(k * 3 + row) % 4], k + row * 40 + near);
+    }
+  }
+  // Some more hold the bank beside the flights.
+  for (const [u, out, size] of [[-11.7, 13.4, .42], [-12.4, 13.9, .5], [-11.8, 14.7, .46], [-12.6, 15.2, .4], [-13.3, 14.4, .44], [9, 13.7, .4], [9.8, 14.2, .5], [9.1, 15.1, .46], [10.5, 14.9, .42]])
+    s.rock(front.at(u, out), flightHeight(out) + .04, size, BOULDERS[Math.round(out * 10 + 40 + u) % 4], out * 7);
+
+  // The porch, its steps, and pale slabs before them.
+  climb(-half, half, from, to, HALL_PORCH.steps, porchHeight, road - .2);
+  along(-half, half, [[to, floor - .2], [to, floor + .012]], [front.out.x, 0, front.out.z], { color: rise, open: .82 });
+  s.level([block(front, [-half, half], [from, from + .95])], road + .036, { color: '#d6d2c7' });
+  along(-half, half, [[from + .95, road - .3], [from + .95, road + .036]], [front.out.x, 0, front.out.z], { color: rise, open: .82 });
+  s.level([block(front, [-half, half], [.02, to])], floor + .012, { color: '#d6d1c6' });
+  for (const [u, side] of [[-half, -1], [half, 1]]) s.face([place(u, road - .2, 0), place(u, road - .2, to), place(u, floor + .012, to), place(u, floor + .012, 0)], [front.along.x * side, 0, front.along.z * side], { color: stone });
+  for (let k = 0; k < 8; k++) { const u = (k - 3.5) * 3.45; s.level([block(front, [u - .75, u + .75], [1.7, 2.75])], floor + .02, { color: '#efece3' }); }
+
+  // The foundation goes down to wherever the ground lies.
+  const top = LIFT_HOUSES.bldg_01 + HALL_FOUNDATION_HEIGHT;
+  s.around(ring, top - 2.6, top + .02, { color: stone, open: .85 });
 }
 const joinBack = W => wallFrom(W(14).at(0), W(16).at(W(16).length));
 

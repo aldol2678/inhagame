@@ -47,6 +47,24 @@ export const curve = ([x, z], radius, from, to, steps = 8) => Array.from({ lengt
   return [x + Math.cos(a) * radius, z + Math.sin(a) * radius];
 });
 
+/** Convex pieces of a triangle, corners as [x, y, z], that lie outside a convex ring; null when the ring does not touch it. */
+export function leftOutside(corners, ring) {
+  const turn = Math.sign(ring.reduce((sum, [x, z], i) => { const [p, q] = ring[(i + 1) % ring.length]; return sum + x * q - p * z; }, 0)), pieces = [];
+  let rest = corners;
+  for (let i = 0; i < ring.length && rest.length > 2; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], within = [], beyond = [];
+    const side = ([x, , z]) => turn * ((bx - ax) * (z - az) - (bz - az) * (x - ax));
+    rest.forEach((p, k) => {
+      const q = rest[(k + 1) % rest.length], a = side(p), b = side(q);
+      (a >= 0 ? within : beyond).push(p);
+      if (a >= 0 !== b >= 0) { const t = a / (a - b), cut = p.map((v, n) => v + (q[n] - v) * t); within.push(cut); beyond.push(cut); }
+    });
+    if (beyond.length > 2) pieces.push(beyond);
+    rest = within;
+  }
+  return rest.length > 2 ? pieces : null;
+}
+
 // A wheelchair in a box .7 wide and 1 high.
 const CHAIR = [[[.28, 1], [.36, 1]], [[.32, .84], [.36, .46], [.64, .46], [.78, .14], [.92, .18]], [[.34, .66], [.6, .66]],
   [[.24, .56], [.1, .4], [.1, .2], [.26, .04], [.46, .04], [.6, .18]]];
@@ -54,7 +72,7 @@ const CHAIR = [[[.28, 1], [.36, 1]], [[.32, .84], [.36, .46], [.64, .46], [.78, 
 export class Sheets {
   constructor({ paints }) {
     this.paints = [...paints]; this.rows = new Map(paints.map(({ kind, paint }, i) => [`${kind}:${paint}`, i]));
-    this.corners = []; this.tags = [];
+    this.corners = []; this.tags = []; this.holes = [];
   }
 
   /** Lays loose triangles, three pairs each. */
@@ -186,13 +204,43 @@ export class Sheets {
     this.word('119', f.at(-(rows * high * .5 + .22)), to, { size: .46, high: .82, gap: .16, width: .13, paint });
   }
 
-  /** The scene with the sheets laid on top. */
+  /** Leaves the ground out inside a convex ring, today's and the sheets, because something else is drawn there. */
+  hole(ring) { this.holes.push(ring); }
+
+  /** The scene with the sheets laid on top: today's faces first, the sheets from `laid` on. */
   over({ faces, ...scene }) {
-    const laid = drape(this.corners, this.tags), count = faces.count + laid.tags.length;
+    const sheets = drape(this.corners, this.tags), count = faces.count + sheets.tags.length;
     const corners = new Float32Array(count * 9), tags = new Uint16Array(count), normals = new Float32Array(count * 3);
-    corners.set(faces.corners); corners.set(laid.corners, faces.count * 9);
-    tags.set(faces.tags); tags.set(laid.tags, faces.count);
-    normals.set(faces.normals); normals.set(laid.normals, faces.count * 3);
-    return { ...scene, paints: this.paints, faces: { count, corners, tags, normals } };
+    corners.set(faces.corners); corners.set(sheets.corners, faces.count * 9);
+    tags.set(faces.tags); tags.set(sheets.tags, faces.count);
+    normals.set(faces.normals); normals.set(sheets.normals, faces.count * 3);
+    return { ...scene, paints: this.paints, faces: cutOut({ count, corners, tags, normals, laid: faces.count }, this.holes) };
   }
+}
+
+/** The faces in their order, without what lies inside some convex rings. */
+function cutOut(faces, holes) {
+  if (!holes.length) return faces;
+  const boxes = holes.map(ring => { const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; });
+  const list = [];                                      // whole faces by number, cut ones as [number, three corners]
+  let laid = 0;
+  for (let t = 0; t < faces.count; t++) {
+    if (t === faces.laid) laid = list.length;
+    const c = faces.corners.subarray(t * 9, t * 9 + 9), [x0, x1, z0, z1] = [Math.min(c[0], c[3], c[6]), Math.max(c[0], c[3], c[6]), Math.min(c[2], c[5], c[8]), Math.max(c[2], c[5], c[8])];
+    let pieces = null;
+    boxes.forEach((box, k) => {
+      if (x1 < box[0] || x0 > box[1] || z1 < box[2] || z0 > box[3]) return;
+      const before = pieces ?? [[0, 3, 6].map(i => [...c.subarray(i, i + 3)])], after = before.flatMap(piece => leftOutside(piece, holes[k]) ?? [piece]);
+      if (pieces || after.length !== 1 || after[0] !== before[0]) pieces = after;
+    });
+    if (!pieces) list.push(t);
+    else for (const piece of pieces) for (let k = 2; k < piece.length; k++) list.push([t, piece[0], piece[k - 1], piece[k]]);
+  }
+  const count = list.length, corners = new Float32Array(count * 9), tags = new Uint16Array(count), normals = new Float32Array(count * 3);
+  list.forEach((face, i) => {
+    const whole = typeof face === 'number', from = whole ? face : face[0];
+    corners.set(whole ? faces.corners.subarray(from * 9, from * 9 + 9) : face.slice(1).flat(), i * 9);
+    tags[i] = faces.tags[from]; normals.set(faces.normals.subarray(from * 3, from * 3 + 3), i * 3);
+  });
+  return { count, corners, tags, normals, laid };
 }

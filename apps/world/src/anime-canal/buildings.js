@@ -1,6 +1,6 @@
 import * as pc from 'playcanvas';
 import { BUILDING_CHUNKS } from './building-shader.js';
-import { drawHouse, PLANNED } from './building-plans.js';
+import { drawHouse, ON_HILLS, PLANNED } from './building-plans.js';
 import { stylePixels, STYLES, STYLE_TEXELS } from './building-styles.js';
 import { LIFT_HOUSES } from './lift-data.js';
 import { addChunks } from './shader-common.js';
@@ -21,11 +21,12 @@ function meshOf(device, { count, position, normal, color, cell, span, index }) {
 /**
  * The houses of the campus, one mesh each. Today's shells stay where they are
  * and only leave the picture while the look runs; walls to bump into, doors and
- * signs are theirs.
+ * signs are theirs. `hills` tells whether the ground rises and falls.
  */
-export function* animeBuildingSteps({ app }) {
+export function* animeBuildingSteps({ app, hills = true }) {
   const device = app.graphicsDevice, shells = [];
   for (const id of PLANNED) {
+    if (id === ON_HILLS && !hills) continue;
     const shell = drawHouse(id);
     yield;
     shells.push({ id, shell, streams: shell.finish() });
@@ -63,8 +64,9 @@ export function* animeBuildingSteps({ app }) {
   // Today's shells: bodies, roofs, towers and the window boxes that stream in. The
   // permanent small parts of a house are steps and paths, except for the tower windows of 하이테크센터.
   // The lettering of its tower goes with the tower, which stands elsewhere here.
-  // 본관, 정석 and 학생회관 are drawn by code of their own today, with names of their own. The foundation, stairs and ways
-  // of the first two stay, and so does the lettering of the third. Today's lit windows hang before today's walls.
+  // 본관, 정석 and 학생회관 are drawn by code of their own today, with names of their own. The stairs and ways of the
+  // second stay, and so does the lettering of the third. Today's lit windows hang before today's walls.
+  const stairs = hills ? /^hall_(stone_foundation$|grand_stair_)/ : /^$/;
   const own = /^bldg_(01|jungseok)(_roof|_windows_.*)?$|^hall_(candidate_.*|facade_[0-9a-f]{6})$|^library_(upper_pavilion|(photo|west)_.*)$|^student_connected_|^environment_night_windows_/;
   const parts = PLANNED.map(id => ({ shell: new RegExp(`^${id}_(body|roof)_|^${id}_(tower|clock_core)$`), boxes: `${id}_details_`, permanent: id === 'bldg_hitech' ? null : id }));
   const lettering = 'hitech_vertical_wordmark';
@@ -73,7 +75,7 @@ export function* animeBuildingSteps({ app }) {
     blocks,
     status: () => ({ houses: meshes.length, triangles }),
     /** Whether a part of today's campus is drawn here instead, streamed parts too. */
-    replaces: ({ name, parent }) => name.startsWith(lettering) || own.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
+    replaces: ({ name, parent }) => name.startsWith(lettering) || own.test(name) || stairs.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
     setPolicy({ lite }) {
       if (material.getDefine('AC_LITE') === lite) return;
       material.setDefine('AC_LITE', lite);

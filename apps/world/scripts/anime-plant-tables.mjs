@@ -204,15 +204,14 @@ export function plantTables({ road, lawn, building, shore }) {
     grove(WOOD, ring, 13.5, [.86, 1.34], { inset: 5 });
     grove(EDGE, ring, 11, [.86, 1.16], { inset: 1.5, clear: 3 });
   }
-  // The bank between the two flights of stairs before 본관, and the corners beside them: along the front
-  // from its middle, away from it. A clipped hedge above the rocks, cloud pines and red-brown shrubs behind it.
+  // The bank before 본관: along its front from the middle, away from it. A clipped hedge on the shelf between
+  // the boulders, clipped bushes and small pines beside the great flights.
   const bank = [
-    ...Array.from({ length: 15 }, (_, i) => ({ mix: 'hedge:shrub', u: -5.2 + i * .77, out: 4.32, size: .54, along: true })),
-    ...[[-4.75, 2.75, .37], [5.1, 2.8, .4], [-15.3, 2.2, .5]].map(([u, out, size]) => ({ mix: 'dome:pine', u, out, size })),
-    ...[[-3.35, 2.6, .33], [3.75, 2.6, .35], [15.9, 2.4, .42]].map(([u, out, size]) => ({ mix: 'round:pine', u, out, size })),
-    ...[[15.2, 1.2, .5]].map(([u, out, size]) => ({ mix: 'shelf:pine', u, out, size })),
-    ...[[-13.9, 1.2, .95], [-13.7, 3.3, .8], [13.9, 1.1, .9], [13.7, 4.6, .85]].map(([u, out, size]) => ({ mix: 'ball:wine', u, out, size })),
-    ...[[-14.1, 2.3, 1], [-13.8, 4.5, .9], [13.9, 2.2, 1.05], [13.8, 3.4, .95], [-14.3, 5.6, .8], [14.2, 5.7, .8]].map(([u, out, size]) => ({ mix: 'ball:shrub', u, out, size }))
+    ...Array.from({ length: 11 }, (_, i) => ({ mix: 'hedge:shrub', u: -4.95 + i * .77, out: 14.5, size: .5, along: true })),
+    ...[[-12, 12.1, .9], [-13.6, 12.6, 1], [-14.4, 15.6, .85], [9.6, 12.2, .9], [11.2, 12.7, 1], [11.4, 15.4, .85], [-13, 16.6, .8], [10.4, 16.4, .8]].map(([u, out, size]) => ({ mix: 'ball:shrub', u, out, size })),
+    ...[[9.9, 13.2, .9], [-15.4, 13.8, .95], [12.6, 13.9, .85]].map(([u, out, size]) => ({ mix: 'ball:wine', u, out, size })),
+    ...[[-16.6, 12.4, .5], [13.6, 12.3, .5]].map(([u, out, size]) => ({ mix: 'dome:pine', u, out, size })),
+    ...[[-22.4, 2.2, .5], [22.8, 2.4, .5]].map(([u, out, size]) => ({ mix: 'round:pine', u, out, size }))
   ];
   return { rows, groves, singles, swaps, bank };
 }

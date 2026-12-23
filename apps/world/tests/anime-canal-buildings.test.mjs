@@ -7,19 +7,21 @@ import { OBSTACLES, WORLD_BOUNDS } from '../src/campus-layout.js';
 import { roadviewGroundHeight } from '../src/roadview-layout.js';
 import { STYLES, stylePixels, STYLE_TEXELS } from '../src/anime-canal/building-styles.js';
 import { insideRing } from '../src/anime-canal/campus-map.js';
+import { HALL_BANK, hallStrip } from '../src/anime-canal/hall-front.js';
 import { LIFT_HOUSES } from '../src/anime-canal/lift-data.js';
+import { MAIN_HALL_APPROACH } from '../src/main-hall-approach.js';
 
 // The houses of the anime look as plain numbers, and what they take the place of.
 const { pc, app } = await nullApp();
-const [{ drawHouse, PLANNED }, { createAnimeBuildings }, { CampusChunkRenderer }, { RenderChunkRegistry }, { buildCampusFacilities }] =
-  await Promise.all([import('../src/anime-canal/building-plans.js'), import('../src/anime-canal/buildings.js'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js'), import('../src/facility-blockout.js')]);
+const [{ drawHouse, ON_HILLS, PLANNED }, { createAnimeBuildings }, { collectGround }, { layRoads }, { leftOutside }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }, { buildCampusFacilities }] =
+  await Promise.all([import('../src/anime-canal/building-plans.js'), import('../src/anime-canal/buildings.js'), import('../src/anime-canal/ground-tiles.js'), import('../src/anime-canal/road-plan.js'), import('../src/anime-canal/road-tools.js'), import('../src/anime-canal/lift.js'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js'), import('../src/facility-blockout.js')]);
 const campus = new pc.Entity('CampusCoordinateFrame'), registry = new RenderChunkRegistry();
 campus.setLocalScale(1, 1, -1);
 app.root.addChild(campus);
 const { base } = new CampusChunkRenderer(app, campus, registry), streamed = new pc.Entity('streamed');
 campus.addChild(streamed);
 for (const tier of ['NEAR', 'DETAIL']) buildCampusFacilities(streamed, registry.chunks.flatMap(({ facilities }) => facilities), tier);
-const houses = new Map(PLANNED.map(id => { const shell = drawHouse(id); return [id, { shell, ...shell.finish() }]; }));
+const HOUSES = PLANNED.filter(id => id !== ON_HILLS), houses = new Map(HOUSES.map(id => { const shell = drawHouse(id); return [id, { shell, ...shell.finish() }]; }));
 
 /** The triangles of a drawn house in campus coordinates. */
 const trianglesOf = ({ position, index }) => Array.from({ length: index.length / 3 }, (_, t) => [0, 1, 2].map(k => { const i = index[t * 3 + k] * 3; return [position[i], position[i + 1], -position[i + 2]]; }));
@@ -35,8 +37,8 @@ function* pointsOn([a, b, c], gap = .4) {
 
 test('all houses of the campus are drawn, light enough for a phone', () => {
   const known = [...BUILDINGS, ...FACILITIES.filter(({ kind }) => kind === 'building')].map(({ id }) => id);
-  assert.deepEqual([...PLANNED].sort(), known.filter(id => !id.startsWith('fac_')).sort());
-  assert.ok(PLANNED.every(id => LIFT_HOUSES[id] !== undefined), 'each has a floor level of its own');
+  assert.deepEqual([...HOUSES].sort(), known.filter(id => !id.startsWith('fac_')).sort());
+  assert.ok(HOUSES.every(id => LIFT_HOUSES[id] !== undefined), 'each has a floor level of its own');
   const triangles = [...houses.values()].reduce((sum, { index }) => sum + index.length / 3, 0);
   assert.ok(triangles > 20_000 && triangles < 36_000, `${triangles}`);
 });
@@ -110,6 +112,35 @@ test('nothing solid is drawn where people walk today', () => {
   assert.deepEqual([...open.values()], [], 'people would walk through this');
 });
 
+test('the great stairs of 본관 lie on the bank people walk up, as solid steps', () => {
+  const front = trianglesOf(drawHouse(ON_HILLS).finish()), field = loadLiftField(), { crown, toe, steps, flights } = HALL_BANK;
+  const place = (x, z) => MAIN_HALL_APPROACH.frame.local({ x, z }), treads = new Set();
+  for (const corners of front) {
+    const [x, y, z] = [0, 1, 2].map(k => corners.reduce((sum, corner) => sum + corner[k], 0) / 3), { u, out } = place(x, z), along = u - MAIN_HALL_APPROACH.frame.length / 2;
+    const flat = Math.max(...corners.map(corner => corner[1])) - Math.min(...corners.map(corner => corner[1])) < 1e-4;
+    if (!flat || out < crown || out > toe || !flights.some(([u0, u1]) => along > u0 && along < u1)) continue;
+    treads.add(y.toFixed(3));
+    assert.ok(Math.abs(y - field.heightAt(x, z)) < .16, `a tread at ${along.toFixed(1)}, ${out.toFixed(1)} lies ${(y - field.heightAt(x, z)).toFixed(2)} from the ground`);
+  }
+  assert.equal(treads.size, steps);
+  // The ground is cut out below them, or it would show through the rear half of every tread.
+  const [[u0, u1]] = flights, scene = layRoads(collectGround(base)), { corners } = scene.faces, [middle] = hallStrip((u0 + u1) / 2, (u0 + u1) / 2, (crown + toe) / 2, (crown + toe) / 2);
+  const over = t => { const at = [0, 3, 6].map(k => [corners[t * 9 + k], corners[t * 9 + k + 2]]), side = at.map(([x, z], i) => { const [p, q] = at[(i + 1) % 3]; return Math.sign((p - x) * (middle[1] - z) - (q - z) * (middle[0] - x)); }); return Math.abs(side[0] + side[1] + side[2]) === 3; };
+  assert.ok(!Array.from({ length: scene.faces.count }, (_, t) => t).some(over), 'there is still ground below the stairs');
+});
+
+test('a hole in the ground takes away what lies inside it and nothing else', () => {
+  const area = ring => Math.abs(ring.reduce((sum, [x, , z], i) => { const [p, , q] = ring[(i + 1) % ring.length]; return sum + x * q - p * z; }, 0)) / 2;
+  const big = [[0, 1, 0], [10, 1, 0], [0, 3, 10]], hole = [[1, 1], [3, 1], [3, 2], [1, 2]];
+  for (const ring of [hole, hole.toReversed()]) for (const corners of [big, big.toReversed()]) {
+    const pieces = leftOutside(corners, ring);
+    assert.ok(Math.abs(pieces.reduce((sum, piece) => sum + area(piece), 0) - (area(big) - 2)) < 1e-9);
+    assert.ok(pieces.flat().every(([, y, z]) => Math.abs(y - 1 - z * .2) < 1e-9), 'the pieces stay in the plane of the triangle');
+  }
+  assert.equal(leftOutside(big, [[20, 20], [21, 20], [21, 21]]), null, 'a triangle elsewhere stays whole');
+  assert.deepEqual(leftOutside([[1.2, 0, 1.2], [2, 0, 1.2], [1.2, 0, 1.8]], hole), [], 'nothing is left of one inside');
+});
+
 test('today\'s shells give way, and steps, ways and signs stay', () => {
   const buildings = createAnimeBuildings({ app });
   assert.equal(buildings.status().houses, PLANNED.length);
@@ -117,8 +148,12 @@ test('today\'s shells give way, and steps, ways and signs stay', () => {
   for (const root of [base, streamed]) root.forEach(node => { if (node.render) names.set(node.name, node); });
   const goes = name => { assert.ok(names.has(name), `${name} is no part of today's campus`); return buildings.replaces(names.get(name)); };
   for (const name of ['bldg_01', 'bldg_01_roof', 'bldg_05_body_0', 'bldg_05_roof_0', 'bldg_02_south_body_0', 'bldg_dorm1_body_0', 'bldg_hitech_tower']) if (names.has(name)) assert.ok(goes(name), name);
-  for (const name of ['student_center_plaza_lettering', 'library_canonical_approaches_476446', 'hall_stone_foundation']) assert.ok(!goes(name), name);
-  assert.ok([...names.keys()].some(name => /^hall_grand_stair_/.test(name) && !goes(name)));
+  for (const name of ['student_center_plaza_lettering', 'library_canonical_approaches_476446']) assert.ok(!goes(name), name);
+  // The stairs of 본관 go with the hills: on flat ground today's stay, and nothing is drawn in their place.
+  const stairs = [...names.keys()].filter(name => /^hall_(stone_foundation|grand_stair_.*)$/.test(name)), flat = createAnimeBuildings({ app, hills: false });
+  assert.ok(stairs.length > 3 && stairs.every(goes) && !stairs.some(name => flat.replaces(names.get(name))));
+  assert.equal(flat.status().houses, HOUSES.length);
+  flat.destroy();
   // Whatever of today still rises high above a house would show through the new one.
   const left = [];
   for (const [name, node] of names) {

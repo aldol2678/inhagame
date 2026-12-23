@@ -2,9 +2,11 @@
 //
 // The game's campus is flat. This table says how much higher or lower the real
 // ground lies, in campus units (1 unit = 2 m) above the lawns beside the canal.
-// The numbers are ESTIMATES, not a survey: relations read from field and aerial
-// photos (stairs counted, banks compared with people and floors), kept within
-// what an open 30 m elevation model shows. See docs/implementation/anime-campus.md.
+// Inside the campus the numbers were measured in four aerial photographs whose
+// cameras were worked out from far-away hills and the corners of the canal; they
+// are good to about one unit, and better beside each other. Around the campus an
+// open elevation model fills in (land-heights.js). None of it is a survey.
+// See docs/implementation/anime-campus.md.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
@@ -19,10 +21,11 @@ const { BACK_ROADS } = await import('../src/back-gate-layout.js');
 const { STUDENT_BACK_GATE_WALK } = await import('../src/back-approach-layout.js');
 const { NORTH_LANES, NORTH_APPROACHES, ANNIVERSARY_BACK_GATE_LINKS } = await import('../src/north-campus-layout.js');
 const { GATE_DORM_CORRIDORS } = await import('../src/main-gate-road-layout.js');
-const { LIBRARY_GREENS } = await import('../src/library-garden-layout.js');
 const { SPORTS_CUT_RING } = await import('../src/stadium-stands-layout.js');
 const { POND_RING, AGORA } = await import('../src/roadview-layout.js');
-const { MAIN_HALL_APPROACH, hallPoint } = await import('../src/main-hall-approach.js');
+const { hallApproachHeight, hallPoint } = await import('../src/main-hall-approach.js');
+const { HALL_BANK, HALL_PORCH, bankHeight, flightHeight, porchHeight } = await import('../src/anime-canal/hall-front.js');
+const { wideHeight } = await import('../src/anime-canal/land-heights.js');
 const { LIFT_GRID } = await import('../src/anime-canal/lift-shader.js');
 const { createLiftField, packLift, unpackLift } = await import('../src/anime-canal/lift-field.js');
 const { simplifyLift } = await import('./anime-lift-leaves.mjs');
@@ -36,32 +39,32 @@ const OUT = new URL('../src/anime-canal/lift-data.js', import.meta.url);
  * Heights along every road: one per vertex of the game's own line, or the two
  * ends, or [part of the way, height] stations where a long line needs more.
  */
-const HALL_BASE = .15, HALL_GROUND = 1.45;
+const GATE = -.85, HALL_ROAD = HALL_BANK.road;
 const ROADS = {
   // Around the lawns
-  site_481241658: [-.75, -.7, -.55, -.45, -.15, -.1, .05, .45, .5, .95],       // gate → east side → 비룡탑
-  site_481241657: [-.4, -.3, 0, 0], site_258995842: [-.4, -.4, 0, 0],          // both canal roads
-  site_481241659: [0, .05, .4], site_481241690: [.3, 0], site_481241689: [-.5, -.5],
-  site_481241692: [[0, .4], [.32, HALL_BASE], [.72, HALL_BASE], [1, .5]],      // front of 본관
-  site_481241696: [.9, .95, .95, 1, 1.4],                                   // rear of 본관 → 학생회관
-  road_481241685: [1.3, .45, .45, .35, 0, -.15],                              // front of 정석
-  road_481241683: [-.25, -.3, -.3, -.35, -.5, -.6, -.7],
-  road_1098491075: [-.15, -.25], road_1098491076: [-.15, -.15, -.25, -.3],
+  site_481241658: [-.9, -.75, -.5, -.25, .75, .8, 1, 2, 2.1, 2.75],          // gate → east side → 비룡탑
+  site_481241657: [-.4, -.3, 0, .3], site_258995842: [-.4, -.4, 0, .3],        // both canal roads
+  site_481241659: [0, 1, 1.35], site_481241690: [0, 0], site_481241689: [-.45, -.5],
+  site_481241692: [[0, 1.2], [.15, 1.75], [.22, 2.2], [.285, 3.15], [.32, HALL_ROAD], [.7, HALL_ROAD], [.8, 2.8], [.88, 2.4], [1, 2]],     // front of 본관
+  site_481241696: [3.25, 2.8, 2.75, 3.1, 3.7],                              // rear of 본관 → 학생회관
+  road_481241685: [2.05, 1.2, 1.15, 0, .05, .1],                              // front of 정석
+  road_481241683: [.3, .2, .1, 0, -.45, -.65, -.75],
+  road_1098491075: [.1, .3], road_1098491076: [.1, .1, .1, .1],
   // North side: the lower road past the stadium and the upper one before 5호관
-  road_481241662: [.9, .95, .95, 1.1, 1.25, 1.3, 1.3, 1.3, 1.3, 1.3, .9],
-  road_481241675: [2.2, 2.3, 2.3, 2.3, 2.15, 1.7, 1.3], road_481241676: [2.3, 1.3],
-  road_481241681: [1.25, 1, .85, -.2], road_1098491074: [-.2, -.2, -.25],
-  // 2호관 stands on a bank above 본관; the way to the back gate climbs steadily
-  road_481241665: [1.9, 1.3], road_216916384: [1.15, 1.15, 2.2, 1.9],
-  road_481241664: [.95, .95, 1.15],
-  back_216916385: [1.15, 4], back_216916383: [4, 4, 4, 3.7, 2.8], back_216916382: [3.7, 3.75, 3.9, 3.95, 4],
-  back_1223158575: 4, student_walk: [1.05, 1.05, 1.05, 1.1, 1.55, 2.2, 3, 3.65, 4],
-  anniversary_east_lane: [2.05, 2.7], anniversary_back_gate_link: [2.7, 2.8], anniversary_perimeter_join: [2.45, 2.8],
+  road_481241662: [1.55, 1.45, 1.55, 1.65, 1.6, 1.6, 2, 2.05, 2.05, 2.1, 3.1],
+  road_481241675: [2.8, 2.8, 2.8, 2.9, 3.2, 2.8, 2], road_481241676: [2.9, 1.6],
+  road_481241681: [1.6, 1.2, .9, .2], road_1098491074: [.05, .2, .3],
+  // 2호관 stands more than two floors above the pond; the way to the back gate climbs on
+  road_481241665: [5.3, 2.1], road_216916384: [4.9, 4.95, 5.45, 5.3],
+  road_481241664: [2.8, 3.2, 4.95],
+  back_216916385: [4.9, 7.85], back_216916383: [8.25, 8.05, 7.85, 8, 7.2], back_216916382: [7, 7.2, 7.6, 7.75, 7.85],
+  back_1223158575: [8.4, 8.45, 8.3, 8.25, 8, 7.85, 7.8], student_walk: [4.2, 4.5, 4.9, 5.1, 5.85, 6.55, 7.25, 7.6, 8.05],
+  anniversary_east_lane: [5.4, 7.15], anniversary_back_gate_link: [7.15, 7.2], anniversary_perimeter_join: [7, 7.2],
   // East side
-  road_481241661: [-.2, -.1, .4, .85, 1], road_1098539002: [.5, .85], road_1098489687: [-.2, -.7],
+  road_481241661: [.7, .85, 1.35, 2.2, 3.1], road_1098539002: [2.1, 2.2], road_1098489687: [.7, -.55],
   // The street outside the main gate
-  sosung_ro_frontage: [-.7, -.7], main_gate_approach: [-.7, -.35], main_gate_pedestrian_exit: [-.45, -.45, -.55, -.65, -.7, -.7],
-  dorm1_entry_path: -.7, main_gate_red_promenade: [-.35, -.35]
+  sosung_ro_frontage: [-.9, -.6], main_gate_approach: [GATE, -.4], main_gate_pedestrian_exit: [-.5, -.5, -.65, -.8, GATE, GATE],
+  dorm1_entry_path: -.5, main_gate_red_promenade: [-.4, -.4]
 };
 
 /**
@@ -69,22 +72,22 @@ const ROADS = {
  * their foot, or fall below it; then the walls reach down to the ground.
  */
 const HOUSES = {
-  bldg_01: HALL_BASE, bldg_jungseok: .5, bldg_02_south: 2.2, bldg_02_north: 2.6, bldg_04: 2.2, bldg_05: 2.35, bldg_60th: 2.2,
-  bldg_06: .7, bldg_09: .7, bldg_07: 1.05, bldg_c: 1.5, bldg_hitech: 3.7, bldg_seoho: 2, bldg_nabille: 1.5,
-  bldg_lawschool: -.25, bldg_rotc: 0, bldg_continuing: -.15, bldg_dream1: 1.3, bldg_hawaii: 1.4,
-  bldg_dream2: 5, bldg_dream3: 5, bldg_dorm1: -.7, bldg_dorm2: 4.6
+  bldg_01: 2.5, bldg_jungseok: .55, bldg_02_south: 5.65, bldg_02_north: 6.6, bldg_04: 5.85, bldg_05: 3.4, bldg_60th: 6.1,
+  bldg_06: .75, bldg_09: .75, bldg_07: 3.3, bldg_c: 6.4, bldg_hitech: 7.1, bldg_seoho: 3.5, bldg_nabille: 2.8,
+  bldg_lawschool: .5, bldg_rotc: .1, bldg_continuing: .5, bldg_dream1: 3.6, bldg_hawaii: 2.8,
+  bldg_dream2: 9.5, bldg_dream3: 9.3, bldg_dorm1: -.45, bldg_dorm2: 8.7
 };
 /** These have stairs, banks or walls of their own around them and need level ground there. */
-const LEVEL_AROUND = { bldg_jungseok: 1.8, bldg_06: 1.6, bldg_09: 1.6, bldg_07: 1.8, bldg_dorm1: 1.8 };
-const AREAS = { fac_agora_courtyard: .7, fac_tennis: .35, fac_south_court: -.2, fac_biryong_parking: .3 };
-const POOL_DEPTH = .6, POND_WATER = .65;
+const LEVEL_AROUND = { bldg_jungseok: 1.6, bldg_06: 1.6, bldg_09: 1.6, bldg_07: 1.8, bldg_dorm1: 1.8 };
+const AREAS = { fac_agora_courtyard: .75, fac_tennis: .15, fac_south_court: 0, fac_biryong_parking: .25 };
+const POOL_DEPTH = .6, POND_WATER = 2.1;
 /** Loose ground, held near each point only: [x, z, height]. */
-const OPEN_REACH = 5, OPEN = [
-  [94, -14, 2.05], [90, -8, 2.05], [97, -8, 1.95],                             // 우남호 stands on a raised lawn
-  [215, 0, 6.4], [235, -20, 6.6], [225, 25, 5.8], [205, -50, 4.6], [250, 10, 6], [290, 5, 5.2],
-  [190, -100, 1.6], [235, -130, 2.6], [300, -160, 2.8], [180, -160, 0], [120, -150, -.3],
-  [-100, -110, -.6], [-160, -120, -.7], [-160, -20, -.4], [-165, 160, 1.4], [-100, 190, 2.4], [-20, 200, 3.4]
-];
+const OPEN_REACH = 3, OPEN = [
+  [94, -14, 1.4], [89, -9, 1.45], [97, -9, 1.5],                               // 우남호 stands in a hollow between three roads
+  [108.7, -14.8, 2.7], [104, -20, 2.5], [113, -16, 2.8],                       // 비룡탑
+  // The lawns stay low until the bank under 본관's road.
+  ...[-34, -26, -18].map(u => [hallPoint(u, 20.5), .3]), ...[14, 22, 30, 38].map(u => [hallPoint(u, 20.5), .45 + (u - 14) * .02])
+].map(([a, b, c]) => c === undefined ? [a.x, a.z, b] : [a, b, c]);
 
 // ------------------------------------------------------------- laying it out --
 
@@ -134,6 +137,12 @@ const lines = [
   ...GATE_DORM_CORRIDORS
 ];
 
+/** The height a table of [part of the way, height] gives at one place. */
+function stationHeight(stations, part) {
+  const k = Math.max(1, stations.findIndex(([where]) => where >= part - 1e-9)), [[a, low], [b, high]] = [stations[k - 1], stations[k]];
+  return at2(low, high, Math.max(0, Math.min(1, (part - a) / (b - a))));
+}
+
 /** Roads are level from side to side; where several meet, the nearest counts most. */
 function layRoads() {
   const sum = new Float64Array(columns * rows), share = new Float64Array(columns * rows);
@@ -146,12 +155,7 @@ function layRoads() {
     const starts = [0];
     for (let i = 1; i < vertices.length; i++) starts.push(starts[i - 1] + Math.hypot(vertices[i].x - vertices[i - 1].x, vertices[i].z - vertices[i - 1].z));
     const total = starts[starts.length - 1];
-    const heightAlong = (i, t) => {
-      if (!stations) return at2(values[i - 1], values[i], t);
-      const part = at2(starts[i - 1], starts[i], t) / total, k = Math.max(1, stations.findIndex(([where]) => where >= part - 1e-9));
-      const [[a, low], [b, high]] = [stations[k - 1], stations[k]];
-      return at2(low, high, Math.max(0, Math.min(1, (part - a) / (b - a))));
-    };
+    const heightAlong = (i, t) => stations ? stationHeight(stations, at2(starts[i - 1], starts[i], t) / total) : at2(values[i - 1], values[i], t);
     const reach = width / 2 + 1.1, { x0, x1, z0, z1 } = box(vertices, reach);
     eachPoint((k, x, z) => {
       if (x < x0 || x > x1 || z < z0 || z > z1) return;
@@ -182,60 +186,73 @@ function layLevels() {
   const houses = [...FACILITIES.filter(f => f.kind === 'building').map(f => ({ id: f.id, polygon: f.rings[0] })), ...BUILDINGS.map(b => ({ id: b.id, polygon: b.vertices }))];
   for (const { id, polygon } of houses) {
     if (HOUSES[id] === undefined) throw Error(`No floor for ${id}`);
-    if (LEVEL_AROUND[id]) setLevel(polygon, HOUSES[id], LEVEL_AROUND[id]); else if (id !== 'bldg_01') holdInside(polygon, HOUSES[id]);
+    if (LEVEL_AROUND[id]) setLevel(polygon, HOUSES[id], LEVEL_AROUND[id]); else holdInside(polygon, HOUSES[id]);
   }
   setLevel(POND_RING, POND_WATER, 1.5);
   for (const [id, height] of Object.entries(AREAS)) setLevel(FACILITIES.find(f => f.id === id).rings[0], height, 1);
-  setLevel(SPORTS_CUT_RING, .85, 1.2);
-  setLevel(LIBRARY_GREENS[0].polygon, .85, 1.2);
-  setLevel(AGORA.ramp, .7, 1.4);
+  setLevel(SPORTS_CUT_RING, .9, 1.2);
+  setLevel(AGORA.ramp, .75, 1.4);
   for (const { owner, frame, u, width, landing, run } of NORTH_APPROACHES) {
     const half = width / 2 + .6, out = landing + run + .8;
     setLevel([frame.at(u - half, -1), frame.at(u + half, -1), frame.at(u + half, out), frame.at(u - half, out)], HOUSES[owner], .7);
   }
-  // 정석's own stairs, banks and forecourt reach this far from its front.
-  const front = BUILDINGS.find(b => b.id === 'bldg_jungseok').vertices;
-  setLevel([front[4], front[5], front[9], front[10], front[11]], .5, 7.5);
-  // Everything north of the back street stands on one terrace.
-  setLevel([{ x: 16, z: 152 }, { x: 65, z: 130 }, { x: 118, z: 112 }, { x: 146, z: 104 }, { x: 209, z: 83 }, { x: 321, z: 45 }, { x: 321, z: 257 }, { x: 16, z: 257 }], 4, 0);
   // Before the gate, where the street, its crossings and the booth meet.
-  setLevel([{ x: -14, z: -108 }, { x: 0, z: -116 }, { x: 8, z: -101 }, { x: -5, z: -93 }], -.7, 1);
+  setLevel([{ x: -14, z: -108 }, { x: 0, z: -116 }, { x: 8, z: -101 }, { x: -5, z: -93 }], GATE, 1);
 
-  // 본관: the front stairs climb a bank that carries on around the whole house.
-  const hall = BUILDINGS.find(b => b.id === 'bldg_01').vertices, reach = MAIN_HALL_APPROACH.landing + MAIN_HALL_APPROACH.run;
-  setLevel(hall, HALL_GROUND, 1.4);
-  setLevel([hallPoint(-13.4, -1.5), hallPoint(13.4, -1.5), hallPoint(13.4, reach + .4), hallPoint(-13.4, reach + .4)], HALL_BASE, .6);
-
+  layHallFront();
   setLevel(SITE_FEATURES.find(f => f.kind === 'reflecting_pool').vertices.slice(0, 4), -POOL_DEPTH, .75);
 }
 
-/** A sheet stretched between everything that is fixed, coarse first. */
+/** 본관: the ground of hall-front.js. Where today's game has stairs of its own, the ground gives way under them. */
+function layHallFront() {
+  const line = lines.find(l => l.id === 'site_481241692').vertices, stations = ROADS.site_481241692;
+  const a = hallPoint(0, 0), b = hallPoint(1, 0), c = hallPoint(0, 1), [from, to] = line.map(p => (p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z));
+  const road = u => stationHeight(stations, Math.max(0, Math.min(1, (u - from) / (to - from))));
+  const lay = (u0, u1, out0, out1, heightAt) => eachPoint((k, x, z) => {
+    const u = (x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z), out = (x - a.x) * (c.x - a.x) + (z - a.z) * (c.z - a.z);
+    if (u < u0 || u > u1 || out < out0 || out > out1) return;
+    heights[k] = heightAt(u, out, x, z); weight[k] = 1; level[k] = 1;
+  });
+  const { crown, toe, flights: [west, east] } = HALL_BANK, { half } = HALL_PORCH, reach = 6.6;
+  lay(-29.5, -half, 1.4, reach, road); lay(half, 46, 1.4, reach, road); lay(-22, 18.5, reach, crown - .3, road);
+  lay(west[0] - 2.8, east[1] + 2.8, crown - .8, toe + 1.2, (u, out) => (u > west[1] + 1 && u < east[0] - 1 ? bankHeight : flightHeight)(out));
+  lay(-half, half, -.01, reach, (u, out, x, z) => porchHeight(out) - hallApproachHeight(x, z));
+}
+
+/**
+ * Between everything that is fixed the ground follows the wide sheet. Where the
+ * two differ, the difference is stretched out and fades with the distance.
+ */
+const FADE = 26;
 function stretch() {
+  const wide = new Float64Array(columns * rows);
+  eachPoint((k, x, z) => { wide[k] = wideHeight(x, z); heights[k] = weight[k] ? heights[k] - wide[k] : 0; });
   for (let size = 32; size >= 1; size /= 2) {
-    const wide = Math.ceil(columns / size), tall = Math.ceil(rows / size);
-    const value = new Float64Array(wide * tall), held = new Uint8Array(wide * tall);
-    for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) {
+    const across = Math.ceil(columns / size), tall = Math.ceil(rows / size), pull = 4 + (size / FADE) ** 2;
+    const value = new Float64Array(across * tall), held = new Uint8Array(across * tall);
+    for (let j = 0; j < tall; j++) for (let i = 0; i < across; i++) {
       let sum = 0, count = 0, guess = 0, all = 0;
       for (let b = j * size; b < Math.min(rows, (j + 1) * size); b++) for (let a = i * size; a < Math.min(columns, (i + 1) * size); a++) {
         const k = at(a, b); guess += heights[k]; all++;
         if (weight[k]) { sum += heights[k]; count++; }
       }
-      value[j * wide + i] = count ? sum / count : guess / all; held[j * wide + i] = count ? 1 : 0;
+      value[j * across + i] = count ? sum / count : guess / all; held[j * across + i] = count ? 1 : 0;
     }
     for (let round = 0; round < 600; round++) {
       let moved = 0;
-      for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) {
-        const k = j * wide + i;
+      for (let j = 0; j < tall; j++) for (let i = 0; i < across; i++) {
+        const k = j * across + i;
         if (held[k]) continue;
-        const next = (value[j * wide + Math.max(0, i - 1)] + value[j * wide + Math.min(wide - 1, i + 1)]
-          + value[Math.max(0, j - 1) * wide + i] + value[Math.min(tall - 1, j + 1) * wide + i]) / 4;
+        const next = (value[j * across + Math.max(0, i - 1)] + value[j * across + Math.min(across - 1, i + 1)]
+          + value[Math.max(0, j - 1) * across + i] + value[Math.min(tall - 1, j + 1) * across + i]) / pull;
         const step = (next - value[k]) * 1.85;
         value[k] += step; moved = Math.max(moved, Math.abs(step));
       }
       if (moved < 1e-5) break;
     }
-    eachPoint((k, x, z) => { if (!weight[k]) heights[k] = value[Math.floor((z - minZ) / size) * wide + Math.floor((x - minX) / size)]; });
+    eachPoint((k, x, z) => { if (!weight[k]) heights[k] = value[Math.floor((z - minZ) / size) * across + Math.floor((x - minX) / size)]; });
   }
+  heights.forEach((h, k) => { heights[k] = h + wide[k]; });
 }
 
 /** Rounds the foot and the crown of banks on open ground; roads and level places stay. */
@@ -262,7 +279,7 @@ let worst = 0;
 flat.forEach((h, k) => { worst = Math.max(worst, Math.abs(h - back.heights[k])); });
 if (worst > .006) throw Error(`Packing moved a point by ${worst}`);
 
-const text = `// Generated by scripts/bake-anime-lift.mjs. Estimated heights, not a survey.\n// The floor every house keeps while the ground rises and falls along its walls.\nexport const LIFT_HOUSES = ${JSON.stringify(HOUSES)};\nexport const LIFT_DATA = '${Buffer.from(bytes).toString('base64')}';\n`;
+const text = `// Generated by scripts/bake-anime-lift.mjs. Measured in photographs and an open elevation model, not a survey.\n// The floor every house keeps while the ground rises and falls along its walls.\nexport const LIFT_HOUSES = ${JSON.stringify(HOUSES)};\nexport const LIFT_DATA = '${Buffer.from(bytes).toString('base64')}';\n`;
 if (process.argv.includes('--check')) {
   if (readFileSync(OUT, 'utf8') !== text) { console.error('lift-data.js is out of date: run node scripts/bake-anime-lift.mjs'); process.exit(1); }
 } else writeFileSync(OUT, text);

@@ -2,6 +2,7 @@ import { SITE_FEATURES } from '../basic-campus.js';
 import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from '../campus-road-layout.js';
 import { POND_RING } from '../roadview-layout.js';
 import { CAMPUS_FRAME } from './campus-map.js';
+import { HALL_BANK, HALL_PORCH, hallStrip } from './hall-front.js';
 import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
 import { finish } from './steps.js';
 
@@ -58,9 +59,11 @@ function canalRoads(s) {
   s.word('출구', gate.at(7.9), gate.at(12)); s.arrow(gate.at(9.4), gate.at(11.9));
   s.word('출구', e1.at(3.5, .5), e1.at(0, .5)); s.arrow(e1.at(2.2, .5), e1.at(-.4, .5));
 
-  // Pale slabs carry both roads on to the front of the main hall.
-  s.strip(PAINT.slab, [WEST[2], w2.at(w2.length + 6.5)], -3.3, 1.75, LEVEL.paving);
-  s.strip(PAINT.slab, [EAST[2], e2.at(e2.length + 5.8)], -1.75, 3.3, LEVEL.paving);
+  // Both end at the foot of the great stairs; a path leads from one to the other around the end of the canal.
+  const { toe, flights: [west, east] } = HALL_BANK, foot = toe + .35;
+  s.area(PAINT.lane, [w2.at(w2.length - .05, -4.2), w2.at(w2.length - .05, 1.75), ...hallStrip(west[0] - .5, west[1] + .4, toe - .2, foot).slice(0, 2).reverse()]);
+  s.area(PAINT.lane, [e2.at(e2.length - .05, -1.75), ...hallStrip(east[0] - .4, east[1] + .5, toe - .2, foot).slice(0, 2), e2.at(e2.length - .05, 4)]);
+  s.strip(PAINT.road, [[west[1] - .4, 17.3], [west[1] + 1.2, 16.55], [-2.6, 16.2], [.4, 16.2], [east[0] - 1.2, 16.5], [east[0] + .4, 17.1]].map(([u, out]) => hallStrip(u, u, out, out)[0]), -.55, .55);
 }
 
 /** The main gate: a red half-moon for people on foot, crossings on both sides of it. */
@@ -109,6 +112,11 @@ function hallFront(s) {
   s.hump(low.at(39, -1.75), low.at(39, 1.75));
   s.limit(20, ring.at(20.4), ring.at(30)); s.arrow(ring.at(23.2), ring.at(25.8), { crossed: true });
   s.zebra(ring.at(29, -1.9), ring.at(29, 1.9), 1.5);
+  // The great stairs and the porch are drawn as solid steps; beside the porch lies pale paving.
+  const { crown, toe, flights } = HALL_BANK, { half, from: porch } = HALL_PORCH;
+  for (const [u0, u1] of flights) s.hole(hallStrip(u0 - .2, u1 + .2, crown - .4, toe + .15));
+  s.hole(hallStrip(-half, half, .05, porch + .9));
+  s.area(PAINT.slab, hallStrip(half - .1, 21.6, .4, 6.65), LEVEL.paving); s.area(PAINT.slab, hallStrip(-21.6, .1 - half, .4, 3.7), LEVEL.paving); s.area(PAINT.slab, hallStrip(-half - .8, .1 - half, 3.6, 6.65), LEVEL.paving);
   s.area(PAINT.cobble, rounded([[102.7, -9.5], [113.3, -9.8], [109.8, -17], [107.5, -21.6], [104.9, -27.2], [102.7, -26.3], [103.6, -21.8], [100.3, -17.4]], .5), LEVEL.paving);
 }
 
