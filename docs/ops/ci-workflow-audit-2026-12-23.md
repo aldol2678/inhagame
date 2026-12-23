@@ -1,0 +1,222 @@
+# 인하월드 CI workflow 감사 (2026-12-23, 아테나 몫)
+
+기준은 `main` `9d28dcd`입니다. 읽기 전용 감사와 설계만 했고, workflow·테스트·필터 코드는 바꾸지 않았습니다.
+실행 시간 비용, required check, 타입 검사 통합은 이온 몫이라 여기서 다루지 않습니다.
+
+표기: **[확인]** 은 코드를 읽거나 실행해서 본 것, **[추측]** 은 근거는 있으나 직접 확인하지 않은 것입니다.
+
+## 1. 결론
+
+1. **[확인]** 그룹 7개는 단독 workflow 40개의 suite를 모두 갖고 있습니다. 저장소 파일 2,776개를 하나씩 넣어 비교했을 때, 단독은 도는데 그룹은 안 도는 경우가 0건입니다(단독 YAML 자신을 고친 경우는 제외).
+2. **[확인]** 명령도 같습니다. 다른 것은 `north-walkway` 하나로, 그룹은 World 전체 테스트 대신 관련 테스트만 돌립니다. #471 본문에 적힌 의도된 축소입니다.
+3. **[확인]** 최근 PR #480~#483의 마지막 커밋에서 단독·그룹이 함께 돈 55쌍 중 54쌍은 결론과 실패한 단계가 같습니다. 나머지 1쌍은 #483 `mounted-photo-maps`로, 단독의 한 viewport가 15분 제한에 걸려 취소됐고 그룹은 통과했습니다.
+4. **[확인]** 그래도 단독 40개를 지금 지우면 안 됩니다. 격리 사본에서 지워 보니 `.github/ci` 테스트 18건과 World 테스트 35건(27개 파일)이 새로 깨집니다. 브라우저 smoke 3개도 단독 YAML을 증거 목록에 넣고, 그중 요리 smoke는 파일이 없으면 실패합니다.
+5. **[확인]** "그룹이 2주 초록불이면 삭제"라는 #471의 기준은 지금 충족할 수 없습니다. PR 내용과 무관하게 막히는 suite가 있기 때문입니다(5장). "단독과 그룹의 결론이 같다"를 기준으로 쓰는 편이 맞습니다.
+
+## 2. 56개 workflow의 책임과 판단
+
+구성: 단독 40 + 그룹 7 + 그 밖 9 = 56.
+
+판단의 뜻
+- **그룹으로**: 검사는 유지하고, 단독 파일의 자동 실행만 없앨 대상
+- **수동 후보**: 그룹으로 옮긴 뒤 자동 실행에서 빼는 것을 검토할 대상(결정은 알돌)
+- **G**: `phone-surface-scope.mjs`가 단독 YAML의 `paths`를 실행 중에 읽는 11개
+
+### 2.1 단독 40개
+
+| 단독 파일 | 검사하는 것 | 그룹 / job | 판단 |
+|---|---|---|---|
+| `backgate-shopfront-browser.yml` | 후문 상가 외관, 고정 커밋과 같은 카메라로 전후 비교 | places | 그룹으로, 전후 비교는 수동 후보 |
+| `backgate-restoration-browser.yml` | 후문 골목·도로 복원 형상, 고정 커밋과 전후 비교 | places | 그룹으로, 전후 비교는 수동 후보 |
+| `jeongseok-interior-browser.yml` | 정석 내부 배치·출입, 데스크톱·모바일 왕복 | places | 그룹으로 |
+| `north-landmark-browser.yml` | 북쪽 건물·아고라 형상, 고정 커밋과 전후 비교 | places | 그룹으로, 전후 비교는 수동 후보 |
+| `north-walkway-browser.yml` | 북쪽 보행로 24개 화면, 12개 자동 이동, 성능·픽셀 비교 | places | 그룹으로, ablation 단계는 수동 후보 |
+| `housing-browser.yml` | 가구 저장, 계정 분리, 방 렌더링, 체험 방 | housing | 그룹으로 |
+| `life-housing-browser.yml` | 좌석·가구 기록·트로피·낚시 효과 등 smoke 9개 | housing | 그룹으로 |
+| `life-skill-tree-recovery-browser.yml` | 생활 기술 읽기 실패와 재시도 | housing | 그룹으로 |
+| `room-transition-recovery-browser.yml` | 방 이동 실패와 복구 | housing (G) | 그룹으로 |
+| `wardrobe-inventory-retry-browser.yml` | 옷장·인벤토리 재시도, 초점, 계정 | housing | 그룹으로 |
+| `phone-browser.yml` | 스마트폰 소유권·저장, 앨범, 메시지, 의뢰 | phone-photo | 그룹으로, **우선** |
+| `photo-mode-browser.yml` | 사진 모드 조작·PNG·캠퍼스, iPad WebKit 부팅 | phone-photo | 그룹으로, **우선** |
+| `campus-terrain-browser.yml` | 지형 형상, 예전 결함의 재현과 수정 비교 | campus-map | 그룹으로, 재현 단계는 수동 후보 |
+| `campus-visual-parity-browser.yml` | 정원·연못·숲·매칭트리 형상과 보행 | campus-map | 그룹으로 |
+| `full-map-readability-browser.yml` | 전체 지도 검색·입력·정문 연출 | campus-map | 그룹으로 |
+| `mounted-photo-maps-browser.yml` | 탑승 중 사진과 지도, viewport 3개 | campus-map | 그룹으로, **우선** |
+| `student-center-campus-browser.yml` | 학생회관 형상, 양방향 보행 | campus-map (G) | 그룹으로 |
+| `biryong-cloud-sync-browser.yml` | 비룡 클라우드 저장 복구 | biryong (G) | 그룹으로 |
+| `biryong-main-control-browser.yml` | 고정된 옛 main과 저사양 성능 비교 | biryong | 그룹으로, **수동 후보 1순위** |
+| `biryong-map-guidance-browser.yml` | 비룡 지도·NPC 안내, 마지막 위치 복원 | biryong (G) | 그룹으로 |
+| `npc-c04-living-browser.yml` | C04 NPC 사진·벤치 동작, viewport 3개 | npc-shop | 그룹으로 |
+| `npc-shop-routing-browser.yml` | NPC 상점 진입, 가구 인계 | npc-shop (G) | 그룹으로 |
+| `shop-panel-focus-browser.yml` | 상점 초점·스크롤, 가구 3D 전시 | npc-shop | 그룹으로 |
+| `asset-runtime-browser.yml` | 낚시·생활 소품 WebGL2 픽셀과 수명 | browser (G) | 그룹으로 |
+| `character-model-smoke.yml` | 캐릭터 GLB 재현성, 로딩 실패, 안뇽이 비행 | browser | 그룹으로 |
+| `collection-book-browser.yml` | 도감, 계정 보호, 아이콘 | browser | 그룹으로 |
+| `combat-input-browser.yml` | 전투 HUD 입력 | browser | 그룹으로 |
+| `cooking-candidate-browser.yml` | 기본 닫힘 상태인 요리 기능 | browser (G) | 그룹으로, 기능 계획에 따라 수동 후보 |
+| `daily-panel-focus-browser.yml` | 출석·퀴즈 패널 초점 | browser | 그룹으로 |
+| `graphics-integration-browser.yml` | 그래픽 설정 통합, 인경호 물길 | browser (G) | 그룹으로 |
+| `guestbook-load-retry-browser.yml` | 방명록 재시도(재사용 workflow 호출) | browser | 그룹으로 |
+| `hall-library-candidate-browser.yml` | 본관·도서관 후보를 과거 커밋 4개와 비교 | browser | 그룹으로, **수동 후보 2순위** |
+| `player-activity-audio-browser.yml` | 활동 소리 Web Audio | browser (G) | 그룹으로 |
+| `quest-journal-controls-browser.yml` | 퀘스트 일지 키보드·터치 | browser (G) | 그룹으로 |
+| `runtime-diagnostics-browser.yml` | 진단 정보, 개인정보, HUD, 로비 배치 | browser | 그룹으로 |
+| `ui-icons-runtime-browser.yml` | UI 아이콘 | browser | 그룹으로 |
+| `world-boot-recovery-browser.yml` | 부팅 실패·느린 로딩·미지원 기기 | browser | 그룹으로 |
+| `world-main2-recovery.yml` | 메인 퀘스트 2 상태 복구 | browser (G) | 그룹으로 |
+| `world-population-bfcache.yml` | 뒤로 가기 캐시와 접속 신호 | browser | 그룹으로 |
+| `world-stability-browser.yml` | 상점·보상·계정 읽기 순서 안정성 | browser | 그룹으로, **우선** |
+
+### 2.2 그룹 7개: 모두 유지
+
+`world-places-browser.yml`(5), `world-housing-browser.yml`(5), `world-phone-photo-browser.yml`(2),
+`world-campus-map-browser.yml`(5), `world-biryong-browser.yml`(3), `world-npc-shop-browser.yml`(3),
+`world-browser-qa.yml`(17). 괄호는 suite 수이고 합계 40입니다.
+
+### 2.3 그 밖 9개
+
+| 파일 | 하는 일 | 판단 |
+|---|---|---|
+| `public-ci.yml` | World·게임·Supabase 단위 검사, 포털 배치, `verify` 집계 | 유지 |
+| `world-ipad-entry.yml` | 배포용으로 묶은 캠퍼스를 WebKit으로 진입, main push 뒤 운영 파일 대조 | 유지 |
+| `world-asset-optimizer.yml` | 에셋 최적화, 전환 안전장치, 재질·겨울·그림자 smoke | 유지, 무관한 그래픽 smoke 분리 검토 |
+| `private-character-acceptance.yml` | 운영 에셋을 받아 안뇽이 얼굴·비행 검수, 최대 60분 | 경로 축소, 그다음 수동 검토 |
+| `worldforge-schema-ci.yml` | WorldForge 스키마 생성물 대조 | 유지 |
+| `pr-metadata-labels.yml` | PR 라벨 자동 분류 | 유지 |
+| `pr-labels-contract.yml` | 라벨 분류기 계약 | 유지 |
+| `biryong-visual-performance-diagnostics.yml` | 비룡 시각 효과 성능 측정 | 이미 수동 전용, 유지 |
+| `reusable-browser-qa.yml` | 재사용 틀. 방명록 단독 파일만 호출 | 방명록 단독을 없앨 때 함께 정리 |
+
+## 3. 중복
+
+- **[확인]** 단독·그룹 중복은 40쌍 전부입니다. `apps/world/src/main.js` 하나만 바꿔도 19개 suite가 두 번 돌고 workflow 30개가 뜹니다. `styles.css`는 17개 suite, 25개 workflow입니다.
+- **[확인]** 경로 규칙만으로 계산한 workflow 수가 이온의 실제 기록과 일치합니다: #480 13, #481 35, #482 15, #483 30. 함께 도는 suite는 각각 5, 24, 7, 19개입니다.
+- **[확인]** 단독을 없애도 남는, suite 사이의 중복이 있습니다.
+
+| 같은 스크립트 | 도는 곳 |
+|---|---|
+| `character-model-loading-smoke`, `annyongi-capture`, `annyongi-flight-pose-capture`, `annyongi-campus-smoke` | character-model, private-character |
+| `hall-library-integration-null-smoke` | campus-visual-parity, north-landmark, hall-library |
+| `material-profile-smoke` | hall-library, asset-optimizer |
+| `loading-render-smoke` | world-boot-recovery, asset-optimizer |
+| `north-landmark-null-smoke` | north-landmark, north-walkway |
+
+이 표는 입력 에셋이나 환경변수가 다를 수 있어 바로 지울 근거는 아닙니다.
+
+## 4. 경로 필터
+
+### 4.1 빠뜨린 곳
+
+| 순위 | 내용 | 근거 |
+|---|---|---|
+| 1 | `harness.mjs`가 import하는 `housing-sofa-cancellation-policy.mjs`는 1개, `harness-source.mjs`는 9개 suite만 깨웁니다. `harness.mjs`를 쓰는 suite는 33개입니다. | `tests/browser/harness.mjs:15-16`, `group-filter.mjs`의 `SHARED_PATHS` |
+| 2 | 단독 YAML만 고치면 `group-filter.test.mjs`가 어디서도 돌지 않습니다. 단독과 그룹이 어긋나도 그 PR에서는 모릅니다. | 이 테스트는 그룹 7개의 `select`에서만 실행. `public-ci.yml`의 scope 단계 목록에 없음 |
+| 3 | `.github/ci/npc-factory-tests.sh`를 부르는 workflow가 없습니다. `tests*.mjs` 22개 중 4개만 `qa.mjs`와 photo-mode에서 돕니다. | `.github`, `scripts` 전체 검색. 로컬 실행은 모두 통과 |
+| 4 | suite가 직접 실행하는 테스트인데 경로에 없는 것이 있습니다. 예: `photo-mode`의 `npc-factory/tests-dev-runtime.mjs`, `campus-visual-parity`·`north-landmark`의 `hall-library-integration-null-smoke.mjs`, `runtime-diagnostics`의 `input-focus-*`·`hud-*` | 각 YAML의 `run`과 `paths` 대조 |
+| 5 | 전투(`combat-runtime-v03.js` 등), `network/`, `social/`, `mounts/` 일부, `learning/`은 전용 브라우저 suite가 없습니다. `src`에서 단독 suite가 하나도 걸리지 않는 파일은 262개입니다. | 경로 계산. Public·iPad·private-character만 해당 |
+
+4번의 단위 테스트는 Public local checks에서도 돌아 위험이 낮습니다. 5번은 필터 오류라기보다 검사 범위의 빈틈입니다.
+1번 이외의 공용 소스(`world-scale.js`, `campus-facilities.js` 등)를 import하는 suite까지 모두 넓히는 것은 권하지 않습니다. 거의 모든 PR이 전체 실행이 됩니다.
+
+### 4.2 지나치게 넓은 곳
+
+| 순위 | 내용 | 제안 |
+|---|---|---|
+| 1 | `private-character-acceptance.yml`은 `src/**`와 `tests/**`를 걸어 `apps/world` 파일 2,113개 중 1,523개에 반응합니다. 제한 시간이 60분이고 `concurrency`가 없어 새 커밋이 와도 이전 실행이 취소되지 않습니다. | 캐릭터·탑승·에셋 경로로 축소, `concurrency` 추가 |
+| 2 | `main.js` 하나에 19개 suite, `styles.css`에 17개, `campus/index.html`에 13개가 걸립니다. | 지금은 유지. 중복 제거 뒤 실제 실패 이력을 보고 조정 |
+| 3 | `world-ipad-entry.yml`은 1,133개에 반응합니다. | 유지. 묶인 결과물을 검사하므로 넓은 것이 맞고 제한도 10분 |
+| 4 | `package*.json`, `harness.mjs`, `group-filter*.mjs`, `phone-surface-scope.mjs`, `setup-world-browser/**`는 40개 suite를 전부 돌립니다. | 유지. 안전 쪽 설계 |
+| 5 | #479에서 Supabase 작업은 없앴지만 `cooking-candidate`에 `supabase/migrations/*cooking*`이 남아 있습니다. | 정리 후보, 급하지 않음 |
+
+## 5. 기존 그룹 필터와 테스트의 보존 여부
+
+보장되는 것 **[확인]**
+- 단독 `paths`의 모든 패턴이 그룹의 같은 suite에 있습니다(`group-filter.test.mjs`의 "no original trigger was dropped").
+- 그룹 YAML의 `paths`와 필터 데이터가 정확히 같습니다.
+- `select`가 실패하거나 결과가 비면 suite를 건너뛰지 않고 실행합니다.
+- 현재 `.github/ci` 테스트 115건은 모두 통과합니다.
+
+보장되지 않는 것 **[확인]**
+- **명령이 같은지는 테스트하지 않습니다.** 이번에는 별도로 40쌍의 단계·환경변수·조건·제한 시간·아티팩트를 비교했습니다. 앞으로 어긋나도 자동으로 잡히지 않습니다.
+- **주석의 삭제 절차가 실제로는 실패합니다.** 주석은 "workflow 파일과 함께 `legacy` 항목을 지우라"고 하지만, 테스트가 `legacy` 목록과 전체 suite 목록이 같을 것을 요구합니다. `combat-input` 하나로 해 보니 1건 실패했습니다.
+
+단독 40개를 지웠을 때 **[확인]**
+- `phone-surface-scope.mjs`는 YAML을 못 읽으면 건너뛰기를 포기하고 전체를 돌립니다. 검사가 빠지지는 않지만 절약 효과가 사라집니다.
+- 반면 계약 테스트 18건이 실패해 그룹의 `select`와 Public의 `scope`가 빨간불이 됩니다. Public은 이어서 `verify`까지 실패합니다.
+- World 테스트 전체를 지우기 전후로 돌려 실패가 27건에서 62건이 됐습니다. 늘어난 35건은 단독 YAML을 직접 읽는 27개 파일에서 나옵니다.
+- smoke 3개도 자기 단독 YAML을 증거 목록에 넣습니다. 코드상 `cooking-candidate-smoke.mjs`는 파일을 직접 읽어 실패하고, `biryong-map-guidance-smoke.mjs`와 `student-center-campus-smoke.mjs`는 `git ls-files` 결과만 읽어 실패 없이 증거에서 빠집니다. 브라우저로 실행해 보지는 않았습니다.
+
+PR 내용과 무관하게 막히는 suite
+- **[확인]** 로컬(Node 22)에서 World 테스트 5,218건 중 27건이 실패합니다. 이온의 26건과 1건 차이이고, #468은 의자 GLB 테스트가 Node 22에서만 실패한다고 적었습니다. `qa.mjs`도 상점 진입점 단언에서 멈춥니다.
+- **[확인]** 실패하는 파일이나 `qa.mjs`를 단위 단계에서 부르는 suite: `campus-visual-parity`, `north-landmark`, `north-walkway`, `npc-shop-routing`, `runtime-diagnostics`, `wardrobe-inventory-retry`, `world-boot-recovery`. 단위 단계가 실패하면 뒤의 브라우저 검사는 대부분 돌지 않습니다.
+- **[확인]** 실제 기록에서도 `north-walkway`를 뺀 6개가 #480~#483 중 자기가 돈 PR에서 그 단위 단계로 실패했습니다. `north-walkway`는 이 네 PR에서 돌지 않았습니다.
+- **[확인]** `biryong-map-guidance`와 `world-main2-recovery`는 #481~#483에서, `biryong-cloud-sync`는 #481·#483에서 매번 브라우저 단계로 실패했습니다. **[추측]** main에 이미 있던 실패로 보이지만 원인은 보지 않았습니다.
+
+## 6. 유지할 검수와 수동 전환 후보
+
+자동으로 유지: 부팅·iPad 진입, 방 이동, 저장·계정 분리(housing, wardrobe, stability, collection), 폰·사진, 상점·퀘스트, 비룡 저장, Public.
+
+수동 전환 후보(그룹으로 옮긴 뒤, 알돌 승인 후)
+
+| 후보 | 이유 |
+|---|---|
+| `biryong-main-control` | 고정된 옛 커밋 `e49419c`와의 저사양 비교입니다. 소프트웨어 렌더링 결과가 예산을 넘으면 "판단 불가"로 통과시키므로 회귀를 막는 힘이 약합니다. 수동 실행도 이미 있습니다. |
+| `hall-library-candidate`의 과거 비교 | 날짜가 붙은 특정 브랜치 4개의 이름이 조건에 박혀 있습니다. 코드상 다른 PR은 `src`·`data` 변경이 허용 목록을 벗어나면 내용과 상관없이 실패합니다(`hall-library-hosted-smoke.mjs:203`). 일반 회귀 검사가 아니라 당시 PR의 승인 관문입니다. |
+| `backgate-shopfront`·`backgate-restoration`·`north-landmark`의 전후 비교 | 복원 당시의 고정 커밋과 비교합니다. 형상·보행 검사는 자동으로 남깁니다. |
+| `campus-terrain`의 결함 재현, `north-walkway`의 ablation | 이름과 설명이 진단용입니다. |
+| `private-character-acceptance` | 캐릭터를 바꾸는 PR과 출시 전에만 필요한 검수로 보입니다. 먼저 경로를 줄입니다. |
+| `cooking-candidate` | 기능이 기본 닫힘입니다. 공개 계획이 있으면 자동으로 유지합니다. |
+
+`north-walkway`는 이름이 `release/`로 시작하는 브랜치를 검토된 하나만 빼고 거부합니다(`north-walkway-baseline.mjs`). 출시 브랜치에서 이 경로를 건드리면 막힙니다.
+
+## 7. 안전한 개편 순서
+
+각 단계는 별도 PR입니다. 앞 단계가 확인되기 전에는 다음으로 가지 않습니다.
+
+1. **전제 확인(이온).** required check 이름과, 기존 실패 26건의 처리 방향(#468이 열려 있음)을 정합니다.
+2. **경로 계약을 데이터로 분리.** `GROUPS`의 경로를 독립 파일로 옮기고 `phone-surface-scope.mjs`도 그 파일을 읽게 합니다. 단독 YAML은 그대로 둡니다.
+   - 미리 비교한 결과, 11개 workflow의 YAML 경로와 `GROUPS` 데이터는 대상 파일 193개에서 판단이 모두 같습니다.
+   - `legacy`가 전체 suite와 같아야 한다는 단언을 풀고, `group-filter.test.mjs`를 Public의 scope 단계에 넣습니다.
+   - 40쌍의 명령 비교를 테스트로 추가합니다. `north-walkway` 축소만 예외로 적습니다.
+   - 이 PR은 `group-filter.mjs`를 고치므로 그룹 suite 40개가 모두 돕니다. 최근 PR에서 쌍으로 확인하지 못한 13개의 그룹 실행 기록을 여기서 얻습니다.
+3. **단독 YAML을 읽는 테스트를 그룹으로 옮김.** World 테스트 27개 파일, smoke 3개, 관련 문서입니다. 단언은 약하게 만들지 않습니다.
+4. **공용 경로 보완.** `harness.mjs`가 import하는 두 파일을 `SHARED_PATHS`에 넣습니다.
+5. **1차로 단독 4개의 자동 실행 제거:** `phone`, `photo-mode`, `mounted-photo-maps`, `world-stability`. 최근 PR에서 단독과 비교했고 이온의 측정에서 비용이 컸습니다.
+6. **2차:** 쌍으로 확인된 나머지 23개. **3차:** 확인 기록이 없던 13개. 방명록과 함께 `reusable-browser-qa.yml`도 정리합니다.
+7. **그다음에** private-character 경로 축소와 수동 전환을 따로 진행합니다. 중복 제거와 섞으면 검사가 줄어든 원인을 구분하기 어렵습니다.
+
+5·6단계의 통과 기준: 단독 파일을 건드리는 PR을 다시 돌렸을 때 그룹 suite의 결론과 실패 단계가 직전 단독 결과와 같을 것. 다르면 그 파일만 되돌립니다.
+
+단독 파일에서 `pull_request`만 빼고 `workflow_dispatch`로 남기는 방식은 권하지 않습니다. 대부분 `github.event.pull_request.head.sha`를 기대해 수동 실행에서는 커밋 확인이 어긋날 수 있습니다. 되돌리기는 git 이력으로 충분합니다.
+
+쌍으로 확인하지 못한 13개: `backgate-shopfront`, `backgate-restoration`, `north-walkway`, `life-skill-tree-recovery`, `campus-terrain`, `biryong-main-control`, `shop-panel-focus`, `collection-book`, `combat-input`, `daily-panel-focus`, `guestbook-load-retry`, `hall-library-candidate`, `world-population-bfcache`.
+
+## 8. 확인 방법과 한계
+
+- 단독·그룹의 job을 YAML로 읽어 단계별로 비교했고, 경로는 `group-filter.mjs`와 따로 만든 glob 판정기로 대조했습니다.
+- 삭제 실험은 저장소 밖 사본에서만 했습니다.
+- 브라우저 smoke는 로컬에서 돌리지 않았습니다. 브라우저 결과는 PR #480~#483의 마지막 커밋 기록만 봤습니다.
+- 로컬은 Node 22.24, CI는 Node 24.19입니다.
+- 한 번에 파일 하나씩 넣어 비교했습니다. 필터가 파일별 결과의 합집합이라 여러 파일이어도 suite가 줄지는 않습니다.
+
+## 9. 감사 뒤 진행 (2026-12-23)
+
+위 1~8장은 `9d28dcd` 기준의 감사 기록이라 그대로 둡니다.
+
+알돌의 결정
+- 옛 버전 비교 검사(비룡 옛 main, 본관·도서관 과거 비교, 후문·북쪽 건물 복원 전후)는 수동으로 바꿉니다. 아직 적용하지 않았습니다.
+- private-character 검수는 캐릭터 변경과 출시 전에만 돌립니다. 아직 적용하지 않았습니다.
+- #468을 먼저 처리합니다. 같은 날 main에 병합됐습니다(`491a312`). `.github`는 바뀌지 않아 아래 계약은 그대로 맞습니다.
+- 요리 검사는 답이 없어 지금처럼 자동으로 둡니다.
+
+7장 2단계의 후보
+- `.github/ci/suite-contract.json`에 40개 suite의 원래 경로와 검사 명령(환경변수·조건 포함)을 데이터로 적었습니다. workflow YAML은 하나도 바꾸지 않았습니다.
+- `phone-surface-scope.mjs`는 이제 단독 YAML 대신 이 파일을 읽습니다. 읽지 못하면 전처럼 전체를 돌립니다. 저장소 파일 전체와 11개 workflow, 모르는 이름 1개로 35,628번 비교했고 판단이 달라진 경우는 0건입니다.
+- `suite-contract.test.mjs`가 단독 YAML, 그룹 필터, 그룹 YAML을 모두 이 파일과 대조합니다. 모든 PR에서 도는 Public의 scope 단계에서도 실행되므로 4.1의 2번이 해결됩니다.
+- 명령이 다른 suite는 3개이고 이유를 파일에 적었습니다: `north-walkway`(의도된 축소), `photo-mode`(3개 job을 matrix로 합침), `guestbook-load-retry`(재사용 workflow를 풀어 씀).
+- 단독 파일과 `legacy` 줄을 함께 지우면 이 계약 테스트는 통과합니다. 한쪽만 지우면 실패합니다. 단독 YAML을 직접 읽는 World 테스트 27개 파일과 G 대상 11개·핵심 workflow의 계약 테스트는 3단계에서 옮겨야 합니다.
+
+남은 한계
+- 브라우저·글꼴 설치와 아티팩트, 제한 시간(step의 `timeout-minutes` 제외)은 명령 비교에 넣지 않았습니다.
+- `suite-contract.*`만 고친 PR은 그룹 workflow를 깨우지 않고 Public만 돕니다. 경로 추가는 workflow 변경이라 다음 단계에서 합니다.
+- job 단위의 `if`, `needs`, `continue-on-error`가 바뀌어도 잡지 못합니다(이온 검수). 단독 workflow의 자동 실행을 빼기 전에 보강해야 합니다.

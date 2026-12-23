@@ -3,9 +3,9 @@
 // Required Public, Smartphone, Photo, Housing, Life Housing, Mounted Maps,
 // Private Character, World stability and Asset Optimizer are intentionally not gated.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isSeoOnly } from './seo-only-scope.mjs';
+import { contractPaths, loadContract } from './suite-contract.mjs';
 
 export const GUARDED_WORKFLOWS = Object.freeze({
   'Graphics integration browser QA': 'graphics-integration-browser.yml',
@@ -85,8 +85,8 @@ export function safeMainHandoff(before, after) {
   return after === expected;
 }
 
-// Read existing paths for the CURRENT workflow instead of maintaining a
-// second fragile per-suite path list. Unknown YAML structure -> full QA.
+// Parse `on.pull_request.paths` of a workflow. Tests use this to hold the workflows to
+// suite-contract.json; routing itself reads the contract. Unknown YAML structure -> null.
 export function declaredPaths(workflowYaml, expectedName) {
   if (typeof workflowYaml !== 'string' || typeof expectedName !== 'string') return null;
   const lines = workflowYaml.split(/\r?\n/);
@@ -118,7 +118,7 @@ export function matchPath(glob, path) {
   }
   return new RegExp(re + '$').test(path);
 }
-export function classify(files, { workflowName, workflowYaml, mainBefore, mainAfter, prTitle } = {}) {
+export function classify(files, { workflowName, triggers, mainBefore, mainAfter, prTitle } = {}) {
   if (!Array.isArray(files) || files.length === 0 || new Set(files).size !== files.length)
     return { skip: false, reason: 'empty-or-invalid-changes' };
   if (!prTitle || NO_FAST_TITLE.test(prTitle))
@@ -129,8 +129,8 @@ export function classify(files, { workflowName, workflowYaml, mainBefore, mainAf
     return { skip: false, reason: 'shared-or-unknown-path' };
   if (files.includes(MAIN) && !safeMainHandoff(mainBefore, mainAfter))
     return { skip: false, reason: 'shared-main-unknown-change' };
-  const triggers = declaredPaths(workflowYaml, workflowName);
-  if (!triggers) return { skip: false, reason: 'unknown-workflow-triggers' };
+  if (!Array.isArray(triggers) || triggers.length === 0)
+    return { skip: false, reason: 'unknown-workflow-triggers' };
   const direct = triggers.filter(pattern => pattern !== MAIN);
   // A suite must still run whenever it explicitly claims any changed source/test.
   if (files.some(path => direct.some(pattern => matchPath(pattern, path))))
@@ -140,12 +140,11 @@ export function classify(files, { workflowName, workflowYaml, mainBefore, mainAf
 const git = (...args) => execFileSync('git', args, {
   encoding: 'utf8', stdio: ['ignore','pipe','pipe']
 });
-export function inspect(env = process.env, runGit = git, loadWorkflow = (file) =>
-  readFileSync(new URL('../workflows/' + file, import.meta.url), 'utf8')) {
+export function inspect(env = process.env, runGit = git, loadPaths = (name) =>
+  contractPaths(loadContract(), name)) {
   const base = env.CI_BASE_SHA, head = env.CI_HEAD_SHA;
   const workflowName = env.CI_WORKFLOW_NAME || env.GITHUB_WORKFLOW;
-  const filename = GUARDED_WORKFLOWS[workflowName];
-  if (!filename) return { skip: false, reason: 'unknown-workflow' };
+  if (!Object.hasOwn(GUARDED_WORKFLOWS, workflowName ?? '')) return { skip: false, reason: 'unknown-workflow' };
   if (!env.CI_PR_TITLE || NO_FAST_TITLE.test(env.CI_PR_TITLE))
     return { skip: false, reason: 'release-or-unknown-pr' };
   if (!/^[0-9a-f]{40}$/.test(base ?? '') || !/^[0-9a-f]{40}$/.test(head ?? ''))
@@ -173,11 +172,11 @@ export function inspect(env = process.env, runGit = git, loadWorkflow = (file) =
     if (isSeoOnly(files, oldBlob, newBlob))
       return { skip: true, reason: 'verified-seo-only', paths: files };
     return classify(files, {
-      workflowName, workflowYaml: loadWorkflow(filename),
+      workflowName, triggers: loadPaths(workflowName),
       mainBefore: before, mainAfter: after, prTitle: env.CI_PR_TITLE
     });
   } catch {
-    // Missing merge ancestry, shallow history, malformed diff, bad workflow:
+    // Missing merge ancestry, shallow history, malformed diff, bad contract:
     // do not opt out of ANY tests.
     return { skip: false, reason: 'missing-history-or-diff-error' };
   }
