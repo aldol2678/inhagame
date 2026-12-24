@@ -30,6 +30,7 @@ const out = resolve(outArg || join(here, 'dist'));
 mkdirSync(out, { recursive: true });
 const targets = [
   { name: '5ho-gwan-game-v02.9', shell: 'shell-v02.9.html', main: 'game-v02.9.js', modules: ['kit.js', 'room532.js', 'courtyard.js'] },
+  { name: '5ho-gwan-game-v03.0', shell: 'shell-v03.0.html', main: 'game-v03.0.js', modules: ['kit.js', 'room532-v03.0.js', 'courtyard.js'] },
   {
     name: '5ho-gwan-b1-world-v01', shell: 'shell-world.html', main: 'b1.js', modules: ['kit.js', 'world-core.js'], title: '5호관 B1: 중앙계단에서 소강당 125호 문 앞까지',
     intro: '현장 사진 43~51번과 B1 피난계획도를 맞춰 만든 미리보기입니다. 게임과는 아직 연결하지 않았습니다. 방 안쪽은 미확인이라 문을 닫아 두었고, 높이와 물건 크기는 모식입니다.',
