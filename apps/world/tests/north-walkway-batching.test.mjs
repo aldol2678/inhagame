@@ -62,3 +62,9 @@ test('heap diagnostics are supplemental after timed views and cannot change comp
  const compare=readFileSync(new URL('./browser/north-walkway-compare.mjs',import.meta.url),'utf8');
  assert.ok(!compare.includes('heapDiagnostics'));assert.ok(compare.includes('heapRatio:1.15'));assert.ok(compare.includes('p95Ratio:1.15,p95SlackMs:2'));
 });
+
+test('frame intervals are continuous, not multiples of a 60 Hz display step',()=>{
+ const smoke=readFileSync(new URL('./browser/north-walkway-smoke.mjs',import.meta.url),'utf8');
+ assert.ok(smoke.includes("['--disable-frame-rate-limit','--disable-gpu-vsync']")&&smoke.includes('chromiumArgs:UNTHROTTLED_FRAMES'));
+ assert.ok(smoke.includes('interval=previous===null?0:t-previous')&&!smoke.includes('timestamp-previous'));
+});

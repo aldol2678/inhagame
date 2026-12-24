@@ -11,6 +11,9 @@ const output=process.env.WALKWAY_OUTPUT||'test-results/north-walkway';
 const root=process.env.WALKWAY_WORLD_ROOT;
 const samples=Number(process.env.WALKWAY_SAMPLES||60);
 assert.ok(Number.isInteger(samples)&&samples>=60,'at least 60 measured completed frames per view');
+// With a 60 Hz display clock an interval can only be a multiple of 16.7 ms, so a 67 ms frame
+// near a step reads as 66.8 or 83.3 ms: 25% apart for identical work, against a 15% limit.
+const UNTHROTTLED_FRAMES=['--disable-frame-rate-limit','--disable-gpu-vsync'];
 const head=execFileSync('git',['-C',root||process.cwd(),'rev-parse','HEAD'],{encoding:'utf8'}).trim();
 if(process.env.EXPECTED_WALKWAY_HEAD)assert.equal(head,process.env.EXPECTED_WALKWAY_HEAD);
 await mkdir(output,{recursive:true});
@@ -28,10 +31,10 @@ const cameras=[
   view('CAM-G',xyz(WALKWAY_SOUTH_ANCHOR,4),[-18,12,-81],'P-05','TEXT_ONLY_NO_PHOTO_MATCH'),
   view('FIVE-SOUTH-ENTRY',xyz(fiveEntry.frame.at(fiveEntry.u,34),12),xyz(fiveEntry.frame.at(fiveEntry.u,0),11),'USER-CORRECTION','USER_CONFIRMED_RELATIVE_ALIGNMENT_SURVEY_TBD')
 ];
-const report={head,sourceRoot:root||'candidate',renderer:null,scope:'Offline Chromium software GPU, viewport emulation; not physical mobile performance',measurement:'requestAnimationFrame intervals around explicit app.render + synchronous 1px framebuffer readback; frozen engine tick; completed-frame wall time and raw samples retained; draw/triangle counts include all passes',cameras,views:[]};
+const report={head,sourceRoot:root||'candidate',renderer:null,scope:'Offline Chromium software GPU, viewport emulation; not physical mobile performance',measurement:'unthrottled requestAnimationFrame callback intervals around explicit app.render + synchronous 1px framebuffer readback; frozen engine tick; completed-frame wall time and raw samples retained; draw/triangle counts include all passes',cameras,views:[]};
 try{
  for(const [name,viewport]of [['desktop',{width:1280,height:720}],['portrait',{width:390,height:844}],['landscape',{width:844,height:390}]]){
-  const smoke=await startSmoke({worldRoot:root,viewport,contextOptions:{deviceScaleFactor:1,isMobile:name!=='desktop',hasTouch:name!=='desktop'}});
+  const smoke=await startSmoke({worldRoot:root,chromiumArgs:UNTHROTTLED_FRAMES,viewport,contextOptions:{deviceScaleFactor:1,isMobile:name!=='desktop',hasTouch:name!=='desktop'}});
   try{
    const page=await smoke.context.newPage(),fatal=smoke.watch(page);
    await page.goto(`${smoke.origin}/campus/?envTime=day&envWeather=clear`,{waitUntil:'domcontentloaded',timeout:TIMEOUT_MS});
@@ -84,7 +87,7 @@ try{
       return draw.call(this,primitive,indexBuffer,instances,...args);
      };
      let previous=null;const completionPixel=new Uint8Array(4);
-     const frame=()=>new Promise(resolve=>requestAnimationFrame(timestamp=>{
+     const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>{
       drawCalls=0;triangles=0;const t=performance.now();app.render();
       // Chromium can enqueue gl.finish() without waiting for the GPU process.
       // A synchronous framebuffer read forces this frame to finish before the
@@ -92,7 +95,9 @@ try{
       const gl=device.gl,binding=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
       try{gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,completionPixel);}
       finally{gl.bindFramebuffer(gl.READ_FRAMEBUFFER,binding);}
-      const interval=previous===null?0:timestamp-previous;previous=timestamp;resolve({interval,wall:performance.now()-t});
+      // From one callback start to the next. The frame time handed to the callback is
+      // sometimes batched, reading 1 and 34 ms for two even 18 ms frames.
+      const interval=previous===null?0:t-previous;previous=t;resolve({interval,wall:performance.now()-t});
      }));
      const times=[],wallTimes=[];
      try{for(let i=0;i<12;i++)await frame();for(let i=0;i<samples;i++){const t=await frame();times.push(t.interval);wallTimes.push(t.wall);}}
