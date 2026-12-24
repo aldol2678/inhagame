@@ -1,0 +1,5 @@
+// The realtime Worker's dependency-free tests, so the regular World run covers them too.
+// The tests that need workerd or a browser are in live-worker/tests/runtime (see its README).
+import "../live-worker/tests/identity.test.mjs";
+import "../live-worker/tests/room.test.mjs";
+import "../live-worker/tests/world-online.test.mjs";

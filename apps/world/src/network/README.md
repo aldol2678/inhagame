@@ -1,9 +1,9 @@
 # INHA WORLD · Online P0 Network Foundation
 
-> Online P0 integration: `SupabaseRealtimeTransport` is live behind this core and wired through
-> `src/online/` (see `docs/world/ONLINE_P0_INTEGRATION.md`). The core itself still never imports
-> Supabase, PlayCanvas, render chunks or PlayerController.
-> There is no live multiplayer, no Supabase Realtime channel and no schema change.
+> The public campus uses `CloudflareLiveTransport` behind this core (section below); guests get a
+> local-only transport and stay alone. `SupabaseRealtimeTransport` is the earlier transport, still
+> used by the repository's own `src/online/world-online.js` and its tests. The core itself never
+> imports either of them, PlayCanvas, render chunks or PlayerController.
 > Design authority: Notion *INHA WORLD · Online Architecture v0.1 [CURRENT DESIGN]*.
 
 ## Architecture
@@ -171,8 +171,10 @@ is not an `AREA_*` ID (render chunks such as `RC_0_0`) is rejected.
 
 `POSE_PUBLISH_DEFAULTS = { minIntervalMs: 250, minDistanceM: 0.15, minYawDeg: 8 }`.
 
-- A pose is sent when anim changes, or the player moved > 0.15 m, or turned > 8°, and at least
-  250 ms have passed.
+- A pose is sent when anim changes, or the player moved > 0.15 m, or turned > 8°, or came to rest
+  after a pose that still carried a velocity, and at least 250 ms have passed.
+- The public campus overrides the interval to 500 ms and the draw delay to 600 ms
+  (`LIVE_NETWORK_OPTIONS`); compare rates with `node live-worker/tools/pose-rate-report.mjs`.
 - Forced snapshots (join, new peer, reconnect, teleport) skip both checks.
 - An idle player sends nothing.
 - Measured at 60 fps, a moving player sends **3.82 Hz**. See `online-load.test.mjs` for the
@@ -180,7 +182,20 @@ is not an `AREA_*` ID (render chunks such as `RC_0_0`) is rejected.
   capacity probe. The larger probe measures protocol fan-out on the fake transport; it does not
   claim hosted Supabase quota or browser-rendering validation.
 
-## `SupabaseRealtimeTransport` (implemented)
+## `CloudflareLiveTransport` (public campus)
+
+`cloudflare-live-transport.js` talks to the realtime Worker in `live-worker/`; `live-wire.js` holds
+what both sides share (path, subprotocol, close codes).
+
+1. One WebSocket per joined Place Zone: `/api/world-live/zones/<AREA_ID>`. The device session id
+   travels as a subprotocol, never in the URL, and is never sent to other players.
+2. The server decides `sessionId`, `userId` and `displayName`; whatever a client claims is ignored.
+3. `join` waits for the server's `welcome`, which is also the presence `sync`.
+4. Poses and actions are not sent while nobody else is in the room.
+5. A missing pong, a drop or a failed join emits `disconnected`; the core retries. Final refusals
+   (`FINAL_CLOSE_CODES`) set `denied`, and the player goes on alone until the page loads again.
+
+## `SupabaseRealtimeTransport` (earlier transport)
 
 `supabase-realtime-transport.js`, with an injected supabase-js client:
 

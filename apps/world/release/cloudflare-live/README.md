@@ -15,6 +15,12 @@ reference.json의 files는 공개 경로와 리뷰한 SHA-256을 담는다. 비�
 
 캠퍼스 운영판은 PlayCanvas 2.22.4의 npm 배포본과 MIT 라이선스를 vendor/playcanvas/2.22.4에서 제공한다. 빌드는 src의 정적 JSON import를 공개 목록에 있는 원본 JSON에서 동기식 모듈 상수로 변환한다. 지도와 로더의 수정 버전은 캠퍼스 HTML이 참조하는 URL에 반영된다.
 
+## 실시간 접속과 근처 채팅
+
+로그인한 사람은 `src/network/cloudflare-live-transport.js`로 실시간 Worker(`apps/world/live-worker`)에 연결한다. 게스트는 연결하지 않는다. Worker가 없거나 꺼져 있어도 캠퍼스는 혼자 하는 상태로 계속된다. 배포 순서와 끄는 방법은 `apps/world/live-worker/README.md`에 있다.
+
+`src/network`, `src/online/chat-moderation.js`의 일부는 Worker도 함께 쓴다. 메시지 형식이나 금칙어, 구역 목록을 고치면 Worker를 먼저 배포하고 그다음 이 빌드를 공개한다.
+
 ## 애니메이션풍 새 모습
 
 운영판의 기본 모습은 애니메이션풍 새 모습(`src/anime-canal`, `assets/anime-canal`)이다. campus.patch가 `src/main.js`의 스위치 두 줄을 바꿔, 주소에 `?look=today`가 없으면 켠다. 저장소 원본을 로컬에서 열면 꺼져 있고 `?look=anime`을 붙여야 켜진다. 그래서 저장소의 기존 화면 검사는 옛 모습을 그대로 검사한다.

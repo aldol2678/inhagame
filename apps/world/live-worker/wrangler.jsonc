@@ -1,0 +1,19 @@
+{
+  // INHA WORLD realtime Worker. It holds no secret: login checks go to the existing API Worker
+  // through the AUTH service binding, which that Worker does not need to know about.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "inha-world-live",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // More specific than the existing inhagame.app/api/* route, so only this path comes here.
+  "routes": [{ "pattern": "inhagame.app/api/world-live/*", "zone_name": "inhagame.app" }],
+  "services": [{ "binding": "AUTH", "service": "inha-world-tier04" }],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "ZoneRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ZoneRoom"] }],
+  // Kill switch: anything but "1" refuses every connection; clients then play alone.
+  "vars": { "LIVE_ENABLED": "1" },
+  // Request headers carry the device session id, so automatic invocation logs stay off.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false }, "traces": { "enabled": false } }
+}
