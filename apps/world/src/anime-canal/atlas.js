@@ -7,7 +7,7 @@ import { HALLS_ROAD, HALLS_ROAD_WIDTH, PLANE_WALK, PLANE_WALK_WIDTH } from './ca
 import { BRIDGE, backRing, GROVE_PATH, hallOutline } from './hall-back.js';
 import { neighbourHouses } from './neighbours.js';
 import { PLACED } from './placed-houses.js';
-import { realMap, stretch } from './real-map.js';
+import { realMap, sosungWestTransition, stretch } from './real-map.js';
 import { finish } from './steps.js';
 
 // The campus as the maps on the screen show it while the look is on: the same
@@ -28,8 +28,14 @@ let ways = null;
 export function atlasWays() {
   if (ways) return ways;
   const parts = new Map(ATLAS_WAYS.map(([i, ...stations]) => [i, stations]));
-  const streets = realMap().streets.flatMap(({ name, kind, wide, own, points }, i) => {
+  const streets = realMap().streets.flatMap((street, i) => {
+    const {name, kind, wide, own, points}=street;
     const stations = parts.get(i), way = line => Object.freeze({ name, kind: ROADS[kind], wide, own, points: line });
+    const join=sosungWestTransition(street);
+    if(join && !stations) {
+      const tail=stretch(points,street.open[1][0],Infinity);
+      return [way([...join.prefix,...join.knots.slice(1).map(k=>k.point),join.old[1],...tail])];
+    }
     return stations ? stations.flatMap((from, k) => k % 2 ? [] : [way(stretch(points, from / 10, stations[k + 1] / 10))]) : [way(points)];
   });
   const added = [['lane', HALLS_ROAD_WIDTH, HALLS_ROAD], ['promenade', PLANE_WALK_WIDTH, PLANE_WALK], ['walk', 1.2, backRing(GROVE_PATH)]];
