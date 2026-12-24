@@ -112,11 +112,12 @@ try{
       vramBytes:app.stats.vram.totalUsed,uncollectedHeapBytes:performance.memory?.usedJSHeapSize??null,glError:gl.getError(),centerColors:colors.size,
       framebuffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],clock:!!app.root.findByName('bldg_05_clock_core'),tower:!!app.root.findByName('bldg_60th_tower')};
     },{camera,samples});
-    // Straight after the frames, usedJSHeapSize also counts garbage nobody has collected yet and
-    // differs by over 50% between identical visits. The limit applies to the memory still held
-    // once the view is measured; the uncollected reading stays in the report.
+    // performance.memory also counts garbage nobody has collected yet, and the hosted browser
+    // rounds it and repeats one reading for all eight views. The limit applies to the exact
+    // memory still held once the view is measured: JavaScript objects plus array buffers.
     await heapSession.send('HeapProfiler.collectGarbage');
-    receipt.heapBytes=await page.evaluate(()=>performance.memory?.usedJSHeapSize??null);
+    const held=await heapSession.send('Runtime.getHeapUsage');
+    receipt.heapBytes=held.usedSize+held.backingStorageSize;
     assert.equal(receipt.glError,0);assert.ok(receipt.clock&&receipt.tower);assert.ok(receipt.centerColors>1,'nonblank rendered view');
     await page.locator('#application').screenshot({path:`${output}/${name}-${camera.id}.png`,animations:'disabled',timeout:TIMEOUT_MS});
     report.views.push({viewport:name,id:camera.id,photoMatch:camera.grade,...receipt});

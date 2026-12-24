@@ -56,7 +56,7 @@ test('heap diagnostics are supplemental after timed views and cannot change comp
  assert.ok(afterViews.includes('HeapProfiler.collectGarbage')&&viewLoop.includes('report.views.push'));
  // One collection per view, only after its measured frames; the compared heap is what is still held.
  assert.equal(viewLoop.split('HeapProfiler.collectGarbage').length-1,1);
- const order=['rawCompletedFrameMs=[...wallTimes]','uncollectedHeapBytes:','HeapProfiler.collectGarbage','receipt.heapBytes=','report.views.push'].map(s=>viewLoop.indexOf(s));
+ const order=['rawCompletedFrameMs=[...wallTimes]','uncollectedHeapBytes:','HeapProfiler.collectGarbage','receipt.heapBytes=held.usedSize+held.backingStorageSize','report.views.push'].map(s=>viewLoop.indexOf(s));
  assert.ok(order.every((at,i)=>at>=0&&(!i||at>order[i-1])),String(order));
  assert.ok(smoke.includes('OBSERVED_NOT_LEAK_PROOF'));
  const compare=readFileSync(new URL('./browser/north-walkway-compare.mjs',import.meta.url),'utf8');
