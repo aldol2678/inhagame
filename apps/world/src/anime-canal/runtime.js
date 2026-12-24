@@ -33,6 +33,9 @@ import { mapViewSteps } from './map-view.js';
 import { createLift, loadLiftSteps, ownLevel } from './lift.js';
 import { installedLift } from './lift-shader.js';
 import { warmUp } from './warm-up.js';
+import { station4Plan, stationPaint, stationSolids, stationPlants } from './station-plan.js';
+import { createStationModel } from './station-model.js';
+import { addedSolids } from './solids.js';
 
 const HERO_WINDOW = 1.7, CHEST = .65;   // radius of the opening in the leaves, and its middle below the player's own origin
 
@@ -67,11 +70,14 @@ function* lookSteps(world) {
     const field = installedLift() ? yield* loadLiftSteps() : null, groundAt = field?.heightAt, letters = groundAt && letteringLevel(groundAt);
     const lift = field && keep(createLift({ app, camera, field, getPlayerPosition, levelOf: entity => entity.name === LETTERING ? letters : ownLevel(entity) }));
     yield;
-    const plants = growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA), letter => letter.charCodeAt(0))), { hills: !!lift });
+    // The closed station exterior is part of the anime look only.
+    const stationPlan=station4Plan();
+    const rawPlants = growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA), letter => letter.charCodeAt(0))), { hills: !!lift });
+    const plants=stationPlants(rawPlants,stationPlan);
     yield;
     const today = collectGround(base);
     yield;
-    const scene = yield* roadSteps(today, { hills: !!lift }), buildings = keep(yield* animeBuildingSteps({ app, hills: !!lift, heightAt: groundAt }));
+    const scene = yield* roadSteps(today, { hills: !!lift, stationPaving: stationPaint(stationPlan) }), buildings = keep(yield* animeBuildingSteps({ app, hills: !!lift, heightAt: groundAt }));
     const isDrawnAnew = entity => isOldPlant(entity.name) || buildings.replaces(entity);
     yield;
     const prisms = buildingOutlines(buildings.blocks), maps = keep(yield* paintedMapSteps({ app, scene, plants, prisms, field }));
@@ -80,7 +86,7 @@ function* lookSteps(world) {
     yield;
     const plan = townPlan(), town = keep(yield* animeTownSteps({ app, groundAt, plan }));
     yield;
-    const trees = keep(createAnimeTrees({ app, plants: [...plants, ...plan.plants], groundAt: groundAt && ((x, z) => landHeight(x, z, groundAt)) }));
+    const trees = keep(createAnimeTrees({ app, plants: [...plants, ...stationPlants(plan.plants,stationPlan)], groundAt: groundAt && ((x, z) => landHeight(x, z, groundAt)) }));
     yield;
     const lampPosts = campusLamps(), poles = lampPosts.map(lamp => ({ pole: lamp.center ?? lamp.head, head: lamp.head }));
     const water = keep(createAnimeWater({ app, base, picture: yield* mirrorSteps({ plants, lamps: poles }) }));
@@ -93,9 +99,10 @@ function* lookSteps(world) {
     yield;
     const facades = keep(yield* animeFacadeSteps({ base, streamed: parent, covered: ground.covers, isDrawnAnew }));
 
-    const solids = keep(createSolids({ hills: !!lift, getPlayerPosition }));
+    const station=keep(createStationModel({app,plan:stationPlan}));
+    const solids = keep(createSolids({ hills: !!lift, getPlayerPosition, solids:[...addedSolids({hills:!!lift}),...stationSolids(stationPlan)] }));
     yield;
-    const mapView = world.screenMaps ? [keep(yield* mapViewSteps(world))] : [];      // both maps on the screen
+    const mapView = world.screenMaps ? [keep(yield* mapViewSteps({...world,extraGuideSolids:stationSolids(stationPlan)}))] : [];      // both maps on the screen
     yield;
 
     // What the first pictures need, before anybody sees them: leaves, shade, and today's meshes cut along the hills.
@@ -106,7 +113,7 @@ function* lookSteps(world) {
     if (lift) for (const root of [base, ...parent.children.filter(({ name }) => name?.startsWith('RC_'))]) yield* lift.prepare(root, ground.covers, isDrawnAnew);
     yield* warmUp({ app, camera, roots: app.root.children.filter(({ name }) => /^Anime/.test(name)), facades });
     yield NEXT_FRAME;
-    const look = runLook({ ...world, rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, mapView, undo });
+    const look = runLook({ ...world, rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, station, mapView, undo });
     whole = true;
     return look;
   } finally { if (!whole) undo(); }
@@ -115,9 +122,9 @@ function* lookSteps(world) {
 /** Shows what was made, and goes on seeing to it every frame. */
 function runLook({
   app, chunkRenderer, camera, lightEntity, getPlayerPosition, getGraphicsTier, isOutdoors = () => true, tiers = null,
-  rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, mapView, undo
+  rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, station, mapView, undo
 }) {
-  const device = app.graphicsDevice, { scope } = device, parts = [ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, ...mapView];
+  const device = app.graphicsDevice, { scope } = device, parts = [ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, ...(station?[station]:[]), ...mapView];
   const oldSky = app.root.findByName('EnvironmentSkyVisuals'), shown = new Set();
   // The rooms and the realm of 비룡 lie in the same space as the campus, which the game
   // switches off while somebody is there. Whatever the look has added goes with it.
@@ -130,7 +137,7 @@ function runLook({
   // enter one per frame. On the flat campus every mixture of old and new fits
   // together; the hills rise last, under everything at once.
   const show = (...some) => () => { for (const part of some) { part.setActive(true); shown.add(part); } };
-  const entrances = [show(ground), show(water), show(pond), show(buildings, solids), show(trees), show(planting), show(facades), show(grass), show(lamps, cars), () => { raised = true; }, show(town), show(...mapView)];
+  const entrances = [show(ground), show(water), show(pond), show(buildings, solids, ...(station?[station]:[])), show(trees), show(planting), show(facades), show(grass), show(lamps, cars), () => { raised = true; }, show(town), show(...mapView)];
   let entered = 0;
   const allowed = () => requested && (!tiers || tiers.includes(getGraphicsTier()));
 
@@ -225,7 +232,7 @@ function runLook({
     setEnabled(value) { requested = value === true; if (!allowed()) leave(); return requested; },
     status: () => Object.freeze({
       requested, running: entered === entrances.length, entered, weight, failed, tier: getGraphicsTier(), policy: animeCanalTierPolicy(getGraphicsTier()),
-      paint: destroyed ? null : maps.status(), light: rig.state && !destroyed ? { altitude: rig.state.altitude, overcast: rig.state.overcast, lamps: rig.state.lamps, byMoon: rig.state.byMoon } : null
+      ...(station?{station:station.status()}:{}), paint: destroyed ? null : maps.status(), light: rig.state && !destroyed ? { altitude: rig.state.altitude, overcast: rig.state.overcast, lamps: rig.state.lamps, byMoon: rig.state.byMoon } : null
     }),
     destroy
   });

@@ -1,0 +1,15 @@
+import{test}from'node:test';
+import assert from'node:assert/strict';
+import {station4Plan,stationPaint,stationSolids,stationPlants} from '../src/anime-canal/station-plan.js';
+import {canOccupy} from '../src/world-collision.js';
+import {createSolids,addedSolids} from '../src/anime-canal/solids.js';
+import {roadviewGroundHeight} from '../src/roadview-layout.js';
+import {polygonOverlap} from '../src/polygon-collision.js';
+import {PLANT_DATA} from '../src/anime-canal/plant-data.js';
+import {growPlants,unpackPlants} from '../src/anime-canal/plant-list.js';
+import {townPlan} from '../src/anime-canal/town-plan.js';
+const p=station4Plan(),height=({x,z})=>roadviewGroundHeight(x,z)+1.15,pose=q=>({...q,y:height(q)});
+test('closed collision, accessible apron, reversible look, hills and flat',()=>{for(const hills of [false,true]){let pos={x:0,z:0,y:1.15};const s=createSolids({hills,solids:[...addedSolids({hills}),...stationSolids(p)],getPlayerPosition:()=>pos});const inside=pose(p.at(0,-1)),apron=pose(p.at(0,1.15));try{assert.ok(canOccupy(inside));s.setActive(true);assert.ok(!canOccupy(inside));assert.ok(canOccupy(apron));let checks=0;for(let i=-12;i<=12;i++)for(let j=4;j<=15;j++){const q=pose(p.at(i/10,j/10));assert.ok(canOccupy(q));checks++;}assert.equal(checks,300);s.setActive(false);assert.ok(canOccupy(inside));}finally{s.destroy();}}});
+test('activation inside permits escape but not reentry',()=>{let pos=pose(p.at(0,-1));const s=createSolids({solids:[...addedSolids(),...stationSolids(p)],getPlayerPosition:()=>pos});try{s.setActive(true);assert.equal(canOccupy(pos),true);pos=pose(p.at(0,1.15));s.follow();assert.equal(canOccupy(pose(p.at(0,-1))),false);assert.equal(canOccupy(pos),true);}finally{s.destroy();}});
+test('exact local paint and plants; no existing plants removed',()=>{const ring=stationPaint(p);assert.equal(ring.length,4);assert.equal(stationSolids(p)[0].id,'station4-preview-closed');const all=growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA),c=>c.charCodeAt(0))));const town=townPlan().plants;assert.equal(stationPlants(all,p).length,all.length);assert.equal(stationPlants(town,p).length,town.length);const synthetic=[{...p.at(0,-1),radius:.1},{...p.at(0,2.1),radius:.5},{...p.at(0,4),radius:.1}];assert.deepEqual(stationPlants(synthetic,p),[synthetic[2]]);assert.equal(synthetic.length,3);});
+test('real engine null device: closed model lifecycle and render budget',async()=>{const{nullApp}=await import('./helpers/anime-canal-app.mjs');const{app}=await nullApp();const{createStationModel}=await import('../src/anime-canal/station-model.js');const m=createStationModel({app,plan:p});try{assert.equal(m.status().active,false);m.setActive(true);assert.equal(m.status().active,true);assert.ok(m.status().triangles<=700&&m.status().drawCalls<=10);m.setActive(false);assert.equal(m.status().active,false);assert.equal(m.status().navigation,false);}finally{m.destroy();app.destroy();} });
