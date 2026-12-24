@@ -6,6 +6,8 @@ import { BUILDINGS } from '../src/basic-campus.js';
 import { OBSTACLES, WORLD_BOUNDS } from '../src/campus-layout.js';
 import { createMiniMapDataSource } from '../src/minimap/minimap-data.js';
 import { campusNavGraphData, createCampusNavigation } from '../src/navigation/campus-navigation.js';
+import { createPlayerAutoMove } from '../src/navigation/player-auto-move.js';
+import { createWorldNavigation } from '../src/navigation/world-navigation-bootstrap.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
 
 // Both maps on the screen while the look is shown: the corrected campus, its names and a guide who knows its streets.
@@ -122,14 +124,14 @@ class Part {
   querySelectorAll() { return []; }
   getBoundingClientRect() { return this.className === 'anime-map-credit' ? { left: 300, top: 5, width: 190, height: 12 } : { left: 0, top: 0, width: 500, height: 500 }; }
 }
-/** A page with the few places the maps' part writes on, and two maps that remember what they were given. */
-function screen() {
+/** A page with the few places the maps' part writes on, and two maps that remember what they were given. `led` hears of another guide and other maps, as the game does. */
+function screen(guide = {}, led = () => {}) {
   const layer = new Part('div'), surface = new Part('div'), stage = new Part('div'), head = new Part('head'), parts = { 'full-map-marker-layer': layer, 'full-map-surface': surface };
   stage.appendChild(surface); surface.appendChild(layer); layer.appendChild(new Part('div'));
   const map = more => ({ given: [], id: 'campus', status() { return { mapSourceId: this.id, mapLabel: '캠퍼스 전체 지도', zoom: 1, panX: 0, panY: 0, selectedPoiId: null, destinationId: null }; }, setDataSource(source, options) { this.given.push([source, options]); this.id = options.id; return true; }, ...more });
-  const minimap = map(), fullMap = map({ openState: true }), source = createMiniMapDataSource(), guide = {}, player = { x: 0, z: -118 };
+  const minimap = map(), fullMap = map({ openState: true }), source = createMiniMapDataSource(), player = { x: 0, z: -118 };
   const game = { minimap, fullMap, source, guide };
-  const view = finish(mapViewSteps({ screenMaps: { get: () => ({ ...game }), set: next => Object.assign(game, next) }, getPlayerPosition: () => player, documentLike: { head, createElement: tag => new Part(tag), getElementById: id => parts[id] } }));
+  const view = finish(mapViewSteps({ screenMaps: { get: () => ({ ...game }), set: next => { const { source: before } = game; Object.assign(game, next); led(game.guide, before, game.source); } }, getPlayerPosition: () => player, documentLike: { head, createElement: tag => new Part(tag), getElementById: id => parts[id] } }));
   return { game, today: { minimap, fullMap, source, guide }, player, view, head, layer, surface };
 }
 
@@ -175,4 +177,66 @@ test('the maps show the corrected campus while the look is on, and get everythin
   game.minimap.setDataSource(room, { id: 'ROOM' }); fullMap.setDataSource(room, { id: 'ROOM' });
   view.destroy();
   assert.ok(minimap.given.at(-1)[0] === room && fullMap.given.at(-1)[0] === room && game.source === today.source);
+});
+
+test('whoever is on the way when the look comes or goes is led on to the same goal, where it lies now', () => {
+  let space = 'campus';
+  const own = createCampusNavigation(), { navigation, setCampusNavigation } = createWorldNavigation({ navigationSpaceId: () => space, getElement: () => null, createCampusNavigation: () => own, createBiryongNavigation: () => null, createNavigationHud: () => null });
+  const { game, view } = screen(own, setCampusNavigation), start = { x: 40, z: -60 }, heard = [], walks = createPlayerAutoMove();
+  navigation.onChange((snapshot, event) => { heard.push(event); walks.syncNavigation(snapshot); });
+  const set = target => navigation.setDestination(target, { position: start, spaceId: space }), spot = id => game.source.poiRegistry().get(id), now = () => { const { destination, status, routePoints } = navigation.getSnapshot(); return { destination, status, routePoints }; };
+  view.setActive(true); view.setActive(false);
+  assert.deepEqual(heard, [], 'nobody is led anywhere without a goal');
+
+  // Every place of the maps: as if it had been chosen after the look came, and as before when it has gone.
+  const moved = [];
+  for (const { poiId } of game.source.poiRegistry().list({ includeHidden: true })) {
+    set(game.guide.poiTarget(spot(poiId)));
+    const before = now();
+    assert.ok(before.status === 'GUIDING' && walks.start(navigation.getSnapshot()));
+    view.setActive(true);
+    const led = now();
+    if (JSON.stringify(led.destination) !== JSON.stringify(before.destination)) moved.push(poiId);
+    assert.ok(walks.active, `${poiId}: whoever walks there by themselves walks on`);
+    set(game.guide.poiTarget(spot(poiId)));
+    assert.deepEqual(led, now(), poiId);
+    view.setActive(false);
+    assert.deepEqual(now(), before, `${poiId} afterwards`);
+  }
+  assert.ok(['poi.woonam-aircraft', 'poi.jungseok'].every(id => moved.includes(id)) && moved.length < 6, moved.join(' '));
+
+  // A goal that is not where the maps have a place stays where it was set: a person, or the door of a house.
+  for (const [poiId, x, z] of [['core15.main2-guide', 148.67, 102.26], ['poi.dorm-1', 22.51, -129.73]]) {
+    set(own.poiTarget({ poiId, title: poiId, x, z }));
+    const before = now().destination;
+    view.setActive(true);
+    assert.deepEqual(now().destination, before);
+    view.setActive(false);
+    assert.deepEqual(now().destination, before);
+  }
+
+  // A spot on the map where the look has a house: the way ends beside it.
+  const low = addedSolids().filter(({ minY = 0 }) => minY <= .5), taken = low.filter(({ maxY }) => maxY > 3).map(({ polygon }) => middle(polygon)).find(p => within(p, WORLD_BOUNDS, 20) && own.mapPointTarget(p).supported && low.some(({ polygon }) => polygonOverlap(p.x, p.z, polygon, 0)));
+  set(own.mapPointTarget(taken).target);
+  const picked = now();
+  view.setActive(true);
+  const beside = now(), { x, z } = beside.destination.approach;
+  assert.ok(beside.status === 'GUIDING' && beside.destination.id === picked.destination.id && beside.destination.x === taken.x && beside.destination.z === taken.z);
+  assert.ok(Math.hypot(x - taken.x, z - taken.z) < 14 && !low.some(({ polygon }) => polygonOverlap(x, z, polygon, 0)), `${x} ${z}`);
+  view.setActive(false);
+  assert.deepEqual(now(), picked);
+
+  // In a room the goal waits, and the way there begins outside.
+  set(own.poiTarget(spot('poi.woonam-aircraft')));
+  space = 'ROOM_1'; navigation.update({ position: { x: 1, z: 1 }, spaceId: space });
+  view.setActive(true);
+  assert.ok(now().status === 'PAUSED' && now().destination.x === AIRCRAFT.x && !now().routePoints.length);
+  space = 'campus'; navigation.update({ position: start, spaceId: space });
+  assert.ok(now().status === 'GUIDING' && now().routePoints.length > 1);
+  // Whoever has arrived has arrived.
+  navigation.update({ position: AIRCRAFT.view, spaceId: space });
+  assert.equal(now().status, 'ARRIVED');
+  const many = heard.length;
+  view.setActive(false);
+  assert.ok(now().status === 'ARRIVED' && heard.length === many);
 });

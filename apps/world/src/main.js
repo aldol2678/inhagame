@@ -2359,8 +2359,9 @@ if (previewHost && startupParams.get('look') === 'anime') {
     screenMaps: {
       get: () => ({ minimap, fullMap, source: campusMapDataSource, guide: campusNavigation }),
       set: next => {
+        const mapBefore = campusMapDataSource;
         ({ minimap, source: campusMapDataSource, guide: campusNavigation } = next);
-        worldNavigation.setCampusNavigation(campusNavigation);
+        worldNavigation.setCampusNavigation(campusNavigation, mapBefore, campusMapDataSource);
       }
     }
   })).catch(error => console.warn('Anime canal look unavailable:', error));
