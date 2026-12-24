@@ -1,3 +1,6 @@
+import { readFileSync as readNpcStartupFile } from "node:fs";
+const npcStartupSource = readNpcStartupFile(new URL("../src/runtime/world-npc-startup.ts", import.meta.url), "utf8");
+const npcStartupBody = npcStartupSource.slice(npcStartupSource.indexOf("export async function loadWorldNpcRuntime")).replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "").replace("worldClock: worldClock,", "worldClock,");
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,11 +11,11 @@ const consumer = readFileSync(new URL('../npc-factory/npc-shared-authority-consu
 const api = readFileSync(new URL('../api/npc-shared-state.js', import.meta.url), 'utf8');
 
 test('campus boot probes shared NPC authority independently and passes the Place Zone into runtime', () => {
-  assert.match(main, /probeFeatureFlag\('\/api\/npc-shared-state'\)/);
-  assert.match(main, /npcSharedAuthorityEnabled = sharedAuthorityResult === FLAG_ENABLED/);
-  assert.match(main, /sharedAuthorityEnabled: npcSharedAuthorityEnabled/);
-  assert.match(main, /sharedAuthorityEndpoint: '\/api\/npc-shared-state'/);
-  assert.match(main, /getSharedAuthorityPlaceZoneId: \(\) => places\.getCurrentPlaceZone\(\)\?\.id \?\? null/);
+  assert.match(npcStartupBody, /probeFeatureFlag\('\/api\/npc-shared-state'\)/);
+  assert.match(npcStartupBody, /npcSharedAuthorityEnabled = sharedAuthorityResult === FLAG_ENABLED/);
+  assert.match(npcStartupBody, /sharedAuthorityEnabled: npcSharedAuthorityEnabled/);
+  assert.match(npcStartupBody, /sharedAuthorityEndpoint: '\/api\/npc-shared-state'/);
+  assert.match(npcStartupBody, /getSharedAuthorityPlaceZoneId: \(\) => places\.getCurrentPlaceZone\(\)\?\.id \?\? null/);
 });
 
 test('runtime gives pilot NPC renderer state to the shared authority consumer before local simulation', () => {
