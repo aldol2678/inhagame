@@ -36,6 +36,8 @@ try {
   assert.equal(status.inputFocus.owners.backgateTransit,true);
   assert.equal(status.inputFocus.focusClass,'BLOCKING_UI');
   assert.equal(status.backgateTransit.boardingEnabled,false);
+  const closed = await page.evaluate(() => { const d=window.__INHAGAME_P0__; const board=document.querySelector('#backgate-transit-panel .transit-board'); board.dispatchEvent(new MouseEvent('click',{bubbles:true})); return {direct:d.biryongRealm.enter(),region:d.biryongRealm.regionId,open:d.backgateTransitPanel.open}; });
+  assert.deepEqual(closed,{direct:false,region:'CAMPUS',open:true});
   assert.equal(await page.evaluate(()=>window.__INHAGAME_P0__.controller.inputEnabled),false);
   await page.keyboard.press('Tab');
   assert.equal(await close.evaluate(el=>el===document.activeElement),true);

@@ -118,6 +118,7 @@ test("region transition owns Campus -> Biryong -> Campus handoff and cooldown", 
   const campusReturnAnchor = { x: 11, y: 1.15, z: 22, yaw: 90 };
   const busy = [];
   const transition = createBiryongRealmTransition({
+    allowEntry: true,
     world,
     campusReturnAnchor,
     clock: { now: () => now },

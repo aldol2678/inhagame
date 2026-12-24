@@ -140,7 +140,8 @@ export const LANDMARK_LOOK_PATHS = Object.freeze([
   'apps/world/data/editor/main-gate.world.json',
   'apps/world/data/reality/*.json',
   'apps/world/data/reality/evidence/roads/*.json',
-  'apps/world/tests/browser/package*.json'
+  'apps/world/tests/browser/package*.json',
+  'apps/world/src/biryong/biryong-entry-policy.js'
 ]);
 export function inheritedSuitePaths(suite, original) {
   const more = [];
@@ -154,5 +155,6 @@ export function inheritedSuitePaths(suite, original) {
   if (suite === 'hall-library-candidate') more.push(...LANDMARK_LOOK_PATHS);
   if (KOREAN_FONT_SUITES.includes(suite)) more.push(KOREAN_FONT_INSTALLER_PATH);
   if (PLAYWRIGHT_DEPS_SUITES.includes(suite)) more.push(PLAYWRIGHT_DEPS_PATH);
+  if (['biryong-main-control','biryong-map-guidance','graphics-integration'].includes(suite)) more.push('apps/world/tests/browser/biryong-entry-qa-fixture.mjs');
   return [...new Set([...original, ...more])];
 }

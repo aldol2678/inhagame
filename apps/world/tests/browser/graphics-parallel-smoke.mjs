@@ -1,3 +1,4 @@
+import { enableBiryongEntryForQa } from './biryong-entry-qa-fixture.mjs';
 import { openSettingsCategory } from './settings-navigation.mjs';
 // Offline, real-renderer integration smoke. No accounts, rewards, production or uploads.
 // Uses the committed offline harness; only the main.js clock-construction expression
@@ -206,6 +207,7 @@ async function renderedSample() {
 try {
   if (process.env.EXPECTED_GRAPHICS_HEAD) assert.equal(receipt.exactHead, process.env.EXPECTED_GRAPHICS_HEAD, 'exact PR head');
   smoke = await startSmoke({ viewport: { width: 1280, height: 720 } });
+      await enableBiryongEntryForQa(smoke);
   const main = await readFile(new URL('../../src/main.js', import.meta.url), 'utf8');
   const needle = 'const worldClock = previewHost ? null : createNpcWorldClock();';
   assert.equal(main.split(needle).length, 2, 'test-only clock seam must match exactly once');

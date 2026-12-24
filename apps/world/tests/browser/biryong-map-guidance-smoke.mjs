@@ -1,3 +1,4 @@
+import { enableBiryongEntryForQa } from './biryong-entry-qa-fixture.mjs';
 // Hosted-only real-browser acceptance. Never launch this script locally.
 // The unchanged shared harness supplies pinned PlayCanvas, disables Supabase,
 // stubs API calls and blocks every other off-origin request. All runtime owners
@@ -29,7 +30,7 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const head = git(['rev-parse', 'HEAD']);
 const sourcePaths = ['apps/world/src', 'apps/world/npc-factory', 'apps/world/campus', 'apps/world/styles.css',
   'apps/world/dev-server.mjs', 'apps/world/tests/browser/harness.mjs', 'apps/world/tests/browser/package.json',
-  'apps/world/tests/browser/package-lock.json', 'apps/world/tests/browser/biryong-map-guidance-smoke.mjs',
+  'apps/world/tests/browser/package-lock.json', 'apps/world/tests/browser/biryong-map-guidance-smoke.mjs', 'apps/world/tests/browser/biryong-entry-qa-fixture.mjs',
   'apps/world/tests/browser/biryong-map-guidance-qa.mjs', 'apps/world/tests/browser/biryong-map-guidance-proximity.mjs',
   'apps/world/tests/biryong-browser-acceptance.test.mjs',
   '.github/workflows/biryong-map-guidance-browser.yml'];
@@ -38,7 +39,7 @@ const report = {
   tree: git(['rev-parse', 'HEAD^{tree}']), githubRunId: process.env.GITHUB_RUN_ID,
   githubRunAttempt: process.env.GITHUB_RUN_ATTEMPT, runnerEnvironment: process.env.RUNNER_ENVIRONMENT,
   scope: 'Actual offline Campus -> BIRYONG_REALM -> Campus, real map/navigation/NPC/dialogue/input owners; no account or Production endpoints',
-  fixtures: ['The existing biryongRealm.enter debug entry starts the disposable region visit',
+  fixtures: ['Loopback-only test intercept enables the disabled policy module; the existing debug entry starts the disposable region visit',
     'Only /api/world-time is overridden with the real contract at class_time, exposing all three public NPCs',
     'After normal arrival, a separate layout probe displays the existing first-tour card for two rendered frames',
     'The station north-wall camera-regression placement, not a walked journey, changes/restores only the local player and camera; NPCs continue normally',
@@ -302,6 +303,7 @@ try {
     };
     try {
       smoke = await startSmoke({ viewport, contextOptions: { isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 } });
+      await enableBiryongEntryForQa(smoke);
       // Valid local offline clock response, not an account or fake NPC system.
       const clockPayload = worldTimePayload(NPC_WORLD_EPOCH_MS + NPC_WORLD_PERIOD_MS + 1000);
       await smoke.context.route(`${smoke.origin}/api/world-time`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(clockPayload) }));
