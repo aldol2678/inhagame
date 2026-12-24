@@ -1,0 +1,172 @@
+import './helpers/use-vendored-playcanvas.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { LIFE_ITEM, LIFE_PROJECT } from '../src/life-loop/life-loop-catalog.js';
+import { LIFE_NODES, LIFE_NODE_KIND, LIFE_PROJECT_BOARD, LIFE_WORKBENCH, LIFE_YARD } from '../src/life-loop/life-loop-places.js';
+import * as shapes from '../src/life-loop/life-loop-shapes.js';
+import { nullApp } from './helpers/anime-canal-app.mjs';
+import { lifeLoopPage } from './helpers/life-loop-page.mjs';
+
+const { pc, app } = await nullApp();
+const [{ blockGeometry, blockEntity, blockMaterial }, { createLifeLoopWorldView, modelShares }, { createCraftedPreview }, { createHarvestTool, gatherPose }] = await Promise.all([
+  import('../src/life-loop/block-mesh.js'), import('../src/life-loop/life-loop-world-view.js'), import('../src/life-loop/crafted-preview.js'), import('../src/life-loop/harvest-tool.js')
+]);
+const project = (stage, received = {}, finishedAt = null) => ({ stage, received, contributed: 0, finishedAt });
+const PARTS = Object.freeze({
+  tuft: shapes.fiberTuft(0), stubble: shapes.fiberStubble(0), pile: shapes.leafPile(0), rest: shapes.leafRest(0), bitLeaf: shapes.harvestBit(true), bitFibre: shapes.harvestBit(false), marker: shapes.readyMarker(),
+  bench: shapes.workbench(), board: shapes.projectBoard(), frame: shapes.dormFrame(), shell: shapes.dormShell(), panel: shapes.loungePanel(0), finished: shapes.dormFinished(), sign: shapes.yardSign(), basketLeaf: shapes.basket(true), basketFibre: shapes.basket(false),
+  cushion: shapes.madeItem(LIFE_ITEM.CUSHION), cloth: shapes.madeItem(LIFE_ITEM.FABRIC), dye: shapes.madeItem(LIFE_ITEM.DYE)
+});
+function yard({ still = false } = {}) {
+  const campusRoot = new pc.Entity('campus', app);
+  campusRoot.setLocalScale(1, 1, -1); app.root.addChild(campusRoot);
+  return { campusRoot, view: createLifeLoopWorldView({ app, campusRoot, groundAt: (x, z) => (x + z) / 100, reducedMotion: () => still }) };
+}
+const near = { x: LIFE_YARD.center.x, z: LIFE_YARD.center.z };
+const meshesOf = root => root.find(entity => entity.render).flatMap(entity => entity.render.meshInstances.map(instance => ({ entity, instance })));
+
+test('every shape is a sound mesh: finite, facing outwards, small', () => {
+  for (const [name, parts] of Object.entries(PARTS)) {
+    const { positions, normals, colors, indices } = blockGeometry(parts), corners = positions.length / 3;
+    assert.ok(corners > 0 && corners < 65_536 && normals.length === positions.length && colors.length === corners * 4 && indices.length % 3 === 0, name);
+    assert.ok([...positions, ...normals].every(Number.isFinite), name);
+    assert.ok(Math.max(...indices) < corners, name);
+    for (let i = 0; i < normals.length; i += 3) assert.ok(Math.abs(Math.hypot(normals[i], normals[i + 1], normals[i + 2]) - 1) < 1e-3, name);
+    // Each triangle turns the way its corners' normals point, so that nothing is seen from its back.
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(axis => positions[indices[i + k] * 3 + axis])), u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]);
+      const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], n = [0, 1, 2].map(axis => normals[indices[i] * 3 + axis]);
+      assert.ok(cross[0] * n[0] + cross[1] * n[1] + cross[2] * n[2] > -1e-7, `${name} ${i}`);
+    }
+    assert.ok(indices.length / 3 < 1200, `${name}: ${indices.length / 3} triangles`);
+  }
+});
+
+test('the crafted cushion has the size of the one the shop sells and lies on its foot', () => {
+  const { positions } = blockGeometry(PARTS.cushion), axis = k => { const all = positions.filter((_, i) => i % 3 === k); return [Math.min(...all), Math.max(...all)]; };
+  const [[x1, x2], [y1, y2], [z1, z2]] = [axis(0), axis(1), axis(2)];
+  assert.ok(Math.abs(x2 - x1 - .45) < .02 && Math.abs(z2 - z1 - .4) < .02 && y1 > -.01 && y2 < .17, `${x1} ${x2} ${y1} ${y2} ${z1} ${z2}`);
+});
+
+test('the yard stands on the ground, costs little and is only there when somebody is near', () => {
+  const { campusRoot, view } = yard();
+  for (const { nodeId } of LIFE_NODES) view.setGrowth(nodeId, 1);
+  view.setProject(project(3, { ...LIFE_PROJECT.start.received }));
+  assert.equal(view.update(.016, near), true);
+  for (const node of LIFE_NODES) {
+    const at = campusRoot.findByName(`Life_Node_${node.nodeId.split('.').pop()}`).getLocalPosition();
+    for (const [got, wanted] of [[at.x, node.position.x], [at.y, (node.position.x + node.position.z) / 100], [at.z, node.position.z]]) assert.ok(Math.abs(got - wanted) < 1e-4);
+  }
+  const shown = meshesOf(view.root).filter(({ entity }) => entity.enabled), triangles = shown.reduce((sum, { instance }) => sum + instance.mesh.primitive[0].count / 3, 0);
+  // One mesh for each plant, its marker, the bench, the board, the sign and the model in it.
+  assert.ok(shown.length <= 35, `${shown.length} draw calls`);
+  assert.ok(triangles < 9000, `${triangles} triangles`);
+  assert.equal(new Set(shown.map(({ instance }) => instance.material)).size, 2, 'two materials in all');
+  assert.equal(view.update(.016, { x: 0, z: 400 }), false);
+  assert.equal(view.counts().visible, false);
+  view.dispose(); campusRoot.destroy();
+});
+
+test('a harvested plant goes to its rest, grows back and only then shows its mark', () => {
+  const { campusRoot, view } = yard({ still: true }), [node] = LIFE_NODES, plant = campusRoot.findByName(`Life_Node_${node.nodeId.split('.').pop()}`), part = name => plant.findByName(name);
+  view.setGrowth(node.nodeId, 1); view.update(.016, node.position);
+  assert.deepEqual([part('full').enabled, part('rest').enabled, part('marker').enabled], [true, false, true]);
+  view.setGrowth(node.nodeId, 0); view.update(.016, node.position);
+  assert.deepEqual([part('full').enabled, part('rest').enabled, part('marker').enabled], [false, true, false]);
+  view.setGrowth(node.nodeId, .5); view.update(.016, node.position);
+  assert.deepEqual([part('full').enabled, part('rest').enabled, part('marker').enabled], [true, true, false]);
+  assert.ok(part('full').getLocalScale().x < .5, 'visibly smaller until it is ready');
+  view.setGrowth(node.nodeId, 1); view.update(.016, node.position);
+  assert.deepEqual([part('full').getLocalScale().x, part('marker').enabled], [1, true]);
+  view.update(.016, { x: node.position.x - 20, z: node.position.z });
+  assert.equal(part('marker').enabled, false, 'marks are for the plants around, not for the whole yard');
+  view.dispose(); campusRoot.destroy();
+});
+
+test('the model of the build follows the ledger, stage by stage', () => {
+  assert.deepEqual(modelShares(project(1)), { frame: 0, shell: 0, lounge: 0, finished: false });
+  assert.deepEqual(modelShares(project(2, { [LIFE_ITEM.TIMBER]: 18, [LIFE_ITEM.HARDWARE]: 18 })), { frame: 1, shell: .5, lounge: 0, finished: false }, 'as far as the scarcest material allows');
+  const last = modelShares(project(3, { ...LIFE_PROJECT.start.received }));
+  assert.ok(last.frame === 1 && last.shell === 1 && last.lounge > .6 && last.lounge < .7);
+  assert.deepEqual(modelShares(project(3, {}, 5)), { frame: 1, shell: 1, lounge: 1, finished: true });
+  const { campusRoot, view } = yard(), lit = () => Array.from({ length: shapes.LOUNGE_PANELS }, (_, i) => campusRoot.findByName(`model-lounge-${i}`)).filter(panel => panel.enabled).length;
+  const seen = [8, 9, 10, 11, 12].map(fabric => { view.setProject(project(3, { [LIFE_ITEM.TIMBER]: 24, [LIFE_ITEM.FABRIC]: fabric })); return lit(); });
+  assert.deepEqual(seen, [4, 4, 5, 5, 6]);
+  view.setProject(project(3, {}, 5));
+  assert.equal(campusRoot.findByName('model-finished').enabled, true);
+  view.dispose(); campusRoot.destroy();
+});
+
+test('what flies and what was made goes away again', () => {
+  const { campusRoot, view } = yard(), [node] = LIFE_NODES, visible = () => meshesOf(view.root).filter(({ entity }) => entity.enabled && /^(bit|made)/.test(entity.name)).length;
+  view.update(.016, near);
+  assert.equal(visible(), 0);
+  view.flyBits(node.nodeId, { x: 0, y: 0, z: 0 }); view.showMade(LIFE_ITEM.CUSHION); view.update(.3, near);
+  assert.ok(visible() > 1);
+  view.showMade(LIFE_ITEM.FABRIC); view.update(.1, near);
+  assert.equal(view.root.find(entity => entity.name === 'made').length, 1, 'one at a time');
+  for (let t = 0; t < 7; t += .1) view.update(.1, near);
+  assert.equal(visible(), 0);
+  view.dispose(); campusRoot.destroy();
+  const calm = yard({ still: true });
+  calm.view.flyBits(node.nodeId, { x: 0, y: 0, z: 0 }); calm.view.update(.3, near);
+  assert.equal(meshesOf(calm.view.root).filter(({ entity }) => entity.enabled && entity.name.startsWith('bit')).length, 0, 'nothing flies for somebody who asked for less motion');
+  calm.view.dispose(); calm.campusRoot.destroy();
+});
+
+test('nothing of the yard is left behind', () => {
+  const before = app.root.find(() => true).length, { campusRoot, view } = yard(), meshes = meshesOf(view.root).map(({ instance }) => instance.mesh);
+  assert.equal(view.anchor('gathering.practice_yard.nothing'), null);
+  assert.ok(view.anchor(LIFE_NODES[0].nodeId).z > 0, 'the campus is mirrored: labels need the place in the engine’s own world');
+  assert.ok(view.anchorOf(LIFE_WORKBENCH, 1.5).y > view.anchorOf(LIFE_PROJECT_BOARD, 0).y);
+  view.dispose(); campusRoot.destroy();
+  assert.equal(app.root.find(() => true).length, before);
+  assert.ok(meshes.every(mesh => !mesh.vertexBuffer), 'the buffers are given back');
+});
+
+test('the basket is in hand only while gathering, and the body moves with it', () => {
+  const body = new pc.Entity('body', app), anchor = new pc.Entity('anchor', app);
+  app.root.addChild(body); body.addChild(anchor);
+  const tool = createHarvestTool({ app, character: { getEquipmentAnchor: slot => slot === 'ACCESSORY' ? anchor : null } }), baskets = () => body.find(entity => entity.name === 'Life_Gathering_Basket').length;
+  tool.hide();
+  assert.deepEqual([tool.shown, baskets()], [false, 0]);
+  assert.equal(tool.show(true), true); tool.show(false);
+  assert.deepEqual([tool.shown, baskets()], [true, 1]);
+  const poses = Array.from({ length: 40 }, () => tool.update(.05));
+  assert.ok(new Set(poses.map(({ bodyPitch }) => bodyPitch.toFixed(2))).size > 5, 'it dips again and again');
+  assert.ok(poses.flatMap(pose => Object.values(pose).flat()).every(Number.isFinite));
+  assert.deepEqual(Object.values(gatherPose(0)).flat().map(value => Math.abs(value)), Object.values(gatherPose(0)).flat().map(() => 0), 'it starts from the standing pose');
+  assert.deepEqual(gatherPose(.4, { still: true }), gatherPose(3, { still: true }), 'less motion: one held pose');
+  tool.hide();
+  assert.deepEqual([tool.shown, baskets()], [false, 0]);
+  const bare = createHarvestTool({ app, character: {} });
+  assert.equal(bare.show(true), false, 'a body without that anchor simply gathers without a basket');
+  assert.ok(Number.isFinite(bare.update(.05).bodyPitch));
+  tool.dispose(); bare.dispose(); body.destroy();
+});
+
+test('the preview falls back to an icon and never stays open behind a closed workbench', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const page = lifeLoopPage(), shown = [], stage = { show: id => shown.push(id), turn: degrees => shown.push(degrees), hold: value => shown.push(value), dispose: () => shown.push('gone') };
+  const broken = createCraftedPreview({ doc: page.doc, load: async () => { throw new Error('no WebGL2'); } });
+  assert.equal(await broken.open(LIFE_ITEM.CUSHION), false);
+  assert.deepEqual([broken.live, broken.element.dataset.state, broken.element.getAttribute('aria-label')], [false, 'icon', '직물 쿠션 미리보기']);
+  const preview = createCraftedPreview({ doc: page.doc, load: async () => stage });
+  assert.equal(await preview.open(LIFE_ITEM.CUSHION), true);
+  const canvas = preview.element.querySelector('canvas');
+  page.send('pointerdown', canvas, { clientX: 10, pointerId: 1 }); page.send('pointermove', canvas, { clientX: 20 }); page.send('pointerup', canvas); page.send('pointermove', canvas, { clientX: 90 });
+  assert.deepEqual(shown, [LIFE_ITEM.CUSHION, true, 8, false], 'it turns under the finger, and only while it is down');
+  preview.close();
+  assert.deepEqual([shown.at(-1), preview.live, preview.element.querySelector('canvas')], ['gone', false, null]);
+  let ready; const slow = createCraftedPreview({ doc: page.doc, load: () => new Promise(resolve => { ready = resolve; }) }), opening = slow.open(LIFE_ITEM.CUSHION);
+  slow.close(); ready(stage);
+  assert.deepEqual([await opening, slow.live, shown.at(-1)], [false, false, 'gone'], 'closed before it was ready');
+});
+
+test('a block entity owns its mesh and shares its material', () => {
+  const material = blockMaterial('test'), entity = blockEntity({ app, name: 'one', parts: PARTS.sign, material });
+  assert.equal(entity.render.meshInstances.length, 1);
+  assert.equal(entity.render.meshInstances[0].material, material);
+  entity.destroy(); material.destroy();
+  assert.ok(LIFE_NODES.every(({ kind }) => Object.values(LIFE_NODE_KIND).includes(kind)));
+});

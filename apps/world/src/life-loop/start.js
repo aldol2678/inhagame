@@ -1,0 +1,213 @@
+// Puts the life loop into the running World: gather, work, craft, place, and build together as a rehearsal.
+//
+// main.js imports this file only for the trial (?life=loop on a preview host); without that nothing of it
+// is fetched. All of it happens on this device. No request leaves the page, and the coins, the inventory,
+// the rewards and the saved room of an account are neither read nor written.
+import { requestSound } from "../audio/sound-pack.js";
+import { INPUT_FOCUS_POLICY } from "../input/input-focus-manager.js";
+import { createInputFocusOwner } from "../input/input-focus-owner.js";
+import { MOUNT_SHAPE, PLAYER_ORIGIN_Y, WALK_SHAPE } from "../player-dimensions.js";
+import { createBagView } from "./bag-view.js";
+import { createCraftedPlacement } from "./crafted-placement.js";
+import { createCraftedPreview } from "./crafted-preview.js";
+import { createCraftedRoomLayer } from "./crafted-room-layer.js";
+import { GUEST_DOOR_ACTION_ID, guestRoomDoor } from "./guest-room-door.js";
+import { createHarvestTool } from "./harvest-tool.js";
+import { createHoldInput } from "./hold-input.js";
+import { LIFE_ITEM, LIFE_ITEM_BY_ID } from "./life-loop-catalog.js";
+import { createLifeLoopChip } from "./life-loop-chip.js";
+import { createLifeLoopGathering, nearestNode } from "./life-loop-gathering.js";
+import { createLifeLoopMarks } from "./life-loop-marks.js";
+import { createLifeLoopPanel, LIFE_PANEL_OWNER_ID } from "./life-loop-panel.js";
+import { LIFE_PROJECT_BOARD, LIFE_WORKBENCH, pushedOutOfProps } from "./life-loop-places.js";
+import { nextLifeStep, projectProgress } from "./life-loop-progress.js";
+import { createLifeLoopStore } from "./life-loop-store.js";
+import { placeOfStep, wayTo } from "./life-loop-way.js";
+import { createLifeLoopWorldView } from "./life-loop-world-view.js";
+import { createProjectView } from "./project-view.js";
+import { createWorkbenchView } from "./workbench-view.js";
+
+const MY_ROOM = "ROOM_PERSONAL_BASIC", LOBBY = "ROOM_DORM1_LOBBY";
+const PROP_PRIORITY = 205; // just below the plants: a ready plant beside the bench goes first
+const NAME_REACH = 4.5, PROP_HEIGHT = 2; // names appear on the way there; whoever flies over is not stopped
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+function loadStyle(doc) {
+  const link = doc.createElement("link");
+  link.rel = "stylesheet"; link.href = new URL("./life-loop.css", import.meta.url).href;
+  return new Promise(resolve => { link.onload = link.onerror = () => resolve(link); doc.head.append(link); });
+}
+function deviceStorage(windowRef) { try { return windowRef.localStorage; } catch { return null; } }
+
+export async function startLifeLoop({
+  app, canvas, camera, campusRoot, player, controller, orbit, character, contextActions, interactionAction, inputFocus,
+  rooms, personalRoom, personalRoomScene, roomFurniture, seats, combatRuntime, photoMode, cinematic, lobbyWorld, lobbyTransition,
+  biryongRealm, online, showWorldStatus, guideToDorm1, reducedMotion, groundAt, doc = document, windowRef = window
+}) {
+  const style = await loadStyle(doc), still = () => reducedMotion.matches, createId = () => windowRef.crypto.randomUUID();
+  const touch = windowRef.matchMedia("(pointer: coarse)").matches, sound = id => requestSound(doc.body, id);
+  const store = createLifeLoopStore({ storage: deviceStorage(windowRef), windowRef });
+
+  // ---- what the player is doing -------------------------------------------------------------------------
+  const facing = { x: 0, z: 1 };
+  function forward() {
+    // Not from the Euler angles: beyond ±90° their Y alone is not the heading.
+    const { x, y, z, w } = player.getLocalRotation();
+    facing.x = 2 * (x * z + w * y); facing.z = 1 - 2 * (x * x + y * y);
+    return facing;
+  }
+  /** Why nothing may be done with the hands now, or null. The same words end a harvest that is under way. */
+  function blocked() {
+    if (lobbyWorld.active || lobbyTransition.active) return "LOBBY";
+    if (rooms.status().busy || biryongRealm?.busy) return "TRANSITION";
+    if (cinematic.active) return "CINEMATIC";
+    if (photoMode.active) return "PHOTO";
+    if (combatRuntime.active) return "COMBAT";
+    if (controller.mounted) return "MOUNTED";
+    if (controller.swimming === true) return "SWIMMING";
+    if (seats.isSeated) return "SEATED";
+    return inputFocus.can("WORLD_ACTION") ? null : "INPUT_LOCKED";
+  }
+  const situation = away => ({ position: player.getLocalPosition(), forward: forward(), blocked: away ?? blocked(),
+    grounded: controller.grounded === true, moving: controller.moving === true, firstPerson: orbit.firstPerson === true });
+  const elsewhere = () => rooms.insideRoom ? "INDOORS" : biryongRealm?.inBiryong ? "OTHER_REGION" : null;
+  const inMyRoom = () => rooms.currentSpace === MY_ROOM && rooms.status().metadata?.visitRole !== "visitor";
+
+  // ---- the yard, the hands and the marks ----------------------------------------------------------------
+  const view = createLifeLoopWorldView({ app, campusRoot, groundAt, reducedMotion: still });
+  const tool = createHarvestTool({ app, character, reducedMotion: still });
+  const marks = createLifeLoopMarks({ doc, camera, canvas, reducedMotion: still });
+  let holding = null, gathering = null;
+  const hold = createHoldInput({ windowRef, documentRef: doc, button: doc.getElementById("context-action"),
+    isHoldAction: () => gathering.isHoldAction(), interact: interactionAction, onRelease: (source, reason) => gathering.release(source, reason) });
+  gathering = createLifeLoopGathering({
+    store, view, tool, contextActions, createId, getSituation: () => situation(elsewhere()), holdSource: () => hold.source,
+    facePoint(point) { const { x, z } = player.getLocalPosition(); player.setLocalEulerAngles(0, Math.atan2(point.x - x, point.z - z) * 180 / Math.PI, 0); },
+    // The World has posed the character for this frame already; asked again without time, it only changes the pose.
+    applyPose: poseOffsets => character.update(0, { mounted: false, moving: false, grounded: true, poseOffsets }),
+    basketPoint() { const { x, y, z } = player.getLocalPosition(), ahead = forward(); return { x: x + ahead.x * .4, y: y - PLAYER_ORIGIN_Y + .4, z: z + ahead.z * .4 }; },
+    onStatus: showWorldStatus,
+    onHold(next) { if (next && !holding) sound("sfx_footstep_soft_outdoor"); holding = next; },
+    onGain({ node, grants }) {
+      const [{ itemId, quantity }] = grants, { icon, name } = LIFE_ITEM_BY_ID.get(itemId);
+      marks.gain(view.anchor(node.nodeId), `${icon} ${name} +${quantity}`);
+      showWorldStatus(`${name} +${quantity} · 가방에 ${store.held(itemId)}개`);
+      sound("sfx_furniture_place");
+    }
+  });
+
+  // ---- the workbench, the notice board and the bag ------------------------------------------------------
+  const focus = createInputFocusOwner({ manager: inputFocus, ownerId: LIFE_PANEL_OWNER_ID, policy: INPUT_FOCUS_POLICY.BLOCKING_UI });
+  const panel = createLifeLoopPanel({ doc, focus, views: {
+    workbench: createWorkbenchView({ store, createId, preview: createCraftedPreview({ doc, reducedMotion: still }),
+      onCrafted({ recipe, close }) {
+        const { itemId } = recipe.output, finished = itemId === LIFE_ITEM.CUSHION;
+        view.showMade(itemId);
+        sound(finished ? "sfx_reward" : "sfx_cook_done");
+        if (!finished) return;
+        close();
+        showWorldStatus("쿠션을 만들었어요! 내 방에 놓아 보세요.");
+      } }),
+    project: createProjectView({ store, createId, onContributed: receipt => sound(receipt.stageFinished ? "sfx_level_up" : "sfx_reward") }),
+    bag: createBagView({ store, canGuide: () => !elsewhere(), onGuide: guideToDorm1 })
+  } });
+  const openBag = () => !blocked() && panel.open("bag");
+  const chip = createLifeLoopChip({ doc, onOpen: openBag });
+  const props = [
+    { id: "life-workbench", view: "workbench", place: LIFE_WORKBENCH, height: 1.5, icon: "🧵", label: "작업대 쓰기", title: "생활 작업대", hint: () => "모은 재료로 만들어요" },
+    { id: "life-project-board", view: "project", place: LIFE_PROJECT_BOARD, height: 1.75, icon: "🏗️", label: "건설 게시판 보기", title: "행복기숙사 공동 건설", hint: () => `모의 진행 ${Math.round(projectProgress(store.state.project) * 100)}%` }
+  ];
+
+  // ---- the room -----------------------------------------------------------------------------------------
+  const layer = createCraftedRoomLayer({ app, scene: personalRoomScene });
+  const placement = createCraftedPlacement({ doc, windowRef, store, layer, contextActions, createId, getSituation: () => situation(),
+    getRoomObjects: () => roomFurniture.state().objects,
+    getSolids: () => personalRoomScene.ownedFurniture.obstacles.filter(({ id }) => id.startsWith("personal_decor_")),
+    onStatus: showWorldStatus,
+    onPlaced({ moved }) { sound("sfx_furniture_place"); showWorldStatus(moved ? "쿠션을 옮겼어요." : "쿠션을 내 방에 놓았어요!"); } });
+
+  // ---- every frame, after the World's own update --------------------------------------------------------
+  function keepOutOfProps() {
+    if (elsewhere() || photoMode.active || lobbyWorld.active || lobbyTransition.active || cinematic.active) return;
+    const position = player.getLocalPosition();
+    if (position.y - PLAYER_ORIGIN_Y - groundAt(position.x, position.z) > PROP_HEIGHT) return;
+    const free = pushedOutOfProps(position, controller.mounted ? MOUNT_SHAPE.radius : WALK_SHAPE.radius);
+    if (!free) return;
+    player.setLocalPosition(free.x, position.y, free.z);
+    orbit.apply(player.getLocalPosition(), character.eyeHeight);
+  }
+  function offerProps(now) {
+    let nearest = null;
+    for (const prop of props) {
+      const distance = flat(now.position, prop.place.position), reachable = !now.blocked && now.grounded && distance <= prop.place.reach;
+      contextActions.set(prop.id, reachable ? { id: prop.id, icon: prop.icon, label: prop.label, shortcut: "F", priority: PROP_PRIORITY, distance, pressed: false, trigger: () => panel.open(prop.view) } : null);
+      if (distance <= NAME_REACH && (!nearest || distance < nearest.distance)) nearest = { prop, distance, near: reachable };
+    }
+    return nearest;
+  }
+  function nameNearest(now) {
+    const prop = offerProps(now), plant = gathering.near ?? nearestNode(store, now.position, NAME_REACH), inReach = plant !== null && plant === gathering.near;
+    if (now.blocked) return marks.name(null);
+    // What F would do now comes first, then whatever is nearest on the way.
+    if (plant && (inReach && plant.ready || !prop?.near && !(prop?.distance < plant.distance))) {
+      const hint = !plant.ready ? "다시 자라는 중" : !inReach ? "가까이 가면 채집할 수 있어요" : touch ? "버튼을 꾹 눌러 채집" : "F를 길게 눌러 채집";
+      return marks.name({ point: view.anchor(plant.node.nodeId), icon: LIFE_ITEM_BY_ID.get(plant.node.itemId).icon, title: plant.node.name, near: inReach && plant.ready, hint });
+    }
+    return marks.name(prop && { point: view.anchorOf(prop.prop.place, prop.prop.height), icon: prop.prop.icon, title: prop.prop.title, hint: prop.prop.hint(), near: prop.near });
+  }
+  let last = windowRef.performance.now(), steps = { state: null, step: null };
+  function frame(dt) {
+    // The engine shortens long frames. A hold has to take as long as it says, so it counts real time.
+    const at = windowRef.performance.now(), real = (at - last) / 1000, mine = inMyRoom();
+    last = at;
+    keepOutOfProps();
+    const now = gathering.update(real), space = rooms.currentSpace;
+    view.update(dt, player.getLocalPosition());
+    if (space === "campus") nameNearest(now); else { for (const { id } of props) contextActions.set(id, null); marks.name(null); }
+    const piece = placement.update(dt, mine);
+    if (piece) marks.name({ point: layer.anchor(piece.id, .32), icon: "🛋️", title: "직접 만든 쿠션", hint: "옮기거나 가방에 넣기", near: true });
+    marks.hold(holding && { point: view.anchor(holding.node.nodeId), icon: "🧺", progress: holding.progress });
+    contextActions.set(GUEST_DOOR_ACTION_ID, guestRoomDoor({ rooms, hasAccount: personalRoom.available === true, position: now.position, blocked: blocked() || !now.grounded }));
+    const state = store.state, free = inputFocus.can("WORLD_ACTION") && !lobbyWorld.active && !lobbyTransition.active && !cinematic.active && !photoMode.active && !combatRuntime.active;
+    if (steps.state !== state) steps = { state, step: nextLifeStep(state) };
+    marks.update(dt, free);
+    const shown = free && !placement.active && !biryongRealm?.inBiryong && ["campus", LOBBY, MY_ROOM].includes(space);
+    chip.update(steps.step, shown, shown ? wayTo(placeOfStep(steps.step.id, { store, position: now.position, space }), now.position, orbit.yaw) : null);
+  }
+
+  // ---- everything that ends what is under way -----------------------------------------------------------
+  function interrupt(reason) { gathering.cancel(reason); placement.stop(); panel.close({ restoreFocus: false }); }
+  let account;
+  const stops = [
+    store.subscribe(() => { view.setProject(store.state.project); panel.render(); }),
+    // Another window of the World that takes the input closes ours instead of lying below or above it.
+    inputFocus.subscribe(({ topOwners }) => { if (panel.view && topOwners.join() !== LIFE_PANEL_OWNER_ID) panel.close({ restoreFocus: false }); }),
+    rooms.onChange(() => { placement.stop(); if (panel.view) panel.close({ restoreFocus: false }); }),
+    online?.onIdentity?.(identity => { const next = identity?.userId ?? null; if (account !== undefined && account !== next) interrupt("ACCOUNT_CHANGED"); account = next; })
+  ];
+  const onKey = event => {
+    if (event.code !== "KeyB" || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.target?.closest?.("input, textarea, select, [contenteditable]")) return;
+    if (panel.view === "bag") panel.close(); else if (!chip.element.hidden) openBag();
+  };
+  const onHide = () => interrupt("PAGE_HIDDEN");
+  windowRef.addEventListener("keydown", onKey);
+  windowRef.addEventListener("pagehide", onHide);
+  view.setProject(store.state.project);
+  app.on("update", frame);
+
+  const api = Object.freeze({
+    store, panel, gathering, placement, view, layer,
+    status: () => ({ step: nextLifeStep(store.state), panel: panel.view, holding: holding && { nodeId: holding.node.nodeId, progress: holding.progress }, placing: placement.status, room: layer.status(), yard: view.counts(), persistent: store.persistent }),
+    stop() {
+      interrupt("STOPPED");
+      app.off("update", frame);
+      windowRef.removeEventListener("keydown", onKey); windowRef.removeEventListener("pagehide", onHide);
+      for (const stop of stops) stop?.();
+      for (const part of [gathering, hold, placement, layer, tool, view, marks, chip, panel, store]) part.dispose();
+      for (const id of [GUEST_DOOR_ACTION_ID, ...props.map(prop => prop.id)]) contextActions.clear(id);
+      style.remove(); delete windowRef.__INHAGAME_LIFE_LOOP__;
+    }
+  });
+  windowRef.__INHAGAME_LIFE_LOOP__ = api;
+  return api;
+}

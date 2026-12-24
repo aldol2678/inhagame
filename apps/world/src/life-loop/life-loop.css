@@ -1,0 +1,171 @@
+/* Life loop trial. Only src/life-loop/start.js loads this file; nothing here styles anything else. */
+
+/* Korean breaks between words, not inside them. */
+:is(.life-chip, .life-panel, .life-mark, .life-place-bar) { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* The goal of the moment, in the free slot below the way back to the hub. */
+.life-chip {
+  position: fixed; z-index: 15; box-sizing: border-box;
+  top: max(66px, calc(env(safe-area-inset-top) + 56px)); left: max(12px, env(safe-area-inset-left));
+  display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: min(300px, calc(100vw - var(--minimap-size, 112px) - 44px));
+  padding: 6px 12px 6px 9px; border: 1px solid #b2dcef66; border-radius: 14px;
+  background: #10283ce0; color: #fff; text-align: left; box-shadow: 0 6px 16px #0004;
+  cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+.life-chip[hidden] { display: none; }
+.life-chip-icon { flex: none; font-size: 20px; line-height: 1; }
+.life-chip-copy { display: grid; gap: 1px; min-width: 0; }
+.life-chip-copy small { display: flex; align-items: center; gap: 4px; color: #a9d3e8; font-size: 10.5px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.life-chip-arrow { flex: none; display: block; width: 12px; height: 12px; }
+.life-chip-arrow[hidden] { display: none; }
+.life-chip-arrow svg { display: block; width: 100%; height: 100%; fill: #ffdf90; }
+.life-chip-copy strong { font-size: 13px; line-height: 1.3; }
+.life-chip-count { flex: none; color: #ffdf90; font-size: 13px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.life-chip-count[hidden] { display: none; }
+.life-chip:focus-visible, .life-panel button:focus-visible, .life-place-bar button:focus-visible { outline: 2px solid #ffdf90; outline-offset: 2px; }
+@media (pointer: fine) {
+  .life-chip::after { content: "B"; flex: none; padding: 2px 7px; border: 1px solid #b2dcef88; border-radius: 6px; color: #d9fff7; font-size: 11px; font-weight: 850; }
+}
+/* In a room the card with the room's name has the same slot when somebody is signed in. */
+body:has(> .room-hud:not([hidden])) > .life-chip { display: none; }
+body[data-lobby-shell="true"] > :is(.life-chip, .life-marks, .life-place-bar),
+body[data-lobby-transition="true"] > :is(.life-chip, .life-marks, .life-place-bar) { display: none !important; }
+
+/* Marks over the scene. */
+.life-marks { --life-top: 124px; --life-lane: 166px; --life-side: 104px; position: fixed; inset: 0; z-index: 11; overflow: hidden; pointer-events: none; }
+.life-marks[hidden] { display: none; }
+@media (min-width: 900px) and (pointer: fine) {
+  .life-marks { --life-lane: 72px; }
+}
+.life-mark {
+  position: absolute; display: flex; align-items: center; gap: 7px; transform: translate(-50%, calc(-100% - 6px)) scale(.92); transform-origin: 50% 100%;
+  padding: 5px 10px 5px 8px; border: 1px solid #b2dcef55; border-radius: 12px; background: #0f2233cc; color: #e6f3fb; white-space: nowrap; transition: transform .12s ease;
+}
+.life-mark.is-near { transform: translate(-50%, calc(-100% - 6px)); border-color: #8fe2d3; background: #10383de6; color: #fff; }
+.life-mark[hidden], .life-ring[hidden], .life-gain[hidden] { display: none; }
+.life-mark-icon { font-size: 17px; line-height: 1; }
+.life-mark-copy { display: grid; }
+.life-mark-copy strong { font-size: 13px; line-height: 1.3; }
+.life-mark-copy small { color: #bfe9e0; font-size: 11px; line-height: 1.3; }
+.life-ring { position: absolute; display: grid; place-items: center; width: 64px; height: 64px; transform: translate(-50%, -78%); }
+.life-ring > * { grid-area: 1 / 1; }
+.life-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); filter: drop-shadow(0 2px 4px #0007); }
+.life-ring circle { fill: #0f2233c4; stroke: #ffffff38; stroke-width: 5; }
+.life-ring .life-ring-fill { fill: none; stroke: #8ef0b0; stroke-linecap: round; }
+.life-ring span { position: relative; font-size: 22px; line-height: 1; } /* else the turned circle lies over it */
+.life-gain {
+  position: absolute; transform: translate(-50%, -100%); padding: 5px 11px; border-radius: 999px; background: #17573ce8; color: #f2fff6;
+  font-size: 14px; font-weight: 850; white-space: nowrap; animation: life-gain 1.5s ease-out both;
+}
+.life-gain[data-still="true"] { animation: none; }
+@keyframes life-gain { 0% { margin-top: 8px; opacity: 0; } 14% { margin-top: -6px; opacity: 1; } 70% { opacity: 1; } 100% { margin-top: -58px; opacity: 0; } }
+
+/* The panel leaves the middle of the picture free: to the lower right on a wide screen, at the foot of a phone.
+   It stands on its lower edge, so that the main button stays where it is when a line is added above it. */
+.life-panel {
+  box-sizing: border-box; top: auto; right: max(20px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); left: auto; transform: none;
+  width: min(390px, calc(100vw - 24px)); max-height: min(620px, calc(100dvh - 48px)); outline: none;
+}
+.life-panel .shop-panel-titles { padding-right: 40px; }
+.life-panel h3 { margin: 0 0 6px; font-size: 14px; }
+.life-panel ul, .life-panel ol { margin: 0; padding: 0; list-style: none; }
+.life-panel .profile-close { display: grid; place-items: center; top: 6px; right: 8px; min-width: 44px; min-height: 44px; padding: 0; }
+.life-panel-note { margin: 4px 0 0; color: #ffdf90; font-size: 12px; font-weight: 700; line-height: 1.4; }
+.life-panel-status { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: #0d3b2f; color: #b8f5d0; font-size: 13px; font-weight: 700; line-height: 1.4; }
+.life-panel-status[hidden] { display: none; }
+.life-panel .life-confirm { width: 100%; min-height: 48px; margin-top: 12px; font-size: 14px; }
+@media (pointer: fine) {
+  .life-panel .life-confirm:not(:disabled)::before { content: "F · "; color: #d9fff7; }
+}
+.life-recipes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.life-recipe {
+  display: grid; justify-items: center; gap: 2px; min-width: 0; min-height: 76px; padding: 8px 4px; border: 1px solid #b2dcef44; border-radius: 12px;
+  background: #ffffff0d; color: #eef8ff; cursor: pointer; touch-action: manipulation;
+}
+.life-recipe[aria-pressed="true"] { border-color: #8fe2d3; background: #196d6566; }
+.life-recipe-icon { font-size: 20px; line-height: 1.1; }
+.life-recipe strong { font-size: 13px; }
+.life-recipe small { color: #acc3d1; font-size: 11px; }
+.life-recipe-detail { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 12px; }
+.life-preview { display: grid; place-items: center; width: 128px; aspect-ratio: 4 / 3; overflow: hidden; border: 1px solid #b2dcef55; border-radius: 12px; background: #d4e8fa; }
+.life-preview canvas { grid-area: 1 / 1; display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.life-preview-icon { grid-area: 1 / 1; font-size: 44px; line-height: 1; }
+.life-preview[data-state="model"] .life-preview-icon { visibility: hidden; }
+.life-needs li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 13px; }
+.life-needs li strong { color: #ffb3a6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.life-needs li[data-enough="true"] strong { color: #8ef0b0; }
+.life-needs li.life-need-hint, .life-need-hint { margin: 0; padding: 0 0 4px; color: #ffdf90; font-size: 12px; line-height: 1.45; }
+.life-result { margin: 8px 0 0; color: #d6ebf9; font-size: 13px; font-weight: 700; line-height: 1.45; }
+.life-fine { margin: 10px 0 0; color: #acc3d1; font-size: 12px; line-height: 1.5; }
+.life-stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.life-stages li { display: grid; gap: 2px; padding: 8px; border: 1px solid #b2dcef33; border-radius: 10px; }
+.life-stages li[data-state="done"] { border-color: #8ef0b066; background: #17573c66; }
+.life-stages li[data-state="now"] { border-color: #ffdf90aa; background: #ffdf9014; }
+.life-stages strong { font-size: 12px; line-height: 1.35; }
+.life-stages small { color: #acc3d1; font-size: 11px; }
+.life-bar { height: 10px; margin-top: 10px; overflow: hidden; border-radius: 999px; background: #ffffff1f; }
+.life-bar span { display: block; height: 100%; border-radius: inherit; background: #8ef0b0; transition: width .3s ease; }
+.life-bar + .life-fine { margin-top: 6px; }
+.life-fine + h3 { margin-top: 12px; }
+.life-give { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.life-panel .life-give .life-confirm { flex: 1; width: auto; margin-top: 0; padding-inline: 8px; }
+.life-amount { display: flex; align-items: center; gap: 4px; }
+.life-amount output { min-width: 40px; font-size: 16px; font-weight: 850; text-align: center; font-variant-numeric: tabular-nums; }
+.life-step { width: 44px; height: 48px; padding: 0; border: 1px solid #9fd3ea; border-radius: 12px; background: #263e52; color: #fff; font-size: 20px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+.life-step:disabled { opacity: .45; cursor: not-allowed; }
+.life-next { margin: 0 0 10px; padding: 9px 11px; border: 1px solid #8fe2d377; border-radius: 12px; background: #196d6540; font-size: 14px; font-weight: 800; }
+.life-bag { display: grid; gap: 6px; }
+.life-bag li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 8px 10px; border: 1px solid #b2dcef33; border-radius: 12px; }
+.life-bag small { grid-column: 2 / -1; color: #acc3d1; font-size: 11.5px; line-height: 1.4; }
+.life-bag-count { color: #ffdf90; font-size: 13px; font-weight: 850; }
+.life-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.life-reset p { flex: 1 0 100%; margin: 0; color: #ffdf90; font-size: 12.5px; line-height: 1.5; }
+.life-link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #a9d3e8; font-size: 12px; text-decoration: underline; cursor: pointer; }
+
+/* Choosing a place in the room: one line of advice and three small buttons above the F slot. No transform here:
+   on a phone the line of advice is fixed to the screen, not to this bar. */
+.life-place-bar {
+  position: fixed; z-index: 14; right: 12px; bottom: max(170px, calc(env(safe-area-inset-bottom) + 128px)); left: 12px;
+  display: grid; justify-items: center; gap: 6px; width: max-content; max-width: calc(100vw - 24px); margin: 0 auto;
+}
+.life-place-bar[hidden], .life-place-bar button[hidden] { display: none; }
+.life-place-note { margin: 0; padding: 6px 12px; border-radius: 12px; background: #17573ce8; color: #f2fff6; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; }
+.life-place-bar[data-free="false"] .life-place-note { background: #7a2b22e8; }
+.life-place-buttons { display: flex; gap: 6px; }
+.life-place-buttons button { min-height: 44px; padding: 0 12px; border: 1px solid #9fd3ea; border-radius: 12px; background: #263e52ee; color: #fff; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+@media (pointer: fine) {
+  .life-place-buttons button::before { content: attr(data-key) " · "; color: #d9fff7; }
+}
+
+/* Phones held upright. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .life-marks { --life-top: max(236px, calc(env(safe-area-inset-top) + 226px)); --life-lane: 268px; }
+  .life-chip { top: max(60px, calc(env(safe-area-inset-top) + 50px)); max-width: calc(100vw - var(--minimap-size, 112px) - 36px); padding-right: 10px; }
+  .life-panel {
+    right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); left: max(8px, env(safe-area-inset-left));
+    width: auto; max-height: min(66dvh, 560px); padding: 14px 14px 12px;
+  }
+  .life-panel .shop-panel-body { margin-top: 10px; }
+  .life-recipe-detail { grid-template-columns: 112px minmax(0, 1fr); }
+  .life-preview { width: 112px; }
+  /* The buttons stand on the F slot. The advice takes the slot of the goal, which is hidden meanwhile: anywhere
+     lower it would lie over the piece itself. */
+  .life-place-bar { bottom: max(262px, calc(env(safe-area-inset-bottom) + 254px)); }
+  .life-place-note { position: fixed; top: max(60px, calc(env(safe-area-inset-top) + 50px)); left: max(12px, env(safe-area-inset-left)); box-sizing: border-box; max-width: calc(100vw - var(--minimap-size, 112px) - 36px); text-align: left; }
+}
+/* Phones held sideways: little height, so the panel takes all of it. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .life-marks { --life-top: 96px; --life-lane: 20px; }
+  .life-panel { top: max(6px, env(safe-area-inset-top)); bottom: max(6px, env(safe-area-inset-bottom)); width: min(400px, 56vw); max-height: none; padding: 12px 14px 10px; }
+  .life-panel .shop-panel-body { flex: 1; margin-top: 8px; }
+  .life-panel .life-confirm, .life-give { margin-top: 8px; }
+  .life-chip { top: max(52px, calc(env(safe-area-inset-top) + 46px)); max-width: 240px; }
+  .life-place-bar { bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+/* A mouse: the F button stands low, and so does this bar, below the character instead of over it. */
+@media (pointer: fine) and (min-width: 700px) {
+  .life-place-bar { bottom: 72px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .life-mark, .life-bar span { transition: none; }
+}

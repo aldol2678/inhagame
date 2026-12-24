@@ -1,0 +1,112 @@
+// Gathering in the world: walk up to a plant, hold, and exactly one harvest comes of it or none.
+//
+// The plant that may be worked on is offered in the shared F slot. Holding starts one attempt; the attempt
+// alone counts the time and asks the ledger once. Whatever takes the player away from the plant ends the
+// attempt first, and an ended attempt has nothing left to give.
+import { ACTIVITY_ATTEMPT_STATE as STATE } from "../activity/activity-contract.js";
+import { createHarvestAttempts } from "./harvest-attempt.js";
+import { HOLD_SOURCE } from "./hold-input.js";
+import { LIFE_NODE_KIND, LIFE_NODES } from "./life-loop-places.js";
+
+export const GATHER_ACTION_ID = "life-gather";
+// Below people, vehicles, seats, the guestbook and fishing; above watching a duck.
+export const GATHER_PRIORITY = 210;
+const HELD_PRIORITY = 1000; // while holding, the slot stays with the plant, whoever walks past
+const REGROWING_PRIORITY = 90; // only information, so everything else goes first
+const MAY_DRIFT = .3;
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+export const HARVEST_END_TEXT = Object.freeze({
+  MOVED: "움직여서 채집을 멈췄어요.", LEFT: "자원에서 멀어져 채집을 멈췄어요.", AIRBORNE: "점프해서 채집을 멈췄어요.", VIEW_CHANGED: "시점이 바뀌어 채집을 멈췄어요.",
+  RELEASED: "손을 떼서 채집을 멈췄어요. 끝날 때까지 누르고 있어 주세요.", NODE_EMPTY: "이미 채집한 자리예요. 다시 자랄 때까지 기다려 주세요.", BAG_FULL: "가방이 가득 찼어요. 작업대에서 재료를 써 보세요."
+});
+
+export function createLifeLoopGathering({ store, view, tool, contextActions, getSituation, holdSource, facePoint = () => {}, applyPose = () => {}, basketPoint, createId, now = Date.now,
+  onStatus = () => {}, onGain = () => {}, onHold = () => {} }) {
+  let start = null, near = null;
+
+  const attempts = createHarvestAttempts({
+    createId,
+    settle: request => store.settleHarvest(request),
+    onEnd(outcome) {
+      const { node } = outcome;
+      start = null;
+      tool.hide(); view.shake(node.nodeId, false); onHold(null);
+      if (outcome.state === STATE.SUCCEEDED) {
+        view.flyBits(node.nodeId, basketPoint());
+        onGain({ node, grants: outcome.receipt.grants });
+      } else if (HARVEST_END_TEXT[outcome.code]) onStatus(HARVEST_END_TEXT[outcome.code]);
+    }
+  });
+
+  const nodeInReach = situation => nearestNode(store, situation.position);
+
+  function begin() {
+    // Somebody using a switch or a screen reader presses once to start and once more to stop.
+    if (attempts.active) { if (attempts.source === HOLD_SOURCE.ASSIST) attempts.cancel("STOPPED"); return false; }
+    // Asked again here: the slot may still show what was true a frame ago.
+    const situation = getSituation(), target = situation.blocked || !situation.grounded ? null : nodeInReach(situation);
+    if (!target?.ready) return false;
+    if (!attempts.begin(target.node, holdSource())) return false;
+    start = { x: situation.position.x, z: situation.position.z, firstPerson: situation.firstPerson, settled: !situation.moving };
+    facePoint(target.node.position);
+    tool.show(target.node.kind === LIFE_NODE_KIND.LEAF);
+    view.shake(target.node.nodeId, true);
+    onHold({ node: target.node, progress: 0 });
+    return true;
+  }
+  function reasonToStop(situation, node) {
+    if (situation.blocked) return situation.blocked;
+    if (!situation.grounded) return "AIRBORNE";
+    if (situation.firstPerson !== start.firstPerson) return "VIEW_CHANGED";
+    // Pressing while still walking is fine as long as the player then stands still.
+    if (!situation.moving) start.settled = true;
+    if (start.settled && situation.moving || flat(situation.position, start) > MAY_DRIFT) return "MOVED";
+    return flat(situation.position, node.position) > node.reach + MAY_DRIFT ? "LEFT" : null;
+  }
+  function offer(situation) {
+    near = situation.blocked ? null : nodeInReach(situation);
+    if (attempts.active) {
+      contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: "🧺", label: "채집 중…", compactLabel: "채집 중…", shortcut: "F", priority: HELD_PRIORITY, distance: 0, pressed: true, trigger: begin });
+    } else if (!near) contextActions.set(GATHER_ACTION_ID, null);
+    else if (near.ready) {
+      contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: "🧺", label: `${near.node.verb} (길게)`, compactLabel: `${near.node.verb} 꾹`, shortcut: "F", priority: GATHER_PRIORITY, distance: near.distance, pressed: false, trigger: begin });
+    } else {
+      const seconds = Math.max(1, Math.ceil((store.nodeReadyAt(near.node.nodeId) - now()) / 1000));
+      contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: "🌱", label: `다시 자라는 중 ${seconds}초`, compactLabel: `${seconds}초 뒤 다시`, shortcut: "F", priority: REGROWING_PRIORITY, distance: near.distance, pressed: false, disabled: true, trigger: () => false });
+    }
+  }
+  return Object.freeze({
+    get active() { return attempts.active; },
+    get near() { return near; },
+    /** True while the F slot belongs to something that has to be held. */
+    isHoldAction: () => contextActions.active?.id === GATHER_ACTION_ID && contextActions.active.disabled !== true,
+    release(source, reason) { if (attempts.active && attempts.source === source) attempts.cancel(reason); },
+    cancel(reason) { return attempts.cancel(reason) !== null; },
+    update(dt) {
+      const situation = getSituation();
+      if (attempts.active) {
+        const node = attempts.node, reason = reasonToStop(situation, node);
+        if (reason) attempts.cancel(reason);
+        else if (!attempts.advance(dt * 1000)) { applyPose(tool.update(dt)); onHold({ node, progress: attempts.progress }); }
+      }
+      const at = now();
+      for (const node of LIFE_NODES) view.setGrowth(node.nodeId, growth(store.nodeReadyAt(node.nodeId), node.regrowMs, at));
+      offer(situation);
+      return situation;
+    },
+    dispose() { attempts.cancel("DISPOSED"); contextActions.clear(GATHER_ACTION_ID); }
+  });
+}
+/** The plant within reach, or within `within`: a ready one first, then the nearest. */
+export function nearestNode(store, position, within = null) {
+  let best = null;
+  for (const node of LIFE_NODES) {
+    if (!node.enabled) continue;
+    const distance = flat(position, node.position), ready = store.nodeReady(node.nodeId);
+    if (distance <= (within ?? node.reach) && (!best || ready > best.ready || ready === best.ready && distance < best.distance)) best = { node, distance, ready };
+  }
+  return best;
+}
+/** 1 when it can be harvested, otherwise how far it has grown back. */
+export const growth = (readyAt, regrowMs, at) => readyAt <= at ? 1 : Math.max(0, Math.min(.99, 1 - (readyAt - at) / regrowMs));
