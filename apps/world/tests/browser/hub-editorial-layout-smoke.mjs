@@ -78,6 +78,10 @@ try {
     const trigger=page.locator('[data-modal-title]').first();
     await trigger.click();
     metrics.dialogOpened=await page.locator('#preview-dialog').evaluate(d=>d.open && !!d.querySelector('#dialog-title').textContent);
+    const dialogLaunch=page.locator('#preview-dialog .dialog-foot a');
+    metrics.dialogCampusHref=await dialogLaunch.getAttribute('href');
+    try { await dialogLaunch.click({trial:true,timeout:1500}); metrics.dialogCampusClickable=true; }
+    catch {metrics.dialogCampusClickable=false;}
     await page.locator('#dialog-close').click();
     metrics.dialogClosed=await page.locator('#preview-dialog').evaluate(d=>!d.open);
     metrics.dialogFocusRestored=await trigger.evaluate(e=>e===document.activeElement);
@@ -107,8 +111,9 @@ try {
       await page.screenshot({path:resolve(output,`game-${await card.getAttribute('data-game-id')}-${width}.png`)});
     }
     // Scroll each CTA into view and check real pointer targeting without following external links.
+    metrics.campusLaunchHrefs=await page.locator('.hero-actions .btn-primary, .cta-actions .btn-primary').evaluateAll(links=>links.map(a=>a.getAttribute('href')));
     metrics.ctaClickable=[];
-    for (const selector of ['.hero-actions .btn-primary','.hero-actions .btn-secondary']) {
+    for (const selector of ['.hero-actions .btn-primary','.hero-actions .btn-secondary','.cta-actions .btn-primary']) {
       const locator=page.locator(selector); await locator.scrollIntoViewIfNeeded();
       try { await locator.click({trial:true,timeout:1500}); metrics.ctaClickable.push(true); }
       catch {metrics.ctaClickable.push(false);}
@@ -159,7 +164,11 @@ try {
     assert.equal(r.headerBackground,'rgba(11, 17, 30, 0.98)','renewed home header');
     assert.ok(r.art.x<=r.hero.x+1 && r.art.right>=r.hero.right-1,'hero image fills hero');
     assert.ok(r.copy.x>=r.hero.x-1 && r.copy.right<=r.hero.right+1,'hero copy stays inside hero');
-    assert.ok(r.ctaClickable.every(Boolean),'both hero links accept pointer clicks');
+    assert.equal(r.ctaClickable.length,3);
+    assert.ok(r.ctaClickable.every(Boolean),'hero links and bottom launch accept pointer clicks');
+    assert.deepEqual(r.campusLaunchHrefs,['/campus/?lobby=1','/campus/?lobby=1']);
+    assert.equal(r.dialogCampusHref,'/campus/?lobby=1');
+    assert.ok(r.dialogCampusClickable,'open preview launch accepts pointer clicks');
     assert.ok(r.heroImageLoaded,'responsive hero image loads');
     assert.equal(r.heroImageMobile,r.viewport<=768);
     if(r.viewport<=768) assert.ok(r.sectionNavHeight<=90,'section navigation remains compact');
