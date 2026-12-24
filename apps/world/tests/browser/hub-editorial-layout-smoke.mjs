@@ -19,7 +19,7 @@ const server = createServer(async (req, res) => {
     const pathname = new URL(req.url, 'http://localhost').pathname;
     const path = resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
     if (!path.startsWith(root)) throw new Error('invalid path');
-    const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.svg':'image/svg+xml', '.json':'application/json' };
+    const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.svg':'image/svg+xml', '.webp':'image/webp', '.png':'image/png', '.json':'application/json' };
     res.setHeader('Content-Type', types[extname(path)] || 'application/octet-stream');
     res.end(await readFile(path));
   } catch { res.writeHead(404); res.end(); }
@@ -38,7 +38,7 @@ try {
     await page.route('**/*', route => {
       const request = route.request(), url = new URL(request.url());
       if (url.origin !== origin) return route.abort();
-      if (request.resourceType() === 'script' && !['/game-catalog.js','/hub.js','/hub-editorial.js'].includes(url.pathname)) return route.fulfill({ contentType:'text/javascript',body:'' });
+      if (request.resourceType() === 'script' && !['/game-catalog.js','/hub.js','/hub-editorial.js','/hub-renewal.js'].includes(url.pathname)) return route.fulfill({ contentType:'text/javascript',body:'' });
       return route.continue();
     });
     await page.goto(origin, {waitUntil:'networkidle'});
@@ -48,12 +48,12 @@ try {
       const box = s => {const b=el(s).getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height,right:b.right,bottom:b.bottom};};
       const style = s => getComputedStyle(el(s));
       const overlap = (a,b) => a.x<b.right && a.right>b.x && a.y<b.bottom && a.bottom>b.y;
-      const art=box('.portal-hero-art'),copy=box('.portal-hero-copy'),note=box('.portal-art-note');
-      return { viewport:innerWidth, documentWidth:document.documentElement.scrollWidth, hero:box('.portal-hero'),art,copy,note,
+      const art=box('.renewal-home .hero-media'),copy=box('.renewal-home .hero-content'),note=box('.renewal-home .hero-vignette');
+      return { viewport:innerWidth, documentWidth:document.documentElement.scrollWidth, hero:box('.renewal-home .hero'),art,copy,note,
         artCopyOverlap:overlap(art,copy), noteCopyOverlap:overlap(note,copy), bodyBackground:style('body').backgroundColor,
         headerBackground:style('.header').backgroundColor,mainWidth:box('.main').width,
-        overlay:getComputedStyle(el('.portal-hero'),'::before').content,
-        display:style('.portal-hero').display,
+        overlay:getComputedStyle(el('.renewal-home .hero'),'::before').content,
+        display:style('.renewal-home .hero').display,
         infoCards:[...document.querySelectorAll('.editorial-info-grid > *')].map(a=>({
           display:getComputedStyle(a).display, direction:getComputedStyle(a).flexDirection,
           decoration:getComputedStyle(a).textDecorationLine,
@@ -66,6 +66,21 @@ try {
             mascotSrc:mascot?.getAttribute('src'), mascotLoaded:!!mascot?.naturalWidth};}),
         controls:[...document.querySelectorAll('.portal-cta-row a')].map(a=>{const b=a.getBoundingClientRect();const hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return {text:a.textContent.trim(),hit:hit===a || a.contains(hit)};}) };
     });
+    const heroImage=page.locator('.hero-media img');
+    await heroImage.evaluate(i=>i.decode());
+    metrics.sectionNavHeight=await page.locator('.renewal-section-nav').evaluate(e=>e.getBoundingClientRect().height);
+    metrics.heroImageLoaded=await heroImage.evaluate(i=>i.naturalWidth>0);
+    metrics.heroImageMobile=await heroImage.evaluate(i=>i.currentSrc.includes('hero-campus-mobile.webp'));
+    await page.locator('[data-world-time="night"]').click();
+    metrics.nightMode=await page.locator('#world-vista-img').evaluate(i=>i.src.includes('world-night.webp'));
+    await page.locator('[data-world-time="day"]').click();
+    metrics.dayMode=await page.locator('#world-vista-img').evaluate(i=>i.src.includes('world-day.webp'));
+    const trigger=page.locator('[data-modal-title]').first();
+    await trigger.click();
+    metrics.dialogOpened=await page.locator('#preview-dialog').evaluate(d=>d.open && !!d.querySelector('#dialog-title').textContent);
+    await page.locator('#dialog-close').click();
+    metrics.dialogClosed=await page.locator('#preview-dialog').evaluate(d=>!d.open);
+    metrics.dialogFocusRestored=await trigger.evaluate(e=>e===document.activeElement);
     // Capture the previously missed lower-page sections after scrolling and loading lazy art.
     for(const [name,selector] of [['arcade','#game-cards'],['discover','.editorial-discover-more'],['news','.portal-info']]) {
       if(name==='arcade' && games.length===0) continue;
@@ -83,6 +98,9 @@ try {
     await page.locator('[data-arcade-filter="simulation"]').click();
     metrics.filteredMascots=await page.locator('.portal-game:not([hidden]) .portal-official-mascot').count();
     await page.locator('[data-arcade-filter="all"]').click();
+    await page.locator('#editorial-game-search').fill('검색결과없음12345');
+    metrics.searchEmpty=await page.locator('.portal-game:not([hidden])').count();
+    await page.locator('#editorial-game-search').fill('');
     metrics.restoredMascots=await page.locator('.portal-game:not([hidden]) .portal-official-mascot').count();
     for(const card of await page.locator('.portal-game').all()) {
       await card.scrollIntoViewIfNeeded();
@@ -90,7 +108,7 @@ try {
     }
     // Scroll each CTA into view and check real pointer targeting without following external links.
     metrics.ctaClickable=[];
-    for (const selector of ['.portal-hero-cta','.portal-secondary-link']) {
+    for (const selector of ['.hero-actions .btn-primary','.hero-actions .btn-secondary']) {
       const locator=page.locator(selector); await locator.scrollIntoViewIfNeeded();
       try { await locator.click({trial:true,timeout:1500}); metrics.ctaClickable.push(true); }
       catch {metrics.ctaClickable.push(false);}
@@ -137,14 +155,16 @@ try {
     }
     if(r.viewport<=700) assert.ok(r.gameCards.every(c=>c.x===r.gameCards[0]?.x),'mobile games use one column');
     else if(r.gameCards.length>1) assert.ok(r.gameCards[1].x>r.gameCards[0].x,'larger screens retain multiple columns');
-    assert.equal(r.bodyBackground,'rgb(245, 242, 236)','paper theme wins base home rules');
-    assert.equal(r.headerBackground,'rgba(245, 242, 236, 0.98)','paper header wins base home rules');
-    assert.equal(r.overlay,'none','legacy gradient removed');
-    assert.equal(r.artCopyOverlap,false,'art does not overlap copy');
-    assert.equal(r.noteCopyOverlap,false,'note does not cover copy');
+    assert.equal(r.bodyBackground,'rgb(11, 17, 30)','renewed home theme');
+    assert.equal(r.headerBackground,'rgba(11, 17, 30, 0.98)','renewed home header');
+    assert.ok(r.art.x<=r.hero.x+1 && r.art.right>=r.hero.right-1,'hero image fills hero');
+    assert.ok(r.copy.x>=r.hero.x-1 && r.copy.right<=r.hero.right+1,'hero copy stays inside hero');
     assert.ok(r.ctaClickable.every(Boolean),'both hero links accept pointer clicks');
-    if(r.viewport>700) {assert.equal(r.display,'grid');assert.ok(r.art.x>=r.copy.right-1);assert.equal(r.mainWidth,Math.min(r.viewport,1200));}
-    else {assert.ok(r.art.bottom<=r.note.y+1);assert.ok(r.note.bottom<=r.copy.y+1);}
+    assert.ok(r.heroImageLoaded,'responsive hero image loads');
+    assert.equal(r.heroImageMobile,r.viewport<=768);
+    if(r.viewport<=768) assert.ok(r.sectionNavHeight<=90,'section navigation remains compact');
+    assert.equal(r.searchEmpty,0,'search hides non-matching games');
+    assert.ok(r.nightMode && r.dayMode && r.dialogOpened && r.dialogClosed && r.dialogFocusRestored);
     for(const p of Object.values(r.panels)){assert.equal(p.visible,true);assert.equal(p.overflow,false);}
     for(const p of Object.values(r.publicPages)){assert.ok(p.heading);assert.equal(p.overflow,false,'public page has no horizontal overflow');}
   }

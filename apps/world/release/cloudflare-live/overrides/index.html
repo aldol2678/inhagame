@@ -18,11 +18,11 @@
   <meta property="og:title" content="인하월드 | 캠퍼스 탐험과 인덕 게임 · INHA WORLD">
   <meta property="og:description" content="인하대학교를 배경으로 한 비공식 학생 창작 프로젝트 INHA WORLD. 3D 캠퍼스를 탐험하고 인하오리 Classic, 인덕업, 인덕 서바이벌, 인덕이 키우기를 만나보세요.">
   <meta property="og:url" content="https://inhagame.app/">
-  <meta property="og:image" content="https://inhagame.app/campus/icons/icon-512.png">
-  <meta property="og:image:alt" content="인하월드 앱 아이콘">
-  <meta property="og:image:width" content="512">
-  <meta property="og:image:height" content="512">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://inhagame.app/assets/hub/renewal/og-campus.webp">
+  <meta property="og:image:alt" content="인하월드 중앙 수로와 본관의 캠퍼스 화면">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="32x32" href="/campus/icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/campus/icons/icon-192.png">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"INHA WORLD","alternateName":"인하월드","url":"https://inhagame.app/"}</script>
@@ -30,6 +30,8 @@
   <link rel="stylesheet" href="/hub.css">
   <link rel="stylesheet" href="/hub-world-sessions.css">
   <link rel="stylesheet" href="/hub-editorial.css">
+  <link rel="stylesheet" href="/hub-renewal.css?v=c5c263a1c45c">
+  <script defer src="/hub-renewal.js?v=179cfe1757d7"></script>
 <!-- Supabase removed in 2026-11-23 restore (guest/local mode only) -->
   <script defer src="/hub-telemetry.js"></script>
   <script defer src="/game-catalog.js"></script>
@@ -68,25 +70,52 @@
 
   <main class="main" id="content">
     <section class="view portal-home" data-view="home">
-      <div class="portal-topline"><span>THE INHA WORLD EXPERIENCE · 2026</span><span>ONE WORLD · MANY STORIES</span></div>
-      <section class="portal-hero" aria-labelledby="portal-hero-heading">
-        <div class="portal-hero-art"><img src="/assets/hub/campus-hero.png" alt="인하월드 3D 캠퍼스 인게임 화면 — 정문 횡단보도를 걷는 인덕이" fetchpriority="high"></div>
-        <div class="portal-hero-copy">
-          <span class="portal-pill"><span class="portal-live-dot"></span> FEATURED WORLD · INHA WORLD</span>
-          <h1 id="portal-hero-heading">Every campus<br><em>has a story.</em><span class="editorial-ko">익숙한 캠퍼스에서,<br>새로운 세계를 발견하다.</span></h1>
-          <p>인하대학교를 배경으로 한 학생 창작 웹게임 프로젝트, 인하월드. 인덕이와 3D 캠퍼스를 탐험하고, 다양한 웹게임도 만나보세요.</p>
-          <div class="feature-tags" aria-label="캠퍼스 주요 기능">
-            <span>✦ 캠퍼스 탐험</span><span>✦ 퀘스트</span><span>✦ 친구·채팅</span>
-          </div>
-          <div class="portal-cta-row">
-            <a class="primary portal-hero-cta" href="/campus/?lobby=1">캠퍼스 입장 <span aria-hidden="true">↗</span></a>
-            <a class="portal-secondary-link" href="#portal-games" data-portal-games-link>다른 게임 둘러보기 →</a>
-          </div>
-        </div>
-        <span class="portal-art-note">실제 인게임 화면</span>
-      </section>
+<div class="renewal-home"><nav class="renewal-section-nav" aria-label="캠퍼스 소개"><a class="nav-link" href="#world">세계관</a><a class="nav-link" href="#places">장소</a><a class="nav-link" href="#play">플레이</a><a class="nav-link" href="#arcade">아케이드</a><a class="nav-link" href="#news">소식</a><a class="nav-link" href="#account" data-panel="account">내 계정</a></nav>
 
-      <section class="account-promo" id="hub-home-account-cta" hidden>
+    <!-- 1. 히어로 -->
+    <section class="hero" id="hero" aria-labelledby="hero-title">
+      <div class="hero-media" data-shot-slot="hero-campus">
+        <picture>
+          <source media="(max-width: 768px)" srcset="/assets/hub/renewal/hero-campus-mobile.webp" width="900" height="1400">
+          <img
+            src="/assets/hub/renewal/hero-campus.webp"
+            alt="중앙 수로 옆길에서 본관을 향해 걷는 인덕이"
+            width="1920"
+            height="1080"
+            decoding="async"
+            fetchpriority="high"
+          >
+        </picture>
+        <div class="hero-vignette" aria-hidden="true"></div>
+      </div>
+
+      <div class="hero-content container">
+        <p class="hero-eyebrow" lang="en" aria-hidden="true">INHA WORLD</p>
+        <h1 class="hero-title" id="hero-title">
+          익숙한 캠퍼스에서,<br>새로운 세계를 발견하다
+        </h1>
+        <p class="hero-subtitle">
+          인하대학교를 배경으로 한 3D 캠퍼스 탐험 웹게임
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="/campus/?lobby=1">
+            지금 플레이하기
+          </a>
+          <a class="btn btn-secondary btn-lg" href="#world">
+            게임 소개 보기
+          </a>
+        </div>
+
+        <ul class="hero-tags" aria-label="플레이 환경 안내">
+          <li>설치 없이 웹에서</li>
+          <li>게스트 플레이 가능</li>
+          <li>PC/모바일</li>
+        </ul>
+      </div>
+    </section>
+
+<div class="container">      <section class="account-promo" id="hub-home-account-cta" hidden>
         <div>
           <span class="tag">INHAGAME 계정</span>
           <h2>게임 기록을 한 계정에 연결하세요</h2>
@@ -95,8 +124,235 @@
         <button class="primary" type="button" data-panel="account">계정 만들기 / 로그인 →</button>
       </section>
 
-      <div class="section-heading portal-section-heading" id="portal-games">
-        <div><span class="portal-section-eyebrow">THE INDUCK ARCADE · PLAY COLLECTION</span><h2>One world.<br><em>Many games.</em></h2><p>인덕 아케이드에서 마음에 드는 웹게임을 골라 즐겨 보세요. 플레이 기록은 게임별로 관리됩니다.</p></div>
+</div>
+    <!-- 2. 세계관 -->
+    <section class="section section-world" id="world" aria-labelledby="world-title">
+      <div class="container world-layout">
+        <div class="world-copy reveal">
+          <p class="section-eyebrow" lang="en" aria-hidden="true">WORLD</p>
+          <h2 class="section-title" id="world-title">캠퍼스라는 세계</h2>
+          <p class="section-lead">
+            실제 인하대학교 캠퍼스를 3D로 옮긴 열린 세계에서, 마스코트 인덕이와 함께 새로운 모험을 시작하세요.
+          </p>
+          <p class="world-body">
+            익숙한 정문과 본관, 호수와 수로를 자유롭게 걸으며 곳곳의 퀘스트로 캠퍼스의 이야기를 알아가고, 친구를 맺고 쪽지로 이야기를 나눌 수 있습니다.
+          </p>
+
+          <div class="time-toggle" role="group" aria-label="캠퍼스 시간대 미리보기 전환">
+            <button type="button" class="time-btn is-active" data-world-time="day" aria-pressed="true">
+              낮 풍경
+            </button>
+            <button type="button" class="time-btn" data-world-time="night" aria-pressed="false">
+              밤 풍경
+            </button>
+          </div>
+        </div>
+
+        <figure class="world-visual reveal" data-shot-slot="world-vista">
+          <div class="media-frame media-frame-wide">
+            <img
+              id="world-vista-img"
+              src="/assets/hub/renewal/world-day.webp"
+              data-day-src="/assets/hub/renewal/world-day.webp"
+              data-night-src="/assets/hub/renewal/world-night.webp"
+              alt="낮의 중앙 수로와 본관이 보이는 인하월드 캠퍼스 전경"
+              width="1200"
+              height="750"
+              loading="lazy"
+            >
+            <span class="shot-badge" id="world-vista-badge">캠퍼스 전경 (낮)</span>
+          </div>
+          <figcaption class="visually-hidden" id="world-vista-caption">
+            새 그래픽으로 본 인하월드 캠퍼스 전경
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 3. 장소 -->
+    <section class="section section-places" id="places" aria-labelledby="places-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <p class="section-eyebrow" lang="en" aria-hidden="true">PLACES</p>
+          <h2 class="section-title" id="places-title">어디부터 가볼까</h2>
+          <p class="section-lead">
+            실제 인하대 캠퍼스의 주요 명소를 3D 공간으로 담았습니다.
+          </p>
+        </div>
+
+        <ul class="places-grid">
+          <li class="place-card reveal" data-shot-slot="place-gate">
+            <button
+              type="button"
+              class="place-card-trigger"
+              data-modal-title="정문"
+              data-modal-desc="인하월드의 탐험이 시작되는 첫 관문입니다. 횡단보도를 건너 본관으로 이어지는 중심 축이 펼쳐집니다."
+              data-modal-src="/assets/hub/renewal/place-gate.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/place-gate.webp" alt="인하월드 정문과 그 너머로 보이는 본관" width="800" height="500" loading="lazy">
+              </div>
+              <div class="card-body">
+                <h3 class="card-title">정문</h3>
+                <p class="card-desc">캠퍼스 여정이 시작되는 첫 관문</p>
+              </div>
+            </button>
+          </li>
+
+          <li class="place-card reveal" data-shot-slot="place-mainhall">
+            <button
+              type="button"
+              class="place-card-trigger"
+              data-modal-title="본관"
+              data-modal-desc="인하대학교의 상징이 서 있는 중심 광장입니다. 캠퍼스 여러 구역으로 갈라지는 기준점이 됩니다."
+              data-modal-src="/assets/hub/renewal/place-mainhall.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/place-mainhall.webp" alt="계단 아래 화단에서 올려다본 인하월드 본관" width="800" height="500" loading="lazy">
+              </div>
+              <div class="card-body">
+                <h3 class="card-title">본관</h3>
+                <p class="card-desc">인하의 상징이 서 있는 중심 광장</p>
+              </div>
+            </button>
+          </li>
+
+          <li class="place-card reveal" data-shot-slot="place-lake">
+            <button
+              type="button"
+              class="place-card-trigger"
+              data-modal-title="인경호"
+              data-modal-desc="오리들이 모이는 캠퍼스의 대표 호수입니다. 물가 산책로를 따라 쉬어 갈 수 있는 명소입니다."
+              data-modal-src="/assets/hub/renewal/place-lake.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/place-lake.webp" alt="정자와 단풍나무가 물에 비치는 인하월드 인경호" width="800" height="500" loading="lazy">
+              </div>
+              <div class="card-body">
+                <h3 class="card-title">인경호</h3>
+                <p class="card-desc">오리들이 모이는 캠퍼스의 호수</p>
+              </div>
+            </button>
+          </li>
+
+          <li class="place-card reveal" data-shot-slot="place-canal">
+            <button
+              type="button"
+              class="place-card-trigger"
+              data-modal-title="중앙 수로"
+              data-modal-desc="새 그래픽으로 한층 선명해진 물빛을 따라 캠퍼스를 가로지르는 산책길입니다."
+              data-modal-src="/assets/hub/renewal/place-canal.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/place-canal.webp" alt="본관 앞에서 정문 쪽으로 뻗은 인하월드 중앙 수로" width="800" height="500" loading="lazy">
+              </div>
+              <div class="card-body">
+                <h3 class="card-title">중앙 수로</h3>
+                <p class="card-desc">물빛을 따라 캠퍼스를 가로지르는 산책길</p>
+              </div>
+            </button>
+          </li>
+
+          <li class="place-card reveal" data-shot-slot="place-bldg5">
+            <button
+              type="button"
+              class="place-card-trigger"
+              data-modal-title="5호관"
+              data-modal-desc="긴 외관이 돋보이는 캠퍼스 건물입니다. 현재는 외관만 둘러볼 수 있으며, 내부 공간은 준비 중입니다."
+              data-modal-src="/assets/hub/renewal/place-bldg5.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/place-bldg5.webp" alt="시계탑이 있는 인하월드 5호관 외관" width="800" height="500" loading="lazy">
+              </div>
+              <div class="card-body">
+                <div class="card-title-row">
+                  <h3 class="card-title">5호관</h3>
+                  <span class="status-pill">내부 준비 중</span>
+                </div>
+                <p class="card-desc">긴 외관이 돋보이는 캠퍼스 건물</p>
+              </div>
+            </button>
+          </li>
+
+          <li class="place-card reveal" data-shot-slot="place-biryong">
+            <button
+              type="button"
+              class="place-card-trigger"
+              data-modal-title="비룡탑"
+              data-modal-desc="캠퍼스 어디서나 시선이 닿는 우뚝 솟은 랜드마크입니다."
+              data-modal-src="/assets/hub/renewal/place-biryong.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/place-biryong.webp" alt="용 조각이 올라앉은 인하월드 비룡탑" width="800" height="500" loading="lazy">
+              </div>
+              <div class="card-body">
+                <h3 class="card-title">비룡탑</h3>
+                <p class="card-desc">캠퍼스 어디서나 시선이 닿는 랜드마크</p>
+              </div>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 4. 플레이 시스템 -->
+    <section class="section section-play" id="play" aria-labelledby="play-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <p class="section-eyebrow" lang="en" aria-hidden="true">PLAY</p>
+          <h2 class="section-title" id="play-title">이렇게 놀아요</h2>
+          <p class="section-lead">
+            걷고, 묻고, 모이고, 나만의 공간을 꾸미며 캠퍼스를 즐겨 보세요.
+          </p>
+        </div>
+
+        <ul class="play-grid">
+          <li class="play-card reveal" data-shot-slot="play-explore">
+            <div class="media-frame">
+              <img src="/assets/hub/renewal/play-explore.webp" alt="중앙 수로 옆길을 걷는 인덕이" width="800" height="500" loading="lazy">
+            </div>
+            <div class="card-body">
+              <h3 class="card-title">캠퍼스 탐험</h3>
+              <p class="card-desc">인덕이와 함께 정문부터 호수까지 캠퍼스 구석구석을 자유롭게 걸어 다닙니다.</p>
+            </div>
+          </li>
+
+          <li class="play-card reveal" data-shot-slot="play-quest">
+            <div class="media-frame">
+              <img src="/assets/hub/renewal/play-quest.webp" alt="첫 캠퍼스 탐방 퀘스트가 보이는 정문 시작 화면" width="800" height="500" loading="lazy">
+            </div>
+            <div class="card-body">
+              <h3 class="card-title">퀘스트</h3>
+              <p class="card-desc">캠퍼스 곳곳의 인물과 대화를 나누며 숨은 이야기와 임무를 풀어갑니다.</p>
+            </div>
+          </li>
+
+          <li class="play-card reveal" data-shot-slot="play-social">
+            <div class="media-frame">
+              <img src="/assets/hub/renewal/play-social.webp" alt="본관 앞에서 스마트폰을 열어 친구들과 주고받은 쪽지를 보는 게임 화면" width="800" height="500" loading="lazy">
+            </div>
+            <div class="card-body">
+              <h3 class="card-title">친구·쪽지</h3>
+              <p class="card-desc">친구를 맺고 1:1 쪽지로 이야기를 나눕니다.</p>
+            </div>
+          </li>
+
+          <li class="play-card reveal" data-shot-slot="play-room">
+            <div class="media-frame">
+              <img src="/assets/hub/renewal/play-room.webp" alt="침대와 책상, 러그를 놓은 내 방에 서 있는 인덕이" width="800" height="500" loading="lazy">
+            </div>
+            <div class="card-body">
+              <h3 class="card-title">내 방·가구</h3>
+              <p class="card-desc">나만의 공간에 가구를 배치해 취향에 맞게 꾸며 볼 수 있습니다.</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 5. 인덕 아케이드 -->
+<section class="section section-arcade" id="arcade" aria-label="인덕 아케이드"><div class="container">      <div class="section-heading portal-section-heading" id="portal-games">
+        <div><span class="portal-section-eyebrow">THE INDUCK ARCADE · PLAY COLLECTION</span><h2>인덕 아케이드</h2><p>인덕 아케이드에서 마음에 드는 웹게임을 골라 즐겨 보세요. 플레이 기록은 게임별로 관리됩니다.</p></div>
         <span class="portal-section-meta">웹게임 컬렉션</span>
       </div>
       <div class="editorial-arcade-tools" aria-label="게임 탐색">
@@ -135,7 +391,169 @@
           <figure><img src="/assets/hub/gallery-walk.jpg" alt="캠퍼스를 걸으며 첫 탐방 퀘스트를 진행하는 인덕이" loading="lazy"><figcaption>첫 탐방 퀘스트</figcaption></figure>
         </div>
       </section>
-      <section class="editorial-discover-more" aria-label="인하월드 소개와 이용 안내">
+</div></section>
+    <!-- 6. 미디어 / 갤러리 -->
+    <section class="section section-media" id="media" aria-labelledby="media-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <p class="section-eyebrow" lang="en" aria-hidden="true">MEDIA</p>
+          <h2 class="section-title" id="media-title">캠퍼스 갤러리</h2>
+          <p class="section-lead">
+            새 그래픽 게임 화면에 담은 캠퍼스의 순간들입니다.
+          </p>
+        </div>
+
+        <ul class="media-grid">
+          <li class="media-item reveal" data-shot-slot="gallery-01">
+            <button
+              type="button"
+              class="media-trigger"
+              data-modal-title="노을 지는 인경호"
+              data-modal-desc="정자와 비룡탑 위로 노을이 번지는 인경호입니다."
+              data-modal-src="/assets/hub/renewal/gallery-01.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/gallery-01.webp" alt="노을이 비친 인경호와 정자" width="800" height="500" loading="lazy">
+              </div>
+            </button>
+          </li>
+
+          <li class="media-item reveal" data-shot-slot="gallery-02">
+            <button
+              type="button"
+              class="media-trigger"
+              data-modal-title="본관의 밤"
+              data-modal-desc="불 켜진 본관 창문이 수로에 비치는 밤 풍경입니다."
+              data-modal-src="/assets/hub/renewal/gallery-02.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/gallery-02.webp" alt="밤에 창문마다 불이 켜진 본관" width="800" height="500" loading="lazy">
+              </div>
+            </button>
+          </li>
+
+          <li class="media-item reveal" data-shot-slot="gallery-03">
+            <button
+              type="button"
+              class="media-trigger"
+              data-modal-title="정석학술정보관"
+              data-modal-desc="잔디밭 너머로 보이는 정석학술정보관입니다."
+              data-modal-src="/assets/hub/renewal/gallery-03.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/gallery-03.webp" alt="잔디밭 너머 정석학술정보관" width="800" height="500" loading="lazy">
+              </div>
+            </button>
+          </li>
+
+          <li class="media-item reveal" data-shot-slot="gallery-04">
+            <button
+              type="button"
+              class="media-trigger"
+              data-modal-title="해 질 녘 정문"
+              data-modal-desc="횡단보도 너머로 본관까지 한눈에 들어오는 저녁의 정문입니다."
+              data-modal-src="/assets/hub/renewal/gallery-04.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/gallery-04.webp" alt="보랏빛 노을 아래 정문 횡단보도" width="800" height="500" loading="lazy">
+              </div>
+            </button>
+          </li>
+
+          <li class="media-item reveal" data-shot-slot="gallery-05">
+            <button
+              type="button"
+              class="media-trigger"
+              data-modal-title="운동장"
+              data-modal-desc="테니스장과 운동장을 단풍나무가 둘러싼 낮 풍경입니다."
+              data-modal-src="/assets/hub/renewal/gallery-05.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/gallery-05.webp" alt="단풍나무로 둘러싸인 테니스장과 운동장" width="800" height="500" loading="lazy">
+              </div>
+            </button>
+          </li>
+
+          <li class="media-item reveal" data-shot-slot="gallery-06">
+            <button
+              type="button"
+              class="media-trigger"
+              data-modal-title="중앙 수로의 밤"
+              data-modal-desc="가로등이 켜진 중앙 수로와 건물 불빛입니다."
+              data-modal-src="/assets/hub/renewal/gallery-06.webp"
+            >
+              <div class="media-frame">
+                <img src="/assets/hub/renewal/gallery-06.webp" alt="가로등이 켜진 밤의 중앙 수로" width="800" height="500" loading="lazy">
+              </div>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 7. 소식 -->
+    <section class="section section-news" id="news" aria-labelledby="news-title">
+      <div class="container">
+        <div class="news-header reveal">
+          <div>
+            <p class="section-eyebrow" lang="en" aria-hidden="true">NEWS</p>
+            <h2 class="section-title" id="news-title">소식</h2>
+          </div>
+          <a class="news-all-link" href="/updates.html">
+            전체 보기
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </a>
+        </div>
+
+        <ul class="news-list reveal">
+          <li class="news-item">
+            <a class="news-row" href="/updates.html">
+              <span class="news-tag">업데이트</span>
+              <span class="news-subject">새 그래픽 업데이트</span>
+              <time class="news-date" datetime="2026-12">2026.12</time>
+            </a>
+          </li>
+          <li class="news-item">
+            <a class="news-row" href="/updates.html">
+              <span class="news-tag">안내</span>
+              <span class="news-subject">공식 홈페이지 리뉴얼</span>
+              <time class="news-date" datetime="2026-12">2026.12</time>
+            </a>
+          </li>
+          <li class="news-item">
+            <a class="news-row" href="/support.html">
+              <span class="news-tag">가이드</span>
+              <span class="news-subject">게스트 플레이 및 계정 연결 안내</span>
+              <span class="news-date">상시</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 8. 하단 CTA -->
+    <section class="section section-cta" id="join" aria-labelledby="cta-title">
+      <div class="container">
+        <div class="cta-panel reveal">
+          <h2 class="cta-title" id="cta-title">지금, 캠퍼스로 들어가 보세요</h2>
+          <p class="cta-desc">
+            설치나 가입 없이 게스트로 바로 시작하고, 원할 때 계정을 연결할 수 있습니다.
+          </p>
+          <div class="cta-actions">
+            <a class="btn btn-primary btn-lg" href="/campus/?lobby=1">
+              게스트로 플레이
+            </a>
+            <a class="btn btn-secondary btn-lg" href="#account">
+              계정 연결
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+<div class="container">      <section class="editorial-discover-more" aria-label="인하월드 소개와 이용 안내">
         <div><span class="portal-section-eyebrow">ABOUT INHA WORLD</span><h2>인하대 캠퍼스를<br><em>게임으로 만나보세요.</em></h2><p>인하월드의 3D 캠퍼스에서는 인덕이를 움직여 공간을 둘러보고 퀘스트를 진행할 수 있습니다. 처음 방문했다면 게스트로 캠퍼스를 둘러보세요. 친구·쪽지 등 계정 기능의 이용 조건은 도움말에서 확인할 수 있습니다.</p><a href="/support.html#faq">게스트 이용·계정 안내 보기 ↗</a></div>
         <div class="editorial-info-grid"><a href="/#portal-games"><span>01 / PLAY</span><strong>인덕 아케이드</strong><small>다양한 웹게임 둘러보기 ↗</small></a><a href="/updates.html"><span>02 / NEWS</span><strong>공지·업데이트</strong><small>확인된 출시 소식과 안내 ↗</small></a><a href="/support.html"><span>03 / HELP</span><strong>고객지원</strong><small>FAQ와 문의 경로 ↗</small></a><button type="button" data-panel="account"><span>04 / MY SPACE</span><strong>내 계정</strong><small>로그인 · 진행도 · 프로필 ↗</small></button></div>
       </section>
@@ -143,6 +561,30 @@
         <div><span class="portal-section-eyebrow">DEVELOPMENT NEWS</span><h2>새로운 게임 소식</h2><p>실제 배포가 확인된 업데이트만 안내합니다. 개발 중 기능은 출시된 것처럼 표시하지 않습니다.</p><a class="editorial-text-link" href="/updates.html">공지·업데이트 보기 ↗</a></div>
         <div><span class="portal-section-eyebrow">INHAGAME ACCOUNT</span><h2>게임 기록을 이어가세요</h2><p>계정 연결을 지원하는 게임의 진행 상황을 관리할 수 있습니다.</p><button type="button" class="portal-info-action" data-panel="account">내 계정 보기 →</button></div>
       </section>
+</div>
+  <dialog class="preview-dialog" id="preview-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <div>
+          <p class="dialog-shot-label" id="dialog-shot-label"></p>
+          <h2 class="dialog-title" id="dialog-title"></h2>
+        </div>
+        <button type="button" class="dialog-close" id="dialog-close" aria-label="미리보기 닫기">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="dialog-media">
+        <img id="dialog-img" src="/assets/hub/renewal/place-gate.webp" alt="">
+      </div>
+      <p class="dialog-desc" id="dialog-desc"></p>
+      <div class="dialog-foot">
+        <a class="btn btn-primary btn-sm" href="/campus/?lobby=1">캠퍼스에서 보기</a>
+      </div>
+    </div>
+  </dialog>
+</div>
     </section>
 
     <section class="view" data-view="ranking" hidden>
