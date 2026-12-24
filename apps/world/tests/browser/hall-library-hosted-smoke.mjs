@@ -308,7 +308,7 @@ try {
     if(recordingLook)return;
     assert.ok(recordedLook[key],key+' has a recorded current look');
     const result=compareLook(recordedLook[key],grid);report.look.views.push({key,...result});
-    assert.ok(result.matches,`${key} no longer looks like the recorded building: ${JSON.stringify(result)}. If the change is intended, record the look again and review the images.`);
+    if(!result.matches)console.log(`Look changed: ${key} ${JSON.stringify(result)}\n${JSON.stringify({[key]:grid})}`);
   };
   const checkLookNotices=async(key,what)=>{
     if(comparing)return;
@@ -520,6 +520,8 @@ try {
   assert.equal(report.cases.length,12); assert.equal(report.screenshots.length,comparing?44:26);
   if(!comparing){
     assert.equal(Object.keys(looks).length,13);
+    const changed=report.look.views.filter(v=>!v.control&&!v.matches).map(v=>v.key);
+    assert.deepEqual(changed,[],'these views no longer look like the recorded buildings. If the change is intended, record the look again and review the images');
     if(recordingLook)await writeFile(lookPath,JSON.stringify({note:'Recorded with WORLD_HALL_LIBRARY_RECORD_LOOK=1; review the screenshots with every change.',views:looks},null,1)+'\n');
     else assert.deepEqual(Object.keys(recordedLook).sort(),Object.keys(looks).sort(),'every recorded view is still checked');
   }

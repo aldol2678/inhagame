@@ -65,6 +65,9 @@ try {
     },id);
     await Promise.race([page.waitForFunction(()=>window.__C04_QA_FRAMES__-window.__C04_CAPTURE_START__>=3,null,{timeout:30000}),fatal]);
     if(phase==='ACTING'&&id.endsWith('009'))await page.waitForFunction(()=>window.__INHAGAME_P0__.app.root.findByName('NPC_TEST_HUMAN_INKYUNG-NPC-009')?.findByName('NPC_Activity_compact_camera')?.enabled===true,null,{timeout:15000});
+    // Close up, the generated model replaces the distant one and blends into its photo pose. For that
+    // one blend the lens points elsewhere, so review it once the generated photo pose is held.
+    if(phase==='ACTING'&&id.endsWith('009'))await page.waitForFunction(()=>{const layer=window.__INHAGAME_P0__.app.root.findByName('REFRESH_INKYUNG-NPC-009')?.anim?.baseLayer;return layer?.activeState==='Campus_Photo'&&!layer.transitioning},null,{timeout:15000});
     const frame=await page.evaluate(async id=>{
       const [{SEAT_ANCHORS,SEAT_TOP_Y},{roadviewGroundHeight},{INKYUNG_PHOTO_POINT},{NPC_ACTIVITY_PROPS},{NPC_SEAT_ANCHOR_MODEL_Y}]=await Promise.all([import('/src/seat-anchors.js'),import('/src/roadview-layout.js'),import('/src/photo/inkyung-photo-point.js'),import('/src/life-props.js'),import('/npc-factory/npc-dimensions.mjs')]);
       const {trianglePenetratesBox}=await import('/tests/browser/npc-c04-geometry.mjs');
