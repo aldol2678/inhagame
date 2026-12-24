@@ -1,4 +1,5 @@
 import { worldScheduleAt, NPC_WORLD_PERIOD_MS, NPC_WORLD_PERIODS } from './npc-world-time-contract.mjs';
+import { walkedSegments } from '../src/walk-ways.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // Each leg is compiled once from the previous scheduled destination. Sampling has no dt,
@@ -24,7 +25,7 @@ export function createSharedScheduleController({ id, schedule, destinations, nav
   function along(route, seconds) {
     const progress = Math.max(0, seconds) * speed;
     let position = { ...route.to }, heading = 0;
-    for (const segment of route.segments) {
+    for (const segment of walkedSegments(route)) {
       heading = Math.atan2(segment.to.x - segment.from.x, segment.to.z - segment.from.z) * 180 / Math.PI;
       if (progress < segment.start + segment.length) {
         const t = Math.max(0, (progress - segment.start) / segment.length);

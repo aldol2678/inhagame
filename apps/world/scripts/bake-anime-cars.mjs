@@ -3,10 +3,12 @@
 // Cars stand in the painted bays (road-plan.js), along the streets around the
 // campus and below houses on pillars. Which bay is taken, by what kind of car and
 // in which colour is drawn from fixed numbers: no real car is shown. None stands on
-// a route, near a place of the game, in a wall or against a tree.
+// a route, where people of the campus walk, near a place of the game, in a wall or
+// against a tree.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { nullApp } from '../tests/helpers/anime-canal-app.mjs';
 import { KEEP_CLEAR } from './anime-plant-tables.mjs';
+import { peoplesWays } from './anime-peoples-ways.mjs';
 
 const { pc, app } = await nullApp();
 const load = async names => Object.assign({}, ...await Promise.all(names.map(name => import(`../src/${name}.js`))));
@@ -16,7 +18,7 @@ const {
   neighbourHouses, carPlaces, builtSolids, keptSolids, footOf, packCars, unpackCars, guideGraphSteps, finish
 } = await load(['campus-layout', 'polygon-collision', 'navigation/campus-navigation', 'minimap/minimap-data', 'mobility/transit-runtime', 'campus-chunk-renderer', 'render-chunk-registry',
   ...['ground-tiles', 'road-plan', 'road-tools', 'campus-map', 'plant-list', 'plant-data', 'plant-shapes', 'real-map', 'neighbours', 'neighbour-houses', 'solids', 'car-list', 'guide', 'steps'].map(name => `anime-canal/${name}`)]);
-const spawn = await import('../src/campus-spawn.js'), OUT = new URL('../src/anime-canal/car-data.js', import.meta.url);
+const { WALK_SHAPE } = await import('../src/player-dimensions.js'), spawn = await import('../src/campus-spawn.js'), OUT = new URL('../src/anime-canal/car-data.js', import.meta.url);
 
 // ------------------------------------------------------- what is in the way --
 
@@ -113,8 +115,12 @@ for (const { kind, wide, points } of realMap().streets) {
 const streets = cars.length - bays;
 for (const house of neighbourHouses().filter(({ id }) => id.startsWith('real_'))) for (const place of carPlaces(house)) park(place, .5, { sedan: 4, suv: 4, small: 3 }, { ground: false });
 
-const bytes = packCars(cars), text = `// Made by scripts/bake-anime-cars.mjs: ${cars.length} parked cars, eight bytes each.\nexport const CAR_DATA = '${Buffer.from(bytes).toString('base64')}';\n`;
-if (process.env.CARS_REPORT) console.log({ cars: cars.length, bays, streets, below: cars.length - bays - streets, stalls: sheets.stalls.length, refused, inside: cars.filter(({ x, z }) => x > WORLD_BOUNDS.minX && x < WORLD_BOUNDS.maxX && z > WORLD_BOUNDS.minZ && z < WORLD_BOUNDS.maxZ).length });
+// The people of the campus also cut across open ground. Whatever stands in their way is taken out last, so that all others stay as they are.
+const people = await peoplesWays(), inTheWay = new Set(cars.filter(car => people(car.x, car.z).some(({ x, z }) => polygonOverlap(x, z, footOf(car), WALK_SHAPE.radius + .1))));
+const parked = cars.filter(car => !inTheWay.has(car));
+
+const bytes = packCars(parked), text = `// Made by scripts/bake-anime-cars.mjs: ${parked.length} parked cars, eight bytes each.\nexport const CAR_DATA = '${Buffer.from(bytes).toString('base64')}';\n`;
+if (process.env.CARS_REPORT) console.log({ cars: parked.length, inTheWay: inTheWay.size, bays, streets, below: cars.length - bays - streets, stalls: sheets.stalls.length, refused, inside: parked.filter(({ x, z }) => x > WORLD_BOUNDS.minX && x < WORLD_BOUNDS.maxX && z > WORLD_BOUNDS.minZ && z < WORLD_BOUNDS.maxZ).length });
 if (process.env.CARS_DUMP) writeFileSync(process.env.CARS_DUMP, JSON.stringify(unpackCars(bytes).map(car => ({ ...car, foot: footOf(car) }))));
 if (process.argv.includes('--check')) {
   if (readFileSync(OUT, 'utf8') !== text) { console.error('car-data.js is not what this script makes; run it without --check'); process.exit(1); }

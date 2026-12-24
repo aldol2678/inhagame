@@ -3,7 +3,7 @@ import { createDialogueIcon, dialogueIconFor } from './campus-dialogue-icons.mjs
 import * as pc from 'playcanvas';
 import { WALK_SHAPE } from '../src/player-dimensions.js';
 import { studentCenterVendor, applyStudentVendorPlacement } from '../src/shop/student-center-vendors.js';
-import { roadviewGroundHeight } from '../src/roadview-layout.js';
+import { peopleGroundHeight, roadviewGroundHeight } from '../src/roadview-layout.js';
 import { findSeat, SEAT_TOP_Y } from '../src/seat-anchors.js';
 import { metersToWorld } from '../src/world-scale.js';
 import { PERIODS, PULSE_PERIODS, PERIOD_SECONDS, CYCLE_SECONDS, periodAt, snapshotForPeriod, validateDevCandidate, inspectionPointFor, positionAt, safeDwell } from './dev-runtime-state.mjs';
@@ -1442,7 +1442,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
       let seatPoint = null;
       if (seat) {
         const yaw = seat.yaw*Math.PI/180, {x,z} = seat.position;
-        seatPoint=new pc.Vec3(x-.08*Math.sin(yaw),roadviewGroundHeight(x,z)+SEAT_TOP_Y,z-.08*Math.cos(yaw));
+        seatPoint=new pc.Vec3(x-.08*Math.sin(yaw),peopleGroundHeight(x,z)+SEAT_TOP_Y,z-.08*Math.cos(yaw));
       }
       const generatedSocket=visual.refreshPose?.(moving,
         sitting || (!moving && ['READING','COFFEE','EATING','PHONE','PHOTO','MUSIC','RESTING'].includes(purposefulActivity)),
@@ -1451,9 +1451,9 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
       const activityPose = purposefulActivityPose(purposefulActivity, { phase, motionEnergy, sitting });
       const c04SeatPosition = sitting && actor.id === 'INKYUNG-NPC-010' && visual.seat.id === 'SEAT_INKYUNG_TREE_1_A'
         ? c04BenchRenderPosition(visual.seat, visual.worldScale,
-          roadviewGroundHeight(visual.seat.position.x, visual.seat.position.z), SEAT_TOP_Y) : null;
+          peopleGroundHeight(visual.seat.position.x, visual.seat.position.z), SEAT_TOP_Y) : null;
       const renderPosition = c04SeatPosition ?? (sitting ? visual.seat.position : motion.position);
-      const y = (assignedVendor(actor.id)?.position.y ?? roadviewGroundHeight(renderPosition.x, renderPosition.z)) +
+      const y = (assignedVendor(actor.id)?.position.y ?? peopleGroundHeight(renderPosition.x, renderPosition.z)) +
         (sitting ? SEAT_TOP_Y - npcSeatAnchorHeight(visual.appearance.height) : bob);
       visual.avatar.setLocalPosition(renderPosition.x, c04SeatPosition?.y ?? y, renderPosition.z);
       visual.arms.forEach((arm, index) => arm.setLocalEulerAngles(

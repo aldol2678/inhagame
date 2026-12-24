@@ -1,6 +1,7 @@
 import { PLAYER_ORIGIN_Y, WALK_SHAPE } from '../player-dimensions.js';
 import { polygonOverlap } from '../polygon-collision.js';
 import { setRaisedGround } from '../roadview-layout.js';
+import { setDetours } from '../walk-ways.js';
 import { setAddedObstacles } from '../world-collision.js';
 import { aircraftSolids, isOldAircraft } from './aircraft.js';
 import { carSolids } from './car-list.js';
@@ -10,6 +11,7 @@ import { frontSolids, isOldFront } from './library-front.js';
 import { gardenSolids } from './library-garden.js';
 import { solidParts } from './neighbour-houses.js';
 import { neighbourHouses } from './neighbours.js';
+import { leadAround } from './people-ways.js';
 import { isMoved, movedSolids } from './placed-houses.js';
 import { hillGround, hillWalk } from './raised-ground.js';
 import { addedSports } from './sports-ground.js';
@@ -33,8 +35,9 @@ export const builtSolids = ({ hills = true } = {}) => [
 export const addedSolids = options => [...builtSolids(options), ...carSolids().map(frozen)];
 /** Of the game's own obstacles those that still stand while the look is shown. */
 export const keptSolids = (own, { hills = true } = {}) => own.filter(solid => !isMoved(solid) && !isOldAircraft(solid) && !(hills && isOldFront(solid)));
-/** The height people walk at where the look has other ground than the game; null everywhere else. `feet()` tells how high whoever asks stands above the lawns of the canal: that decides on or below the bridge. */
-export const raisedWalk = ({ hills = true, feet } = {}) => hills ? (x, z) => hillWalk(x, z, feet) ?? lawWalk(x, z) : lawWalk;
+/** The height people walk at where the look has other ground than the game; null everywhere else. `feet()` tells how high the player stands above the lawns of the canal: that decides on or below the bridge. Asked with `below`, the answer is the ground under it. */
+const UNDER = () => -Infinity;
+export const raisedWalk = ({ hills = true, feet } = {}) => hills ? (x, z, below = false) => hillWalk(x, z, below ? UNDER : feet) ?? lawWalk(x, z) : lawWalk;
 
 const CELL = 24, AROUND = 8, KEPT = 8, STRIDE = 6;   // nothing that moves goes as far as STRIDE in one frame
 const boundsOf = solid => {
@@ -75,6 +78,7 @@ export function createSolids({ hills = true, solids = addedSolids({ hills }), ge
       open(); last = null;
       setAddedObstacles(active ? near : null);
       setRaisedGround(active ? raisedWalk({ hills, feet }) : null);
+      setDetours(active ? points => leadAround(points, { hills }) : null);
     },
     follow() {
       const { x, z } = getPlayerPosition(), before = last;

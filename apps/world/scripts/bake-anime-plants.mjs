@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { nullApp } from '../tests/helpers/anime-canal-app.mjs';
 import { KEEP_CLEAR, plantTables } from './anime-plant-tables.mjs';
+import { peoplesWays } from './anime-peoples-ways.mjs';
 
 const { pc, app } = await nullApp();
 const load = async names => Object.assign({}, ...await Promise.all(names.map(name => import(`../src/${name}.js`))));
@@ -17,7 +18,7 @@ const {
 } = await load(['matching-tree-layout', 'basic-campus', 'campus-road-layout', 'back-gate-layout', 'back-furniture-layout', 'back-roadside-layout', 'north-campus-layout', 'main-gate-road-layout',
   'library-garden-layout', 'north-walkway-layout', 'campus-layout', 'roadview-layout', 'campus-relief', 'main-hall-approach', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
   'anime-canal/hall-front', 'anime-canal/library-front', 'anime-canal/library-garden', 'anime-canal/law-front', 'anime-canal/placed-houses', 'anime-canal/aircraft', 'anime-canal/hall-back', 'anime-canal/raised-ground', 'anime-canal/solids', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list', 'anime-canal/real-map']);
-const OUT = new URL('../src/anime-canal/plant-data.js', import.meta.url);
+const { WALK_SHAPE } = await import('../src/player-dimensions.js'), OUT = new URL('../src/anime-canal/plant-data.js', import.meta.url);
 
 // ------------------------------------------------------- what the game has --
 
@@ -251,6 +252,34 @@ for (const { mix, u, out, size, along = false } of tables.bank) {
   const [option] = parse(mix), a = hallPoint(0, 0), b = hallPoint(1, 0);
   planted.add({ ...grown([option], [size, size], hallPoint(u, out)), size, ...along && { yaw: Math.atan2(b.z - a.z, b.x - a.x) } });
 }
+
+// ------------------------------------------------- the people of the campus --
+
+// People also cut across open ground, on ways no rule above knows. Nobody walks through a trunk or a shrub: a plant that somebody
+// would touch stands aside, as near by as it can, or is left out. A hedge does not step out of its row; people have their gap in it.
+const people = await peoplesWays(), BODY = WALK_SHAPE.radius + .05, ASIDE = { ball: 1.2, stones: 1.2, clump: 2.4, hedge: 0 };
+const touched = plant => {
+  const { kind, size, x, z, yaw } = plant, { crown, trunk } = PLANT_SHAPES[kind], bushy = LOW.has(kind) || crown.low * size < .6;
+  if (kind === 'fork') return false;                    // the matching tree of the game: only its leaves are new
+  const room = BODY + (kind === 'hedge' ? .22 : kind === 'stones' ? reachOf(plant) : bushy ? reachOf(plant) * .7 : trunk[0][3] * size);
+  const feet = kind === 'hedge' ? [-.5, 0, .5].map(s => [x + Math.cos(yaw) * s, z + Math.sin(yaw) * s]) : [[x, z]];
+  return people(x, z).some(p => feet.some(([a, b]) => Math.hypot(p.x - a, p.z - b) < room));
+};
+const stay = [];
+for (const plant of planted.all) {
+  if (!touched(plant)) { stay.push(plant); continue; }
+  const before = [null, trouble(plant, { tight: true })], others = planted.near(plant.x, plant.z).filter(other => other !== plant);
+  let aside = null;
+  for (let r = .1; !aside && r <= (ASIDE[plant.kind] ?? 1.6); r += .1) for (let k = 0; k < 16 && !aside; k++) {
+    const place = { ...plant, x: plant.x + Math.cos(k * Math.PI / 8) * r, z: plant.z + Math.sin(k * Math.PI / 8) * r };
+    if (!touched(place) && before.includes(trouble(place, { tight: true })) && !onSteps(place) && !onBank(place)
+      && others.every(o => Math.hypot(o.x - place.x, o.z - place.z) >= Math.min(.8, Math.hypot(o.x - plant.x, o.z - plant.z)))) aside = place;
+  }
+  note('in the way of people', aside ? `${plant.kind} stands aside` : `${plant.kind} left out`);
+  if (process.env.PLANT_REPORT > 1) console.log(plant.kind, plant.size.toFixed(2), `(${plant.x.toFixed(1)}, ${plant.z.toFixed(1)})`, aside ? `aside by ${Math.hypot(aside.x - plant.x, aside.z - plant.z).toFixed(1)}` : 'left out');
+  if (aside) stay.push(aside);
+}
+planted.all = stay;
 
 // ------------------------------------------------------------------ writing --
 
