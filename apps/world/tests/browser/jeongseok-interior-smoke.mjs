@@ -58,7 +58,7 @@ const state = page => page.evaluate(() => {
   return { space: d.rooms.currentSpace, busy: d.rooms.status().busy, action: d.contextActions.active?.id ?? null,
     actionLabel: d.contextActions.active?.label ?? null, position: { x: p.x, y: p.y, z: p.z }, camera: { x: c.x, y: c.y, z: c.z },
     frame: d.app.frame, input: d.controller.inputEnabled, zone: document.getElementById("zone")?.textContent ?? null,
-    placeZone: d.getStatus().placeZone ?? null, rootChildren: d.app.root.children.length, interior: j,
+    placeZone: d.getStatus().placeZone ?? null, rootChildren: d.app.root.children.map(e => e.name).sort(), interior: j,
     phone: d.smartphone?.shell?.state ?? null, mounted: d.controller.mounted,
     gate: d.jeongseok.gate.snapshot(), grounded: d.controller.grounded,
     closedGateCollider: (d.controller.space.obstacles ?? []).some(box => box.id === "jsl_lobby_closed_gate") };
@@ -404,7 +404,11 @@ try {
           lobbyPortals: m.JEONGSEOK_LAYOUTS.ROOM_JEONGSEOK_LOBBY.portals.map(p => ({ id: p.id, target: p.target, position: p.position })),
           readingLink: m.JEONGSEOK_LAYOUTS.ROOM_JEONGSEOK_B1_READING.portals[0].position };
       });
+      // The Annyongi carrier loads on the first real walk and keeps one app-wide fill light.
+      // Load it before the baseline, so only what the interiors add can differ afterwards.
+      await ctx.page.evaluate(() => window.__INHAGAME_P0__.character.loadDragon());
       const baseChildren = (await state(ctx.page)).rootChildren;
+      assert.equal(baseChildren.filter(name => name === "Annyongi_ReadabilityFill").length, 1, "one shared carrier fill light");
       const heapCampus = await ctx.page.evaluate(() => performance.memory?.usedJSHeapSize / 1048576 ?? null);
 
       // 2. Campus → lobby through the door (double input admits one entry).
@@ -515,7 +519,7 @@ try {
       assert.ok(Math.hypot(s.position.x - campusReturn.x, s.position.z - campusReturn.z) < 0.3, "safe campus return anchor");
       assert.ok(Math.abs(s.position.y - campusReturn.y) < 0.2, "on the landing, not below it");
       assert.equal(s.interior.scenes.built.length, 0, "interior scenes released on campus");
-      assert.equal(s.rootChildren, baseChildren, "no leaked scene roots");
+      assert.deepEqual(s.rootChildren, baseChildren, "no leaked scene roots");
       result.perf.heapMB = { campusBefore: heapCampus, campusAfterRelease: await ctx.page.evaluate(() => performance.memory?.usedJSHeapSize / 1048576 ?? null) };
       await shot(ctx, viewport, "12-campus-return");
       result.checks.loop = "PASS";

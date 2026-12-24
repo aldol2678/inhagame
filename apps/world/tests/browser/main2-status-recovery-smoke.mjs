@@ -72,7 +72,8 @@ const server = createServer(async (req, res) => {
     if (req.url === '/fixture.mjs') { res.setHeader('Content-Type', 'text/javascript'); res.end(fixture); return; }
     const path = resolve(worldRoot, `.${new URL(req.url, 'http://localhost').pathname}`);
     if (!path.startsWith(worldRoot.endsWith(sep) ? worldRoot : worldRoot + sep)) throw Error('invalid path');
-    res.setHeader('Content-Type', extname(path) === '.css' ? 'text/css' : 'text/javascript');
+    // Browsers refuse a JSON module import that is not served as JSON.
+    res.setHeader('Content-Type', { '.css': 'text/css', '.json': 'application/json' }[extname(path)] ?? 'text/javascript');
     res.end(await readFile(path));
   } catch { res.writeHead(404); res.end(); }
 });
