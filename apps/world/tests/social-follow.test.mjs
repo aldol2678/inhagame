@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 // Social S1-C2 · 같이 가기 (Follow).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -247,7 +249,7 @@ test("25–26. Sit and Emote end Follow; seated players stand up before followin
   // F runs the interaction slot's action; the seat action sits through toggleSeat (asserted below).
   assert.match(main, /KeyF[\s\S]{0,300}interactionAction\(\);/, "F runs the interaction slot");
   assert.match(main, /const interactionAction = \(\) => \{[\s\S]{0,500}return contextActions\.trigger\(\);/, "interaction slot = the context button's action");
-  assert.match(main, /trigger: \(\) => toggleSeat\(\)/, "context seat sits through toggleSeat");
+  assert.match(frameReadbackSource, /trigger: \(\) => toggleSeat\(\)/, "context seat sits through toggleSeat");
   assert.match(main, /if \(follow\.stop\(FollowStopReason\.EMOTE\)\) loco\.moving = locomotionIntent\(controller\)\.move;/);
   assert.match(main, /onSelect: \(id\) => requestEmote\(id\)/, "every emote goes through requestEmote");
   assert.match(main, /onFollow: \(userId\) => \{\s*if \(seats\.isSeated\) seating\.standUp\("follow"\);\s*return follow\.start\(userId\);/);
@@ -485,8 +487,8 @@ test("41–45. Context Action: one shared slot; dialogue > seat > Follow stop > 
   assert.equal(selectContextAction([follow, seat, mount]).id, "seat", "seat outranks Follow stop");
   assert.equal(selectContextAction([follow, seat, npc, mount]).id, "npc", "dialogue stays first");
   const main = code("../src/main.js");
-  assert.match(main, /contextActions\.set\("follow", follow\.active \? \{\s*icon: "👣", label: "친구 따라가기 중지", priority: FOLLOW_CONTEXT_PRIORITY, pressed: true,\s*trigger: \(\) => follow\.stop\(FollowStopReason\.EXPLICIT\)\s*\} : null\);/);
-  assert.doesNotMatch(main.match(/contextActions\.set\("follow"[\s\S]*?\);/)[0], /shortcut/, "no desktop shortcut text");
+  assert.match(frameReadbackSource, /contextActions\.set\("follow", follow\.active \? \{\s*icon: "👣", label: "친구 따라가기 중지", priority: FOLLOW_CONTEXT_PRIORITY, pressed: true,\s*trigger: \(\) => follow\.stop\(FollowStopReason\.EXPLICIT\)\s*\} : null\);/);
+  assert.doesNotMatch(frameReadbackSource.match(/contextActions\.set\("follow"[\s\S]*?\);/)[0], /shortcut/, "no desktop shortcut text");
   const html = read("../campus/index.html");
   assert.doesNotMatch(html, /<button[^>]*(follow|같이)/i, "no permanent Follow button");
   assert.match(html, /<p id="follow-status" class="follow-status" role="status" aria-live="polite" hidden><\/p>/);

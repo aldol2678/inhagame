@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import { readFileSync } from "node:fs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -443,11 +445,11 @@ test('adapter and view carry no account, economy, storage or network surface',as
   const main=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   assert.equal(main.split('createInkyungWaterPathInteraction').length,3,'imported once and created once');
   // Minimal main.js wiring: shared F slot, own frame listener, page lifecycle, combat suppression.
-  assert.match(main,/contextActions\.set\("inkyung-water-path", inside \? null : inkyungWaterPath\.contextAction\(pos\)\)/);
+  assert.match(frameReadbackSource,/contextActions\.set\("inkyung-water-path", inside \? null : inkyungWaterPath\.contextAction\(pos\)\)/);
   assert.match(main,/app\.on\("update", \(\) => inkyungWaterPath\.update\(\)\)/);
   assert.match(main,/addEventListener\("pagehide", \(\) => inkyungWaterPath\.handlePageHide\(\)\)/);
   assert.match(main,/addEventListener\("pageshow", event => \{ inkyungWaterPath\.handlePageShow\(\{ persisted: event\.persisted \}\)/);
-  assert.match(main,/"inkyung-fishing", "inkyung-water-path", "biryong"/,'cleared while combat owns the slot');
+  assert.match(frameReadbackSource,/"inkyung-fishing", "inkyung-water-path", "biryong"/,'cleared while combat owns the slot');
   assert.match(inputOwners,/ownerId: INKYUNG_WATER_PATH_OWNER_ID, policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/);
 });
 

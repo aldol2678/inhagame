@@ -145,3 +145,24 @@ test('additions preserve all old group and standalone paths; old triggered decis
     if(active)assert.deepEqual(workflowPaths(active,entry.name),expanded,suite+' dispatch drift');
   }
 });
+
+test('commerce modal and compiled shop transport changes both select shop QA', () => {
+  for (const file of [
+    'apps/world/src/inventory/world-commerce-panel-bindings.ts',
+    'apps/world/src/inventory/world-commerce-panel-bindings.js',
+    'apps/world/release/cloudflare-live/overrides/src/shop/shop-router.js',
+    'apps/world/release/cloudflare-live/overrides/src/shop/shop-client.js',
+    'apps/world/release/cloudflare-live/campus.patch'
+  ]) {
+    assert.ok(isMatch(triggerPaths('npc-shop'), file), 'group trigger ' + file);
+    for (const suite of ['npc-shop-routing', 'shop-panel-focus']) {
+      assert.equal(select('npc-shop', [file]).suites[suite], true, suite + ': ' + file);
+      const entry = effective.suites[suite];
+      assert.ok(isMatch(entry.paths, file), 'contract ' + suite + ': ' + file);
+      assert.ok(isMatch(workflowPaths(entry.workflow, entry.name), file), 'standalone ' + suite + ': ' + file);
+      if (Object.hasOwn(GUARDED_WORKFLOWS, entry.name))
+        assert.equal(classify([file], {workflowName: entry.name, triggers: entry.paths, prTitle: 'Commerce modal'})
+          .skip, false, 'guard ' + suite + ': ' + file);
+    }
+  }
+});

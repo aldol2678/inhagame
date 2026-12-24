@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,7 +16,7 @@ test('Building 5 Combat v0.3 runtime is wired into the shared World interaction 
   assert.match(main, /createCombatWorldMotionV03\(\{/);
   assert.match(main, /createCombatFeedbackV03\(\{/);
   assert.match(main, /createBuilding5CombatInteraction\(\{ runtime: combatRuntime \}\)/);
-  assert.match(main, /contextActions\.set\("building5-combat", building5CombatAction\)/);
+  assert.match(frameReadbackSource, /contextActions\.set\("building5-combat", building5CombatAction\)/);
   assert.match(main, /hudContext\.setMode\(state\.active \? HUD_MODE\.COMBAT : HUD_MODE\.EXPLORE\)/);
 });
 
@@ -52,5 +54,5 @@ test('Combat v0.3 local training disables resume and transport while active', ()
   assert.match(main, /controller\.setTransportLock\("combat-v03", state\.active\)/);
   assert.match(main, /controller\.combatDodgeDirection\(orbit\.yaw/);
   assert.match(main, /enabled: \(firstPlayerMovement \|\| inBiryong\) && !npcTestMode && !combatRuntime\.active/);
-  assert.match(main, /transportActions\.set\("mount", null\)/);
+  assert.match(frameReadbackSource, /transportActions\.set\("mount", null\)/);
 });

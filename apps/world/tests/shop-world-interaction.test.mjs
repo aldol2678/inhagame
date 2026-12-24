@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -162,7 +164,7 @@ test("blocked (mounted, inside a room, shop open, lobby) → no action", () => {
   assert.equal(world.blocked, true);
   // The campus no longer wires this entry at all, so there is no state in which it can appear.
   const main = source("../src/main.js");
-  assert.doesNotMatch(main, /createShopWorldInteraction|createShopWorldLabel|shopWorld\b|shopWorldLabel|contextActions\.set\("student-center-shop"/,
+  assert.doesNotMatch(main + frameReadbackSource, /createShopWorldInteraction|createShopWorldLabel|shopWorld\b|shopWorldLabel|contextActions\.set\("student-center-shop"/,
     "main.js has no Student Center world entry, label or context action");
   assert.doesNotMatch(source("../campus/index.html"), /id="shop-world-label"/, "the world marker element is gone");
 });
@@ -199,7 +201,7 @@ test("menu and world entries retired; the one shop panel and router remain for o
   assert.equal((main.match(/createShopPanel\(/g) ?? []).length, 1, "one panel");
   assert.equal((main.match(/createShopRouter\(/g) ?? []).length, 1, "one shop router");
   assert.doesNotMatch(main, /shopButton|shopEntry|openLegacy|openRecovery/);
-  assert.match(main, /contextActions\.set\("dorm-furniture-shop", dormShop\.contextAction\(\)\)/, "the dormitory counter is unaffected");
+  assert.match(frameReadbackSource, /contextActions\.set\("dorm-furniture-shop", dormShop\.contextAction\(\)\)/, "the dormitory counter is unaffected");
   const world = source("../src/shop/shop-world-interaction.js");
   assert.doesNotMatch(world, /\.rpc\(|createClient|document\.|localStorage|addEventListener/, "no RPC, DOM or key handling in the interaction");
 });

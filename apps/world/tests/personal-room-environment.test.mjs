@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPersonalRoomEnvironment, personalRoomLightingFrame, PERSONAL_ROOM_CONTROLS } from '../src/rooms/personal-room-environment.js';
@@ -58,7 +60,7 @@ test('main uses the shared environment projection and shared action slot without
   const source=await readFile(new URL('../src/rooms/personal-room-environment.js',import.meta.url),'utf8');
   assert.match(main,/getOutdoor: \(\) => environment.copyVisualAtmosphereState/);
   assert.match(main,/personalRoomEnvironment.update\(dt\)/);
-  assert.match(main,/contextActions.set\("personal-room-environment", personalRoomEnvironment.contextAction\(\)\)/);
+  assert.match(frameReadbackSource,/contextActions.set\("personal-room-environment", personalRoomEnvironment.contextAction\(\)\)/);
   assert.match(main,/app.scene.ambientLight.copy\(ambient\)/);
   assert.match(main,/camera.camera.clearColor.copy\(clearColor\)/);
   assert.match(main,/app.scene.ambientLight.copy\(personalRoomScene.ambient\)/);

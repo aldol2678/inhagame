@@ -200,7 +200,8 @@ test("main.js wiring: ☰ 📅 출석부, own BLOCKING_UI owner, account binding
   assert.match(block, /누적 출석 보상/);
   assert.match(block, /wallet\.refresh\("reward"\)/);
   assert.doesNotMatch(block, /progression\.refresh|inventory\.refresh|\+ *(10|30|50|100|150)\b|Date|balance/, "coin only, no client math");
-  assert.equal((main.match(/attendancePanel\.setOpen\(false\)/g) ?? []).length >= 6, true, "one modal at a time");
+  const commerce = await readFile(new URL("../src/inventory/world-commerce-panel-bindings.ts", import.meta.url), "utf8");
+  assert.equal(((main + commerce).match(/attendancePanel(?:\(\))?\.setOpen\(false\)/g) ?? []).length >= 6, true, "one modal at a time");
   const client = await readFile(new URL("../src/attendance/attendance-client.js", import.meta.url), "utf8");
   assert.doesNotMatch(client, /Date\.now|new Date|localStorage|Intl\./, "the client never decides the day");
 });
