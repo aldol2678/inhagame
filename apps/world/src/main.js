@@ -2209,6 +2209,7 @@ const mcmMinigame = Object.freeze({
 });
 const registry = new RenderChunkRegistry();
 const chunkRenderer = new CampusChunkRenderer(app,campusRoot,registry,{
+  redrawn: Boolean(animeGround), // the new look is on its way: no old houses and trees beneath it
   getRainIntensity: () => environment.rainIntensity(),
   getArtificialLightFactor: () => environment.artificialLightFactor(),
   getGraphicsTier: () => graphics.tier,
@@ -3316,6 +3317,8 @@ await waitForWorldRender(createWorldRenderGate({
 }));
 worldLoading?.setRenderReady(true);
 await waitForScenery({ scenery, loading: worldLoading, signal: globalThis.__INHA_WORLD_BOOT_RECOVERY__?.signal });
+// A visit that begins without the new look gets the whole campus of before.
+if (!await Promise.race([scenery, null])) chunkRenderer.complete?.();
 worldLoading?.finish({ degraded: bootDegraded });
 void loadOptionalNpcRuntime();
 if (campusLifePreview) {

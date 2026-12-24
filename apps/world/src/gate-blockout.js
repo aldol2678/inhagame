@@ -5,7 +5,7 @@ import { FacilityMeshBatch } from './facility-mesh-batch.js';
 import { fillCampusBike, setCampusBikePropRoot } from './mounts/campus-bike-world.js';
 import { buildMainGateDetail } from './main-gate-detail.js';
 
-export function buildGateBlockout(root) {
+export function buildGateBlockout(root,parts) {
   buildGateRoadview(root);
   const holder = new pc.Entity('main_gate_campus_bike_root');
   root.addChild(holder);
@@ -21,5 +21,5 @@ export function buildGateBlockout(root) {
   walls.finish(root,'main_gate_editor_walls');
   // Road, sidewalks and zebra crossings are owned by main-gate-road-geometry.js.
   // Do not add legacy box/segment overlays here: even thin boxes can occlude avatar feet.
-  buildMainGateDetail(root);
+  buildMainGateDetail(root,parts);
 }

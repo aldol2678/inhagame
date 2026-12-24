@@ -1,5 +1,5 @@
-import { FacilityMeshBatch } from './facility-mesh-batch.js';
-import { POND_RING, POND_TREE_SEATING, roadviewGroundHeight, edgeFrame, pondSeatTrees, pondBankTrees, pondTrunkShape, pondPromenadeCells } from './roadview-layout.js';
+import { EVERY_PART } from './campus-parts.js';
+import { POND_RING, POND_TREE_SEATING, ownGroundHeight, edgeFrame, pondSeatTrees, pondBankTrees, pondTrunkShape, pondPromenadeCells } from './roadview-layout.js';
 import { fillPavedWalk } from './back-approach-geometry.js';
 import { distanceToRoad, roadFrame } from './campus-road-layout.js';
 import { STUDENT_BACK_GATE_WALK } from './back-approach-layout.js';
@@ -142,7 +142,7 @@ function finishNorthShore(batch,walk,masks){
   function paint(color,a,b,c,d,lift){
     const ring=[join.at(a,c),join.at(a,d),join.at(b,d),join.at(b,c)];
     if(!outsideWater(ring))return;
-    batch.quad(color,...ring.map(({x,z})=>[x,roadviewGroundHeight(x,z)+lift,z]));
+    batch.quad(color,...ring.map(({x,z})=>[x,ownGroundHeight(x,z)+lift,z]));
   }
   paint(F.drain,.42,1.58,.60,.79,G.PAINT+.002);
   for(let i=0;i<12;i++){
@@ -162,7 +162,7 @@ function finishNorthShore(batch,walk,masks){
       FISHING_SPOTS.some(({position})=>!far(position,FISHING_SPOT_RADIUS+.12))||
       trees.some(q=>!far(q,POND_TREE_SEATING.ringRadius+.30))||
       polygonOverlap(p.x,p.z,POND_RING,r+.17))continue;
-    const y=roadviewGroundHeight(p.x,p.z),h=.31+.09*Math.sin(i*2.2);
+    const y=ownGroundHeight(p.x,p.z),h=.31+.09*Math.sin(i*2.2);
     batch.crown(F.hedge,[p.x,y+h*.4,p.z],[2*r,h,1.65*r]);
     batch.crown(F.hedgeTips,[p.x+r*.17,y+h*.67,p.z+r*.13],[1.40*r,h*.75,1.12*r]);
   }
@@ -186,8 +186,7 @@ export function fillPondNorthShore(batch){
 
 // Persistent, independent owner: bldg_07's renderer and its LOD cannot suppress
 // these active seats or make the shoreline vanish. No texture, light or collider.
-export function buildPondSurroundingsBase(root){
-  const batch=new FacilityMeshBatch();fillPondSurroundingsBase(batch);
-  batch.finish(root,'pond_surroundings_base');
-  fillPondNorthShore(new FacilityMeshBatch()).finish(root,'inkyung_north_shore');
+export function buildPondSurroundingsBase(root,parts=EVERY_PART){
+  parts.add(root,'pond_surroundings_base',fillPondSurroundingsBase);
+  parts.add(root,'inkyung_north_shore',fillPondNorthShore);
 }

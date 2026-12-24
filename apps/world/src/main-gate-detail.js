@@ -1,12 +1,12 @@
-import { FacilityMeshBatch } from './facility-mesh-batch.js';
+import { EVERY_PART } from './campus-parts.js';
 import { GATE_FRAME } from './roadview-layout.js';
 import { GATE_NAME_SIGNS } from './gate-dorm-exterior-layout.js';
 import { buildStreetSigns } from './street-sign-renderer.js';
 import { FLAT_GROUND_Y as G } from './flat-ground-surface.js';
 import { mainGateProductionStructure } from './editor/main-gate-production.js';
 
-export function buildMainGateDetail(root) {
-  const b=new FacilityMeshBatch(),f=GATE_FRAME;
+export function buildMainGateDetail(root,parts=EVERY_PART) {
+  const b=parts.batch('main_gate_stone_paving_booth_detail'),f=GATE_FRAME;
   const p=(u,y,v)=>{const q=f.at(u,v);return [q.x,y,q.z];};
   const box=(color,u,y,v,w,h,d)=>b.box(color,p(u,y,v),[w,h,d],f.yaw);
   for(const side of [-1,1]) {
@@ -34,5 +34,5 @@ export function buildMainGateDetail(root) {
   // Painted double centre line is presentation-only; the traffic island geometry remains separate.
   for(const u of [-2.48,-1.52])box('#d0b04e',u,G.PAINT,3.6,.055,.006,6.3);
   b.finish(root,'main_gate_stone_paving_booth_detail');
-  buildStreetSigns(root,GATE_NAME_SIGNS,'main_gate_names');
+  if(parts.has('main_gate_names'))buildStreetSigns(root,GATE_NAME_SIGNS,'main_gate_names');
 }

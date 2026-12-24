@@ -1,13 +1,16 @@
 /**
- * Tells whether a streamed building layer came or went since the last call.
- * It compares the layers themselves, not how many there are: one chunk may
- * leave and another arrive in the same frame. Cheap enough for every frame.
+ * Tells whether a streamed building layer came or went since the last call, or
+ * whether what a `lean` campus left out was added to all of them. It compares
+ * the layers themselves, not how many there are: one chunk may leave and
+ * another arrive in the same frame. Cheap enough for every frame.
  */
-export function createLayerWatch(streamed) {
+export function createLayerWatch(streamed, lean = () => false) {
   const seen = [];
+  let wasLean = lean();
   return {
     changed() {
-      let count = 0, changed = false;
+      let count = 0, changed = wasLean !== lean();
+      wasLean = lean();
       for (const chunk of streamed.children) {
         if (!chunk.name?.startsWith('RC_')) continue;
         for (const layer of chunk.children) {

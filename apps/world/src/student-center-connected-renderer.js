@@ -1,5 +1,6 @@
 import * as pc from 'playcanvas';
 import {FacilityMeshBatch} from './facility-mesh-batch.js';
+import {EVERY_PART} from './campus-parts.js';
 import {surface} from './campus-render-kit.js';
 import {STUDENT_FRONT_COLORS as PHOTO_STUDENT_COLORS} from './student-center-palette.js';
 import {buildStreetSigns} from './street-sign-renderer.js';
@@ -17,8 +18,8 @@ function detailMaterial(source){
  }
  return detailMaterials.get(source);
 }
-export function buildStudentCenterConnected(root,tier='BASE',options={}){
- const batch=new FacilityMeshBatch();fillStudentCenterConnected(batch,tier,options);
+export function buildStudentCenterConnected(root,tier='BASE',{parts=EVERY_PART,...options}={}){
+ const batch=new FacilityMeshBatch();if(parts.has('bldg_07'))fillStudentCenterConnected(batch,tier,options);
  const group=new pc.Entity(`bldg_07_connected_${tier}`);root.addChild(group);
  batch.finish(group,`student_connected_${tier}`,{castShadows:tier==='BASE'});
  for(const component of group.findComponents('render'))for(const mesh of component.meshInstances){
@@ -26,6 +27,6 @@ export function buildStudentCenterConnected(root,tier='BASE',options={}){
   const source=profile?surface(color,profile):mesh.material;
   mesh.material=tier==='NEAR'?detailMaterial(source):source;
  }
- if(tier==='BASE'&&options.view!=='cutaway')buildStreetSigns(group,[studentCenterPlazaSign(options)],'student_center_plaza_lettering',{textColor:'#3a4748',tracking:56});
+ if(tier==='BASE'&&options.view!=='cutaway'&&parts.has('student_center_plaza_lettering'))buildStreetSigns(group,[studentCenterPlazaSign(options)],'student_center_plaza_lettering',{textColor:'#3a4748',tracking:56});
  return group;
 }

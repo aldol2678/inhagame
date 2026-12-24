@@ -146,7 +146,7 @@ function runLook({
   // Each of these brings programs the graphics chip has not drawn with yet, so they
   // enter one per frame, or all at once behind the loading screen. On the flat
   // campus every mixture of old and new fits together; the hills rise last, under
-  // everything at once.
+  // everything at once. A lean campus has no houses or trees to mix with.
   const show = (...some) => () => { for (const part of some) { part.setActive(true); shown.add(part); } };
   const entrances = [show(ground), show(water), show(pond), show(buildings, solids, ...(station?[station]:[])), show(trees), show(planting), show(facades), show(grass), show(lamps, cars), () => { raised = true; }, show(town), show(...mapView)];
   let entered = 0;
@@ -156,7 +156,7 @@ function runLook({
   // seen to in the same frame, so today's look never shows for a moment. Moving
   // what is drawn anew to no layer leaves its own state alone.
   const isGone = entity => (shown.has(trees) && isOldPlant(entity.name)) || (shown.has(buildings) && buildings.replaces(entity));
-  const hidden = new Map(), layers = createLayerWatch(chunkRenderer.parent);
+  const hidden = new Map(), layers = createLayerWatch(chunkRenderer.parent, () => Boolean(chunkRenderer.lean));
   function takeOverLayers() {
     if (!layers.changed()) return;
     for (const entity of hidden.keys()) if (!entity.parent) hidden.delete(entity);   // streamed out
@@ -178,8 +178,9 @@ function runLook({
     facades.scan();
   }
 
-  /** Today's campus again, all of it in one frame. */
+  /** Today's campus again, all of it in one frame, with what was not built because the look draws it. */
   function leave() {
+    putBack(() => chunkRenderer.complete?.());
     if (!entered && !weight) return;
     entered = 0; raised = false; weight = 0;
     shown.clear();
@@ -219,7 +220,7 @@ function runLook({
     const light = rig.update(dt, weight, [time, policy.sway ? 1 : 0, 0, 0], camera.getPosition().y);
     maps.update(light, policy, getPlayerPosition(), policy.paintedBuildingShadows ? 0 : lightEntity.light.shadowDistance);
     if (weight && entered < entrances.length) {
-      do entrances[entered++](); while (covered() && entered < entrances.length);
+      do entrances[entered++](); while ((covered() || chunkRenderer.lean) && entered < entrances.length);
       layers.forget();
     }
     for (const part of parts) part.setPolicy?.(policy);

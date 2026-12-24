@@ -358,6 +358,54 @@ test('behind the loading screen all its parts come in one frame', async t => {
   assert.ok(oldTree.render.layers.length > 0);
 });
 
+test('on a campus built without the old houses and trees the look comes in one frame, and they are there in the frame in which it goes', async t => {
+  const { oldTree, world, own, parts, frame } = smallCampus(t), layer = oldTree.parent, { environment } = world;
+  t.mock.method(console, 'warn', () => {});
+  let trouble = false;
+  const shown = () => oldTree.parent === layer && oldTree.render.layers.length > 0;
+  const visit = async more => {
+    let look = null;
+    layer.removeChild(oldTree);
+    const chunkRenderer = { ...world.chunkRenderer, lean: true, complete() { if (this.lean) { this.lean = false; layer.addChild(oldTree); } } };
+    createAnimeCanal({ ...world, chunkRenderer, ...more }).then(value => { look = value; });
+    while (!look) { await frame(); assert.equal(chunkRenderer.lean, true); }
+    return { look, chunkRenderer };
+  };
+  // No loading screen covers this: a campus without houses and trees is nothing to look at meanwhile.
+  const first = await visit();
+  await frame();
+  assert.deepEqual([first.look.status().running, first.chunkRenderer.lean, shown()], [true, true, false]);
+  first.look.setEnabled(false);
+  assert.deepEqual([parts(), first.chunkRenderer.lean, shown()], [0, false, true], 'switched off: the campus of before, whole and at once');
+  first.look.setEnabled(true);
+  await frame();
+  assert.ok(parts() <= 2 && shown(), 'from now on there is something to mix with');
+  for (let i = 0; i < 12; i++) await frame();
+  assert.deepEqual([first.look.status().running, shown()], [true, false]);
+  first.look.destroy();
+  assert.ok(shown());
+
+  // The loading screen gave up waiting in the very moment in which the look came.
+  const second = await visit();
+  await frame();
+  second.chunkRenderer.complete();
+  await frame();
+  assert.deepEqual([second.look.status().running, oldTree.parent === layer, oldTree.render.layers.length], [true, true, 0], 'what is added beneath it never shows');
+  second.look.destroy();
+  assert.ok(shown());
+
+  // It breaks down, or the graphics tier of this visit is not to have it.
+  const third = await visit({ environment: { ...environment, copyVisualLightingState: out => { if (trouble) throw new Error('no memory'); return environment.copyVisualLightingState(out); } } });
+  await frame();
+  assert.ok(third.look.status().running && !shown());
+  trouble = true; await frame(); trouble = false;
+  assert.deepEqual([third.look.status().failed, own().length, third.chunkRenderer.lean, shown()], ['no memory', 0, false, true]);
+  const fourth = await visit({ tiers: ['high'] });
+  await frame();
+  assert.deepEqual([fourth.look.status().entered, fourth.chunkRenderer.lean, shown()], [0, false, true]);
+  fourth.look.destroy();
+});
+
 test('whatever goes wrong, the whole look is given up, today\'s campus is there in the same frame, and the game goes on', async t => {
   const { oldTree, world, count, before, own, parts, frame } = smallCampus(t), warned = t.mock.method(console, 'warn', () => {}), { environment } = world;
   let trouble = false;
