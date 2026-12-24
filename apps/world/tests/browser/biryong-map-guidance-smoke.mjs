@@ -245,8 +245,19 @@ async function verifyManualInput(page, context, mobile) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       assert.deepEqual((await state(page)).touch, { x: 0, y: 0 }, 'touch end releases joystick owner');
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y - 20, id: 2 }] });
+      // The browser may report the cancellation as sent before the page has received it. Read
+      // the joystick when the event arrives, right after the game's own handlers have run.
+      await page.evaluate(() => {
+        const sent = performance.now(); window.__BIRYONG_TOUCH_CANCEL__ = null;
+        window.addEventListener('pointercancel', () => {
+          window.__BIRYONG_TOUCH_CANCEL__ = { touch: { ...window.__INHAGAME_P0__.controller.touchVector }, afterMs: Math.round(performance.now() - sent) };
+        }, { once: true });
+      });
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
-      assert.deepEqual((await state(page)).touch, { x: 0, y: 0 }, 'touch cancellation releases joystick owner');
+      const cancelled = await (await page.waitForFunction(() => window.__BIRYONG_TOUCH_CANCEL__, null, { timeout: 5000 })).jsonValue();
+      console.log('touch cancellation received', JSON.stringify(cancelled));
+      assert.deepEqual(cancelled.touch, { x: 0, y: 0 }, 'touch cancellation releases joystick owner');
+      assert.deepEqual((await state(page)).touch, { x: 0, y: 0 }, 'joystick stays released');
     } finally { await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }).catch(() => {}); await cdp.detach(); }
   } else {
     await page.locator('#application').focus();
