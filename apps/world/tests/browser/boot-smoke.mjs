@@ -47,8 +47,9 @@ try {
   const musicRuntime = await page.evaluate(() => window.__INHAGAME_P0__.getStatus().audio.music);
   assert.equal(musicRuntime.configState, "ready", `production music config failed: ${musicRuntime.lastError}`);
   assert.equal(musicRuntime.configProjectId, "inha-world-music-runtime");
-  assert.equal(musicRuntime.activeSources, 0, "unbound main-gate start keeps production Music silent");
-  assert.equal(musicRuntime.cueId, null, "unbound main-gate start resolves no Cue");
+  assert.equal(musicRuntime.activeSources, 0, "no Music plays before the first gesture unlocks audio");
+  assert.equal(musicRuntime.cueId, "cue.campus_day", "main-gate start resolves the campus daytime default");
+  assert.equal(musicRuntime.targetType, "scene");
   if (process.env.WORLD_SMOKE_DISABLE_WEBGPU === "1")
     assert.equal(status.renderer, "WebGL2", "Campus falls back to WebGL2 when WebGPU is unavailable");
   else
@@ -555,14 +556,16 @@ try {
     d.app.fire("update", 0.016);
   });
   await Promise.race([
-    page.waitForFunction(() =>
-      window.__INHAGAME_P0__?.getStatus?.().audio?.music?.activeSources === 0,
-      null, { timeout: 10_000, polling: 100 }),
+    page.waitForFunction(() => {
+      const music = window.__INHAGAME_P0__?.getStatus?.().audio?.music;
+      return music?.cueId === "cue.campus_day" && music?.activeSources === 1 && music?.fadingSources === 0;
+    }, null, { timeout: 20_000, polling: 100 }),
     fatalError
   ]);
   const mainGateMusic = await page.evaluate(() => window.__INHAGAME_P0__.getStatus().audio.music);
-  assert.equal(mainGateMusic.cueId, null, "leaving Biryong clears the specific Music Cue");
-  assert.equal(mainGateMusic.activeSources, 0, "Biryong source is cleaned after fade-out");
+  assert.equal(mainGateMusic.cueId, "cue.campus_day", "leaving Biryong returns to the campus daytime default");
+  assert.equal(mainGateMusic.assetId, "music.campus_day");
+  assert.equal(mainGateMusic.activeSources, 1, "Biryong source is cleaned after the crossfade");
 
   {
   await page.evaluate(() => {

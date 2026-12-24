@@ -42,4 +42,4 @@ reference.json의 files는 공개 경로와 리뷰한 SHA-256을 담는다. 비�
 
 환경음 6개와 효과음 40개는 `assets/audio/v1`에 있고, 목록·받는 순서는 `src/audio/sound-pack.js`가 갖고 있다. 첫 화면에서는 화면 소리 4개(49KB)만 받고, 나머지는 캠퍼스에 들어간 뒤, 한가할 때, 필요할 때(눈·낚시·전투·탈것·기능별) 받는다. 파일을 받지 못하면 그 소리는 코드로 만든 기존 소리로 난다. 파일을 바꾸면 `sound-pack.js`의 크기와 reference.json의 해시를 함께 고친다(`tests/world-sound-pack.test.mjs`가 어긋남을 알려 준다).
 
-배경음악은 `data/music/music.json`의 Binding으로 연결한다. 대상 종류 `scene`(`SCENE_TITLE`, `SCENE_BATTLE`, `SCENE_EVENT`, `SCENE_CAMPUS_DAY`, `SCENE_CAMPUS_NIGHT`)이 첫 화면·전투·행사와 캠퍼스 낮밤 기본곡을 가리킨다. 우선순위는 전투·행사, 장소(place), 구역(placeZone), 캠퍼스 기본곡 순이다.
+배경음악 10곡(`assets/audio/v1/bgm_*.mp3`)은 `data/music/music.json`의 Binding으로 연결한다. 대상 종류 `scene`(`SCENE_TITLE`, `SCENE_BATTLE`, `SCENE_EVENT`, `SCENE_CAMPUS_DAY`, `SCENE_CAMPUS_NIGHT`)이 첫 화면·전투·행사와 캠퍼스 낮밤 기본곡을 가리킨다. 우선순위는 전투·행사, 장소(place), 구역(placeZone), 캠퍼스 기본곡 순이다.

@@ -95,7 +95,7 @@ test("P1 runtime loader fetches JSON and validates before returning", async () =
 test("public music configuration restores the sanitized Biryong production pilot",()=>{
  const raw=JSON.parse(readFileSync(new URL("../data/music/music.json",import.meta.url),"utf8"));
  const value=validateRuntimeMusicProject(raw);
- assert.equal(value.assets.length,1);
+ assert.equal(value.assets.length,11);
  assert.equal(value.assets[0].id,"music.biryong-tower-01");
  assert.equal(value.assets[0].uri,"/assets/audio/biryong-tower-01.mp3");
  assert.equal(value.assets[0].rights.approved,true);

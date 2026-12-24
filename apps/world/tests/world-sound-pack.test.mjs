@@ -73,7 +73,8 @@ function worldRig({ fail = () => false } = {}) {
 
 test("the catalog is exactly the 46 delivered files, with their sizes and measured loop points", () => {
   const dir = new URL("assets/audio/v1/", world);
-  const files = readdirSync(dir).filter(name => name.endsWith(".mp3")).sort();
+  // Music (bgm_*) lives in the same folder and is listed by data/music/music.json.
+  const files = readdirSync(dir).filter(name => name.endsWith(".mp3") && !name.startsWith("bgm_")).sort();
   assert.equal(files.length, 46);
   assert.deepEqual(files, Object.keys(SOUND_PACK).map(id => `${id}.mp3`).sort());
   const ids = Object.keys(SOUND_PACK);

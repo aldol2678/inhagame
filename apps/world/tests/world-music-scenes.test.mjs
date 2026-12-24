@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 
 import { validateMusicProject } from "../src/music-editor/music-document.js";
 import { validateRuntimeMusicProject } from "../src/audio/music-runtime-config.js";
@@ -11,8 +11,7 @@ import { PLACE_ZONES } from "../src/place-zone-registry.js";
 import { ROOMS } from "../src/rooms/room-registry.js";
 import { MCM_2026_ROOM_ID } from "../src/events/zombie-university-2026/minigame-room-layout.js";
 
-// The ten tracks of the sound pack as they are bound once their files are in the repository:
-// loop points from the pack's list, the pilot's 1 s in / 1.5 s out transition.
+// The ten tracks of the sound pack: where each plays and the loop points from the pack's list.
 const TRACKS = [
   ["campus_day", 0.204966, 60.176576, [["scene", MUSIC_SCENE.CAMPUS_DAY]]],
   ["campus_night", 0.547664, 63.716848, [["scene", MUSIC_SCENE.CAMPUS_NIGHT]]],
@@ -30,27 +29,35 @@ const TRACKS = [
   ["event", 0.844444, 55.924966, [["scene", MUSIC_SCENE.EVENT]]]
 ];
 
-function project() {
-  const live = JSON.parse(readFileSync(new URL("../data/music/music.json", import.meta.url), "utf8"));
-  const next = structuredClone(live);
-  for (const [name, startSeconds, endSeconds, targets] of TRACKS) {
-    next.assets.push({
-      id: `music.${name}`, type: "audio", uri: `/assets/audio/v1/bgm_${name}.mp3`, title: name, artist: "",
-      fileName: `bgm_${name}.mp3`, mimeType: "audio/mpeg", byteLength: 600000, durationSeconds: endSeconds + 1,
-      rights: { source: "INHA WORLD sound pack v1", license: "internal", approved: true },
-      editor: { loop: { enabled: false, startSeconds: 0, endSeconds } }
-    });
-    next.cues.push({
-      id: `cue.${name}`, name, assetId: `music.${name}`, bus: "music", gain: 0.6,
-      loop: { enabled: true, startSeconds, endSeconds },
-      transition: { fadeInSeconds: 1, fadeOutSeconds: 1.5 }, priority: 0, tags: [name], notes: ""
-    });
-    targets.forEach(([targetType, targetId], index) => next.bindings.push({
-      id: `binding.${name}.${index}`, targetType, targetId, cueId: `cue.${name}`, enabled: true, priority: 0, fallback: "silence"
-    }));
-  }
+const live = () => JSON.parse(readFileSync(new URL("../data/music/music.json", import.meta.url), "utf8"));
+const project = live;
+// The project as it was before the pack: only the Biryong pilot.
+function pilotOnly() {
+  const next = live();
+  next.assets = next.assets.filter(asset => asset.id === "music.biryong-tower-01");
+  next.cues = next.cues.filter(cue => cue.id === "cue.biryong-tower.explore");
+  next.bindings = next.bindings.filter(binding => binding.id === "binding.biryong-tower.explore");
   return next;
 }
+
+test("music.json carries the ten pack tracks with the pack's files, loop points and transition", () => {
+  const current = live();
+  assert.equal(current.assets.length, 11);
+  for (const [name, startSeconds, endSeconds, targets] of TRACKS) {
+    const asset = current.assets.find(item => item.id === `music.${name}`);
+    const cue = current.cues.find(item => item.id === `cue.${name}`);
+    assert.equal(asset.uri, `/assets/audio/v1/bgm_${name}.mp3`);
+    assert.equal(asset.byteLength, statSync(new URL(`../assets/audio/v1/bgm_${name}.mp3`, import.meta.url)).size, name);
+    assert.ok(asset.durationSeconds >= endSeconds, name);
+    assert.deepEqual(cue.loop, { enabled: true, startSeconds, endSeconds });
+    assert.deepEqual(cue.transition, { fadeInSeconds: 1, fadeOutSeconds: 1.5 });
+    const bound = current.bindings.filter(binding => binding.cueId === cue.id).map(binding => [binding.targetType, binding.targetId]);
+    assert.deepEqual(bound, targets, name);
+  }
+  const reference = JSON.parse(readFileSync(new URL("../release/cloudflare-live/reference.json", import.meta.url), "utf8"));
+  for (const [name] of TRACKS) assert.match(reference.files[`assets/audio/v1/bgm_${name}.mp3`] ?? "", /^[a-f0-9]{64}$/, name);
+});
+
 const cueFor = (current, state) => resolveMusicBinding(current, state).cue?.id ?? null;
 
 test("scene bindings validate and every bound zone and room exists in the world", () => {
@@ -100,10 +107,8 @@ test("the Biryong tower track still wins inside its radius, day or night", () =>
     assert.equal(tower.targetType, "place");
     assert.equal(tower.targetId, BIRYONG_PLACE_ID);
   }
-  // The live project (before the pack's tracks are added) resolves exactly as it did.
-  const live = JSON.parse(readFileSync(new URL("../data/music/music.json", import.meta.url), "utf8"));
-  assert.equal(cueFor(live, { space: "campus", placeZoneId: "AREA_INKYUNG_STUDENT_CENTER", placeId: BIRYONG_PLACE_ID }),
-    "cue.biryong-tower.explore");
+  // Without the pack's tracks the project resolves exactly as it did.
+  const live = pilotOnly();
   const quiet = resolveMusicBinding(live, { space: "campus", placeZoneId: "AREA_MAIN_GATE", phase: "night", scene: "battle" });
   assert.equal(quiet.cue, null);
   assert.equal(quiet.targetType, "placeZone");
