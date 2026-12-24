@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -179,7 +181,7 @@ test("METRIC-1 main wiring observes milestones without changing gameplay authori
     "lobby position updates cannot count as first-zone arrival");
   assert.match(main, /next\?\.id === INKYUNG_LIVING_ZONE_ID\) core15Funnel\?\.firstActivityStart\(\)/,
     "Inkyung arrival starts the first living activity");
-  assert.match(main, /core15Funnel\?\.observePlayerEncounter\(getMapSocialMarkers\(\), pos\)/,
+  assert.match(frameReadbackSource, /core15Funnel\?\.observePlayerEncounter\(getMapSocialMarkers\(\), pos\)/,
     "player encounter reuses filtered same-zone map positions without storing an identity");
   const firstMoveBlock = main.match(/^  if \(!inside && !npcTestMode && !firstPlayerMovement && \(\(pos\.x-spawn\.x\)\*\*2\+\(pos\.z-spawn\.z\)\*\*2\) > 4\) \{\r?\n([\s\S]*?)^  \}/m)?.[1];
   assert.ok(firstMoveBlock, "first movement still requires two world units of outdoor displacement");

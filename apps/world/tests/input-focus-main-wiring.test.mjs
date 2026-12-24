@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
 
+const debugStatus = readFileSync(new URL("../src/runtime/world-debug-status.js", import.meta.url), "utf8");
 const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 const orbit = readFileSync(new URL("../src/orbit-camera-controller.js", import.meta.url), "utf8");
 const pointerLock = readFileSync(new URL("../src/input/pointer-lock-runtime.js", import.meta.url), "utf8");
@@ -13,12 +14,14 @@ const cameraSettings = readFileSync(new URL("../src/input/camera-input-settings.
 test("main creates one input focus manager and binds movement/camera adapters", () => {
   assert.match(main, /createInputFocusManager\(\)/);
   assert.match(main, /bindInputFocusRuntime\(\{\s*manager:\s*inputFocus,\s*controller,\s*orbit\s*\}\)/s);
-  assert.match(main, /inputFocus:\s*\{[\s\S]*\.\.\.inputFocus\.snapshot\(\)[\s\S]*owners:/s);
+  assert.match(debugStatus, /inputFocus:\s*\{[\s\S]*\.\.\.d\.inputFocus\.snapshot\(\)[\s\S]*owners:/s);
+  assert.match(main, /get inputFocus\(\) \{ return inputFocus; \}/);
 });
 
 test("P1-A binds desktop Pointer Lock to the shared pointerLockDesired contract", () => {
   assert.match(main, /bindPointerLockRuntime\(\{[\s\S]*manager:\s*inputFocus,[\s\S]*canvas,[\s\S]*orbit,[\s\S]*onStatusChange:/s);
-  assert.match(main, /pointerLock:\s*pointerLock\.status\(\)/);
+  assert.match(debugStatus, /pointerLock:\s*d\.pointerLock\.status\(\)/);
+  assert.match(main, /get pointerLock\(\) \{ return pointerLock; \}/);
   assert.match(pointerLock, /state\.pointerLockDesired === true/);
   assert.match(pointerLock, /pointerType !== "mouse" \|\| event\.button !== 0/);
   assert.match(pointerLock, /documentLike\.pointerLockElement === canvas/);
@@ -29,7 +32,8 @@ test("P1-A binds desktop Pointer Lock to the shared pointerLockDesired contract"
 test("P1-C wires Pointer Lock guidance to runtime status changes", () => {
   assert.match(main, /bindPointerLockHint\(document\.getElementById\("pointer-lock-hint"\)\)/);
   assert.match(main, /bindPointerLockRuntime\(\{[\s\S]*onStatusChange:\s*status\s*=>\s*pointerLockHint\.update\(status\)/s);
-  assert.match(main, /pointerLockHint:\s*pointerLockHint\.status\(\)/);
+  assert.match(debugStatus, /pointerLockHint:\s*d\.pointerLockHint\.status\(\)/);
+  assert.match(main, /get pointerLockHint\(\) \{ return pointerLockHint; \}/);
   assert.match(pointerLock, /onStatusChange = \(\) => \{\}/);
   assert.match(pointerLockHint, /state: "READY"/);
   assert.match(pointerLockHint, /state: "FALLBACK"/);
@@ -37,7 +41,8 @@ test("P1-C wires Pointer Lock guidance to runtime status changes", () => {
 
 test("P1-B binds persistent desktop camera settings to OrbitCameraController", () => {
   assert.match(main, /bindCameraInputSettings\(\{[\s\S]*orbit,[\s\S]*mouse-sensitivity[\s\S]*invert-mouse-y[\s\S]*view-settings-status/s);
-  assert.match(main, /cameraInput:\s*cameraInputSettings\.current/);
+  assert.match(debugStatus, /cameraInput:\s*d\.cameraInputSettings\.current/);
+  assert.match(main, /get cameraInputSettings\(\) \{ return cameraInputSettings; \}/);
   assert.match(cameraSettings, /CAMERA_INPUT_STORAGE_KEY = "inha-world-camera-input-v1"/);
   assert.match(cameraSettings, /orbit\.setMouseLookSettings\(current\)/);
   assert.equal((cameraSettings.match(/sensitivity:\s*sensitivitySelect\.value/g) ?? []).length, 2,
@@ -84,19 +89,19 @@ test("Shop, Inventory and Wardrobe use BLOCKING_UI owners before closing sibling
     assert.match(inputOwners, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.BLOCKING_UI`, "s"));
   }
 
-  const inventory = main.match(/const inventoryPanel = createInventoryPanel\(\{[\s\S]*?inventoryButton\?\.addEventListener/)?.[0] ?? "";
-  // The ☰ shop button is withdrawn; the panel block now ends where the dormitory dialogue begins.
-  const shop = main.match(/const shopPanel = createShopPanel\(\{[\s\S]*?const dormShopDialogue = /)?.[0] ?? "";
-  assert.ok(shop.length > 0, "shop panel block found");
-  const wardrobe = main.match(/const wardrobePanel = createWardrobePanel\(\{[\s\S]*?wardrobeButton\?\.addEventListener/)?.[0] ?? "";
-
-  assert.ok(inventory.indexOf("inventoryInput.acquire()") < inventory.indexOf("shopPanel.setOpen(false)"));
-  assert.ok(shop.indexOf("shopInput.acquire()") < shop.indexOf("inventoryPanel.setOpen(false)"));
-  assert.ok(wardrobe.indexOf("wardrobeInput.acquire()") < wardrobe.indexOf("shopPanel.setOpen(false)"));
-
-  assert.match(inventory, /inventoryInput\.release\(\)/);
-  assert.match(shop, /shopInput\.release\(\)/);
-  assert.match(wardrobe, /wardrobeInput\.release\(\)/);
+  const commerce = readFileSync(new URL("../src/inventory/world-commerce-panel-bindings.js", import.meta.url), "utf8");
+  const inventory = commerce.match(/inventoryOpen\(button, open\) \{[\s\S]*?shopChange\(/)?.[0] ?? "";
+  const shop = commerce.match(/shopOpen\(open\) \{[\s\S]*?dormDialogueOpen\(/)?.[0] ?? "";
+  const wardrobe = commerce.match(/wardrobeOpen\(button, open\) \{[\s\S]*?mobilitySummon\(/)?.[0] ?? "";
+  for (const [block, owner, peer] of [[inventory, "inventoryInput", "shopPanel"], [shop, "shopInput", "inventoryPanel"], [wardrobe, "wardrobeInput", "shopPanel"]]) {
+    const acquire = block.indexOf(owner + ".acquire()");
+    const close = block.indexOf(peer + "().setOpen(false)");
+    assert.ok(acquire >= 0 && close > acquire);
+    assert.ok(block.includes(owner + ".release()"));
+  }
+  assert.match(main, /createInventoryPanel\(\{[\s\S]*onOpenChange: open => commerceBindings\.inventoryOpen\(inventoryButton, open\)/);
+  assert.match(main, /createShopPanel\(\{[\s\S]*onOpenChange: commerceBindings\.shopOpen/);
+  assert.match(main, /createWardrobePanel\(\{[\s\S]*onOpenChange: open => commerceBindings\.wardrobeOpen\(wardrobeButton, open\)/);
 
   for (const block of [inventory, shop, wardrobe]) {
     assert.doesNotMatch(block, /controller\.setInputEnabled\(/);
@@ -109,8 +114,10 @@ test("Lobby stays SYSTEM_LOCK while the entry transition preserves desktop Point
   assert.match(inputOwners, /ownerId: "lobby-transition"[\s\S]*priority: INPUT_FOCUS_POLICY\.SYSTEM_LOCK\.priority \+ 10[\s\S]*pointerLockDesired: true/s);
   assert.match(main, /createLobbyWorldMode\(\{[\s\S]*onActiveChange:\s*\(active\)\s*=>\s*\{[\s\S]*lobbyWorldInput\.acquire\(\)[\s\S]*lobbyWorldInput\.release\(\)/s);
   assert.match(main, /createLobbyTransition\(\{[\s\S]*onActiveChange:\s*\(active\)\s*=>\s*\{[\s\S]*lobbyTransitionInput\.acquire\(\)[\s\S]*lobbyTransitionInput\.release\(\)/s);
-  assert.match(main, /lobbyWorld:\s*lobbyWorldInput\.active/);
-  assert.match(main, /lobbyTransition:\s*lobbyTransitionInput\.active/);
+  assert.match(debugStatus, /lobbyWorld:\s*d\.lobbyWorldInput\.active/);
+  assert.match(main, /get lobbyWorldInput\(\) \{ return lobbyWorldInput; \}/);
+  assert.match(debugStatus, /lobbyTransition:\s*d\.lobbyTransitionInput\.active/);
+  assert.match(main, /get lobbyTransitionInput\(\) \{ return lobbyTransitionInput; \}/);
 });
 
 test("Profile and View Settings use BLOCKING_UI owners", () => {
@@ -119,21 +126,32 @@ test("Profile and View Settings use BLOCKING_UI owners", () => {
   }
   assert.match(main, /createCampusProfile\(player, camera, canvas, \{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*profileInput\.acquire\(\)[\s\S]*profileInput\.release\(\)/s);
   assert.match(main, /createViewDistanceSettings\(streaming,camera,graphics,\{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*viewSettingsInput\.acquire\(\)[\s\S]*viewSettingsInput\.release\(\)/s);
-  assert.match(main, /profile:\s*profileInput\.active/);
-  assert.match(main, /viewSettings:\s*viewSettingsInput\.active/);
+  assert.match(debugStatus, /profile:\s*d\.profileInput\.active/);
+  assert.match(main, /get profileInput\(\) \{ return profileInput; \}/);
+  assert.match(debugStatus, /viewSettings:\s*d\.viewSettingsInput\.active/);
+  assert.match(main, /get viewSettingsInput\(\) \{ return viewSettingsInput; \}/);
 });
 
 test("Social and Guestbook surfaces use BLOCKING_UI owners with safe handoffs", () => {
   for (const owner of ["friend-panel", "nearby-panel", "player-card", "guestbook"]) {
     assert.match(inputOwners, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.BLOCKING_UI`, "s"));
   }
-  assert.match(main, /createPlayerCard\(\{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*playerCardInput\.acquire\(\)[\s\S]*playerCardInput\.release\(\)/s);
-  assert.match(main, /createNearbyPanel\(\{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*nearbyPanelInput\.acquire\(\)[\s\S]*nearbyPanelInput\.release\(\)/s);
-  assert.match(main, /createFriendPanel\(\{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*friendPanelInput\.acquire\(\)[\s\S]*friendPanelInput\.release\(\)/s);
-  assert.match(main, /createGuestbookPanel\(\{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*guestbookInput\.acquire\(\)[\s\S]*guestbookInput\.release\(\)/s);
-  assert.match(main, /const opening = playerCard\.openUser\([\s\S]*await guestbookPanel\.setOpen\(false\)/s,
+  const socialPanels = readFileSync(new URL("../src/social/world-social-panels.js", import.meta.url), "utf8");
+  assert.match(main, /createWorldSocialPanelBindings\(\{\s*document, playerCardInput, nearbyPanelInput, friendPanelInput, guestbookInput,/);
+  for (const [creator, method, owner] of [
+    ["createPlayerCard", "playerCard", "playerCardInput"],
+    ["createNearbyPanel", "nearby", "nearbyPanelInput"],
+    ["createFriendPanel", "friend", "friendPanelInput"],
+    ["createGuestbookPanel", "guestbook", "guestbookInput"]
+  ]) {
+    assert.match(main, new RegExp(creator + "\\(\\s*(?:\\{\\s*\\.\\.\\.)?socialPanels\\." + method + "\\(\\)"));
+    const methodSource = socialPanels.split("        " + method + "() {")[1]?.split("\n        },")[0];
+    assert.ok(methodSource);
+    assert.match(methodSource, new RegExp("onOpenChange: \\(open\\) => \\{\\s*if \\(open\\)\\s*d\\." + owner + "\\.acquire\\(\\);\\s*else\\s*d\\." + owner + "\\.release\\(\\)"));
+  }
+  assert.match(socialPanels, /const opening = d\.playerCard\(\)\.openUser\([\s\S]*await d\.guestbookPanel\(\)\.setOpen\(false\)/s,
     "guestbook → player card acquires destination before releasing guestbook");
-  assert.match(main, /document\.getElementById\("open-profile"\)\?\.click\(\);\s*await guestbookPanel\.setOpen\(false\)/s,
+  assert.match(socialPanels, /d\.document\.getElementById\("open-profile"\)\?\.click\(\);\s*await d\.guestbookPanel\(\)\.setOpen\(false\)/s,
     "guestbook → own profile acquires profile before releasing guestbook");
   assert.match(main, /const opening = guestbookPanel\.setOpen\(true\);[\s\S]*playerCard\.close\(\);[\s\S]*return opening;/s,
     "world guestbook entry acquires guestbook before closing player card");
@@ -148,8 +166,10 @@ test("Room transition and Back Gate arrival use SYSTEM_LOCK owners", () => {
   assert.match(main, /createRoomTransition\(\{[\s\S]*onBusyChange:\s*regionBindings\.roomBusy/s);
   assert.match(bindings, /roomBusy\(busy\) \{[\s\S]*d\.roomTransitionInput\.acquire\(\)[\s\S]*d\.roomTransitionInput\.release\(\)/s);
   assert.match(main, /createBackGateArrivalEvent\(\{[\s\S]*onInputLockChange:\s*\(locked\)[\s\S]*backGateArrivalInput\.acquire\(\)[\s\S]*backGateArrivalInput\.release\(\)/s);
-  assert.match(main, /roomTransition:\s*roomTransitionInput\.active/);
-  assert.match(main, /backGateArrival:\s*backGateArrivalInput\.active/);
+  assert.match(debugStatus, /roomTransition:\s*d\.roomTransitionInput\.active/);
+  assert.match(main, /get roomTransitionInput\(\) \{ return roomTransitionInput; \}/);
+  assert.match(debugStatus, /backGateArrival:\s*d\.backGateArrivalInput\.active/);
+  assert.match(main, /get backGateArrivalInput\(\) \{ return backGateArrivalInput; \}/);
 });
 
 test("MCM info modal is the last BLOCKING_UI owner and legacy world-action list is gone", () => {
@@ -159,7 +179,8 @@ test("MCM info modal is the last BLOCKING_UI owner and legacy world-action list 
   const worldGate = main.match(/const worldActionsSuspended = \(\) =>[^;]+;/)?.[0] ?? "";
   assert.equal(worldGate, 'const worldActionsSuspended = () => !inputFocus.can("WORLD_ACTION");');
   assert.doesNotMatch(worldGate, /mcmEventUi|hudMenu|Panel|openState/);
-  assert.match(main, /mcmEventInfo:\s*mcmEventInfoInput\.active/);
+  assert.match(debugStatus, /mcmEventInfo:\s*d\.mcmEventInfoInput\.active/);
+  assert.match(main, /get mcmEventInfoInput\(\) \{ return mcmEventInfoInput; \}/);
 });
 
 test("dialogue F-close behavior remains ahead of the new world-action gate", () => {

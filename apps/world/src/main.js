@@ -1,3 +1,5 @@
+import { updateWorldContextActions, updateWorldFrameReadbacks } from "./runtime/world-frame-readbacks.js";
+import { createWorldDebugStatus } from './runtime/world-debug-status.js';
 import { busyNpcIds } from './network/npc-talk-presence.js';
 import {CAMPUS_BALLOON_ID,setCampusBalloonPropRoot} from "./mounts/campus-balloon-world.js";
 import {createCampusBalloon} from "./mounts/campus-balloon-render.js";
@@ -90,6 +92,7 @@ import { createCore15FunnelTelemetry } from "./core15-funnel-telemetry.js";
 import { createCampusHudMenu } from "./campus-hud.js";
 import { createKeyboardShortcutsPanel } from "./keyboard-shortcuts-panel.js";
 import { SocialClient } from "./social/social-client.js";
+import { createWorldSocialPanelBindings, lobbyMenuTargets, lobbyPlayerSummaryTargets, lobbyPresenceSummaryTargets } from "./social/world-social-panels.js";
 import { createPlayerCard } from "./social/player-card.js";
 import { createFriendPanel } from "./social/friend-panel.js";
 import { createNearbyPanel } from "./social/nearby-panel.js";
@@ -193,6 +196,7 @@ import { createInventoryPanel } from "./inventory/inventory-panel.js";
 import { createDailyQuizClient } from "./daily-quiz/daily-quiz-client.js";
 import { createWorldDailyClients } from "./life/world-daily-clients.js";
 import { createWorldLifePanelBindings } from "./life/world-life-panels.js";
+import { createWorldCommercePanelBindings } from "./inventory/world-commerce-panel-bindings.js";
 import { createWorldFishingBindings } from "./life/world-fishing-bindings.js";
 import { createDailyQuizPanel } from "./daily-quiz/daily-quiz-panel.js";
 import { createAttendanceClient } from "./attendance/attendance-client.js";
@@ -725,14 +729,7 @@ const lobbyWorld = createLobbyWorldMode({
   }
 });
 if (lobbyPreview) lobbyWorld.enter();
-const lobbyMenu = createLobbyMenu({
-  toggle: document.getElementById("lobby-menu-toggle"),
-  panel: document.getElementById("lobby-menu"),
-  profileButton: document.getElementById("lobby-open-profile"),
-  settingsButton: document.getElementById("lobby-open-settings"),
-  existingProfileButton: document.getElementById("open-profile"),
-  existingSettingsButton: document.getElementById("open-settings")
-});
+const lobbyMenu = createLobbyMenu(lobbyMenuTargets(document));
 const lobbyTransition = createLobbyTransition({
   player,
   controller,
@@ -836,11 +833,7 @@ const profile = createCampusProfile(player, camera, canvas, {
 });
 let smartphone = null;
 const lobbyPlayerSummary = createLobbyPlayerSummary({
-  nameElement: document.getElementById("lobby-player-name"),
-  lookElement: document.getElementById("lobby-player-look"),
-  progressionElement: document.getElementById("lobby-player-progression"),
-  walletElement: document.getElementById("lobby-player-wallet"),
-  accountElement: document.getElementById("lobby-player-account"),
+  ...lobbyPlayerSummaryTargets(document),
   profile,
   character
 });
@@ -995,16 +988,15 @@ const roomVisitEntry = Object.freeze({
     friendRoomVisit?.visit(userId, { displayName }) ?? Promise.resolve({ ok: false, reason: "busy" }),
   reasonText: (reason) => FRIEND_ROOM_VISIT_TEXT[reason] ?? ""
 });
+const socialPanels = createWorldSocialPanelBindings({
+  document, playerCardInput, nearbyPanelInput, friendPanelInput, guestbookInput,
+  online: () => online, rooms: () => rooms, player, social,
+  playerCard: () => playerCard, chatPanel: () => chatPanel, emoteMenu: () => emoteMenu,
+  guestbookPanel: () => guestbookPanel, requestEmote
+});
 const playerCard = createPlayerCard({
-  panel: document.getElementById("player-card"),
+  ...socialPanels.playerCard(),
   social,
-  getRemote: (sessionId) => online?.remotePlayer(sessionId) ?? null,
-  getSelfUserId: () => online?.userId ?? null,
-  getPlaceZoneId: () => online?.status().placeZone ?? null,
-  onOpenChange: (open) => {
-    if (open) playerCardInput.acquire();
-    else playerCardInput.release();
-  },
   onMessage: (userId) => {
     playerCard.close();
     if (smartphone?.openMessages?.(userId)) return true;
@@ -1032,24 +1024,7 @@ const playerCard = createPlayerCard({
     onStopFollow: () => follow.stop(FollowStopReason.EXPLICIT)
   }
 });
-const nearbyPanel = createNearbyPanel({
-  toggle: document.getElementById("nearby-toggle"), panel: document.getElementById("nearby-panel"),
-  getRemotes: () => online?.nearbyRemotes?.() ?? [],
-  getPosition: () => player.getLocalPosition(),
-  getZoneId: () => online?.network?.placeZoneId ?? null,
-  getSelfUserId: () => online?.userId ?? null,
-  isBlocked: userId => social.isBlocked(userId),
-  relationshipOf: userId => social.relationshipOf(userId),
-  getAvailability: () => !online?.userId ? "guest" : rooms?.insideRoom ? "indoor"
-    : online.network?.zoneSynced ? "online" : online.network?.state === "OFFLINE" ? "offline" : "connecting",
-  onInspect: sessionId => playerCard.open(sessionId),
-  onWave: () => requestEmote("wave"),
-  onOpenChange: (open) => {
-    if (open) nearbyPanelInput.acquire();
-    else nearbyPanelInput.release();
-  },
-  onOpen: () => { playerCard.close(); chatPanel.setOpen(false, { focus: false }); emoteMenu.setOpen(false); }
-});
+const nearbyPanel = createNearbyPanel(socialPanels.nearby());
 const followStatus = document.getElementById("follow-status");
 let followStatusTimer = null;
 const showWorldStatus = (message) => {
@@ -1189,17 +1164,7 @@ social.onRelationshipChange((userId, state) => {
   if (accompany?.peerId === userId && state !== Relationship.FRIENDS) void accompany.end("relationship");
 });
 const friendPanel = createFriendPanel({
-  toggle: document.getElementById("open-friends"),
-  panel: document.getElementById("friend-panel"),
-  social,
-  onOpenChange: (open) => {
-    if (open) friendPanelInput.acquire();
-    else friendPanelInput.release();
-  },
-  fallbackFocus: () => document.body?.dataset?.lobbyShell === "true"
-    ? document.getElementById("lobby-friends-summary")
-    : document.getElementById("open-friends"),
-  roomVisit: roomVisitEntry
+  ...socialPanels.friend(), social, roomVisit: roomVisitEntry
 });
 // Unfriend / block from any panel: a live room visit re-asks the server at once (not in 15 s).
 social.onRelationshipChange(() => { void roomSession?.revalidateNow(); });
@@ -1211,27 +1176,9 @@ const personalRoom = new PersonalRoomClient({
   getClient: () => online?.supabase ?? null,
   getSelfUserId: () => online?.userId ?? null
 });
-const guestbookPanel = createGuestbookPanel({
-  panel: document.getElementById("guestbook-panel"),
-  guestbook,
-  onOpenChange: (open) => {
-    if (open) guestbookInput.acquire();
-    else guestbookInput.release();
-  },
-  onOpenProfile: async (entry) => {
-    if (entry.mine) {
-      document.getElementById("open-profile")?.click();
-      await guestbookPanel.setOpen(false);
-      return true;
-    }
-    const opening = playerCard.openUser(entry.userId, entry.nickname);
-    await guestbookPanel.setOpen(false);
-    return opening;
-  }
-});
+const guestbookPanel = createGuestbookPanel({ ...socialPanels.guestbook(), guestbook });
 const lobbyPresenceSummary = createLobbyPresenceSummary({
-  zoneElement: document.getElementById("lobby-zone-presence"),
-  friendsButton: document.getElementById("lobby-friends-summary"),
+  ...lobbyPresenceSummaryTargets(document),
   getOnline: () => online,
   getPopulation: () => populationCount,
   social,
@@ -1256,53 +1203,28 @@ const collectionBook = createCollectionBookClient({
   }
 });
 const inventoryAcquisition = createInventoryAcquisitionClient({ getClient: () => online?.supabase ?? null });
+const commerceBindings = createWorldCommercePanelBindings({
+  rooms: () => rooms, biryongRealm: () => biryongRealm, campusMapDataSource: () => campusMapDataSource,
+  fullMap: () => fullMap, inventoryPanel: () => inventoryPanel, shopPanel: () => shopPanel,
+  wardrobePanel: () => wardrobePanel, mobilityBook: () => mobilityBook, questJournal: () => questJournal,
+  dailyQuizPanel: () => dailyQuizPanel, attendancePanel: () => attendancePanel,
+  lifeSkillBookPanel: () => lifeSkillBookPanel, fishingPanel: () => fishingPanel, emoteMenu: () => emoteMenu,
+  chatPanel: () => chatPanel, playerCard: () => playerCard, guestbookPanel: () => guestbookPanel,
+  lobbyWorld, lobbyTransition, inventoryInput, shopInput, wardrobeInput, mobilityBookInput, dormShopDialogueInput,
+  shop, inventoryAcquisition, inventory, loadout, clearActiveShopAccess: () => { activeShopAccess = null; },
+  controller, CAMPUS_KICKBOARD_ID, CAMPUS_KART_ID, DUCK_BOAT_ID, CAMPUS_BALLOON_ID,
+  worldToMeters, showWorldStatus, refreshDormShopAction
+});
 const inventoryPanel = createInventoryPanel({
   panel: document.getElementById("inventory-panel"),
   inventory,
   collectionBook,
   acquisition: inventoryAcquisition,
-  getKnownPois: () => rooms?.insideRoom || biryongRealm?.inBiryong || lobbyWorld.active || lobbyTransition.active
-    ? [] : campusMapDataSource?.poiRegistry?.().list({ surface: "FULL_MAP" }) ?? [],
-  onShowAcquisitionLocation: ({ poiId }) => {
-    // Revalidate discovery at click time. Only show the existing campus map: no teleport,
-    // purchase or automatic movement. Other regions retain their current map provider.
-    const poi = campusMapDataSource?.poiRegistry?.().get(poiId);
-    if (!fullMap || rooms?.insideRoom || biryongRealm?.inBiryong || lobbyWorld.active || lobbyTransition.active ||
-        !poi?.visible || !poi.validPosition || poi.discoveryState !== "DISCOVERED" ||
-        !["AVAILABLE", "NEW"].includes(poi.gateState)) {
-      showWorldStatus("캠퍼스에서 발견한 판매처의 지도 위치를 확인할 수 있어요.");
-      return false;
-    }
-    inventoryPanel.setOpen(false);
-    fullMap.open();
-    fullMap.selectPoi(poi);
-    fullMap.centerOnPoint(poi);
-    return true;
-  },
-  onOpenChange: (open) => {
-    inventoryButton?.setAttribute("aria-expanded", String(open));
-    if (open) {
-      inventoryInput.acquire();
-      questJournal?.setOpen(false);
-      shopPanel.setOpen(false);
-      mobilityBook.setOpen(false);
-      wardrobePanel.setOpen(false);
-      dailyQuizPanel.setOpen(false);
-      attendancePanel.setOpen(false); lifeSkillBookPanel?.setOpen(false); fishingPanel?.setOpen(false);
-      emoteMenu.setOpen(false);
-      chatPanel.setOpen(false, { focus: false });
-      playerCard.close();
-      void guestbookPanel.setOpen(false);
-      return;
-    }
-    inventoryInput.release();
-  }
+  getKnownPois: commerceBindings.knownPois,
+  onShowAcquisitionLocation: commerceBindings.acquisitionLocation,
+  onOpenChange: open => commerceBindings.inventoryOpen(inventoryButton, open)
 });
-shop.onChange(() => {
-  const changed = inventoryAcquisition.setScope({ accountId: shop.accountId,
-    capabilityMode: shop.mode, capabilityChecking: shop.capabilityChecking });
-  if (changed && inventoryPanel.open) void inventoryAcquisition.refresh();
-});
+shop.onChange(commerceBindings.shopChange);
 inventoryButton?.addEventListener("click", () => inventoryPanel.setOpen(true));
 const shopFurnitureHandoff = createShopFurnitureHandoff({
   inventory,
@@ -1333,41 +1255,11 @@ const shopPanel = createShopPanel({
   onDecorate: itemId => shopFurnitureHandoff.open(itemId),
   onStatus: showWorldStatus,
   // A purchase may grant an item: re-read the inventory and loadout authorities (never from the response).
-  onPurchase: () => {
-    const inventoryRead = inventory.refresh("purchase");
-    void loadout.refresh("purchase");
-    return inventoryRead;
-  },
-  onOpenChange: (open) => {
-    if (open) {
-      shopInput.acquire();
-      questJournal?.setOpen(false);
-      inventoryPanel.setOpen(false);
-      mobilityBook.setOpen(false);
-      wardrobePanel.setOpen(false);
-      dailyQuizPanel.setOpen(false);
-      attendancePanel.setOpen(false); lifeSkillBookPanel?.setOpen(false); fishingPanel?.setOpen(false);
-      emoteMenu.setOpen(false);
-      chatPanel.setOpen(false, { focus: false });
-      playerCard.close();
-      void guestbookPanel.setOpen(false);
-      return;
-    }
-    activeShopAccess = null;
-    shopInput.release();
-    if (shop.shopId === "shop.dorm_furniture") refreshDormShopAction();
-  }
+  onPurchase: commerceBindings.purchase,
+  onOpenChange: commerceBindings.shopOpen
 });
 const dormShopDialogue = createDormShopDialogue({
-  onOpenChange: open => {
-    if (open) dormShopDialogueInput.acquire();
-    else {
-      dormShopDialogueInput.release();
-      // The shared HUD slot was hidden while dialogue owned input. Revalidate it synchronously
-      // before the greeting/shop restore focus, rather than focusing a hidden previous trigger.
-      refreshDormShopAction();
-    }
-  }
+  onOpenChange: commerceBindings.dormDialogueOpen
 });
 const dormShop = createDormShopInteraction({
   dialogue: dormShopDialogue,
@@ -1408,25 +1300,8 @@ const wardrobePanel = createWardrobePanel({
   inventory,
   onStatus: showWorldStatus,
   // A refusal such as ITEM_NOT_OWNED means the shown ownership may be old: re-read the inventory.
-  onChange: (result) => { if (result.outcome === "REFUSED") void inventory.refresh("wardrobe"); },
-  onOpenChange: (open) => {
-    wardrobeButton?.setAttribute("aria-expanded", String(open));
-    if (open) {
-      wardrobeInput.acquire();
-      questJournal?.setOpen(false);
-      shopPanel.setOpen(false);
-      inventoryPanel.setOpen(false);
-      mobilityBook.setOpen(false);
-      dailyQuizPanel.setOpen(false);
-      attendancePanel.setOpen(false); lifeSkillBookPanel?.setOpen(false); fishingPanel?.setOpen(false);
-      emoteMenu.setOpen(false);
-      chatPanel.setOpen(false, { focus: false });
-      playerCard.close();
-      void guestbookPanel.setOpen(false);
-      return;
-    }
-    wardrobeInput.release();
-  }
+  onChange: commerceBindings.wardrobeChange,
+  onOpenChange: open => commerceBindings.wardrobeOpen(wardrobeButton, open)
 });
 wardrobeButton?.addEventListener("click", () => wardrobePanel.setOpen(true));
 // Mobility Book P0.8 (☰ → 🛞 탈것). Registry metadata is presentation/runtime policy only:
@@ -1441,64 +1316,9 @@ const mobilityBookButton = document.getElementById("open-mobility-book");
 const mobilityBook = createMobilityBook({
   panel: document.getElementById("mobility-book-panel"),
   onStatus: showWorldStatus,
-  onSummon: (definition) => {
-    if (rooms?.insideRoom || lobbyWorld.active || lobbyTransition.active || controller.mounted) {
-      showWorldStatus("지금은 탈것을 소환할 수 없어요");
-      return false;
-    }
-    if (definition.primaryAction !== "SUMMON_TEST") return false;
-    mobilityBook.setOpen(false); // Release the blocking UI owner before the controller checks input.
-    const summonActions = {
-      [CAMPUS_KICKBOARD_ID]: () => controller.summonKickboardInstant(),
-      [CAMPUS_KART_ID]: () => controller.summonKartNearby(),
-      [DUCK_BOAT_ID]: () => controller.summonDuckBoat(),
-      [CAMPUS_BALLOON_ID]: () => controller.summonBalloonNearPlayer(),
-      "mount.campus_helicopter.prototype": () => controller.summonHelicopterWithPadFallback()
-    };
-    const summoned = summonActions[definition.mountId]?.() ?? false;
-    const placement = controller.lastSummonPlacement;
-    const meters = placement?.mountId === definition.mountId && Number.isFinite(placement.distance)
-      ? Math.max(1, Math.round(worldToMeters(placement.distance))) : null;
-    let successMessage = `${definition.emoji} 주변 안전한 곳에 ${definition.displayName} 소환 완료`;
-    if (definition.mountId === CAMPUS_KICKBOARD_ID) successMessage = "🛴 전동 킥보드를 꺼내 바로 탑승했어요.";
-    else if (definition.mountId === CAMPUS_KART_ID) successMessage = meters
-      ? `🛺 캠퍼스 카트를 호출했어요. 약 ${meters}m 거리에 배치했습니다.`
-      : "🛺 캠퍼스 카트를 가까운 안전 지점에 배치했어요.";
-    else if (definition.mountId === "mount.campus_helicopter.prototype") successMessage = placement?.mode === "PAD"
-      ? `🚁 주변 착륙 공간이 부족해 ${placement.label ?? "안전 패드"}에 배치했어요${meters ? ` · 약 ${meters}m` : ""}.`
-      : `🚁 가까운 착륙 가능 지점에 헬리콥터를 배치했어요${meters ? ` · 약 ${meters}m` : ""}.`;
-    let failureMessage = "주변에 탈것을 놓을 안전한 공간이 없어요";
-    if (definition.mountId === CAMPUS_KICKBOARD_ID) failureMessage = "🛴 실외의 마른 지상에 서 있을 때 바로 탈 수 있어요.";
-    else if (definition.mountId === CAMPUS_KART_ID) failureMessage = "🛺 주변 약 50m 안에서 카트를 놓을 수 있는 평탄한 공간을 찾지 못했어요.";
-    else if (definition.mountId === "mount.campus_helicopter.prototype") failureMessage = "🚁 주변 착륙지와 대운동장 안전 패드를 모두 사용할 수 없어요.";
-    else if (definition.mountId === DUCK_BOAT_ID) failureMessage = "인경호 남쪽 선착장 가까이에서 이용해 주세요.";
-    showWorldStatus(summoned ? successMessage : failureMessage);
-    return summoned;
-  },
-  onLocate: (definition) => {
-    if(definition.mobilityId==="transit.campus_shuttle"){showWorldStatus("🚌 정문 승강장의 파란 표식에서 셔틀을 기다려 주세요. 정차 중에 탑승할 수 있어요.");return true;}
-    if (definition.primaryAction !== "LOCATE_TEST") return false;
-    showWorldStatus("🚲 자전거는 현재 정문 실험 위치에서 테스트할 수 있어요");
-    return true;
-  },
-  onOpenChange: (open) => {
-    mobilityBookButton?.setAttribute("aria-expanded", String(open));
-    if (open) {
-      mobilityBookInput.acquire();
-      questJournal?.setOpen(false);
-      shopPanel.setOpen(false);
-      inventoryPanel.setOpen(false);
-      wardrobePanel.setOpen(false);
-      dailyQuizPanel.setOpen(false);
-      attendancePanel.setOpen(false); lifeSkillBookPanel?.setOpen(false); fishingPanel?.setOpen(false);
-      emoteMenu.setOpen(false);
-      chatPanel.setOpen(false, { focus: false });
-      playerCard.close();
-      void guestbookPanel.setOpen(false);
-      return;
-    }
-    mobilityBookInput.release();
-  }
+  onSummon: commerceBindings.mobilitySummon,
+  onLocate: commerceBindings.mobilityLocate,
+  onOpenChange: open => commerceBindings.mobilityOpen(mobilityBookButton, open)
 });
 mobilityBookButton?.addEventListener("click", () => mobilityBook.setOpen(true));
 const lifePanelBindings = createWorldLifePanelBindings({
@@ -2933,10 +2753,7 @@ accompany = new AccompanyController({
   },
   notify: showWorldStatus
 });
-const accompanyPanel = createAccompanyPanel({
-  panel: document.getElementById("accompany-panel"), controller: accompany,
-  getSelfUserId: () => online?.userId ?? null
-});
+const accompanyPanel = createAccompanyPanel({ ...socialPanels.accompany(), controller: accompany });
 accompany.onChange(() => playerCard.refresh());
 rooms.onChange(status => { if (status.insideRoom && accompany.session) void accompany.end("room"); });
 let npcAiSignedIn = false;
@@ -3108,8 +2925,6 @@ places.onPlaceZoneChanged((previous,next)=>{
   }
 });
 
-// Same local-body envelope the orbit uses before it hides the player's own mesh.
-const PHOTO_SUBJECT_CLEARANCE = 0.6;
 // Run independently of campus early returns so lobby/room transitions release dialogue input.
 function updateInkyungDailyNpcs(dt) {
   inkyungDailyNpcs.update(dt, { visible: dailyCampusVisible(), blocked: dailyInteractionBlocked() });
@@ -3130,6 +2945,84 @@ const worldFrameStages = createWorldFrameStages({
   seating, seats, combatFeedback, combatWorldMotion, emotes, locomotion, emoteMenu, roadviewGroundHeight,
   get biryong() { return biryong; }
 });
+const contextActionDeps = {
+    get building5Combat() { return building5Combat; },
+    get combatRuntime() { return combatRuntime; },
+    get controller() { return controller; },
+    get seats() { return seats; },
+    get lobbyWorld() { return lobbyWorld; },
+    get lobbyTransition() { return lobbyTransition; },
+    get inputFocus() { return inputFocus; },
+    get contextActions() { return contextActions; },
+    get accompany() { return accompany; },
+    get npcTest() { return npcTest; },
+    get core15Funnel() { return core15Funnel; },
+    get getMapSocialMarkers() { return getMapSocialMarkers; },
+    get seating() { return seating; },
+    get guestbookInteraction() { return guestbookInteraction; },
+    get guestbookWorldLabel() { return guestbookWorldLabel; },
+    get guestbookPanel() { return guestbookPanel; },
+    get guestbook() { return guestbook; },
+    get toggleSeat() { return toggleSeat; },
+    get commissionTrials() { return commissionTrials; },
+    get cookingFeature() { return cookingFeature; },
+    get roomFurnitureFunctions() { return roomFurnitureFunctions; },
+    get personalRoomEnvironment() { return personalRoomEnvironment; },
+    get dormShop() { return dormShop; },
+    get backgateTransitPanel() { return backgateTransitPanel; },
+    get backgateTransit() { return backgateTransit; },
+    get backgateTransitState() { return backgateTransitState; },
+    get biryongStationTransit() { return biryongStationTransit; },
+    get biryongRealm() { return biryongRealm; },
+    get biryongVillageDialogue() { return biryongVillageDialogue; },
+    get inkyungDucks() { return inkyungDucks; },
+    get fishingPanel() { return fishingPanel; },
+    get fishing() { return fishing; },
+    get FISHING_CLIENT_STATE() { return FISHING_CLIENT_STATE; },
+    get findNearbyFishingSpot() { return findNearbyFishingSpot; },
+    get fishingContextAction() { return fishingContextAction; },
+    get inkyungWaterPath() { return inkyungWaterPath; },
+    get biryong() { return biryong; },
+    get mcmEventRuntime() { return mcmEventRuntime; },
+    get rooms() { return rooms; },
+    get MCM_2026_ROOM_ID() { return MCM_2026_ROOM_ID; },
+    get mcmMinigame() { return mcmMinigame; },
+    get follow() { return follow; },
+    get FOLLOW_CONTEXT_PRIORITY() { return FOLLOW_CONTEXT_PRIORITY; },
+    get FollowStopReason() { return FollowStopReason; },
+    get jeongseokInterior() { return jeongseokInterior; },
+    get jeongseokScenes() { return jeongseokScenes; },
+    get jeongseok() { return jeongseok; },
+    get personalRoomInteraction() { return personalRoomInteraction; },
+    get friendRoomVisit() { return friendRoomVisit; },
+    get inkyungDailyNpcs() { return inkyungDailyNpcs; },
+    get transportActions() { return transportActions; },
+    get worldActionsSuspended() { return worldActionsSuspended; }
+};
+const frameReadbackDeps = {
+    get photoMode() { return photoMode; },
+    get character() { return character; },
+    get photoCamera() { return photoCamera; },
+    get orbit() { return orbit; },
+    get biryong() { return biryong; },
+    get backGateArrival() { return backGateArrival; },
+    get biryongRealm() { return biryongRealm; },
+    get backGateArrivalInput() { return backGateArrivalInput; },
+    get controller() { return controller; },
+    get seats() { return seats; },
+    get applyDialogueShot() { return applyDialogueShot; },
+    clearDialogueShot: () => { dialogueShot = null; },
+    get profile() { return profile; },
+    get navigation() { return navigation; },
+    get navigationSpaceId() { return navigationSpaceId; },
+    get minimap() { return minimap; },
+    get fullMap() { return fullMap; },
+    get questHud() { return questHud; },
+    get renderNavigationHud() { return renderNavigationHud; },
+    get online() { return online; },
+    get nameplateEl() { return nameplateEl; },
+    get localBubble() { return localBubble; }
+};
 app.on("update", (dt) => {
   if (worldFrameStages.handleGuardedFrame(dt)) return;
   // Locomotion input and zone changes stand a seated player up before the controller moves.
@@ -3152,113 +3045,7 @@ app.on("update", (dt) => {
   const biryongPlace = inBiryong ? getBiryongRealmPlaceZone(pos) : null;
   if (inBiryong) zoneEl.textContent = biryongPlace?.displayName ?? "비룡권 외곽길";
   const place = inBiryong ? biryongPlace : rooms.insideRoom ? null : places.update(pos);
-  const building5CombatAction = building5Combat.observe(pos, {
-    placeZoneId: place?.id ?? combatRuntime.snapshot().placeZoneId,
-    grounded: controller.grounded,
-    blocked: inside || controller.mounted || seats.isSeated || lobbyWorld.active || lobbyTransition.active ||
-      !inputFocus.can("WORLD_ACTION")
-  });
-  contextActions.set("building5-combat", building5CombatAction);
-  accompany?.update();
-  if (!inside) npcTest?.observePlace?.(place?.id, pos);
-  if (!inside) core15Funnel?.observePlayerEncounter(getMapSocialMarkers(), pos);
-  // P1 unified interaction contract: dialogue > seated/seat > mount.
-  // Keyboard shortcuts remain active, but the mobile-visible label never leaks E/F/M hints.
-  const nearbySeat = seating.refreshNearby();
-  const guestbookAction = guestbookInteraction?.observe(pos, { blocked: inside || controller.mounted }) ?? null;
-  guestbookWorldLabel.update({
-    visible: !inside && !guestbookPanel.open,
-    nearby: guestbookInteraction?.nearby === true && !controller.mounted,
-    available: guestbook.available
-  });
-  contextActions.set("seat", seats.isSeated ? {
-    icon: "🧍", label: "일어나기", shortcut: "F", priority: 280, pressed: true,
-    trigger: () => toggleSeat()
-  } : nearbySeat ? {
-    icon: "🪑", label: "앉기", shortcut: "F", priority: 260, distance: nearbySeat.distance ?? 0,
-    pressed: false, trigger: () => toggleSeat()
-  } : null);
-  contextActions.set("guestbook", guestbookAction);
-  commissionTrials?.update();
-  cookingFeature.update();
-  contextActions.set("room-furniture", roomFurnitureFunctions.contextAction());
-  contextActions.set("personal-room-environment", personalRoomEnvironment.contextAction());
-  contextActions.set("dorm-furniture-shop", dormShop.contextAction());
-  if (inside || controller.mounted) backgateTransitPanel.setOpen(false, { restoreFocus: false });
-  contextActions.set("backgate-transit", inBiryong ? null : backgateTransit.observe(pos, backgateTransitState()));
-  contextActions.set("biryong-station-transit", inBiryong
-    ? biryongStationTransit?.observe(pos, {
-      grounded: controller.grounded,
-      blocked: biryongRealm.busy || controller.mounted || seats.isSeated || !inputFocus.can("WORLD_ACTION")
-    }) ?? null
-    : null);
-  contextActions.set("biryong-npc", inBiryong
-    ? biryongVillageDialogue?.getContextAction({
-      blocked: biryongRealm.busy || controller.mounted || seats.isSeated ||
-        combatRuntime.active || !inputFocus.can("WORLD_ACTION")
-    }) ?? null
-    : null);
-  contextActions.set("inkyung-duck", inside ? null : inkyungDucks.getContextAction(pos));
-  const fishingBlocked = inside || controller.mounted || seats.isSeated || fishingPanel?.open === true;
-  if (!fishingBlocked && fishing.state === FISHING_CLIENT_STATE.UNAVAILABLE && findNearbyFishingSpot(pos)) void fishing.probe();
-  contextActions.set("inkyung-fishing", fishingContextAction(pos, {
-    available: fishing.available, blocked: fishingBlocked,
-    onOpen: (spot) => fishingPanel?.setOpen(true, spot)
-  }));
-  contextActions.set("inkyung-water-path", inside ? null : inkyungWaterPath.contextAction(pos));
-  contextActions.set("biryong", inside ? null : biryong?.getContextAction(pos, { blocked: controller.mounted || seats.isSeated }) ?? null);
-  contextActions.set("mcm-event", inside ? null : mcmEventRuntime.contextAction());
-  contextActions.set("mcm-minigame", rooms.currentSpace === MCM_2026_ROOM_ID ? mcmMinigame.contextAction() : null);
-  // S1-C2: while following, the shared slot offers the stop (no separate Follow button).
-  contextActions.set("follow", follow.active ? {
-    icon: "👣", label: "친구 따라가기 중지", priority: FOLLOW_CONTEXT_PRIORITY, pressed: true,
-    trigger: () => follow.stop(FollowStopReason.EXPLICIT)
-  } : null);
-  // Public lobby door, protected B1 transfers, inner reader and public-side guide.
-  contextActions.set("jeongseok-interior", inBiryong ? null : jeongseokInterior.contextAction({
-    position: pos, grounded: controller.grounded, mounted: controller.mounted
-  }));
-  jeongseokInterior.update();
-  jeongseokScenes.activeScene()?.update(pos, dt);
-  // Club Room P0 door: 🚪 동아리방 들어가기 outside, 🚪 본관으로 나가기 inside.
-  contextActions.set("jeongseok-gate", inBiryong ? null : jeongseok.contextAction({
-    position: pos, grounded: controller.grounded, mounted: controller.mounted, space: rooms.currentSpace, busy: rooms.status().busy
-  }));
-  contextActions.set("jeongseok-guide", inBiryong ? null : jeongseok.npcContextAction({
-    position: pos, grounded: controller.grounded, mounted: controller.mounted, space: rooms.currentSpace, busy: rooms.status().busy
-  }));
-  if (inBiryong) {
-    contextActions.set("room-door", null);
-    contextActions.set("personal-room-door", null);
-    contextActions.set("friend-room-knock", null);
-  } else {
-    contextActions.set("room-door", rooms.contextAction({ position: pos, grounded: controller.grounded, mounted: controller.mounted }));
-    contextActions.set("personal-room-door", personalRoomInteraction?.contextAction({
-      position: pos, grounded: controller.grounded, mounted: controller.mounted
-    }) ?? null);
-    contextActions.set("friend-room-knock", friendRoomVisit?.contextAction({
-      position: pos, grounded: controller.grounded, mounted: controller.mounted
-    }) ?? null);
-  }
-  contextActions.set("npc", inside ? null : npcTest?.getContextAction?.() ?? null);
-  contextActions.set("inkyung-daily", inside ? null : inkyungDailyNpcs.getContextAction());
-  // Transport has its own slot: a nearby NPC and the bike are offered together (F and M).
-  const mountContextAction = controller.getMountContextAction();
-  // Recheck the live gate/locks and mount offer at activation, even for a retained button callback.
-  transportActions.set("mount", mountContextAction ? { ...mountContextAction, trigger: () => controller.transportAction() } : null);
-  if (combatRuntime.active) {
-    for (const key of [
-      "seat", "room-furniture", "personal-room-environment", "guestbook", "dorm-furniture-shop", "backgate-transit", "biryong-station-transit",
-      "biryong-npc", "inkyung-duck", "inkyung-daily", "inkyung-fishing", "inkyung-water-path", "biryong", "mcm-event", "mcm-minigame", "follow",
-      "room-door", "personal-room-door", "npc", "jeongseok-gate", "jeongseok-guide", "jeongseok-interior"
-    ]) contextActions.set(key, null);
-    transportActions.set("mount", null);
-  }
-  const suspended = worldActionsSuspended();
-  contextActions.setSuspended(suspended);
-  transportActions.setSuspended(suspended);
-  contextActions.refresh();
-  transportActions.refresh();
+  updateWorldContextActions(contextActionDeps, dt, pos, inside, inBiryong, place);
   if (!inside && !npcTestMode && !firstPlayerMovement && ((pos.x-spawn.x)**2+(pos.z-spawn.z)**2) > 4) {
     firstPlayerMovement = true;
     // Walking is already working; prioritize the model immediately if a player mounts sooner.
@@ -3286,41 +3073,7 @@ app.on("update", (dt) => {
     tourResultSent = true;
     if (window.InhaGameEntry?.result()) window.InhaGameEntry.clear();
   }
-  // One camera-transform owner per frame: the photo rig while Photo Mode is open, otherwise
-  // the gameplay orbit and the scripted overrides layered on it.
-  if (photoMode.active && photoMode.applyCamera(dt)) {
-    // Keep the local body hidden only while the photo camera is still at the eye (entry
-    // from first person shows the same frame); it reappears once the camera moves away.
-    const eye = { x: pos.x, y: pos.y + character.eyeHeight, z: pos.z };
-    character.setCameraOccluded(photoCamera.distanceTo(eye) < PHOTO_SUBJECT_CLEARANCE);
-  } else {
-    orbit.apply(pos, character.eyeHeight);
-    character.setCameraOccluded(orbit.localVisualOccluded);
-    if (!inside) {
-      biryong?.applyCamera();
-      backGateArrival?.applyCamera();
-      if (!biryongRealm?.inBiryong && !backGateArrivalInput.active && !controller.mounted && !seats.isSeated)
-        applyDialogueShot(pos);
-      else dialogueShot = null;
-    } else dialogueShot = null;
-  }
-  profile.update(controller.mounted, character.nameplateHeight, orbit.firstPerson);
-  try {
-    navigation?.update({ position: pos, yaw: orbit.yaw, spaceId: navigationSpaceId() });
-  } catch (error) { console.warn("Navigation update failed:", error); }
-  minimap?.update();
-  fullMap?.update();
-  questHud?.update();
-  renderNavigationHud();
-  // Own chat bubble above the local nameplate; hidden in first person (the feed shows it).
-  const say = online?.chat.ownBubble() ?? null;
-  const showBubble = !!say && !orbit.firstPerson && !nameplateEl.hidden;
-  if (showBubble) {
-    if (localBubble.textContent !== say) localBubble.textContent = say;
-    localBubble.style.left = nameplateEl.style.left;
-    localBubble.style.top = `calc(${nameplateEl.style.top} - 26px)`;
-  }
-  localBubble.hidden = !showBubble;
+  updateWorldFrameReadbacks(frameReadbackDeps, dt, pos, inside);
 });
 
 // Online P0 observes the local player after it moves; any failure leaves the World offline.
@@ -3663,158 +3416,132 @@ window.__INHAGAME_P0__ = {
   lobbyDailyLoop,
   lobbySpawnRegistry,
   worldLoading,
-  getStatus: () => ({
-    renderer: rendererName,
-    graphics: graphics.status(),
-    editorWorld: editorWorldStatus && {
-      state: editorWorldStatus.state,
-      worldId: editorWorldStatus.worldId ?? null,
-      entities: editorWorldStatus.entities ?? 0,
-      diagnostics: editorWorldStatus.diagnostics ?? [],
-      error: editorWorldStatus.error ?? null
-    },
-    loading: worldLoading?.status?.() ?? null,
-    bootRecovery: globalThis.__INHA_WORLD_BOOT_RECOVERY__?.status() ?? null,
-    lobby: lobbyWorld.status(),
-    resume: resumeStore.read(),
-    backGateLock: { open: backGateLock.open, ...backGateLock.definition },
-    lobbyTransition: lobbyTransition.status(),
-    lobbyMenuOpen: lobbyMenu.open,
-    lobbyPlayer: lobbyPlayerSummary.status(),
-    lobbyPresence: lobbyPresenceSummary.status(),
-    lobbyQuest: lobbyQuestHighlight.status(),
-    lobbyDailyLoop: lobbyDailyLoop.status(),
-    lobbyReadiness: {
-      state: lobbyPresenceSummary.status().degraded || lobbyQuestHighlight.health().degraded
-        ? "DEGRADED_READY" : "READY",
-      presenceDegraded: lobbyPresenceSummary.status().degraded,
-      questDegraded: lobbyQuestHighlight.health().degraded
-    },
-    lobbySpawns: lobbySpawnRegistry.status(spawnProgressContext()),
-    activeZone: (biryongRealm?.inBiryong
-      ? getBiryongRealmPlaceZone(player.getLocalPosition()) : places.getCurrentPlaceZone())?.id ?? null,
-    placeZone: (biryongRealm?.inBiryong
-      ? getBiryongRealmPlaceZone(player.getLocalPosition()) : places.getCurrentPlaceZone())?.id ?? null,
-    audio: worldAudio?.status() ?? { context: "unavailable", degraded: true },
-    renderChunks: streaming.snapshot(),
-    streamingMetrics: streaming.getMetrics(),
-    viewDistance: viewSettings.current.id,
-    minimap: (() => { try { return minimap?.status() ?? null; } catch { return null; } })(),
-    fullMap: (() => { try { return fullMap?.status() ?? null; } catch { return null; } })(),
-    navigation: (() => {
-      try {
-        const s = navigation?.getSnapshot();
-        return s ? {
-          status: s.status, destinationId: s.destination?.id ?? null, title: s.destination?.title ?? null,
-          mapSourceId: s.destination?.mapSourceId ?? null, routeMode: s.routeMode, routeVersion: s.routeVersion,
-          waypointIndex: s.waypointIndex, waypointCount: s.waypointCount, remainingDistance: s.remainingDistance,
-          guidanceBearing: s.guidanceBearing, offRoute: s.offRoute, rerouteCount: s.rerouteCount,
-          hudVisible: navigationHud?.visible ?? false
-        } : null;
-      } catch { return null; }
-    })(),
-    online: (() => { try { return online?.status() ?? null; } catch { return null; } })(),
-    populationHeartbeat: (() => { try { return populationHeartbeat?.status() ?? null; } catch { return null; } })(),
-    populationCount: (() => { try { return populationCount?.status() ?? null; } catch { return null; } })(),
-    emote: emotes.active,
-    photoMode: { active: photoMode.active, blocked: photoMode.blockedReason(), camera: photoCamera.snapshot(),
-      input: photoInput.status(), panel: photoModePanel.status() },
-    cinematic: cinematic.status(),
-    seat: seats.seated?.id ?? null,
-    follow: follow.status(),
-    space: rooms.currentSpace,
-    contextAction: contextActions.active?.id ?? null,
-    transportAction: transportActions.active?.id ?? null,
-    guestbook: {
-      nearby: guestbookInteraction?.nearby ?? false,
-      open: guestbookPanel.open,
-      available: guestbook.available
-    },
-    personalRoom: rooms.currentSpace === "ROOM_PERSONAL_BASIC"
-      ? { active: true, session: roomSession?.status() ?? null, sessionStats: roomSession?.stats ?? null, furniture: roomFurniture?.state() ?? null }
-      : { active: false, sessionStats: roomSession?.stats ?? null },
-    mcm2026: {
-      preview: mcmEventPreviewMode,
-      client: mcmEvent.status(),
-      runtime: mcmEventRuntime.status(),
-      minigame: mcmMinigame.status()
-    },
-    movementHud: controller.hudState ?? null,
-    progression: progression.status(),
-    shop: { ...shop.status(), ...shopPanel.status() },
-    backgateTransit: { ...backgateTransit.status(), ...backgateTransitPanel.status() },
-    worldRegion: biryongRealm?.status() ?? { regionId: WORLD_REGION_ID.CAMPUS },
-    biryongStationTransit: biryongStationTransit?.status() ?? null,
-    biryongVillageNpcs: biryongVillageNpcs?.status() ?? null,
-    biryongVillageDialogue: biryongVillageDialogue?.status() ?? null,
-    biryongRelationships: biryongRelationships.status(),
-    combat: combatRuntime.snapshot(),
-    combatMotion: combatWorldMotion.status(),
-    combatFeedback: combatFeedback.status(),
-    building5Combat: building5Combat.status(),
-    wallet: wallet.status(),
-    inventory: { ...inventory.status(), ...inventoryPanel.status() },
-    dailyQuiz: { ...dailyQuiz.status(), panel: dailyQuizPanel.status() },
-    attendance: { ...attendance.status(), panel: attendancePanel.status() },
-    lifeSkillBook: { ...lifeSkillBook.status(), panel: lifeSkillBookPanel?.status() ?? null },
-    fishing: { ...fishing.status(), panel: fishingPanel?.status() ?? null, visuals: fishingVisuals.status() },
-    wardrobe: { ...loadout.status(), ...wardrobePanel.status() },
-    equipment: equipmentProjection.status(),
-    hudMenuOpen: hudMenu.open,
-    keyboardHelpOpen: keyboardHelp?.open ?? false,
-    pointerLock: pointerLock.status(),
-    pointerLockHint: pointerLockHint.status(),
-    cameraInput: cameraInputSettings.current,
-    inputFocus: {
-      ...inputFocus.snapshot(),
-      owners: {
-        chat: chatFocusClaim != null,
-        hudMenu: hudMenuInput.active,
-        keyboardHelp: keyboardHelpInput.active,
-        fullMap: fullMapInput.active,
-        shop: shopInput.active,
-        backgateTransit: backgateTransitInput.active,
-        biryongRegionTransition: biryongRegionTransitionInput.active,
-        inventory: inventoryInput.active,
-        wardrobe: wardrobeInput.active,
-        cooking: cookingInput.active,
-        dailyQuiz: dailyQuizInput.active,
-        attendance: attendanceInput.active,
-        lifeSkillBook: lifeSkillBookInput.active,
-        fishing: fishingInput.active,
-        npcDialogue: npcDialogueInput.active,
-        mcmDialogue: mcmDialogueInput.active,
-        biryongScripted: biryongScriptedInput.active,
-        lobbyWorld: lobbyWorldInput.active,
-        lobbyTransition: lobbyTransitionInput.active,
-        profile: profileInput.active,
-        viewSettings: viewSettingsInput.active,
-        friendPanel: friendPanelInput.active,
-        nearbyPanel: nearbyPanelInput.active,
-        playerCard: playerCardInput.active,
-        guestbook: guestbookInput.active,
-        roomTransition: roomTransitionInput.active,
-        backGateArrival: backGateArrivalInput.active,
-        mcmEventInfo: mcmEventInfoInput.active
-      }
-    },
-    position: player.getLocalPosition().toString(),
-    nickname: profile.nickname,
-    mounted: controller.mounted,
-    characterModel: character.modelState,
-    assetProductionCanary: {
-      ...assetProductionCanary.status(),
-      remote: assetCanaryRemoteControl.status(),
-      remoteState: assetCanaryRemoteStateCurrent,
-      telemetry: assetCanaryTelemetry.status(),
-      character: character.assetCanary ?? null
-    },
-    landing: controller.landing,
-    tourStage: tour.stage,
-    npcTest: (() => { try { return npcTest?.getStatus?.() ?? null; } catch { return null; } })(),
-    campusLife: window.__CAMPUS_LIFE_P0A__?.getStatus?.() ?? null,
-    landmarks: LANDMARKS,
-    camera: { yaw: orbit.yaw, pitch: orbit.pitch, distance: orbit.distance, firstPerson: orbit.firstPerson, zoomLimits: orbit.zoomLimits }
+  getStatus: createWorldDebugStatus({
+    get rendererName() { return rendererName; },
+    get graphics() { return graphics; },
+    get editorWorldStatus() { return editorWorldStatus; },
+    get worldLoading() { return worldLoading; },
+    get lobbyWorld() { return lobbyWorld; },
+    get resumeStore() { return resumeStore; },
+    get backGateLock() { return backGateLock; },
+    get lobbyTransition() { return lobbyTransition; },
+    get lobbyMenu() { return lobbyMenu; },
+    get lobbyPlayerSummary() { return lobbyPlayerSummary; },
+    get lobbyPresenceSummary() { return lobbyPresenceSummary; },
+    get lobbyQuestHighlight() { return lobbyQuestHighlight; },
+    get lobbyDailyLoop() { return lobbyDailyLoop; },
+    get lobbySpawnRegistry() { return lobbySpawnRegistry; },
+    get spawnProgressContext() { return spawnProgressContext; },
+    get biryongRealm() { return biryongRealm; },
+    get getBiryongRealmPlaceZone() { return getBiryongRealmPlaceZone; },
+    get player() { return player; },
+    get places() { return places; },
+    get worldAudio() { return worldAudio; },
+    get streaming() { return streaming; },
+    get viewSettings() { return viewSettings; },
+    get minimap() { return minimap; },
+    get fullMap() { return fullMap; },
+    get navigation() { return navigation; },
+    get navigationHud() { return navigationHud; },
+    get online() { return online; },
+    get populationHeartbeat() { return populationHeartbeat; },
+    get populationCount() { return populationCount; },
+    get emotes() { return emotes; },
+    get photoMode() { return photoMode; },
+    get photoCamera() { return photoCamera; },
+    get photoInput() { return photoInput; },
+    get photoModePanel() { return photoModePanel; },
+    get cinematic() { return cinematic; },
+    get seats() { return seats; },
+    get follow() { return follow; },
+    get rooms() { return rooms; },
+    get contextActions() { return contextActions; },
+    get transportActions() { return transportActions; },
+    get guestbookInteraction() { return guestbookInteraction; },
+    get guestbookPanel() { return guestbookPanel; },
+    get guestbook() { return guestbook; },
+    get roomSession() { return roomSession; },
+    get roomFurniture() { return roomFurniture; },
+    get mcmEventPreviewMode() { return mcmEventPreviewMode; },
+    get mcmEvent() { return mcmEvent; },
+    get mcmEventRuntime() { return mcmEventRuntime; },
+    get mcmMinigame() { return mcmMinigame; },
+    get controller() { return controller; },
+    get progression() { return progression; },
+    get shop() { return shop; },
+    get shopPanel() { return shopPanel; },
+    get backgateTransit() { return backgateTransit; },
+    get backgateTransitPanel() { return backgateTransitPanel; },
+    get WORLD_REGION_ID() { return WORLD_REGION_ID; },
+    get biryongStationTransit() { return biryongStationTransit; },
+    get biryongVillageNpcs() { return biryongVillageNpcs; },
+    get biryongVillageDialogue() { return biryongVillageDialogue; },
+    get biryongRelationships() { return biryongRelationships; },
+    get combatRuntime() { return combatRuntime; },
+    get combatWorldMotion() { return combatWorldMotion; },
+    get combatFeedback() { return combatFeedback; },
+    get building5Combat() { return building5Combat; },
+    get wallet() { return wallet; },
+    get inventory() { return inventory; },
+    get inventoryPanel() { return inventoryPanel; },
+    get dailyQuiz() { return dailyQuiz; },
+    get dailyQuizPanel() { return dailyQuizPanel; },
+    get attendance() { return attendance; },
+    get attendancePanel() { return attendancePanel; },
+    get lifeSkillBook() { return lifeSkillBook; },
+    get lifeSkillBookPanel() { return lifeSkillBookPanel; },
+    get fishing() { return fishing; },
+    get fishingPanel() { return fishingPanel; },
+    get fishingVisuals() { return fishingVisuals; },
+    get loadout() { return loadout; },
+    get wardrobePanel() { return wardrobePanel; },
+    get equipmentProjection() { return equipmentProjection; },
+    get hudMenu() { return hudMenu; },
+    get keyboardHelp() { return keyboardHelp; },
+    get pointerLock() { return pointerLock; },
+    get pointerLockHint() { return pointerLockHint; },
+    get cameraInputSettings() { return cameraInputSettings; },
+    get inputFocus() { return inputFocus; },
+    get chatFocusClaim() { return chatFocusClaim; },
+    get hudMenuInput() { return hudMenuInput; },
+    get keyboardHelpInput() { return keyboardHelpInput; },
+    get fullMapInput() { return fullMapInput; },
+    get shopInput() { return shopInput; },
+    get backgateTransitInput() { return backgateTransitInput; },
+    get biryongRegionTransitionInput() { return biryongRegionTransitionInput; },
+    get inventoryInput() { return inventoryInput; },
+    get wardrobeInput() { return wardrobeInput; },
+    get cookingInput() { return cookingInput; },
+    get dailyQuizInput() { return dailyQuizInput; },
+    get attendanceInput() { return attendanceInput; },
+    get lifeSkillBookInput() { return lifeSkillBookInput; },
+    get fishingInput() { return fishingInput; },
+    get npcDialogueInput() { return npcDialogueInput; },
+    get mcmDialogueInput() { return mcmDialogueInput; },
+    get biryongScriptedInput() { return biryongScriptedInput; },
+    get lobbyWorldInput() { return lobbyWorldInput; },
+    get lobbyTransitionInput() { return lobbyTransitionInput; },
+    get profileInput() { return profileInput; },
+    get viewSettingsInput() { return viewSettingsInput; },
+    get friendPanelInput() { return friendPanelInput; },
+    get nearbyPanelInput() { return nearbyPanelInput; },
+    get playerCardInput() { return playerCardInput; },
+    get guestbookInput() { return guestbookInput; },
+    get roomTransitionInput() { return roomTransitionInput; },
+    get backGateArrivalInput() { return backGateArrivalInput; },
+    get mcmEventInfoInput() { return mcmEventInfoInput; },
+    get profile() { return profile; },
+    get character() { return character; },
+    get assetProductionCanary() { return assetProductionCanary; },
+    get assetCanaryRemoteControl() { return assetCanaryRemoteControl; },
+    get assetCanaryRemoteStateCurrent() { return assetCanaryRemoteStateCurrent; },
+    get assetCanaryTelemetry() { return assetCanaryTelemetry; },
+    get tour() { return tour; },
+    get npcTest() { return npcTest; },
+    get LANDMARKS() { return LANDMARKS; },
+    get orbit() { return orbit; },
+    get bootRecovery() { return globalThis.__INHA_WORLD_BOOT_RECOVERY__; },
+    get campusLife() { return window.__CAMPUS_LIFE_P0A__; }
   })
 };
 

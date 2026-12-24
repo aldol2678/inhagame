@@ -406,10 +406,14 @@ assert.match(m3MainSource, /\(!controller\.mounted \|\| controller\.onGroundMoun
   "P1-B Auto Move availability includes the campus bike but not other mounts");
 const navigationBootstrapSource = readFileSync(new URL("./src/navigation/world-navigation-bootstrap.js", import.meta.url), "utf8");
 const worldInputOwnersSource = readFileSync(new URL("./src/input/world-input-owners.js", import.meta.url), "utf8");
+const frameReadbacksSource = readFileSync(new URL("./src/runtime/world-frame-readbacks.ts", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
+const debugStatusSource = readFileSync(new URL("./src/runtime/world-debug-status.ts", import.meta.url), "utf8").replace(/\bd\./g, "");
+assert.match(m3MainSource, /updateWorldFrameReadbacks\(frameReadbackDeps, dt, pos, inside\)/);
+assert.match(m3MainSource, /getStatus: createWorldDebugStatus\(/);
 assert.match(m3MainSource, /createWorldNavigation\(\{ navigationSpaceId,/, "World invokes the navigation composition");
 assert.match(navigationBootstrapSource, /navigation = createNavigationState\(/, "M3 Guidance State is wired into the World composition");
 assert.match(m3MainSource, /createWorldInputOwners\(inputFocus\)/, "World invokes the shared input owner composition");
-assert.match(m3MainSource, /navigation\?\.update\(\{ position: pos, yaw: orbit\.yaw, spaceId: navigationSpaceId\(\) \}\)/,
+assert.match(frameReadbacksSource, /navigation\?\.update\(\{ position: pos, yaw: orbit\.yaw, spaceId: navigationSpaceId\(\) \}\)/,
   "Guidance updates every campus frame with the current space");
 console.log("M3 route/compass guidance static contracts PASS");
 
@@ -479,11 +483,11 @@ assert.match(mainSource, /getSocialMarkers:/,
   "Mini-map M1 reads same-zone social markers through an injected getter");
 assert.match(mainSource, /miniMapRemotes\?\.\(\)/,
   "Mini-map M1 reuses existing same-zone Realtime samples");
-assert.match(mainSource, /minimap:\s*\(\(\) => \{ try \{ return minimap\?\.status\(\)/,
+assert.match(debugStatusSource, /minimap:\s*\(\(\) => \{ try \{ return minimap\?\.status\(\)/,
   "World debug status exposes the Mini-map without propagating errors");
 assert.match(mainSource, /createFullMapController\(/,
   "M2 wires the Full Map controller");
-assert.match(mainSource, /fullMap:\s*\(\(\) => \{ try \{ return fullMap\?\.status\(\)/,
+assert.match(debugStatusSource, /fullMap:\s*\(\(\) => \{ try \{ return fullMap\?\.status\(\)/,
   "World debug status exposes the Full Map without propagating errors");
 assert.match(mainSource, /fullMap:\s*fullMap\?\.openState === true/,
   "Open Full Map suspends the Mini-map through the shared overlay contract");
@@ -684,11 +688,11 @@ assert.match(campusCss, /\.shop-panel-wallet\[hidden\] \{ display: none; \}/, "t
 assert.match(campusCss, /\.shop-panel-titles \{ min-width: 0; \}/, "the shop header titles can shrink at 360px");
 console.log("Student Center shop wallet balance static contracts PASS");
 // Student Center shop world entry: withdrawn together with its marker and vendors.
-assert.doesNotMatch(m3MainSource, /contextActions\.set\("student-center-shop"|shopEntry|createShopWorldInteraction|createStudentVendorInteraction/,
+assert.doesNotMatch(m3MainSource + frameReadbacksSource, /contextActions\.set\("student-center-shop"|shopEntry|createShopWorldInteraction|createStudentVendorInteraction/,
   "no Student Center world entry competes in the shared interaction slot");
 assert.doesNotMatch(campusHtml, /id="shop-world-label"/, "the Student Center world marker is gone");
 assert.match(m3MainSource, /studentCenterVendors: false/, "the NPC runtime does not pin Student Center vendors");
-assert.match(m3MainSource, /contextActions\.set\("dorm-furniture-shop", dormShop\.contextAction\(\)\)/,
+assert.match(frameReadbacksSource, /contextActions\.set\("dorm-furniture-shop", dormShop\.contextAction\(\)\)/,
   "the dormitory counter keeps its place in the shared interaction slot");
 console.log("Student Center shop world entry retirement static contracts PASS");
 // Mobility Book P0.8: one HUD entry, one modal, registry-backed panel and safe summon wiring.
@@ -704,7 +708,9 @@ console.log("Student Center shop world entry retirement static contracts PASS");
     "Mobility Book starts as a closed modal");
   assert.match(mobilityMainSource, /createMobilityBook\(\{/,
     "World wires the Mobility Book controller");
-  assert.match(mobilityMainSource, /controller\.summonHelicopterWithPadFallback\(\)/,
+  assert.match(mobilityMainSource, /onSummon: commerceBindings\.mobilitySummon/);
+  const commerceSource = readFileSync(new URL("./src/inventory/world-commerce-panel-bindings.js", import.meta.url), "utf8");
+  assert.match(commerceSource, /controller\.summonHelicopterWithPadFallback\(\)/,
     "Mobility Book helicopter action uses the PAD-aware summon authority");
   assert.match(worldInputOwnersSource, /ownerId:\s*"mobility-book"[\s\S]*INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
     "Mobility Book suspends world actions through InputFocusManager");
@@ -733,7 +739,9 @@ console.log("Mobility Book P0.8 static contracts PASS");
   assert.deepEqual([...inventoryClientSource.matchAll(/"([a-z_]+_v1)"/g)].map((m) => m[1]), ["get_my_world_inventory_v1"],
     "the inventory makes exactly one read RPC and no write RPC");
   assert.doesNotMatch(inventoryClientSource, /createClient\(/, "no inventory-owned Supabase client");
-  assert.match(m3MainSource, /onPurchase: \(\) => \{\s*const inventoryRead = inventory\.refresh\("purchase"\);\s*void loadout\.refresh\("purchase"\);\s*return inventoryRead;/, "shop purchase returns the server Inventory read for ownership confirmation");
+  assert.match(m3MainSource, /onPurchase: commerceBindings\.purchase/);
+  const commerceSource = readFileSync(new URL("./src/inventory/world-commerce-panel-bindings.js", import.meta.url), "utf8");
+  assert.match(commerceSource, /purchase\(\) \{\s*const inventoryRead = d\.inventory\.refresh\("purchase"\);\s*void d\.loadout\.refresh\("purchase"\);\s*return inventoryRead;/, "shop purchase returns the server Inventory read for ownership confirmation");
   assert.match(m3MainSource, /void inventory\.refresh\("reward"\)/, "MCM reward re-reads the inventory");
   assert.match(campusCss, /body\[data-lobby-shell="true"\] > #inventory-panel,/, "the lobby shell hides the inventory panel");
 }
@@ -750,7 +758,9 @@ console.log("Inventory P0 static contracts PASS");
     ["equip_my_world_item_v1", "get_my_world_appearance_loadout_v1", "unequip_my_world_item_v1"],
     "the wardrobe uses exactly the loadout authority RPCs");
   assert.doesNotMatch(loadoutClientSource, /createClient\(/, "no loadout-owned Supabase client");
-  assert.match(m3MainSource, /void loadout\.refresh\("purchase"\)/, "shop purchase re-reads the loadout");
+  assert.match(m3MainSource, /onPurchase: commerceBindings\.purchase/);
+  const commerceSource = readFileSync(new URL("./src/inventory/world-commerce-panel-bindings.js", import.meta.url), "utf8");
+  assert.match(commerceSource, /void d\.loadout\.refresh\("purchase"\)/, "shop purchase re-reads the loadout");
   // The MCM event was archived with its NPCs, so its reward no longer needs a loadout re-read.
   assert.doesNotMatch(m3MainSource, /createMcm2026MinigameRuntime|createMcm2026EventRuntime/, "the archived MCM event starts no run");
   assert.match(m3MainSource, /const mcmMinigame = Object\.freeze\(\{[^;]*status: \(\) => \(\{ retired: true, active: false/,

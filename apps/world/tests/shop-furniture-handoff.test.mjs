@@ -196,7 +196,9 @@ test('main awaits Inventory purchase read and passes live server room authority 
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /getFurnitureAction: itemId => shopFurnitureHandoff\.action\(itemId\)/);
   assert.match(main, /onDecorate: itemId => shopFurnitureHandoff\.open\(itemId\)/);
-  assert.match(main, /const inventoryRead = inventory\.refresh\("purchase"\);\s*void loadout\.refresh\("purchase"\);\s*return inventoryRead;/);
+  assert.match(main, /onPurchase: commerceBindings\.purchase/);
+  const commerce = readFileSync(new URL("../src/inventory/world-commerce-panel-bindings.js", import.meta.url), "utf8");
+  assert.match(commerce, /const inventoryRead = d\.inventory\.refresh\("purchase"\);\s*void d\.loadout\.refresh\("purchase"\);\s*return inventoryRead;/);
   const helper = readFileSync(new URL('../src/shop/shop-furniture-handoff.js', import.meta.url), 'utf8');
   assert.doesNotMatch(helper, /\.rpc\(|enterNested|\.purchase\(|localStorage/);
 });
