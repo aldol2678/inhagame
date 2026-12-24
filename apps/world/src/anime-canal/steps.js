@@ -1,10 +1,12 @@
-// The look is made beside a world that is already open: the long jobs are
-// written as generators that pause often, and take a small part of each frame.
+// The look is made behind the loading screen, or beside a world that is already
+// open: the long jobs are written as generators that pause often, so they can take
+// as much or as little of each frame as the moment allows.
 
 /** What a job yields when the rest has to wait for the next frame, whatever time is left. */
 export const NEXT_FRAME = Symbol('next frame');
 
 const SHARE = .4, LEAST_MS = 8, MOST_MS = 48;      // what a job may take of the time between two frames
+const COVERED_MS = 64;                             // and of each frame while the loading screen covers everything
 
 /** Runs a job to its end at once and gives back its result. */
 export function finish(job) {
@@ -15,10 +17,12 @@ export function finish(job) {
 
 /**
  * Runs a job a little per frame and resolves with its result. `mayGo()` lets it
- * rest. When the world is torn down the job is closed, its `finally` blocks clean
- * up, and the answer is null. `spent` collects what it cost.
+ * rest, and while `covered()` nobody plays, so it takes nearly all the time there
+ * is. When the world is torn down the job is closed, its `finally` blocks clean
+ * up, and the answer is null. `spent` collects what it cost, and `tell` hears
+ * after every frame how many steps are done.
  */
-export function runBeside(app, job, { mayGo = () => true, spent = {}, clock = performance } = {}) {
+export function runBeside(app, job, { mayGo = () => true, covered = () => false, tell = () => {}, spent = {}, clock = performance } = {}) {
   Object.assign(spent, { frames: 0, steps: 0, totalMs: 0, longestStepMs: 0, longestFrameMs: 0 });
   return new Promise((resolve, reject) => {
     let last = clock.now();
@@ -28,7 +32,7 @@ export function runBeside(app, job, { mayGo = () => true, spent = {}, clock = pe
       try { job.return(); resolve(null); } catch (error) { reject(error); }
     }
     function work() {
-      const started = clock.now(), budget = Math.min(MOST_MS, Math.max(LEAST_MS, (started - last) * SHARE));
+      const started = clock.now(), budget = covered() ? COVERED_MS : Math.min(MOST_MS, Math.max(LEAST_MS, (started - last) * SHARE));
       last = started;
       if (!mayGo()) return;
       spent.frames++;
@@ -41,9 +45,14 @@ export function runBeside(app, job, { mayGo = () => true, spent = {}, clock = pe
           spent.longestFrameMs = Math.max(spent.longestFrameMs, after - started);
           now = after;
           if (done) { end(); resolve(value); return; }
-          if (value === NEXT_FRAME) return;
+          if (value === NEXT_FRAME) break;
         }
-      } catch (error) { end(); reject(error); }
+        tell(spent.steps);
+      } catch (error) {
+        end();
+        try { job.return(); } catch { /* the first trouble is the one to tell */ }
+        reject(error);
+      }
     }
     app.on('update', work);
     app.on('destroy', leave);

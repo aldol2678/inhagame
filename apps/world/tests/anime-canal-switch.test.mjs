@@ -42,6 +42,16 @@ test('the world waits a moment for the line that lets the ground rise, and opens
   assert.deepEqual(chips, ['chip'], 'and nothing is changed after the first picture');
 });
 
+test('the loading screen waits for the look, only after the first complete picture, and the world opens whatever becomes of the look', () => {
+  const main = read('../src/main.js'), at = line => { assert.equal(main.split(line).length, 2, line); return main.indexOf(line); };
+  const order = [
+    'app.start();\nif (animeGround) worldLoading?.reserve(', "let scenery = null;\n" + HOOK + "\n  scenery = import('./anime-canal/start.js')", '\nawait waitForWorldRender(', '\nworldLoading?.setRenderReady(true);\n',
+    '\nawait waitForScenery({ scenery, loading: worldLoading, signal: ', '\nworldLoading?.finish({ degraded: bootDegraded });\n', '\nvoid loadOptionalNpcRuntime();\n'
+  ].map(at);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'one after the other');
+  assert.match(main.split(HOOK)[2].split('\n}\n')[0], /\)\.catch\(error => \{[^\n]*\}\);$/, 'a look that cannot be made is no reason to stay out');
+});
+
 test('the public build shows the look to everybody, and ?look=today is the way back', () => {
   const patch = read('../release/cloudflare-live/campus.patch');
   assert.equal(patch.split(`-${HOOK}\n+${PUBLIC}\n`).length - 1, 2, 'both switches');
@@ -58,7 +68,7 @@ test('every file of the look is published as it is here, under the address of it
   assert.deepEqual(Object.keys(files).filter(path => path.includes('anime-canal')).sort(), all.sort());
   for (const path of all) assert.equal(files[path], createHash('sha256').update(readFileSync(new URL(`../${path}`, import.meta.url))).digest('hex'), path);
   // A browser keeps a module for four hours. Neither the look nor what it changed in the game may meet an older copy.
-  const changed = [...['world-collision', 'player-controller', 'roadview-layout', 'lobby/world-resume', 'navigation/world-navigation-bootstrap', 'walk-ways'].map(name => `src/${name}.js`), ...['dev-runtime', 'npc-shared-schedule', 'npc-shared-meetings'].map(name => `npc-factory/${name}.mjs`)];
+  const changed = [...['world-collision', 'player-controller', 'roadview-layout', 'lobby/lobby-loading', 'lobby/world-resume', 'navigation/world-navigation-bootstrap', 'walk-ways'].map(name => `src/${name}.js`), ...['dev-runtime', 'npc-shared-schedule', 'npc-shared-meetings'].map(name => `npc-factory/${name}.mjs`)];
   assert.deepEqual([...modules, ...changed].filter(path => !versionedModules.includes(path)), []);
 });
 

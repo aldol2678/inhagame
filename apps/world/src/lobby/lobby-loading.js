@@ -7,6 +7,7 @@ export const WORLD_LOADING_PHASES = Object.freeze({
   ONLINE: Object.freeze({ progress: 90, message: "온라인 연결을 확인하고 있어요" }),
   ASSETS: Object.freeze({ progress: 94, message: "캐릭터 모델을 마저 준비하고 있어요" }),
   RENDERING: Object.freeze({ progress: 98, message: "첫 화면을 렌더링하고 있어요" }),
+  SCENERY: Object.freeze({ progress: 99, message: "캠퍼스 풍경을 그리고 있어요" }),
   READY: Object.freeze({ progress: 100, message: "정문을 열고 있어요" })
 });
 
@@ -36,21 +37,34 @@ export function createWorldLoading({
   let finished = false;
   let failed = false;
   let cancelled = false;
+  let reserved = 0;      // the end of the bar that belongs to the scenery, as a part of the whole
+  let scenery = 0;       // how much of the scenery is done, from 0 to 1
+  let shown = 0;
   if (interactionRoot) interactionRoot.inert = true;
+
+  // The bar never runs back, also when the end of it is reserved after the first phases.
+  const percent = () => {
+    const { progress } = WORLD_LOADING_PHASES[phase] ?? WORLD_LOADING_PHASES.BOOT;
+    const value = !reserved || finished ? progress
+      : phase === "SCENERY" ? 100 * (1 - reserved) + (99 - 100 * (1 - reserved)) * scenery : progress * (1 - reserved);
+    return shown = Math.max(shown, Math.round(value));
+  };
 
   const render = () => {
     if (failed || cancelled) return;
     const spec = WORLD_LOADING_PHASES[phase] ?? WORLD_LOADING_PHASES.BOOT;
+    const progress = percent();
     root.dataset.phase = phase;
     root.dataset.state = finished ? "DONE" : slow ? "SLOW" : "LOADING";
     if (messageElement) messageElement.textContent = spec.message;
     if (barElement) {
-      barElement.style.width = `${spec.progress}%`;
-      barElement.setAttribute?.("aria-valuenow", String(spec.progress));
+      barElement.style.width = `${progress}%`;
+      barElement.setAttribute?.("aria-valuenow", String(progress));
     }
-    if (percentElement) percentElement.textContent = `${spec.progress}%`;
-    if (detailElement) detailElement.textContent = slow
-      ? "조금 오래 걸리고 있어요. 화면이 준비될 때까지 로딩을 계속합니다."
+    if (percentElement) percentElement.textContent = `${progress}%`;
+    if (detailElement) detailElement.textContent = phase === "SCENERY"
+      ? "풍경이 다 그려지면 접속 화면이 열립니다."
+      : slow ? "조금 오래 걸리고 있어요. 화면이 준비될 때까지 로딩을 계속합니다."
       : "캐릭터와 첫 화면 렌더링이 끝나면 접속 화면이 열립니다.";
     if (continueButton) continueButton.hidden = true;
     recovery?.refresh();
@@ -69,6 +83,19 @@ export function createWorldLoading({
     const changed = phase !== next;
     phase = next;
     if (changed) recovery?.progress(next);
+    render();
+    return true;
+  };
+
+  // Called before the phases that take long: the last part of the bar is for the scenery.
+  const reserve = part => { if (!finished && !failed && !cancelled) reserved = Math.max(0, Math.min(.9, part)); };
+
+  // Every percent the scenery gains is a sign of life for the boot recovery, too.
+  const advance = part => {
+    if (finished || failed || cancelled || phase !== "SCENERY" || !(part > scenery)) return false;
+    const before = shown;
+    scenery = Math.min(1, part);
+    if (percent() !== before) recovery?.progress(phase);
     render();
     return true;
   };
@@ -119,6 +146,8 @@ export function createWorldLoading({
   render();
   return {
     setPhase,
+    reserve,
+    advance,
     setEssentialReady,
     setRenderReady,
     finish,
@@ -134,6 +163,7 @@ export function createWorldLoading({
       phase,
       essentialReady,
       renderReady,
+      scenery,
       slow,
       finished,
       failed,
@@ -209,6 +239,50 @@ export function waitForWorldRender({
     Promise.resolve(ready).then(() => { if (!settled) assetsReady = true; }, finish);
     signal?.addEventListener("abort", onAbort, { once: true });
     if (signal?.aborted) onAbort();
+  });
+}
+
+/**
+ * Keeps the loading screen up while the campus behind it gets its scenery. That
+ * world is ready to be played without it, so this never fails and never takes
+ * for ever: it ends with "there" when `scenery` has settled either way or all of
+ * it is reported done, and with "late" when nothing of it has moved for `stillMs`,
+ * or after `limitMs`. Only time in which the page is looked at and runs is
+ * counted; a phone that was put away meanwhile finds the loading screen as it
+ * left it.
+ */
+export function waitForScenery({
+  scenery,
+  loading = getWorldLoading(),
+  stillMs = 10000,
+  limitMs = 30000,
+  beatMs = 250,
+  signal,
+  doc = globalThis.document,
+  clock = globalThis.performance,
+  timers = globalThis
+} = {}) {
+  if (!scenery || !loading?.setPhase("SCENERY")) return Promise.resolve("none");
+  return new Promise(resolve => {
+    let last = clock.now(), waited = 0, still = 0, done = 0;
+    const end = answer => {
+      timers.clearInterval(beat);
+      signal?.removeEventListener("abort", leave);
+      resolve(answer);
+    };
+    const leave = () => end("left");
+    const beat = timers.setInterval(() => {
+      const now = clock.now(), passed = doc?.hidden ? 0 : Math.min(now - last, 4 * beatMs), part = loading.status().scenery;
+      last = now;
+      waited += passed;
+      still = part === done ? still + passed : 0;
+      done = part;
+      if (part >= 1) end("there");
+      else if (waited >= limitMs || still >= stillMs) end("late");
+    }, beatMs);
+    Promise.resolve(scenery).then(() => end("there"), () => end("there"));
+    signal?.addEventListener("abort", leave, { once: true });
+    if (signal?.aborted) leave();
   });
 }
 

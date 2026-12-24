@@ -65,9 +65,14 @@ try {
   writeFileSync(patch, savedPatch.replace(/(\+ *"playcanvas": ")\/vendor\//, '$1https://cdn.invalid/vendor/'));
   mustRejectBuild('external-engine', /Campus engine must load from the site itself/);
   writeFileSync(patch, savedPatch);
+  // Published without its versioned address, the loading screen would run twice, or a browser would keep last week's.
+  const list = join(clean, release, 'reference.json'), savedList = readFileSync(list, 'utf8'), { versionedModules, ...rest } = JSON.parse(savedList);
+  writeFileSync(list, JSON.stringify({ ...rest, versionedModules: versionedModules.filter(name => name !== 'src/lobby/lobby-loading.js') }));
+  mustRejectBuild('two-loading-screens', /must share one loading screen/);
+  writeFileSync(list, savedList);
   appendFileSync(join(clean, source('src/basic-campus.js')), '\nawait Promise.resolve();\n');
   mustRejectBuild('async-geometry', /ERR_REQUIRE_ASYNC_MODULE/);
-  console.log('PASS: exact reference, identical rebuild, isolated changes, versioned geometry, external-engine and async-geometry rejection');
+  console.log('PASS: exact reference, identical rebuild, isolated changes, versioned geometry, external-engine, two-loading-screens and async-geometry rejection');
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

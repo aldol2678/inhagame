@@ -42,16 +42,26 @@ const HERO_WINDOW = 1.7, CHEST = .65;   // radius of the opening in the leaves, 
 /**
  * The anime look of the campus. The module is imported only when the switch asks
  * for it, adds its own objects beside today's campus, and puts every borrowed
- * value back when it is turned off. It is made in small steps while the world
- * runs; `spent` tells what that cost. Resolves with null when the world is torn
- * down before it is done.
+ * value back when it is turned off. It is made in small steps, quickly while the
+ * loading screen has the campus `covered`, else beside the running world; `spent`
+ * tells what that cost, and `tell` hears how much of it is done. Resolves with
+ * null when the world is torn down before it is done.
  */
-export async function createAnimeCanal({ fetchImpl, wanted = () => true, spent = {}, ...world }) {
+export async function createAnimeCanal({ fetchImpl, wanted = () => true, covered = () => false, tell = () => {}, spent = {}, ...world }) {
   const { app } = world, pictures = await fetchAnimeCanalPictures({ fetchImpl });
   let look = null;
-  try { look = app.graphicsDevice ? await runBeside(app, lookSteps({ ...world, pictures }), { mayGo: wanted, spent }) : null; }
+  try { look = app.graphicsDevice ? await runBeside(app, lookSteps({ ...world, covered, pictures }), { mayGo: wanted, covered, tell: steps => tell(partDone(steps)), spent }) : null; }
   finally { if (!look) closePictures(pictures); }
   return look;
+}
+
+/** How much of the time the first so many steps take, as measured; only the progress bar depends on it. */
+const PACE = [[0, 0], [430, .39], [706, .56], [1016, .74], [1404, .88], [3700, 1]];
+function partDone(steps) {
+  const next = PACE.findIndex(([many]) => many > steps);
+  if (next < 1) return 1;
+  const [from, low] = PACE[next - 1], [to, high] = PACE[next];
+  return low + (high - low) * (steps - from) / (to - from);
 }
 
 /** Puts one thing back. Trouble with it must not keep the others from following. */
@@ -121,7 +131,7 @@ function* lookSteps(world) {
 
 /** Shows what was made, and goes on seeing to it every frame. */
 function runLook({
-  app, chunkRenderer, camera, lightEntity, getPlayerPosition, getGraphicsTier, isOutdoors = () => true, tiers = null,
+  app, chunkRenderer, camera, lightEntity, getPlayerPosition, getGraphicsTier, isOutdoors = () => true, tiers = null, covered,
   rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, station, mapView, undo
 }) {
   const device = app.graphicsDevice, { scope } = device, parts = [ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, ...(station?[station]:[]), ...mapView];
@@ -134,8 +144,9 @@ function runLook({
   let requested = true, raised = false, weight = 0, time = 0, destroyed = false, failed = null;
 
   // Each of these brings programs the graphics chip has not drawn with yet, so they
-  // enter one per frame. On the flat campus every mixture of old and new fits
-  // together; the hills rise last, under everything at once.
+  // enter one per frame, or all at once behind the loading screen. On the flat
+  // campus every mixture of old and new fits together; the hills rise last, under
+  // everything at once.
   const show = (...some) => () => { for (const part of some) { part.setActive(true); shown.add(part); } };
   const entrances = [show(ground), show(water), show(pond), show(buildings, solids, ...(station?[station]:[])), show(trees), show(planting), show(facades), show(grass), show(lamps, cars), () => { raised = true; }, show(town), show(...mapView)];
   let entered = 0;
@@ -207,7 +218,10 @@ function runLook({
     const policy = animeCanalTierPolicy(getGraphicsTier());
     const light = rig.update(dt, weight, [time, policy.sway ? 1 : 0, 0, 0], camera.getPosition().y);
     maps.update(light, policy, getPlayerPosition(), policy.paintedBuildingShadows ? 0 : lightEntity.light.shadowDistance);
-    if (weight && entered < entrances.length) { entrances[entered++](); layers.forget(); }
+    if (weight && entered < entrances.length) {
+      do entrances[entered++](); while (covered() && entered < entrances.length);
+      layers.forget();
+    }
     for (const part of parts) part.setPolicy?.(policy);
     lift?.setGain(raised ? weight : 0);
     lift?.follow(dt);
@@ -231,7 +245,7 @@ function runLook({
     lift,
     setEnabled(value) { requested = value === true; if (!allowed()) leave(); return requested; },
     status: () => Object.freeze({
-      requested, running: entered === entrances.length, entered, weight, failed, tier: getGraphicsTier(), policy: animeCanalTierPolicy(getGraphicsTier()),
+      requested, running: entered === entrances.length, entered, entrances: entrances.length, weight, failed, tier: getGraphicsTier(), policy: animeCanalTierPolicy(getGraphicsTier()),
       ...(station?{station:station.status()}:{}), paint: destroyed ? null : maps.status(), light: rig.state && !destroyed ? { altitude: rig.state.altitude, overcast: rig.state.overcast, lamps: rig.state.lamps, byMoon: rig.state.byMoon } : null
     }),
     destroy
