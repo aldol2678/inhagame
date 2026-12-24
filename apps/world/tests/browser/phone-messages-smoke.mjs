@@ -31,6 +31,17 @@ async function check(name,viewport,mobile) {
   await page.getByRole('button',{name:/검증 플레이어/}).first().waitFor();
   assert.equal((await snap(page)).unreadCount,2);
   await page.screenshot({path:output+'/'+name+'-inbox.png'});entry.screenshots.push(name+'-inbox.png');
+  // The unread count stays a small badge for one digit and for large counts.
+  for(const count of [1234,2]) {
+   await page.evaluate(n=>{window.fixture.model[window.fixture.A].unread=n;},count);
+   await page.getByRole('button',{name:'새로고침',exact:true}).click();
+   const badge=page.locator('.phone-messages-count').getByText(String(count),{exact:true});await badge.waitFor();
+   await page.waitForFunction(()=>!window.fixture.snapshot.busy);
+   const box=await badge.boundingBox(),row=await page.locator('.phone-messages-inbox-item').first().boundingBox();
+   assert.ok(box.width<=60&&box.width>=box.height-1,`unread badge ${count} is ${box.width}x${box.height}`);
+   assert.ok(box.x>=row.x&&box.x+box.width<=row.x+row.width,'unread badge stays inside its row');
+  }
+  entry.checks.push('unread badge keeps its own width for 2 and 1234');
   await page.getByRole('button',{name:/검증 플레이어/}).first().click();
   await page.getByText('안뇽! 캠퍼스에서 만나!',{exact:true}).waitFor();
   await page.waitForFunction(()=>window.fixture.calls.some(x=>x.name==='mark_hub_conversation_read_v1'));
