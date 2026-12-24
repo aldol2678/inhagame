@@ -1,0 +1,42 @@
+{
+  "campus-wide": {
+    "size": [1920, 1080],
+    "shots": [
+      { "id": "hero-campus", "place": "본관 앞 중앙 수로", "time": "day", "from": [38.5, 2, -33], "to": [50, 6.4, 5], "duck": [43.2, -26.5] }
+    ]
+  },
+  "campus-tall": {
+    "size": [900, 1400],
+    "shots": [
+      { "id": "hero-campus-mobile", "place": "본관 앞 중앙 수로", "time": "day", "from": [35.5, 2.8, -44], "to": [52, -10, 5], "fov": 75, "duck": [41, -34] }
+    ]
+  },
+  "campus-card": {
+    "size": [1600, 1000],
+    "shots": [
+      { "id": "world-day", "place": "중앙 수로에서 본 본관 전경", "time": "day", "from": [17, 11, -68], "to": [52, 9, 0] },
+      { "id": "world-night", "place": "중앙 수로에서 본 본관 전경", "time": "night", "from": [17, 11, -68], "to": [52, 9, 0] },
+      { "id": "place-gate", "place": "정문", "time": "day", "from": [-1.5, 2.6, -108], "to": [9, 4.4, -66], "fov": 56 },
+      { "id": "place-mainhall", "place": "본관", "time": "day", "from": [41, 4.5, -19], "to": [57, 8, 6] },
+      { "id": "place-lake", "place": "인경호", "time": "day", "from": [135, 4, 42], "to": [116, 0.5, 14], "ducks": true },
+      { "id": "place-canal", "place": "중앙 수로", "time": "day", "from": [48, 3.5, -7.3], "to": [17, 0.3, -55] },
+      { "id": "place-bldg5", "place": "5호관", "time": "day", "from": [-30, 6, 42], "to": [-2, 10, 98], "fov": 58 },
+      { "id": "place-biryong", "place": "비룡탑", "time": "day", "from": [91, 5, -3], "to": [108.7, 9.3, -15.5], "fov": 66 },
+      { "id": "play-explore", "place": "중앙 수로 옆길", "time": "day", "from": [50.5, 2.2, -12], "to": [24, 2.2, -55], "duck": [47, -18] },
+      { "id": "gallery-01", "place": "인경호와 정자", "time": "sunset", "from": [137, 5, 44], "to": [118, 1, 16] },
+      { "id": "gallery-02", "place": "본관 앞", "time": "night", "from": [38.5, 2, -33], "to": [50, 6.4, 5] },
+      { "id": "gallery-03", "place": "정석학술정보관", "time": "day", "from": [8, 2.4, -28], "to": [-30, 8, 0] },
+      { "id": "gallery-04", "place": "정문", "time": "sunset", "from": [0, 2.6, -103], "to": [9, 4.8, -60] },
+      { "id": "gallery-05", "place": "운동장", "time": "day", "from": [-52, 6, -10], "to": [-95, 1, 40] },
+      { "id": "gallery-06", "place": "중앙 수로", "time": "night", "from": [48, 3.5, -7.3], "to": [17, 0.3, -55] }
+    ]
+  },
+  "lobby": {
+    "size": [1200, 750],
+    "shots": [{ "id": "play-quest", "place": "정문 시작 화면(게스트)", "time": "day" }]
+  },
+  "room": {
+    "size": [1200, 750],
+    "shots": [{ "id": "play-room", "place": "제1생활관 내 방", "from": [3.4, 1.8, -3], "to": [-1.4, 0.4, 1.8], "fov": 58, "duck": [0.4, 0] }]
+  }
+}
