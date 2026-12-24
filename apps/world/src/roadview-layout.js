@@ -187,7 +187,14 @@ export function libraryApproachHeight(x,z){
   return 0;
 }
 
-export function roadviewGroundHeight(x,z) {
+// A look that draws the campus with other ground may say how high people walk on it; null leaves a place as it is.
+let raised=null;
+export function setRaisedGround(height=null) { raised=height; }
+export function roadviewGroundHeight(x,z) { return raised?.(x,z)??ownGroundHeight(x,z); }
+/** The same for the people of the campus. Where such a look has a bridge, only the player climbs it: they walk below, wherever the player is. */
+export function peopleGroundHeight(x,z) { return raised?.(x,z,true)??ownGroundHeight(x,z); }
+/** The ground without such a look. Every visit starts on it, because a look comes later. */
+export function ownGroundHeight(x,z) {
   const sportsHeight=stadiumGroundHeight(x,z);
   if(sportsHeight!==null)return sportsHeight;
   const gardenHeight=libraryGardenGroundHeight(x,z);

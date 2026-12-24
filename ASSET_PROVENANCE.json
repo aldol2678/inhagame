@@ -94,6 +94,38 @@
       "visualReference": "https://m.hycoop.co.kr/article/review/5/79",
       "textureUsage": "One project-authored procedural wood texture, with a PNG fallback.",
       "approvalStatus": "owner-approved for official Inkyung campus placement; independent student project, not an official university endorsement"
+    },
+    {
+      "path": "apps/world/assets/anime-canal/clouds.webp",
+      "sha256": "041be77f2d20eedcf655e56f1c058a09e1b1994e275421ce238b37542d5841b2",
+      "provenance": "Project-authored data texture (light and cover of heaped clouds seen from two light directions), drawn from random numbers and simple shapes by apps/world/scripts/bake-anime-canal-textures.py. The script reads no photograph, third-party image or generated-by-service asset.",
+      "visualReference": "Owner field-visit photographs of the central canal were looked at for colour, proportion and mood only; no photograph or crop of one is stored or sampled. No particular animation title or studio was used as a model.",
+      "textureUsage": "Light, cover and shape values in the colour channels; final colours come from apps/world/src/anime-canal/palette.js.",
+      "approvalStatus": "pilot behind a preview switch that is off by default; look not yet approved by the owner"
+    },
+    {
+      "path": "apps/world/assets/anime-canal/skyline.webp",
+      "sha256": "cffaea49f86ef7055af3bc8a77bb2e8c9c09cc779c33a53f7685f5aa0a5ac055",
+      "provenance": "Project-authored data texture (silhouettes of plain apartment towers and a tree belt around the horizon), drawn from random numbers and simple shapes by apps/world/scripts/bake-anime-canal-textures.py. The script reads no photograph, third-party image or generated-by-service asset.",
+      "visualReference": "Owner field-visit photographs of the central canal were looked at for colour, proportion and mood only; no photograph or crop of one is stored or sampled. The direction, height and density of the tower groups from west to south (176 to 274 degrees, counted anticlockwise from east in campus coordinates) were set by eye from those photographs; every other direction is an estimate and no building is identified. No particular animation title or studio was used as a model.",
+      "textureUsage": "Light, cover and shape values in the colour channels; final colours come from apps/world/src/anime-canal/palette.js.",
+      "approvalStatus": "pilot behind a preview switch that is off by default; look not yet approved by the owner"
+    },
+    {
+      "path": "apps/world/assets/anime-canal/brush.webp",
+      "sha256": "df30906481059431d9f5f4cf1fc8e9aca330ead1a01417af21b321d21bc5c614",
+      "provenance": "Project-authored data texture (leaf, blade and brush marks for trees, hedges and the edges of shade), drawn from random numbers and simple shapes by apps/world/scripts/bake-anime-canal-textures.py. The script reads no photograph, third-party image or generated-by-service asset.",
+      "visualReference": "Owner field-visit photographs of the central canal were looked at for colour, proportion and mood only; no photograph or crop of one is stored or sampled. No particular animation title or studio was used as a model.",
+      "textureUsage": "Light, cover and shape values in the colour channels; final colours come from apps/world/src/anime-canal/palette.js.",
+      "approvalStatus": "pilot behind a preview switch that is off by default; look not yet approved by the owner"
+    },
+    {
+      "path": "apps/world/assets/anime-canal/paint.webp",
+      "sha256": "a44f7137ae115cb9aeb4b54ea3ed4eebc9af08be4e0f8bc4b8d649cec19e5f26",
+      "provenance": "Project-authored data texture (tileable paint noise for ground, water and closed cloud), drawn from random numbers and simple shapes by apps/world/scripts/bake-anime-canal-textures.py. The script reads no photograph, third-party image or generated-by-service asset.",
+      "visualReference": "Owner field-visit photographs of the central canal were looked at for colour, proportion and mood only; no photograph or crop of one is stored or sampled. No particular animation title or studio was used as a model.",
+      "textureUsage": "Light, cover and shape values in the colour channels; final colours come from apps/world/src/anime-canal/palette.js.",
+      "approvalStatus": "pilot behind a preview switch that is off by default; look not yet approved by the owner"
     }
   ],
   "generator": "Mixed per-asset provenance; see each asset",

@@ -1,0 +1,174 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { nullApp } from './helpers/anime-canal-app.mjs';
+import { OBSTACLES } from '../src/campus-layout.js';
+import { JEONGSEOK_CAMPUS_RETURN, JEONGSEOK_ENTRANCE } from '../src/jeongseok/interior-rooms.js';
+import { createMiniMapDataSource } from '../src/minimap/minimap-data.js';
+import { WALK_SHAPE } from '../src/player-dimensions.js';
+import { polygonOverlap } from '../src/polygon-collision.js';
+import { roadviewGroundHeight, setRaisedGround } from '../src/roadview-layout.js';
+import { canOccupy, moveAroundObstacles } from '../src/world-collision.js';
+
+// The terrace before 정석, the gardens beside it and the stairs of 로스쿨관: where people walk on other ground than today while the look is shown.
+await nullApp();
+const [front, { createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }, garden, { isOldAircraft }] = await Promise.all([
+  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden', 'fountain-garden', 'aircraft'
+].map(name => import(`../src/anime-canal/${name}.js`)));
+const { FLIGHT, FLIGHTS, FRONT_DOOR, FRONT_WAYS, PODIUM_END, TERRACE, WAY, frontAt, frontGround, frontOf, frontWalk, isOldFront, raisedLevel } = front;
+const { lawAt, lawWalk, RAMP: LAW_RAMP, STAIRS, STAIRS_FOOT } = law;
+const field = loadLiftField(), foot = WALK_SHAPE.footOffset, solids = createSolids({ getPlayerPosition: () => ({ x: 0, z: -118 }) });
+/** How high somebody stands above the lawns of the canal, in the picture. */
+const drawn = (x, z) => roadviewGroundHeight(x, z) + field.heightAt(x, z);
+const shown = run => { solids.setActive(true); try { return run(); } finally { solids.setActive(false); } };
+/** Walks to a place in small steps, on the ground, and tells where one arrives and the highest step on the way. */
+function walk(from, to, step = .12) {
+  const many = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / step), dx = (to.x - from.x) / many, dz = (to.z - from.z) / many;
+  let at = { ...from, y: roadviewGroundHeight(from.x, from.z) + foot }, steepest = 0;
+  for (let k = 0; k < many; k++) {
+    const next = moveAroundObstacles(at, dx, dz);
+    steepest = Math.max(steepest, Math.abs(drawn(next.x, next.z) - drawn(at.x, at.z)));
+    at = { ...next, y: roadviewGroundHeight(next.x, next.z) + foot };
+  }
+  return { ...at, steepest };
+}
+
+test('without the look nothing of the terrace is there', () => {
+  const places = []; for (let u = -31; u < 84; u += 1.7) for (let v = -31; v < 11; v += .9) places.push(frontAt(u, v));
+  for (let u = -8; u < 6; u += .5) for (let out = -1; out < 4; out += .5) places.push(lawAt(u, out));
+  const today = places.map(({ x, z }) => roadviewGroundHeight(x, z));
+  const above = shown(() => places.map(({ x, z }) => roadviewGroundHeight(x, z)));
+  assert.ok(above.some((y, i) => Math.abs(y - today[i]) > 1));
+  assert.deepEqual(places.map(({ x, z }) => roadviewGroundHeight(x, z)), today);
+  setRaisedGround(() => 3); assert.equal(roadviewGroundHeight(0, 0), 3); setRaisedGround(); assert.notEqual(roadviewGroundHeight(0, 0), 3);
+  // Only today's own guards and beds before the house make room for it, and 로스쿨관 and 우남호, which move.
+  const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft);
+  assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_')) && moved.length > 0 && moved.every(({ id }) => id.startsWith('bldg_lawschool_')));
+  assert.ok(flown.length > 3 && flown.every(({ id }) => id.startsWith('aircraft_')));
+  assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length - flown.length);
+});
+
+test('the hills under the terrace are stored as they were planned, and people stand on what is drawn', () => {
+  let looked = 0;
+  for (let u = WAY.foot + .5; u < TERRACE.north; u += .45) for (let v = (u < 0 ? PODIUM_END : -5) + .02; v < 8.5; v += .35) {
+    const { x, z } = frontAt(u, v), level = raisedLevel(u, v);
+    if (level === null || (u > -.35 && u < 0 && v < 0)) continue;      // nobody stands in the plaster of the house
+    looked++;
+    // Beside the wall of the house the ground carries its floor too.
+    const near = u < 0 && u > -1.5 && v < 0 ? .025 : .006;
+    assert.ok(Math.abs(field.heightAt(x, z) - frontGround(x, z)) < near, `the ground at ${u.toFixed(1)}, ${v.toFixed(1)}`);
+    assert.ok(frontWalk(x, z) > -1e-9 && Math.abs(frontWalk(x, z) + field.heightAt(x, z) - level) < near, `${frontWalk(x, z)} at ${u.toFixed(1)}, ${v.toFixed(1)}`);
+  }
+  assert.ok(looked > 2700, `${looked}`);
+  // The steps that are drawn are the steps one climbs.
+  const { position, index } = drawHouse('bldg_jungseok_front').finish(), treads = new Set();
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => [...position.subarray(index[t + k] * 3, index[t + k] * 3 + 3)]), y = (a[1] + b[1] + c[1]) / 3;
+    // They lean a little, because the road they come from rises.
+    const p = b.map((n, k) => n - a[k]), q = c.map((n, k) => n - a[k]), up = p[2] * q[0] - p[0] * q[2];
+    if (up < .95 * Math.hypot(p[1] * q[2] - p[2] * q[1], up, p[0] * q[1] - p[1] * q[0])) continue;
+    const [u, v] = frontOf((a[0] + b[0] + c[0]) / 3, -(a[2] + b[2] + c[2]) / 3);
+    if (v < FLIGHT.from + .02 || v > FLIGHT.to - .02 || !FLIGHTS.some(flight => { const [p, q] = front.flightSides(flight, v); return u > p + .1 && u < q - .1; })) continue;
+    if (y > TERRACE.floor - .02) continue;           // the caps of the cheeks
+    treads.add(front.TREADS.findIndex(([, end]) => v < end));
+    assert.ok(Math.abs(raisedLevel(u, v) - y) < .03, `a tread at ${u.toFixed(1)}, ${v.toFixed(2)} lies at ${y.toFixed(2)}, one stands at ${raisedLevel(u, v).toFixed(2)}`);
+  }
+  assert.ok(treads.size >= FLIGHT.steps - 2, `${treads.size} treads`);
+});
+
+test('one walks up both flights, along the promenade and down the stepped way, to the doors', () => shown(() => {
+  for (const way of FRONT_WAYS) for (const chain of [way, way.toReversed()]) for (let i = 1; i < chain.length; i++) {
+    const from = frontAt(...chain[i - 1]), to = frontAt(...chain[i]), end = walk(from, to);
+    assert.ok(Math.hypot(end.x - to.x, end.z - to.z) < .02, `${chain[i - 1]} to ${chain[i]} ends at ${frontOf(end.x, end.z).map(n => n.toFixed(1))}`);
+    assert.ok(end.steepest < .16, `a step of ${end.steepest.toFixed(2)} on the way from ${chain[i - 1]} to ${chain[i]}`);
+  }
+  // The door opens where it always did, and whoever comes out stands on the floor.
+  const door = frontAt(...FRONT_DOOR), { position, radius } = JEONGSEOK_ENTRANCE, { x, y, z } = JEONGSEOK_CAMPUS_RETURN.position;
+  const inside = walk(door, position), way = Math.hypot(inside.x - position.x, inside.z - position.z);
+  assert.ok(way < radius, `${way} from the door`);
+  assert.ok(Math.abs(y - foot - roadviewGroundHeight(x, z)) < .01 && canOccupy({ x, y, z }));
+  assert.ok(Math.abs(TERRACE.floor - LIFT_HOUSES.bldg_jungseok - roadviewGroundHeight(door.x, door.z)) < .05);
+}));
+
+test('nobody falls off the terrace or climbs it where there are no stairs', () => shown(() => {
+  const step = .25;
+  let moves = 0;
+  const stroll = (place, [u0, u1], [v0, v1], far) => { for (let u = u0; u <= u1; u += .5) for (let v = v0; v <= v1; v += far) {
+    const p = place(u, v), at = { ...p, y: roadviewGroundHeight(p.x, p.z) + foot };
+    if (!canOccupy(at)) continue;
+    for (const [du, dv] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
+      const to = place(u + du, v + dv), end = moveAroundObstacles(at, to.x - p.x, to.z - p.z);
+      if (Math.hypot(end.x - p.x, end.z - p.z) < step * .9) continue;
+      moves++;
+      assert.ok(Math.abs(drawn(end.x, end.z) - drawn(p.x, p.z)) < .32, `from ${u}, ${v} by ${du}, ${dv}: ${(drawn(end.x, end.z) - drawn(p.x, p.z)).toFixed(2)}`);
+    }
+  } };
+  stroll(frontAt, [-26, 82], [-6, 9], step);
+  assert.ok(moves > 30_000, `${moves}`);
+  stroll(frontAt, [-31, 2], [-31, -6], .5); stroll(frontAt, [36, 60], [-20, -6], .5);
+  stroll(frontAt, [43, 79], [-30, -.5], .5);
+  stroll(lawAt, [-10, 10], [-1, 6], step);
+  assert.ok(moves > 50_000, `${moves}`);
+}));
+
+test('the garden, the roof of the basement and the road before 로스쿨관 are open to walk', () => shown(() => {
+  // Along the path of slabs from the basement and around the square court; and over the roof above it, from the promenade.
+  const slabs = measured([[-2.2, -20.1], [-8.7, -20.4], [-10.2, -18.6], [-11.3, -17.3], [-12, -14.8], [-14.3, -14.4], [-14.8, -12.4]]).map(([u, v]) => frontAt(u, v)), roof = [[2, 2.1], [-1.4, 2.1], [-1.8, -6], [-1.8, PODIUM_END + .7]].map(([u, v]) => frontAt(u, v));
+  for (const chain of [slabs, roof]) for (let i = 1; i < chain.length; i++) {
+    const end = walk(chain[i - 1], chain[i]);
+    assert.ok(Math.hypot(end.x - chain[i].x, end.z - chain[i].z) < .02 && end.steepest < .1, `${chain === roof ? 'roof' : 'slabs'} ${i}: ends at ${frontOf(end.x, end.z).map(n => n.toFixed(1))}, ${end.steepest.toFixed(2)}`);
+  }
+  // The house stands beyond the road; one walks along both lanes, through where its hall is in the flat game.
+  const [p, q] = LAW_ROAD, long = Math.hypot(q[0] - p[0], q[1] - p[1]), lane = (s, out) => ({ x: p[0] + (q[0] - p[0]) * s / long + (q[1] - p[1]) * out / long, z: p[1] + (q[1] - p[1]) * s / long - (q[0] - p[0]) * out / long });
+  for (const out of [0, -1.5, -3.2]) {
+    const end = walk(lane(1, out), lane(31, out)), to = lane(31, out);
+    assert.ok(Math.hypot(end.x - to.x, end.z - to.z) < .02 && end.steepest < .1, `the lane at ${out}`);
+  }
+  assert.ok(OBSTACLES.some(({ id, polygon }) => id.startsWith('bldg_lawschool_') && polygonOverlap(lane(15, -3.2).x, lane(15, -3.2).z, polygon)));
+  const { rings: [ring] } = placed('bldg_lawschool'), [first] = drawHouse('bldg_lawschool').finish().position;
+  assert.ok(Number.isFinite(first) && ring.every(({ x, z }) => !canOccupy({ x, z, y: foot })));
+  // Up its stairs and up its ramp, to the doors; one stands on what is drawn.
+  const door = lawAt(1.7, .4), stairs = walk(lawAt(1.7, STAIRS_FOOT + 1), door), ramp = (LAW_RAMP.sides[0] + LAW_RAMP.sides[1]) / 2;
+  assert.ok(Math.hypot(stairs.x - door.x, stairs.z - door.z) < .02 && Math.abs(lawWalk(door.x, door.z) - STAIRS.high) < 1e-9 && stairs.steepest < .12, `${stairs.steepest}`);
+  const head = lawAt(STAIRS.from + .6, ramp), up = walk(lawAt(LAW_RAMP.from - .5, ramp), head);
+  assert.ok(Math.hypot(up.x - head.x, up.z - head.z) < .02 && up.steepest < .1, `${up.steepest}`);
+}));
+
+test('the garden with the fountain is reached over its stair, its ramp and from the lower road, and nobody falls into it', () => shown(() => {
+  const { FLOOR, FOUNTAIN_WAYS, fountainHills, fountainLevel, LAMPS, RAMPS, STAIR, stairLevel, TABLES } = garden, { promenadeHills } = front, at = (u, v) => frontAt(u, v);
+  for (const way of FOUNTAIN_WAYS) for (const chain of [way, way.toReversed()]) for (let i = 1; i < chain.length; i++) {
+    const from = at(...chain[i - 1]), to = at(...chain[i]), end = walk(from, to);
+    assert.ok(Math.hypot(end.x - to.x, end.z - to.z) < .02, `${chain[i - 1]} to ${chain[i]} ends at ${frontOf(end.x, end.z).map(n => n.toFixed(1))}`);
+    assert.ok(end.steepest < .22, `a step of ${end.steepest.toFixed(2)} on the way from ${chain[i - 1]} to ${chain[i]}`);
+  }
+  // The floor is level, five metres below the promenade; the hills under it stay out of sight.
+  let looked = 0;
+  for (let u = 58; u < 70; u += .7) for (let v = -20; v < -6; v += .7) {
+    const { x, z } = at(u, v); looked++;
+    assert.ok(Math.abs(drawn(x, z) - FLOOR) < .02 && fountainLevel(u, v, promenadeHills(u)) === FLOOR, `${drawn(x, z)} at ${u}, ${v}`);
+  }
+  assert.ok(looked > 300 && promenadeHills(60) - FLOOR > 1.6 && Math.abs(stairLevel(STAIR.top) - TERRACE.floor) < .01);
+  for (let u = 45; u < 75.3; u += .9) for (let v = -28.2; v < -.2; v += .9) { const { x, z } = at(u, v); assert.ok(Math.abs(field.heightAt(x, z) - frontGround(x, z)) < .006, `the ground at ${u}, ${v}`); assert.ok(Number.isFinite(fountainHills(u, v, promenadeHills(u)))); }
+  // The ramp turns once, half way down.
+  const down = [-.5, -4.5, -8.5].map(v => fountainLevel((RAMPS.middle(v) + RAMPS.outer(v)) / 2, v, promenadeHills(76))), back = [-8.5, -5.8, -2.8].map(v => fountainLevel((RAMPS.inner(v) + RAMPS.middle(v)) / 2, v, promenadeHills(74)));
+  assert.ok([...down, ...back].every((y, i, all) => !i || y < all[i - 1]), `${down} ${back}`);
+  // Today's walls and beds are gone, its benches stand, and what is new can be walked around.
+  assert.ok(OBSTACLES.some(garden.isOldGarden) && !keptSolids(OBSTACLES).some(garden.isOldGarden) && keptSolids(OBSTACLES).filter(({ id }) => id.startsWith('library_garden_bench_')).length === 4);
+  for (const [u, v] of [garden.FOUNTAIN.at, ...TABLES]) { const { x, z } = at(u, v); assert.ok(!canOccupy({ x, z, y: roadviewGroundHeight(x, z) + foot }), `${u}, ${v}`); }
+  for (const [u, v] of LAMPS) assert.ok(Math.abs(fountainLevel(u, v, promenadeHills(u)) - FLOOR) < .1, `a lamp at ${u}, ${v}`);
+}));
+
+test('the guide leads up the stairs, and around the house instead of through it', () => {
+  const guide = finish(guideSteps()), place = createMiniMapDataSource().poiRegistry().list({ includeHidden: true }).find(({ poiId }) => poiId === 'poi.jungseok');
+  const target = guide.poiTarget(place), [u, v] = frontOf(target.approach.x, target.approach.z);
+  assert.ok(Math.abs(u - FRONT_DOOR[0]) + Math.abs(v - FRONT_DOOR[1]) < 1e-9 && target.arrivalRadius < 3);
+  const walls = keptSolids(OBSTACLES).concat(solids.solids).filter(({ polygon, minY = 0, maxY = 0 }) => polygon?.length > 2 && maxY >= 1.2 && minY <= .5);
+  for (const from of [{ x: 0, z: -90 }, { x: 50, z: -14 }, { x: 20, z: 60 }, { x: -35, z: -49 }, { x: -60, z: -10 }, { x: 140, z: 100 }]) {
+    const { points, mode } = guide.solver.solve(from, target.approach), last = points.slice(-3);
+    assert.equal(mode, 'NETWORK');
+    for (let i = 1; i < last.length; i++) for (let k = 0; k <= 40; k++) {
+      const x = last[i - 1].x + (last[i].x - last[i - 1].x) * k / 40, z = last[i - 1].z + (last[i].z - last[i - 1].z) * k / 40;
+      assert.ok(!walls.some(({ polygon }) => polygon.every(({ x: a, z: b }, n) => { const { x: c, z: d } = polygon[(n + 1) % polygon.length]; return ((c - a) * (z - b) - (d - b) * (x - a)) * orientation(polygon) > 0; })), `from ${from.x}, ${from.z} through a wall at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    }
+  }
+});
+const orientation = polygon => Math.sign(polygon.reduce((sum, p, i) => { const q = polygon[(i + 1) % polygon.length]; return sum + p.x * q.z - q.x * p.z; }, 0));

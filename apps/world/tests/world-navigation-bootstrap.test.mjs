@@ -36,6 +36,16 @@ test('regional provider failure retains campus guide, outer HUD failure drops gu
  assert.equal(b.result.navigation,null);assert.equal(b.result.navigationHud,null);assert.ok(b.result.campusNavigation);
  assert.match(b.events.at(-1),/maps continue without routes/);
 });
+test('a look of the campus may bring its own guide: routes come from it at once, the realm keeps its own',()=>{
+ const {result,setSpace,biryong}=fixture();
+ const solver=result.navigation.options.solver,own=result.campusNavigation;
+ const streets={solver:{solve:(a,b)=>({name:"streets",a,b})},segmentSafe:()=>false};
+ result.setCampusNavigation(streets);
+ assert.equal(result.navigationProviderFor("campus"),streets);
+ assert.equal(solver.solve({},{}).name,"streets");assert.equal(solver.segmentSafe({},{}),false);
+ setSpace("BIRYONG_REALM");assert.equal(solver.solve({},{}).name,"biryong");assert.equal(result.navigationProviderFor("BIRYONG_REALM"),biryong);
+ setSpace("campus");result.setCampusNavigation(own);assert.equal(solver.solve({},{}).name,"campus");
+});
 test('auto-move HUD preserves existing state-dependent copy and does not read absent HUD state',()=>{
  function node(){return {textContent:"",hidden:false,dataset:{}};}
  const root=node(),title=node(),detail=node(),cancelButton=node(),resumeButton=node();

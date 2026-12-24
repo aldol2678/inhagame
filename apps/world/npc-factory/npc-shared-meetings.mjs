@@ -6,6 +6,7 @@ import { positionAt } from './dev-runtime-state.mjs';
 import { worldScheduleAt, NPC_WORLD_EPOCH_MS, NPC_WORLD_PERIOD_MS, NPC_SCHEDULE_REVISION } from './npc-world-time-contract.mjs';
 import { OBSERVED_TEMPLATES, observedPlace, renderObservedTemplate } from './npc-observed-templates.mjs';
 import { OBSERVED_POLICY } from './npc-observed-conversation.mjs';
+import { walkedSegments } from '../src/walk-ways.js';
 
 export const SHARED_MEETING_POLICY = Object.freeze({ dwell: 60, travel: 90, lineSeconds: 3.6,
   dialogueDelay: 15, repeatSeconds: 300, seedTicks: 120 });
@@ -22,7 +23,7 @@ function compileRoute(from,to,navigator,speed) {
 }
 function along(route,seconds) {
   const progress=Math.max(0,seconds)*route.speed;let heading=0;
-  for(const s of route.segments){heading=Math.atan2(s.to.x-s.from.x,s.to.z-s.from.z)*180/Math.PI;
+  for(const s of walkedSegments(route)){heading=Math.atan2(s.to.x-s.from.x,s.to.z-s.from.z)*180/Math.PI;
     if(progress<s.start+s.length){const t=Math.max(0,(progress-s.start)/s.length);return {position:{x:s.from.x+(s.to.x-s.from.x)*t,z:s.from.z+(s.to.z-s.from.z)*t},heading};}}
   return {position:{...route.to},heading};
 }

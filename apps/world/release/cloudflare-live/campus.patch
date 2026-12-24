@@ -1,6 +1,6 @@
 --- a/campus/index.html
 +++ b/campus/index.html
-@@ -37,26 +37,21 @@
+@@ -38,26 +38,21 @@
    <link rel="stylesheet" href="/src/commissions/commission-trial.css" />
    <link rel="stylesheet" href="/ui-icon-runtime.css" />
    <!-- Auth config must execute before module imports snapshot the shared account config. -->
@@ -35,7 +35,7 @@
    <link rel="stylesheet" href="/src/lobby/induck-loading-scene.css" />
    <link rel="stylesheet" href="/src/lobby/lobby-entry.css" />
  </head>
-@@ -118,7 +113,7 @@
+@@ -119,7 +114,7 @@
        <button id="lobby-open-profile" type="button">🦆 프로필</button>
        <button id="lobby-open-settings" type="button">⚙ 화면 설정</button>
        <a href="/" class="world-lobby-menu-link">↩ 인하게임 허브로</a>
@@ -44,7 +44,7 @@
      </nav>
      <div class="world-lobby-frame">
        <div class="world-lobby-stage-slot" aria-hidden="true">
-@@ -599,12 +594,17 @@
+@@ -600,12 +595,17 @@
        if (side === 'right') document.body.classList.add('joystick-right');
      } catch { /* Use default controls when local storage is unavailable. */ }
    </script>
@@ -89,7 +89,16 @@
  import { createFishingPanel } from "./activity/fishing-panel.js";
  import { createFishingRenderer } from "./activity/fishing-renderer.js";
  import { fishingContextAction, findNearbyFishingSpot } from "./activity/fishing-spots.js";
-@@ -840,9 +842,13 @@
+@@ -312,7 +314,7 @@
+ // The anime look raises the ground while drawing; its shader line must be in place before the first picture.
+ // The world waits for that a moment and no longer: without it this visit keeps today's campus.
+ let animeGround = null;
+-if (previewHost && startupParams.get('look') === 'anime') {
++if (startupParams.get('look') !== 'today') {
+   const tooLate = new Promise(resolve => setTimeout(resolve, 4000));
+   animeGround = await Promise.race([import('./anime-canal/lift-shader.js'), tooLate]).then(ready => ready?.installLift(device)).catch(() => null);
+ }
+@@ -847,9 +849,13 @@
  const tour = createCampusTour();
  // Social S1-B1: local expression plays at once; members also broadcast it (guests stay local).
  let online = null;
@@ -105,7 +114,7 @@
  });
  // Pet companion runtime is intentionally deferred until the world is stable enough to reintroduce it.
  let accompany = null;
-@@ -971,15 +977,23 @@
+@@ -978,15 +984,23 @@
  });
  // Social S1-C1: Player Inspect, friends, block and report. The database is authoritative;
  // targets are user ids from Presence, never nicknames. Guests have no social layer.
@@ -133,7 +142,7 @@
  });
  // Player Card and Friends panel share one visit entry; the controller exists once rooms do.
  const roomVisitEntry = Object.freeze({
-@@ -1044,8 +1058,15 @@
+@@ -1051,8 +1065,15 @@
    remainingMs: () => rewardToastRemainingMs(),
    show: showWorldStatus
  });
@@ -151,7 +160,7 @@
  const progressionHud = createProgressionHud({
    pill: document.getElementById("progression-hud"),
    pillLevel: document.getElementById("progression-level"),
-@@ -1072,8 +1093,8 @@
+@@ -1079,8 +1100,8 @@
      totalExp: change.snapshot?.totalExp ?? progression.snapshot?.totalExp ?? null
    });
  });
@@ -162,7 +171,7 @@
  wallet.onChange(() => {
    lobbyPlayerSummary.setWalletBalance(wallet.balance());
    npcTest?.observeTmlShadowEconomicState?.({
-@@ -1081,17 +1102,18 @@
+@@ -1088,17 +1109,18 @@
      totalExp: progression.snapshot?.totalExp ?? null
    });
  });
@@ -187,7 +196,7 @@
  // Local Equipment Projection P0: the loadout snapshot (via onChange) is the only equipped authority; the
  // catalog modelAssetId is the asset binding (only the models in EQUIPMENT_MODEL_REGISTRY load and render).
  const equipmentProjection = createEquipmentProjection({
-@@ -1106,7 +1128,9 @@
+@@ -1113,7 +1135,9 @@
  loadout.onChange((change) => online?.setLocalEquipment(change.accountId, publicEquipmentFor(change, change.accountId)));
  // Personal Room Session carries the same public equipment on the room channel.
  loadout.onChange((change) => {
@@ -198,7 +207,7 @@
  });
  // A page restored from the back/forward cache may have missed progression / wallet / inventory changes.
  window.addEventListener("pageshow", (event) => {
-@@ -1122,15 +1146,11 @@
+@@ -1129,15 +1153,11 @@
    preview: mcmEventPreviewMode,
    previewTimed: mcmPreviewStartMs !== null,
    clock: { now: () => Date.now() + mcmPreviewClockOffsetMs },
@@ -219,7 +228,7 @@
  });
  let mcmEventRuntime = null;
  const mcmEventUi = createMcm2026EventUi({
-@@ -1169,12 +1189,12 @@
+@@ -1176,12 +1196,12 @@
  // Unfriend / block from any panel: a live room visit re-asks the server at once (not in 15 s).
  social.onRelationshipChange(() => { void roomSession?.revalidateNow(); });
  const guestbook = new GuestbookClient({
@@ -236,7 +245,7 @@
  });
  const guestbookPanel = createGuestbookPanel({ ...socialPanels.guestbook(), guestbook });
  const lobbyPresenceSummary = createLobbyPresenceSummary({
-@@ -1184,25 +1204,22 @@
+@@ -1191,25 +1211,22 @@
    social,
    friendPanel
  });
@@ -259,18 +268,19 @@
 -    return !error && online?.userId === accountId && session?.user?.id === accountId && session.user.is_anonymous === false
 -      ? session.access_token : null;
 -  }
+-});
+-const inventoryAcquisition = createInventoryAcquisitionClient({ getClient: () => online?.supabase ?? null });
 +  // AUTH (계정 재구축): no migrated collection client exists yet, so the legacy
 +  // Bearer fetch is replaced with a null token (전송 방식 이관 대기). The snapshot
 +  // already returned null here without a session, so this preserves current behavior.
 +  // Never send the session id as a Bearer token.
 +  getToken: async () => null
- });
--const inventoryAcquisition = createInventoryAcquisitionClient({ getClient: () => online?.supabase ?? null });
++});
 +const inventoryAcquisition = createInventoryAcquisitionClient({ getSessionId: () => readSnapshotSessionId() });
  const commerceBindings = createWorldCommercePanelBindings({
    rooms: () => rooms, biryongRealm: () => biryongRealm, campusMapDataSource: () => campusMapDataSource,
    fullMap: () => fullMap, inventoryPanel: () => inventoryPanel, shopPanel: () => shopPanel,
-@@ -1225,7 +1242,7 @@
+@@ -1232,7 +1249,7 @@
    onOpenChange: open => commerceBindings.inventoryOpen(inventoryButton, open)
  });
  shop.onChange(commerceBindings.shopChange);
@@ -279,7 +289,7 @@
  const shopFurnitureHandoff = createShopFurnitureHandoff({
    inventory,
    getAccountId: () => online?.userId ?? null,
-@@ -1267,7 +1284,7 @@
+@@ -1274,7 +1291,7 @@
    getState: () => ({
      space: rooms?.currentSpace, position: player.getLocalPosition(), grounded: controller.grounded,
      accountId: shop.accountId,
@@ -288,7 +298,7 @@
      invalid: controller.mounted || seats.isSeated || combatRuntime.active || rooms?.status().busy ||
        lobbyWorld.active || lobbyTransition.active,
      blocked: shopPanel.open || !inputFocus.can("WORLD_ACTION")
-@@ -1349,7 +1366,7 @@
+@@ -1356,7 +1373,7 @@
  attendanceButton?.addEventListener("click", () => attendancePanel.setOpen(true));
  // Life Skill Book P0 (☰ → 📘 생활 스킬): server-owned self views and actions. The menu entry is shown only
  // while the server lists at least one visible (ACTIVE) skill for this account; nothing else decides it.
@@ -297,7 +307,7 @@
  const lifeSkillBookButton = document.getElementById("open-life-skills");
  lifeSkillBookPanel = createLifeSkillBookPanel({
    panel: document.getElementById("life-skill-book-panel"),
-@@ -1367,14 +1384,13 @@
+@@ -1374,14 +1391,13 @@
  // Inkyung fishing (first ACTIVE Life Skill): 🎣 at the two pond spots. The server owns availability, timing,
  // the result and rewards; the action is offered only while the endpoint answers for this permanent account.
  const fishing = createFishingClient({
@@ -319,7 +329,7 @@
  });
  const fishingVisuals = createFishingRenderer({
    pc, app, parent: campusRoot, player, character, camera, fishing, assetShadow: assetOptimizationShadow
-@@ -1863,14 +1879,10 @@
+@@ -1870,14 +1886,10 @@
        placeZoneId: getBiryongRealmPlaceZone(player.getLocalPosition())?.id ?? null
      };
    },
@@ -338,7 +348,7 @@
    getRelationshipStage: npcId => biryongRelationships.stage(npcId),
    getUnlockedFacts: npcId => biryongRelationships.facts(npcId),
    onNavigate: poiId => {
-@@ -2033,9 +2045,13 @@
+@@ -2040,9 +2052,13 @@
        const remote = roomSession?.remotePlayer(sessionId);
        if (remote && !chatPanel.open) void playerCard.openUser(remote.userId, remote.displayName);
      } }),
@@ -354,7 +364,7 @@
    onAccessLost: roomSessionBindings.onAccessLost,
    onChange: roomSessionBindings.onSessionChange
  });
-@@ -2066,8 +2082,8 @@
+@@ -2073,8 +2089,8 @@
  function announceFurnitureCompatibility() { furnitureSceneBindings.announceFurnitureCompatibility(); }
  personalRoomScene.ownedFurniture.root.on("visualchange", furnitureSceneBindings.onVisualChange);
  roomFurniture = createFurnitureClient({
@@ -365,7 +375,7 @@
    onChange: furnitureSceneBindings.onFurnitureChange
  });
  const housingPanelBindings = createWorldHousingPanelBindings({
-@@ -2126,7 +2142,7 @@
+@@ -2133,7 +2149,7 @@
  // B2 candidate stays closed by default. Tests inject availability into the module fixture only;
  // no URL/local-storage/player toggle may turn a COMING_SOON recipe into an enabled consumer.
  cookingFeature = createCookingFeature({
@@ -374,7 +384,16 @@
    getUserId: () => roomFunctionAccountId,
    getRoomState: getRoomFunctionState,
    inventory,
-@@ -2219,7 +2235,7 @@
+@@ -2174,7 +2190,7 @@
+ const streaming = new RenderChunkStreaming(registry,chunkRenderer,{intervalMs:250});
+ // The anime look of the campus. The public build (release/cloudflare-live/campus.patch) shows it
+ // unless the address says ?look=today. Here it is off unless a preview host opens ?look=anime.
+-if (previewHost && startupParams.get('look') === 'anime') {
++if (startupParams.get('look') !== 'today') {
+   import('./anime-canal/start.js').then(({ startAnimeCanal }) => startAnimeCanal({
+     app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams, prepared: Boolean(animeGround),
+     isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong,
+@@ -2244,7 +2260,7 @@
    }
  });
  const biryongCloudSync = createBiryongCloudSync({
@@ -383,7 +402,7 @@
    progress: {
      snapshot: () => biryong?.progressSnapshot() ?? {},
      setScope: (scope, options) => biryong?.setLocalScope(scope, options),
-@@ -2528,7 +2544,7 @@
+@@ -2554,7 +2570,7 @@
  
  // Inner reader and public-side fictional guide; RPCs retain sole eligibility/economy authority.
  const jeongseok = createJeongseokFeature({
@@ -392,7 +411,7 @@
    getContext: () => ({ space: rooms.currentSpace, position: player.getLocalPosition(),
      grounded: controller.grounded, mounted: controller.mounted, busy: rooms.status().busy }),
    onEnter: snapshot => jeongseokInterior.enterFromServerGrant(snapshot, { mounted: controller.mounted }),
-@@ -2572,7 +2588,7 @@
+@@ -2598,7 +2614,7 @@
  smartphone = createSmartphone({
    learning,
    inputFocus, photoMode, getMap: () => fullMap, getSettings: () => viewSettings,
@@ -401,7 +420,7 @@
    getProgression: () => ({ state: progression.state, snapshot: progression.snapshot }),
    getClock: () => worldTimeHud.status().clock,
    onAlbumViewed: record => roomPhotoStory?.albumViewed(record),
-@@ -2727,7 +2743,7 @@
+@@ -2753,7 +2769,7 @@
  });
  
  const accompanyClient = new AccompanyClient({
@@ -410,7 +429,7 @@
  });
  accompany = new AccompanyController({
    client: accompanyClient,
-@@ -2862,14 +2878,10 @@
+@@ -2888,14 +2904,10 @@
          // emitted by core15-funnel-telemetry only after reward + growth + next-goal presentation.
          if (freshFirstCampusReward) core15Funnel?.coreLoopComplete();
        },
@@ -429,7 +448,7 @@
        onConversationOpen: () => {
          npcDialogueInput.acquire();
          emoteMenu.setOpen(false);
-@@ -3084,7 +3096,7 @@
+@@ -3110,7 +3122,7 @@
      createAvatar: createRemoteAvatarFactory({ app, parent: campusRoot, camera, canvas,
        // Tapping a nameplate inspects that player; never while typing a chat message.
        onInspect: (sessionId) => { if (!chatPanel.open) void playerCard.open(sessionId); } }),
@@ -438,7 +457,7 @@
      hudElement: document.getElementById("online-status"),
      isSeated: () => seats.isSeated
    });
-@@ -3116,20 +3128,27 @@
+@@ -3142,20 +3154,27 @@
        lobbyPresenceSummary.setFriends(null);
      }
      void syncBiryongAccount(identity);
@@ -475,7 +494,7 @@
      const nextRoomUserId = online?.userId ?? null;
      inkyungSideEvent.setScope(nextRoomUserId ?? "guest");
      const roomIdentityChanged = lastPersonalRoomUserId !== null && nextRoomUserId !== lastPersonalRoomUserId;
-@@ -3181,9 +3200,8 @@
+@@ -3207,9 +3226,8 @@
  // World-wide population telemetry is independent from signed-in Realtime Presence so guests count too.
  // It never affects gameplay; if telemetry is unavailable the World continues normally.
  try {
@@ -486,7 +505,7 @@
      onRevoked: () => {
        // A world-only operator kick does not delete the account or character.
        // Stop Realtime immediately; the server rejects further heartbeats until expiry.
-@@ -3203,7 +3221,6 @@
+@@ -3229,7 +3247,6 @@
    const startPopulationCount = () => {
      if (populationCount) return populationCount;
      populationCount = startWorldPopulationCount({
@@ -494,7 +513,7 @@
        onChange: () => lobbyPresenceSummary.update()
      });
      lobbyPresenceSummary.update();
-@@ -3232,7 +3249,7 @@
+@@ -3258,7 +3275,7 @@
  const bootDegraded = !online;
  await waitForWorldRender(createWorldRenderGate({
    app, worldLoading, character, lobbyWorld, orbit, player, streaming,

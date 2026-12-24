@@ -128,6 +128,8 @@ on:
       - '.github/ci/sync-world-paths.mjs'
       - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
       - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
+      - 'apps/world/release/cloudflare-live/overrides/src/shop/**'
+      - 'apps/world/release/cloudflare-live/campus.patch'
 permissions:
   contents: read
 concurrency:

@@ -309,6 +309,13 @@ app.setCanvasResolution(pc.RESOLUTION_AUTO);
 app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.scene.ambientLight = new pc.Color(0.48, 0.54, 0.61);
 app.scene.exposure = 1.05;
+// The anime look raises the ground while drawing; its shader line must be in place before the first picture.
+// The world waits for that a moment and no longer: without it this visit keeps today's campus.
+let animeGround = null;
+if (previewHost && startupParams.get('look') === 'anime') {
+  const tooLate = new Promise(resolve => setTimeout(resolve, 4000));
+  animeGround = await Promise.race([import('./anime-canal/lift-shader.js'), tooLate]).then(ready => ready?.installLift(device)).catch(() => null);
+}
 app.start();
 
 const assetOptimizationShadow = createAssetOptimizationShadow({
@@ -2165,6 +2172,24 @@ window.__INHAGAME_POND_WEATHER__ = Object.freeze({
   status: () => chunkRenderer.getPondWeatherStatus()
 });
 const streaming = new RenderChunkStreaming(registry,chunkRenderer,{intervalMs:250});
+// The anime look of the campus. The public build (release/cloudflare-live/campus.patch) shows it
+// unless the address says ?look=today. Here it is off unless a preview host opens ?look=anime.
+if (previewHost && startupParams.get('look') === 'anime') {
+  import('./anime-canal/start.js').then(({ startAnimeCanal }) => startAnimeCanal({
+    app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams, prepared: Boolean(animeGround),
+    isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong,
+    getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
+    retirePreparation: () => animeGround?.retire(),
+    screenMaps: {
+      get: () => ({ minimap, fullMap, source: campusMapDataSource, guide: campusNavigation }),
+      set: next => {
+        const mapBefore = campusMapDataSource;
+        ({ minimap, source: campusMapDataSource, guide: campusNavigation } = next);
+        worldNavigation.setCampusNavigation(campusNavigation, mapBefore, campusMapDataSource);
+      }
+    }
+  })).catch(error => { animeGround?.retire(); console.warn('Anime canal look unavailable:', error); });
+}
 const inkyungSideEvent = createInkyungMechanicalDuckEvent();
 if (previewHost && startupParams.get("inkyungDuckEvent") === "1") inkyungSideEvent.setUnlocked(true);
 const inkyungDucks = createInkyungDuckSystem({
@@ -2270,8 +2295,9 @@ window.addEventListener('pagehide', event => {
 const navigationSpaceId = () => lobbyWorld.active || lobbyTransition.active ? "lobby"
   : biryongRealm?.inBiryong ? WORLD_REGION_ID.BIRYONG_REALM
     : rooms?.insideRoom ? (rooms.status().roomId ?? "room") : CAMPUS_NAV_SPACE;
-const { navigation, campusNavigation, biryongNavigation, navigationHud, navigationProviderFor } =
-  createWorldNavigation({ navigationSpaceId, getElement: id => document.getElementById(id) });
+const worldNavigation = createWorldNavigation({ navigationSpaceId, getElement: id => document.getElementById(id) });
+const { navigation, biryongNavigation, navigationHud, navigationProviderFor } = worldNavigation;
+let { campusNavigation } = worldNavigation;
 
 const canUseAutoMove = () => (!controller.mounted || controller.onGroundMount) && !seats.isSeated && !rooms?.insideRoom &&
   (biryongRealm?.inCampus ?? true) && !follow.active && !lobbyWorld.active && !lobbyTransition.active;
