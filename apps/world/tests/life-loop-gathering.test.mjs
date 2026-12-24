@@ -130,6 +130,16 @@ test('a finger that lifts long after its hold was ended starts nothing any more'
   }
 });
 
+test('a picture that stands still ends the hold and says so', () => {
+  const y = yard();
+  y.keyDown(); y.frames(600); y.frame(2000);
+  assert.deepEqual([y.gathering.active, y.said], [false, [HARVEST_END_TEXT.FRAME_GAP]]);
+  y.frames(fibre.holdMs * 2);
+  assert.equal(y.fibres(), 0, 'the same press starts nothing new');
+  y.keyUp(); y.keyDown(); y.frames(fibre.holdMs);
+  assert.equal(y.fibres(), 1);
+});
+
 test('the click a finger leaves behind belongs to the press it began with, whatever the button says by then', () => {
   const y = yard(), pressed = [], other = priority => ({ id: 'other', label: '작업대 쓰기', priority, distance: 0, trigger: () => pressed.push(priority) });
   y.fingerDown(); y.frames(fibre.holdMs + 50);
