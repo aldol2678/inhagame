@@ -113,3 +113,60 @@ roomBindings.onAccessLost({role:"owner",reason:"SIGNED_OUT"});
 roomBindings.onAccessLost({role:"admin",reason:"SIGNED_OUT"});
 // @ts-expect-error visit metadata cannot contain a numeric room ID
 roomBindings.onRoomChange({roomId:"ROOM_PERSONAL_BASIC",metadata:{personalRoomId:42}});
+import {createWorldHousingPanelBindings, type WorldHousingPanelOptions} from "../src/rooms/world-housing-panels.js";
+declare const housingOptions: WorldHousingPanelOptions;
+const housingBindings=createWorldHousingPanelBindings(housingOptions);
+housingBindings.cooking(true);
+housingBindings.observeFocus({topOwners:["room-cooking"]});
+housingBindings.photoPageHide({persisted:true});
+// @ts-expect-error panel state must be boolean
+housingBindings.trophy("open");
+// @ts-expect-error focus owners must be strings
+housingBindings.observeFocus({topOwners:[1]});
+// @ts-expect-error owner lifecycle requires release
+createWorldHousingPanelBindings({...housingOptions,cookingInput:{acquire(){}}});
+import {createWorldRegionBindings, bindBiryongVisualLifecycle, type WorldRegionBindingsOptions, type BiryongVisualLifecycleOptions} from "../src/rooms/world-region-bindings.js";
+declare const regionOptions: WorldRegionBindingsOptions;
+declare const visualsOptions: BiryongVisualLifecycleOptions;
+const regionBindings=createWorldRegionBindings(regionOptions);
+regionBindings.roomBusy(true);
+regionBindings.roomPreparationChange({active:true,text:"visuals"});
+regionBindings.biryongPageHide({persisted:false});
+bindBiryongVisualLifecycle(visualsOptions);
+// @ts-expect-error busy is boolean
+regionBindings.roomBusy("yes");
+// @ts-expect-error pagehide has a boolean persisted flag
+regionBindings.biryongPageHide({persisted:"yes"});
+// @ts-expect-error preparation requires active
+regionBindings.roomPreparationChange({text:"visuals"});
+import {createWorldFurnitureSceneBindings, type WorldFurnitureSceneOptions, type FurnitureSceneState} from "../src/rooms/world-furniture-scene-bindings.js";
+declare const furnitureSceneOptions: WorldFurnitureSceneOptions;
+declare const furnitureSceneState: FurnitureSceneState;
+const extractedFurnitureScene = createWorldFurnitureSceneBindings(furnitureSceneOptions);
+extractedFurnitureScene.onFurnitureChange(furnitureSceneState);
+extractedFurnitureScene.moveOutOfFurniture();
+// @ts-expect-error editing is an authoritative boolean
+extractedFurnitureScene.onFurnitureChange({...furnitureSceneState,editing:"true"});
+// @ts-expect-error placement coordinates are numeric
+extractedFurnitureScene.onFurnitureChange({...furnitureSceneState,objects:[{id:"x",itemId:"chair",surface:"floor",x:"0",z:0,yaw:0}]});
+// @ts-expect-error spawn position requires y
+createWorldFurnitureSceneBindings({...furnitureSceneOptions,spawn:{position:{x:0,z:0}}});
+import {createWorldFrameStages, type WorldFrameStageOptions} from "../src/runtime/world-frame-stages.js";
+declare const frameOptions: WorldFrameStageOptions;
+const frameStages=createWorldFrameStages(frameOptions);
+const frameHandled: boolean=frameStages.handleGuardedFrame(0.016);
+frameStages.updateLocomotion(0.016,false);
+// @ts-expect-error dt must be numeric
+frameStages.handleGuardedFrame("16");
+// @ts-expect-error inside must be boolean
+frameStages.updateLocomotion(0.016,"room");
+import {resolveNpcStartupModes} from "../src/boot/world-startup-modes.js";
+import {createWorldRenderGate, type WorldRenderGateOptions} from "../src/boot/world-boot-bindings.js";
+const modes=resolveNpcStartupModes("localhost",new URLSearchParams(),true);
+const npcEnabled:boolean=modes.npcEnabled;
+// @ts-expect-error preview is a boolean
+resolveNpcStartupModes("localhost",new URLSearchParams(),"yes");
+declare const gateOptions: WorldRenderGateOptions<{x:number},unknown>;
+createWorldRenderGate(gateOptions);
+// @ts-expect-error character guard returns boolean
+createWorldRenderGate({...gateOptions,isRequiredCharacterUnavailable:()=>"no"});

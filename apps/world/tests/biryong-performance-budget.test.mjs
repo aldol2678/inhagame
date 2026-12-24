@@ -146,5 +146,7 @@ test('runtime samples postrender rather than simulation update and resets naviga
   assert.ok(main.includes('app.on("postrender", updateBiryongPerformance)'));
   assert.ok(!main.includes('app.on("update", updateBiryongPerformance)'));
   assert.ok(main.includes('biryongPerformance.recordFrame(performance.now())'));
-  assert.match(main, /markRegion: id => \{\s*biryongPerformance.suspend\(\)/);
+  const bindings = await readFile(new URL('../src/rooms/world-region-bindings.js', import.meta.url), 'utf8');
+  assert.match(main, /markRegion: regionBindings\.markRegion/);
+  assert.match(bindings, /markRegion\(id\) \{\s*d\.biryongPerformance\(\)\.suspend\(\)/);
 });

@@ -98,9 +98,12 @@ test('existing build pipeline stamps the executable build module without a serve
 });
 test('production composition uses narrow readers and existing settings/input/identity lifecycle', async () => {
   const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-  const composition = main.slice(main.indexOf('const runtimeDiagnostics = installRuntimeDiagnostics('), main.indexOf('\nboot().catch'));
-  assert.match(composition, /app, device, online, inputFocus/);
-  assert.match(composition, /graphics\.tier/); assert.match(composition, /online\?\.network\?\.state/);
+  const mainComposition = main.slice(main.indexOf('const runtimeDiagnostics = installWorldPlayerDiagnostics('), main.indexOf('\nboot().catch'));
+  assert.match(mainComposition, /install: installRuntimeDiagnostics, app, device, online: \(\) => online, inputFocus/);
+  const boot = await readFile(new URL('../src/boot/world-boot-bindings.js', import.meta.url), 'utf8');
+  const composition = boot.slice(boot.indexOf('export function installWorldPlayerDiagnostics('), boot.indexOf('export function reportWorldBootFailure('));
+  assert.match(composition, /app: d.app, device: d.device, online: d.online\(\), inputFocus: d.inputFocus/);
+  assert.match(composition, /graphics\.tier/); assert.match(composition, /online\(\)\?\.network\?\.state/);
   assert.doesNotMatch(composition, /getStatus\(|online\??\.status\(|\.userId|\.identity|\.metadata/);
   const runtime = await readFile(new URL('../src/diagnostics/runtime-diagnostics-runtime.js', import.meta.url), 'utf8');
   assert.match(runtime, /onIdentity\?\.\(reset\)/);

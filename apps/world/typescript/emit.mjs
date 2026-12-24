@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 const here=dirname(fileURLToPath(import.meta.url));
 const source=join(here,'../src');
-const modules=['navigation/route-solver','navigation/navigation-state','navigation/player-auto-move','navigation/navigation-hud','navigation/auto-move-hud','navigation/world-auto-move','navigation/world-map-navigation','life/world-daily-clients','life/world-life-panels','life/world-fishing-bindings','rooms/world-room-session-bindings','world-scale'];
+const modules=['navigation/route-solver','navigation/navigation-state','navigation/player-auto-move','navigation/navigation-hud','navigation/auto-move-hud','navigation/world-auto-move','navigation/world-map-navigation','life/world-daily-clients','life/world-life-panels','life/world-fishing-bindings','rooms/world-room-session-bindings','rooms/world-housing-panels','rooms/world-region-bindings','rooms/world-furniture-scene-bindings','runtime/world-frame-stages','boot/world-startup-modes','boot/world-boot-bindings','world-scale'];
 const mode=process.argv[2];
 if(!['--check','--write'].includes(mode))throw Error('Use --check or --write');
 const out=mkdtempSync(join(tmpdir(),'inha-ts-'));

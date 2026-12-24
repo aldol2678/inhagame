@@ -4,7 +4,11 @@ import { readFile } from 'node:fs/promises';
 const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 const html = await readFile(new URL('../campus/index.html', import.meta.url), 'utf8');
-const update = main.slice(main.indexOf('app.on("update", (dt) => {\n  syncAudio();'));
+const frame = await readFile(new URL('../src/runtime/world-frame-stages.js', import.meta.url), 'utf8');
+const updateStart = main.indexOf('app.on("update", (dt) => {\n  if (worldFrameStages.handleGuardedFrame(dt)) return;');
+const updateEnd = main.indexOf('// Online P0 observes', updateStart);
+assert.ok(updateStart >= 0 && updateEnd > updateStart, 'the registered frame must own the stage order');
+const update = main.slice(updateStart, updateEnd);
 
 test('HUD camera is removed while Phone camera and P shortcut remain', async () => {
   const phone = await readFile(new URL('../src/phone/smartphone.js', import.meta.url), 'utf8');
@@ -25,13 +29,17 @@ test('one camera-transform owner per frame: the photo rig replaces the orbit and
   assert.doesNotMatch(branch[1], /orbit\.apply|applyCamera\(\)/, 'nothing else writes the camera while the rig owns it');
   assert.match(branch[1], /character\.setCameraOccluded\(photoCamera\.distanceTo\(eye\) < PHOTO_SUBJECT_CLEARANCE\)/);
   assert.match(branch[2], /orbit\.apply\(pos, character\.eyeHeight\);[\s\S]*biryong\?\.applyCamera\(\);[\s\S]*backGateArrival\?\.applyCamera\(\);/);
-  assert.equal(update.slice(update.indexOf('roomSession?.update(dt);'), update.indexOf('if (photoMode.active && photoMode.applyCamera(dt))'))
-    .match(/orbit\.apply\(pos, character\.eyeHeight\)/g)?.length ?? 0, 1, 'only the cinematic path applies the orbit before the branch');
-  assert.match(update, /character\.setFirstPerson\(orbit\.firstPerson && !photoMode\.active\);/);
+  assert.equal(frame.slice(frame.indexOf('d.roomSession?.update(dt);')).match(/d\.orbit\.apply\(pos, d\.character\.eyeHeight\)/g)?.length ?? 0,
+    1, 'only the cinematic path applies the orbit after room-session update');
+  assert.doesNotMatch(update.slice(0, update.indexOf('if (photoMode.active && photoMode.applyCamera(dt))')), /orbit\.apply\(/,
+    'ordinary frame leaves the camera to the single branch');
+  assert.match(frame, /d\.character\.setFirstPerson\(d\.orbit\.firstPerson && !d\.photoMode\.active\);/);
+  assert.ok(update.indexOf('worldFrameStages.updateLocomotion(dt, inside)') < update.indexOf('if (photoMode.active && photoMode.applyCamera(dt))'));
 });
 
 test('lifecycle validates before transition early returns and never persists the photo camera as resume camera', () => {
-  assert.ok(update.indexOf('photoMode.update()') >= 0 && update.indexOf('photoMode.update()') < update.indexOf('if (rooms.status().busy'));
+  assert.ok(frame.indexOf('d.photoMode.update()') >= 0 && frame.indexOf('d.photoMode.update()') < frame.indexOf('if (d.rooms.status().busy'));
+  assert.ok(update.indexOf('if (worldFrameStages.handleGuardedFrame(dt)) return;') < update.indexOf('worldFrameStages.updateLocomotion(dt, inside)'));
   const resume = update.slice(update.indexOf('resumeStore.maybeSave({'), update.indexOf('if (!inside) streaming.update'));
   assert.match(resume, /cameraYaw: orbit\.yaw/);
   assert.match(resume, /enabled: .* !photoMode\.active/);

@@ -140,6 +140,19 @@ for(const [name,viewport,mobile] of [['desktop',{width:1280,height:720},false],[
   await page.locator('#auto-move-hud').waitFor({state:'hidden'});
   result.steps.push('auto-move','manual-pause','resume','cancel');result.errors=[...smoke.problems];console.log(name,'auto-move cycle');
 
+  if(process.env.REFACTOR_REGION_CHECK==="1"){
+    // Existing debug transition entry; no real account or changed eligibility policy.
+    assert.equal(await page.evaluate(()=>window.__INHAGAME_P0__.biryongRealm.enter()),true);
+    await Promise.race([page.waitForFunction(()=>{const r=window.__INHAGAME_P0__?.biryongRealm;return r?.inBiryong&&!r.busy;},null,{timeout:TIMEOUT_MS}),fatal]);
+    await expectFocus(null,true);
+    result.steps.push('biryong-enter');
+    // The existing travel contract deliberately rejects a reverse hop for 800 ms.
+    const cooldown=await page.evaluate(async()=> (await import('/src/biryong/biryong-realm-transition.js')).BIRYONG_REGION_TRANSITION_COOLDOWN_MS);
+    await page.waitForTimeout(cooldown+50);
+    assert.equal(await page.evaluate(()=>window.__INHAGAME_P0__.biryongRealm.returnToCampus()),true);
+    await Promise.race([page.waitForFunction(()=>{const r=window.__INHAGAME_P0__?.biryongRealm;return r?.inCampus&&!r.busy;},null,{timeout:TIMEOUT_MS}),fatal]);
+    await expectFocus(null,true);result.steps.push('biryong-return');console.log(name,'Biryong round trip');
+  }
   assert.deepEqual(smoke.problems,[]);result.status='PASS';
   await page.screenshot({path:output+'/'+name+'.png',timeout:TIMEOUT_MS});
   result.errors=smoke.problems;

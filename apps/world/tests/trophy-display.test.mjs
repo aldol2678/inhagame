@@ -97,7 +97,11 @@ test("empty shelves do not imply an earned cup; badge and memorabilia render dis
 test("main wires the shared F provider, modal owner and lifecycle cleanup without a new keyboard handler",()=>{
   const main=readFileSync(new URL("../src/main.js",import.meta.url),"utf8");
   assert.match(main,/contextActions.set\("room-furniture", roomFurnitureFunctions.contextAction\(\)\)/);
-  assert.match(inputOwners,/ownerId: "room-trophy-display"/);assert.match(main,/trophyDisplayPanel.close\(\{ restoreFocus: false \}\); trophyDisplay.reset\(\)/);
+  assert.match(inputOwners,/ownerId: "room-trophy-display"/);
+  assert.match(main,/onOpenChange: housingPanelBindings.trophy/);
+  assert.match(main,/pagehide", housingPanelBindings.housingPageHide/);
+  const housing=readFileSync(new URL("../src/rooms/world-housing-panels.js",import.meta.url),"utf8");
+  assert.match(housing,/d.trophyDisplayPanel\(\).close\(\{ restoreFocus: false \}\);\s*d.trophyDisplay\(\).reset\(\)/);
   const model=readFileSync(new URL("../src/rooms/trophy-display.js",import.meta.url),"utf8");
   assert.doesNotMatch(model,/localStorage|sessionStorage|\.rpc\(|collectionBook/);
 });

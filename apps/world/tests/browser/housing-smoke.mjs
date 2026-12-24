@@ -13,6 +13,7 @@ import { startSmoke, TIMEOUT_MS } from "./harness.mjs";
 import { installSyntheticHousingAuthority, verifyHousingShippedMain } from "./housing-synthetic-authority.mjs";
 
 const CYCLES = 3;
+const nativePanelProbe = process.env.HOUSING_SMOKE_NATIVE_PANEL === "1" ? (await import("./housing-native-panel-probe.mjs")).checkNativeHousingPanel : null;
 // Slow GPU-less CI runners render a frame every few hundred ms, so each step gets generous time.
 const STEP_TIMEOUT_MS = 45_000;
 const started = Date.now();
@@ -363,6 +364,7 @@ async function runLoop(smoke, { page, fatalError }, viewport, label) {
     assert.equal(room.roomStatus.parentRoomId, "ROOM_DORM1_LOBBY");
     assert.match(room.zoneLabel, /내 방/);
     assert.equal(room.audioZone, "PERSONAL_ROOM", "audio binds the personal room zone");
+    if (nativePanelProbe && cycle === 0) await nativePanelProbe(page, fatalError, waitFor, label);
     if (cycle === 0) { hud = await checkRoomHud(page, label); await checkFurniture(page,label); }
 
     // 5. Personal Room → Dorm Lobby return anchor (never campus).

@@ -177,10 +177,12 @@ test('main samples only the controller move and subscribes only to committed roo
   const source = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(source, /createPlayerActivityAudio\(\{ audio: worldAudio, initialSpace: rooms\.currentSpace \}\)/);
   assert.match(source, /rooms\.onChange\(playerActivityAudio\.onRoomChange\)/);
-  const from = source.indexOf('const footstepFrom = player.getLocalPosition().clone()');
-  const controller = source.indexOf('controller.update(Math.min(dt, 0.05), orbit.yaw)', from);
-  const audio = source.indexOf('playerActivityAudio.observeMove(', controller);
-  const combat = source.indexOf('combatWorldMotion.update()', controller);
+  const stage = readFileSync(new URL('../src/runtime/world-frame-stages.js', import.meta.url), 'utf8');
+  assert.match(source, /worldFrameStages\.updateLocomotion\(dt, inside\)/);
+  const from = stage.indexOf('const footstepFrom = d.player.getLocalPosition().clone()');
+  const controller = stage.indexOf('d.controller.update(Math.min(dt, 0.05), d.orbit.yaw)', from);
+  const audio = stage.indexOf('d.playerActivityAudio.observeMove(', controller);
+  const combat = stage.indexOf('d.combatWorldMotion.update()', controller);
   assert.ok(from >= 0 && from < controller && controller < audio && audio < combat);
   assert.match(source, /playerActivityAudio\.dispose\(\)/);
   assert.match(source, /unbindActivityRoom\(\)/);
