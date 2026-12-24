@@ -14,8 +14,8 @@ export function assertC04Hosted(env) {
   assert.equal(env.WORLD_SMOKE_BROWSER, 'chrome');
 }
 // The world clock gives up on a request after its own 3 seconds, keeps the last time and asks
-// again (npc-world-clock.mjs). A slow runner reaches that limit. Only such an abort is set
-// aside, one problem per measured timeout; an earlier abort or any other failure stays.
+// again (npc-world-clock.mjs). A slow runner reaches that limit. Only such an abort, timed
+// in the page, is set aside, one problem per timeout; anything else stays a problem.
 export const CLOCK_TIMEOUT_MS = 3000;
 export function withoutClockTimeouts(problems, abortedAfterMs) {
   let timeouts = abortedAfterMs.filter(ms => ms >= CLOCK_TIMEOUT_MS - 50).length;

@@ -40,9 +40,15 @@ try {
   smoke=await startSmoke({viewport:{width:config.width,height:config.height},contextOptions:{isMobile:config.mobile,hasTouch:config.mobile,deviceScaleFactor:1}});
   page=await smoke.context.newPage();const fatal=smoke.watch(page);
   page.setDefaultTimeout(90000);
-  const clockStarts=new Map(),isClock=request=>new URL(request.url()).pathname==='/api/world-time';report.clockAbortedAfterMs=[];
-  page.on('request',request=>{if(isClock(request))clockStarts.set(request,performance.now())});
-  page.on('requestfailed',request=>{if(isClock(request))report.clockAbortedAfterMs.push(Math.round(performance.now()-clockStarts.get(request)))});
+  // Measured in the page: a frame that blocks it for seconds delays the request itself, so
+  // from outside the clock's timeout looks like an abort after 1 ms.
+  await page.addInitScript(()=>{
+    window.__C04_CLOCK_ABORTS__=[];const send=window.fetch;
+    window.fetch=function(input,options){
+      if(input==='/api/world-time'&&options?.signal){const start=performance.now();options.signal.addEventListener('abort',()=>window.__C04_CLOCK_ABORTS__.push(Math.round(performance.now()-start)));}
+      return send.apply(this,arguments);
+    };
+  });
   await page.route('**/api/world-time',route=>route.fulfill({status:200,contentType:'application/json',headers:{'cache-control':'no-store'},body:JSON.stringify(worldTimePayload(serverTime))}));
   await page.goto(smoke.origin+'/campus/?npcSync=ng2&envTime=day&envWeather=clear',{waitUntil:'domcontentloaded',timeout:120000});
   await Promise.race([page.waitForFunction(()=>{const n=window.__INHAGAME_P0__?.getStatus?.().npcTest;return n?.shared_schedule?.state==='SYNCED'&&n?.purposeful_count===46&&n.purposeful['INKYUNG-NPC-009']?.activity==='PHOTO'&&n.purposeful['INKYUNG-NPC-010']?.activity==='RESTING'},null,{timeout:120000}),fatal]);
@@ -145,6 +151,7 @@ try {
     if(!longWalk(id)){await traceShortWalk(id);await capture(id,'ACTING','arrived');continue;}
     await syncTo(2,arrivalById[id]-20);const a=await capture(id,'MOVING','approach');await page.waitForTimeout(250);const b=await page.evaluate(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return {state:n.purposeful[id],time:n.shared_schedule.frameServerNowMs}},id);const dt=(b.time-a.clock.frameServerNowMs)/1000;assert.ok(dt>=0&&Math.hypot(b.state.position.x-a.actor.position.x,b.state.position.z-a.actor.position.z)<=2*dt+.05,'approach is continuous');await page.waitForFunction(id=>window.__INHAGAME_P0__.getStatus().npcTest.purposeful[id]?.phase==='ACTING',id,{timeout:45000});await capture(id,'ACTING','arrived');}
   for(const id of ids){await syncTo(2,880);await capture(id,'ACTING','before-departure');await page.waitForFunction(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return n.period==='evening'&&n.purposeful[id]?.phase==='MOVING'},id,{timeout:45000});const a=await capture(id,'MOVING','departure');await page.waitForTimeout(250);const b=await page.evaluate(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return {state:n.purposeful[id],time:n.shared_schedule.frameServerNowMs}},id);const dt=(b.time-a.clock.frameServerNowMs)/1000;assert.ok(dt>=0&&Math.hypot(b.state.position.x-a.actor.position.x,b.state.position.z-a.actor.position.z)<=2*dt+.05,'departure is continuous');}
+  report.clockAbortedAfterMs=await page.evaluate(()=>window.__C04_CLOCK_ABORTS__);
   if(report.clockAbortedAfterMs.length){
     console.log('World clock requests aborted after (ms)',JSON.stringify(report.clockAbortedAfterMs));
     await page.waitForFunction(()=>window.__INHAGAME_P0__.getStatus().npcTest.shared_schedule.state==='SYNCED',null,{timeout:15000});
