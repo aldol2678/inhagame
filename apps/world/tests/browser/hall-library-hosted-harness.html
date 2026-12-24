@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Main Hall and Jeongseok hosted exterior QA</title>
 <script type="importmap">{"imports":{"playcanvas":"https://cdn.jsdelivr.net/npm/playcanvas@2.22.4/build/playcanvas.mjs"}}</script>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#c9d6e3;font:12px system-ui;color:#233038}body{display:grid;grid-template-rows:auto minmax(0,1fr)}aside{padding:8px 12px;background:#fffffff2}h1{font-size:14px;line-height:1.2;white-space:pre;margin:0 0 3px}p{margin:2px 0}canvas{display:block;width:100%;height:100%;min-height:0}</style></head>
+<style>/* Fixed caption rows: a text-sized one changes the 3D canvas height with the machine's font. */html,body{margin:0;height:100%;overflow:hidden;background:#c9d6e3;font:12px system-ui;color:#233038}body{display:grid;grid-template-rows:85px minmax(0,1fr)}@media(max-width:500px){body{grid-template-rows:148px minmax(0,1fr)}}aside{overflow:hidden;box-sizing:border-box;padding:8px 12px;background:#fffffff2}h1{font-size:14px;line-height:1.2;white-space:pre;margin:0 0 3px}p{margin:2px 0}canvas{display:block;width:100%;height:100%;min-height:0}</style></head>
 <body><aside><h1 id="label">Hosted exterior comparison</h1><p>Illustrative exterior only. No interior inferred. Four window rows are NOT a measured floor count.</p><p>Canonical footprint, height and collision authority retained. Jeongseok changes only bounded entrance and canonical stair surfaces.</p></aside><canvas id="stage"></canvas>
 <script type="module">
 import * as pc from 'playcanvas';

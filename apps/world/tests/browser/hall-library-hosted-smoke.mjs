@@ -432,6 +432,7 @@ try {
         const pixels=await capture(); checkPixels(pixels); cell[presentation]={stats,pixels};
         assert.equal(pixels.width,viewport.width,'drawing buffer follows each viewport');
         assert.equal(pixels.width,stats.canvas.cssWidth); assert.equal(pixels.height,stats.canvas.cssHeight);
+        assert.equal(pixels.height,viewport.height-(name==='portrait'?148:85),'the drawing buffer has the recorded height on every machine');
         assert.equal(pixels.width<pixels.height,name==='portrait','actual framebuffer orientation');
         assert.ok(pixels.height>viewport.height*.65 && pixels.height<viewport.height,'caption remains outside canvas');
         if(presentation==='previous144'&&id==='bldg_jungseok')assert.equal(pixels.hash,cell.baseline108.pixels.hash,'literal historical Jeongseok parity remains exact');

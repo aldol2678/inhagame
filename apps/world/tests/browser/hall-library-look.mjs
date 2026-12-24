@@ -3,8 +3,8 @@
 // a pattern that changes inside a cell without moving the mean is noticed too.
 // Browser harness, hosted smoke and Node contracts share this file, so it stays pure.
 export const LOOK_COLUMNS=32,LOOK_ROWS=18;
-// Same renderer and same source reproduce the grid exactly. The margin only absorbs
-// rasterizer differences between browser builds: one cell by 8/255 in colour or contrast, all cells by 1/255.
+// Same renderer, same drawing buffer size and same source reproduce the grid exactly, on
+// GitHub and locally. The margin only absorbs rasterizer differences between browser builds: one cell by 8/255 in colour or contrast, all cells by 1/255.
 export const LOOK_LIMITS=Object.freeze({cell:8,mean:1});
 const CHANNELS=4;
 
