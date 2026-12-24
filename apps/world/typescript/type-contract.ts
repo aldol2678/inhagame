@@ -170,3 +170,66 @@ declare const gateOptions: WorldRenderGateOptions<{x:number},unknown>;
 createWorldRenderGate(gateOptions);
 // @ts-expect-error character guard returns boolean
 createWorldRenderGate({...gateOptions,isRequiredCharacterUnavailable:()=>"no"});
+import {createWorldCommercePanelBindings, type WorldCommercePanelOptions} from "../src/inventory/world-commerce-panel-bindings.js";
+declare const commerceOptions: WorldCommercePanelOptions<{visible:boolean;validPosition:boolean;discoveryState:string;gateState:string},Promise<boolean>>;
+const commercePanelBindings = createWorldCommercePanelBindings(commerceOptions);
+commercePanelBindings.inventoryOpen(null,true);
+const commerceInventoryRead: Promise<boolean> = commercePanelBindings.purchase();
+commercePanelBindings.acquisitionLocation({poiId:"poi"});
+// @ts-expect-error open state must be boolean
+commercePanelBindings.wardrobeOpen(null,"true");
+// @ts-expect-error POI ID must be text
+commercePanelBindings.acquisitionLocation({poiId:12});
+// @ts-expect-error ownership lease must have release
+createWorldCommercePanelBindings({...commerceOptions,shopInput:{acquire(){}}});
+
+// M14 social/lobby composition positive and negative type probes.
+// Add imports to the existing type-contract.ts import section if preferred.
+import { createWorldSocialPanelBindings, lobbyMenuTargets, lobbyPlayerSummaryTargets, lobbyPresenceSummaryTargets } from "../src/social/world-social-panels.js";
+import type { WorldSocialPanelOptions } from "../src/social/world-social-panels.js";
+declare const m14SocialDeps: WorldSocialPanelOptions;
+const m14SocialUi = createWorldSocialPanelBindings(m14SocialDeps);
+m14SocialUi.playerCard().onOpenChange(true);
+m14SocialUi.nearby().getAvailability();
+m14SocialUi.guestbook().onOpenProfile({ mine: false, userId: "u", nickname: "hello" });
+m14SocialUi.friend().fallbackFocus();
+m14SocialUi.accompany().getSelfUserId();
+lobbyMenuTargets(m14SocialDeps.document).existingProfileButton;
+lobbyPlayerSummaryTargets(m14SocialDeps.document).accountElement;
+lobbyPresenceSummaryTargets(m14SocialDeps.document).friendsButton;
+// @ts-expect-error focus claims require boolean
+m14SocialUi.playerCard().onOpenChange("yes");
+// @ts-expect-error guestbook profile must keep userId a string
+m14SocialUi.guestbook().onOpenProfile({ mine: false, userId: 123, nickname: "hello" });
+// @ts-expect-error nearby inspect uses a session identifier, not a number
+m14SocialUi.nearby().onInspect(5);
+// @ts-expect-error late dependency must be a getter
+createWorldSocialPanelBindings({ ...m14SocialDeps, online: null });
+// @ts-expect-error lobby document must supply DOM lookup
+lobbyMenuTargets({});
+import {createWorldDebugStatus, type WorldDebugStatusReaders, type WorldDebugStatus} from "../src/runtime/world-debug-status.js";
+declare const debugReaders: WorldDebugStatusReaders;
+const readWorldDebug = createWorldDebugStatus(debugReaders);
+const worldDebugSnapshot: WorldDebugStatus = readWorldDebug();
+const worldDebugChatOwner: boolean = worldDebugSnapshot.inputFocus.owners.chat;
+const worldDebugYaw: number = worldDebugSnapshot.camera.yaw;
+void worldDebugChatOwner; void worldDebugYaw;
+// @ts-expect-error focus owner status must be boolean
+createWorldDebugStatus({...debugReaders, hudMenuInput: {active: "yes"}});
+// @ts-expect-error required status reader cannot be omitted
+createWorldDebugStatus({...debugReaders, graphics: undefined});
+// @ts-expect-error navigation snapshot must contain the existing projected fields
+createWorldDebugStatus({...debugReaders, navigation: {getSnapshot: () => ({status: "GO"})}});
+// @ts-expect-error no new private navigation field in readback contract
+worldDebugSnapshot.navigation?.privateKey;
+import { updateWorldContextActions, updateWorldFrameReadbacks, type WorldContextActionDeps, type WorldFrameReadbackDeps } from "../src/runtime/world-frame-readbacks.js";
+declare const worldContextDeps: WorldContextActionDeps;
+declare const worldReadbackDeps: WorldFrameReadbackDeps;
+updateWorldContextActions(worldContextDeps, .05, {x:0,y:2,z:1}, false, false, {id:"campus"});
+updateWorldFrameReadbacks(worldReadbackDeps, .05, {x:0,y:2,z:1}, false);
+// @ts-expect-error dt is numeric
+updateWorldContextActions(worldContextDeps, "0.05", {x:0,y:2,z:1}, false, false, null);
+// @ts-expect-error camera takes all 3 coordinates
+updateWorldFrameReadbacks(worldReadbackDeps, .05, {x:0,z:1}, false);
+// @ts-expect-error camera cannot use context-only dependencies
+updateWorldFrameReadbacks(worldContextDeps, .05, {x:0,y:2,z:1}, false);

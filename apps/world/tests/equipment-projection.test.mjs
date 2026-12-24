@@ -385,7 +385,9 @@ test("34. main.js wiring: loadout-driven projection, character anchors, status e
   const main = source("../src/main.js");
   assert.match(main, /createEquipmentProjection\(\{\s*loadout,\s*getAnchor: \(slot\) => character\.getEquipmentAnchor\(slot\),\s*loadModel: createEquipmentModelLoader\(\{ app, assetShadow: assetOptimizationShadow \}\)\s*\}\)/);
   assert.match(main, /equipmentProjection: Object\.freeze\(\{ status: \(\) => equipmentProjection\.status\(\) \}\)/);
-  assert.match(main, /equipment: equipmentProjection\.status\(\)/);
+  const debugStatus = source("../src/runtime/world-debug-status.js");
+  assert.match(debugStatus, /equipment: d\.equipmentProjection\.status\(\)/);
+  assert.match(main, /get equipmentProjection\(\) \{ return equipmentProjection; \}/);
   assert.match(main, /pagehide[^\n]*equipmentProjection\.destroy\(\)/);
   assert.doesNotMatch(main, /wardrobePanel[^\n]*equipmentProjection|equipmentProjection[^\n]*wardrobePanel|inventory[^\n]*equipmentProjection/i,
     "Wardrobe and Inventory never talk to the projection directly");

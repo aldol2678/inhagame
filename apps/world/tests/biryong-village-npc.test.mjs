@@ -80,5 +80,7 @@ test("main wires the Biryong NPC runtime only to the BIRYONG_REALM scene", async
   assert.match(code, /createBiryongVillageNpcRuntime/);
   assert.match(code, /root: biryongRealmScene\.root/);
   assert.match(code, /getActive: \(\) => biryongRealm\?\.inBiryong === true/);
-  assert.match(code, /biryongVillageNpcs: biryongVillageNpcs\?\.status\(\) \?\? null/);
+  assert.match(code, /getStatus: createWorldDebugStatus\(/);
+  const debug = fs.readFileSync(new URL("../src/runtime/world-debug-status.ts", import.meta.url), "utf8");
+  assert.match(debug, /biryongVillageNpcs: d\.biryongVillageNpcs\?\.status\(\) \?\? null/);
 });

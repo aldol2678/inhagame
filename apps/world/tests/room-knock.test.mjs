@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 // Housing H3 · knock client, owner watcher, visitor notices and the owner knock prompt.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -199,7 +201,7 @@ test("main wires the knock flow: no campus → room jump, knock action, owner pr
   const visit = readFileSync(new URL("../src/rooms/friend-room-visit.js", import.meta.url), "utf8");
   assert.doesNotMatch(visit, /enterNestedFromCampus/, "friend visits never jump from the campus into a room");
   assert.match(main, /guideToDorm: \(\) => guideToDorm1\(\)/);
-  assert.match(main, /contextActions\.set\("friend-room-knock"/);
+  assert.match(frameReadbackSource, /contextActions\.set\("friend-room-knock"/);
   assert.match(main, /createOwnerKnockWatcher\(/);
   const bindings = readFileSync(new URL("../src/rooms/world-room-session-bindings.js", import.meta.url), "utf8");
   assert.match(main, /onChange: roomSessionBindings.onSessionChange/);

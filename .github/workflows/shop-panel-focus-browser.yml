@@ -21,6 +21,10 @@ on:
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
       - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
+      - 'apps/world/src/inventory/world-commerce-panel-bindings.ts'
+      - 'apps/world/src/inventory/world-commerce-panel-bindings.js'
+      - 'apps/world/release/cloudflare-live/overrides/src/shop/**'
+      - 'apps/world/release/cloudflare-live/campus.patch'
 permissions:
   contents: read
 concurrency:

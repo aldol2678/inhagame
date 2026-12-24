@@ -29,7 +29,9 @@ test('main wires the tracked HUD to Quest Runtime and updates it in the campus f
   assert.match(main, /runtime: questRuntime/);
   assert.match(main, /getTarget: quest => npcTest\?\.getQuestMapObjective\?\.\(quest\.legacyProgressId\)/);
   assert.match(main, /onOpenJournal: \(\) => questJournal\.setOpen\(true\)/);
-  assert.match(main, /questHud\?\.update\(\)/);
+  assert.match(main, /updateWorldFrameReadbacks\(frameReadbackDeps, dt, pos, inside\)/);
+  const frame = readFileSync(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8");
+  assert.match(frame, /d\.questHud\?\.update\(\)/);
 });
 
 test('mobile single HUD keeps the Mini-map safe zone and bearing below copy', () => {

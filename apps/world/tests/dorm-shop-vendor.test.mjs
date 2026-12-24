@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -29,8 +31,10 @@ test('vendor stands behind the counter with a body collision, leaving benches an
 test('main has one shared desk trigger, immediate account/focus invalidation and room/page cleanup', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.equal((main.match(/const dormShop = createDormShopInteraction/g) ?? []).length, 1);
-  assert.equal((main.match(/contextActions.set\("dorm-furniture-shop"/g) ?? []).length, 2, 'same keyed slot: frame update and synchronous focus restoration');
-  assert.match(main, /if \(shop.shopId === "shop.dorm_furniture"\) refreshDormShopAction\(\)/);
+  assert.equal(((main + frameReadbackSource).match(/contextActions.set\("dorm-furniture-shop"/g) ?? []).length, 2, 'same keyed slot: frame update and synchronous focus restoration');
+  assert.match(main, /onOpenChange: commerceBindings\.shopOpen/);
+  const commerce = readFileSync(new URL("../src/inventory/world-commerce-panel-bindings.js", import.meta.url), "utf8");
+  assert.match(commerce, /if \(d\.shop\.shopId === "shop.dorm_furniture"\)\s*d\.refreshDormShopAction\(\)/);
   assert.match(main, /change.reason === "account"\) dormShop.invalidate\(\)/);
   assert.match(main, /dormShop.open && snapshot.topOwners.some/);
   const bindings = readFileSync(new URL('../src/rooms/world-region-bindings.js', import.meta.url), 'utf8');

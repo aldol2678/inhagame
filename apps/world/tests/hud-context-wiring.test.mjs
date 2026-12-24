@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -26,5 +28,5 @@ test("existing InputFocus and context-action wiring remains present", () => {
   assert.match(main, /const inputFocus = createInputFocusManager\(\);/);
   assert.match(main, /bindInputFocusRuntime\(\{ manager: inputFocus, controller, orbit \}\);/);
   assert.match(main, /const contextActions = createContextActionController\(/);
-  assert.match(main, /contextActions\.setSuspended\(suspended\);/);
+  assert.match(frameReadbackSource, /contextActions\.setSuspended\(suspended\);/);
 });

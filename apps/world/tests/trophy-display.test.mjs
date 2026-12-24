@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -96,7 +98,7 @@ test("empty shelves do not imply an earned cup; badge and memorabilia render dis
 });
 test("main wires the shared F provider, modal owner and lifecycle cleanup without a new keyboard handler",()=>{
   const main=readFileSync(new URL("../src/main.js",import.meta.url),"utf8");
-  assert.match(main,/contextActions.set\("room-furniture", roomFurnitureFunctions.contextAction\(\)\)/);
+  assert.match(frameReadbackSource,/contextActions.set\("room-furniture", roomFurnitureFunctions.contextAction\(\)\)/);
   assert.match(inputOwners,/ownerId: "room-trophy-display"/);
   assert.match(main,/onOpenChange: housingPanelBindings.trophy/);
   assert.match(main,/pagehide", housingPanelBindings.housingPageHide/);

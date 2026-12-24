@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -93,7 +95,7 @@ test("runtime wiring keeps Gemini non-live while exposing Biryong talk through t
   const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
   const runtime = readFileSync(new URL("../src/biryong/biryong-village-dialogue-runtime.js", import.meta.url), "utf8");
   assert.match(main, /createBiryongVillageDialogueRuntime/);
-  assert.match(main, /contextActions\.set\("biryong-npc"/);
+  assert.match(frameReadbackSource, /contextActions\.set\("biryong-npc"/);
   assert.match(main, /npcDialogueInput\.acquire\(\)/);
   assert.match(main, /probeFeatureFlag\("\/api\/npc-dialogue-route"\)/);
   assert.match(runtime, /id: "biryong-npc-talk"/);

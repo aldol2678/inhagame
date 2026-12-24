@@ -5,6 +5,7 @@ const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 const html = await readFile(new URL('../campus/index.html', import.meta.url), 'utf8');
 const frame = await readFile(new URL('../src/runtime/world-frame-stages.js', import.meta.url), 'utf8');
+const readbacks = (await readFile(new URL('../src/runtime/world-frame-readbacks.ts', import.meta.url), 'utf8')).replace(/\bd\./g, '');
 const updateStart = main.indexOf('app.on("update", (dt) => {\n  if (worldFrameStages.handleGuardedFrame(dt)) return;');
 const updateEnd = main.indexOf('// Online P0 observes', updateStart);
 assert.ok(updateStart >= 0 && updateEnd > updateStart, 'the registered frame must own the stage order');
@@ -14,7 +15,7 @@ test('HUD camera is removed while Phone camera and P shortcut remain', async () 
   const phone = await readFile(new URL('../src/phone/smartphone.js', import.meta.url), 'utf8');
   const input = await readFile(new URL('../src/photo/photo-input.js', import.meta.url), 'utf8');
   assert.doesNotMatch(main, /bindPhotoModeEntry|photoModeEntry|photo-mode-toggle/);
-  assert.doesNotMatch(main, /inkyung-photo|photoMode\.contextAction/);
+  assert.doesNotMatch(main + readbacks, /inkyung-photo|photoMode\.contextAction/);
   assert.doesNotMatch(html, /id="photo-mode-toggle"/);
   assert.match(html, /id="nearby-toggle"[\s\S]*id="emote-toggle"[\s\S]*id="chat-toggle"/);
   assert.match(html, /<kbd>P<\/kbd><\/span><strong>사진 모드<\/strong>/);
@@ -24,17 +25,18 @@ test('HUD camera is removed while Phone camera and P shortcut remain', async () 
 });
 
 test('one camera-transform owner per frame: the photo rig replaces the orbit and every scripted override', () => {
-  const branch = update.match(/if \(photoMode\.active && photoMode\.applyCamera\(dt\)\) \{([\s\S]*?)\n  \} else \{([\s\S]*?)\n  \}\n/);
+  assert.match(update, /updateWorldFrameReadbacks\(frameReadbackDeps, dt, pos, inside\)/);
+  const branch = readbacks.match(/if \(photoMode\.active && photoMode\.applyCamera\(dt\)\) \{([\s\S]*?)\n  \} else \{([\s\S]*?)\n  \}\n/);
   assert.ok(branch, 'the camera site branches on Photo Mode');
   assert.doesNotMatch(branch[1], /orbit\.apply|applyCamera\(\)/, 'nothing else writes the camera while the rig owns it');
   assert.match(branch[1], /character\.setCameraOccluded\(photoCamera\.distanceTo\(eye\) < PHOTO_SUBJECT_CLEARANCE\)/);
   assert.match(branch[2], /orbit\.apply\(pos, character\.eyeHeight\);[\s\S]*biryong\?\.applyCamera\(\);[\s\S]*backGateArrival\?\.applyCamera\(\);/);
   assert.equal(frame.slice(frame.indexOf('d.roomSession?.update(dt);')).match(/d\.orbit\.apply\(pos, d\.character\.eyeHeight\)/g)?.length ?? 0,
     1, 'only the cinematic path applies the orbit after room-session update');
-  assert.doesNotMatch(update.slice(0, update.indexOf('if (photoMode.active && photoMode.applyCamera(dt))')), /orbit\.apply\(/,
+  assert.doesNotMatch(update.slice(0, update.indexOf('updateWorldFrameReadbacks(frameReadbackDeps, dt, pos, inside)')), /orbit\.apply\(/,
     'ordinary frame leaves the camera to the single branch');
   assert.match(frame, /d\.character\.setFirstPerson\(d\.orbit\.firstPerson && !d\.photoMode\.active\);/);
-  assert.ok(update.indexOf('worldFrameStages.updateLocomotion(dt, inside)') < update.indexOf('if (photoMode.active && photoMode.applyCamera(dt))'));
+  assert.ok(update.indexOf('worldFrameStages.updateLocomotion(dt, inside)') < update.indexOf('updateWorldFrameReadbacks(frameReadbackDeps, dt, pos, inside)'));
 });
 
 test('lifecycle validates before transition early returns and never persists the photo camera as resume camera', () => {

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
 
+const debugStatus = readFileSync(new URL("../src/runtime/world-debug-status.js", import.meta.url), "utf8");
 const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 const biryong = readFileSync(new URL("../src/biryong/biryong-system.js", import.meta.url), "utf8");
 
@@ -30,5 +31,6 @@ test("dialogue completion keeps the lock through chained cinematic work", () => 
 
 test("Biryong status exposes input lock for runtime QA", () => {
   assert.match(biryong, /inputLocked: inputHeld/);
-  assert.match(main, /biryongScripted: biryongScriptedInput\.active/);
+  assert.match(debugStatus, /biryongScripted: d\.biryongScriptedInput\.active/);
+  assert.match(main, /get biryongScriptedInput\(\) \{ return biryongScriptedInput; \}/);
 });

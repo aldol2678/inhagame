@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 // Social S1-B · Sit / bench (tree-seat) interaction.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -244,7 +246,7 @@ test("24–26. seating is independent of camera, view distance and render chunks
     assert.doesNotMatch(src, /orbit|firstPerson|camera|view-distance|viewSettings|render-chunk|streaming|RC_/, file);
   }
   const main = code("../src/main.js");
-  assert.match(main, /orbit\.apply\(pos, character\.eyeHeight\)/, "first-person eye follows the (seated) character height");
+  assert.match(frameReadbackSource, /orbit\.apply\(pos, character\.eyeHeight\)/, "first-person eye follows the (seated) character height");
   assert.match(main, /worldFrameStages\.updateLocomotion\(dt, inside\)/);
   const frame = code("../src/runtime/world-frame-stages.js");
   assert.match(frame, /if \(!d\.seating\.beforeController\(\)\)\s*d\.controller\.update/, "the controller does not move a seated player");
@@ -262,7 +264,7 @@ test("28. mobile: seating uses the shared context-action slot", () => {
   assert.match(css, /max-width:\s*min\(210px/, "long NPC labels remain bounded");
   assert.match(html, /<button id="context-action"[^>]*hidden>/, "shared slot starts hidden");
   assert.doesNotMatch(html, /id="seat-action"/, "seat no longer owns a separate mobile button");
-  assert.match(main, /contextActions\.set\("seat"/, "seat publishes into the shared slot");
+  assert.match(frameReadbackSource, /contextActions\.set\("seat"/, "seat publishes into the shared slot");
   assert.match(main, /shortcut:\s*"F"/, "desktop F shortcut remains part of the interaction contract");
 });
 

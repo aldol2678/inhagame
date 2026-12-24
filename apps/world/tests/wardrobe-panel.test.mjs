@@ -280,7 +280,9 @@ test("main.js wiring: member client, identity, open, purchase refreshes inventor
   const main = source("../src/main.js");
   assert.match(main, /createLoadoutClient\(\{ getClient: \(\) => online\?\.supabase \?\? null \}\)/);
   assert.match(main, /void loadout\.setAccount\(identity \? online\?\.userId \?\? null : null\)/);
-  assert.match(main, /onPurchase: \(\) => \{\s*const inventoryRead = inventory\.refresh\("purchase"\);\s*void loadout\.refresh\("purchase"\);\s*return inventoryRead;\s*\}/);
+  assert.match(main, /onPurchase: commerceBindings\.purchase/);
+  const commerce = readFileSync(new URL("../src/inventory/world-commerce-panel-bindings.js", import.meta.url), "utf8");
+  assert.match(commerce, /purchase\(\) \{\s*const inventoryRead = d\.inventory\.refresh\("purchase"\);\s*void d\.loadout\.refresh\("purchase"\);\s*return inventoryRead;\s*\}/);
   assert.doesNotMatch(main, /createMcm2026MinigameRuntime\(/, "archived MCM never updates live wardrobe ownership");
   assert.match(main, /addEventListener\("pageshow"[\s\S]*?void loadout\.refresh\("resume"\)/);
   assert.match(inputOwners, /ownerId: "wardrobe".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s,

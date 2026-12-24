@@ -70,7 +70,9 @@ test("main wires production canary only into the local character and disables it
   assert.match(main, /createProductionAssetCanary\(\{[\s\S]*?enabled: !previewHost/);
   assert.match(main, /createCharacter\(app, player, \{[\s\S]*?assetCanary: assetProductionCanary\.canary,[\s\S]*?assetCanarySubjectKey: assetProductionCanary\.subjectKey/);
   assert.match(main, /__INHAGAME_ASSET_PRODUCTION_CANARY__/);
-  assert.match(main, /assetProductionCanary:/);
+  const debugStatus = readFileSync(new URL("../src/runtime/world-debug-status.js", import.meta.url), "utf8");
+  assert.match(debugStatus, /assetProductionCanary:\s*\{\s*\.\.\.d\.assetProductionCanary\.status\(\)/);
+  assert.match(main, /get assetProductionCanary\(\) \{ return assetProductionCanary; \}/);
   assert.match(remote, /createCharacter\(app, entity, \{\s*deferDragon: true\s*\}\);/);
   assert.doesNotMatch(remote, /assetCanary|asset-production-canary/);
 });
