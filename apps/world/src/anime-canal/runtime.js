@@ -1,3 +1,4 @@
+import * as pc from 'playcanvas';
 import { animeCanalTierPolicy } from './policy.js';
 import { NEXT_FRAME, runBeside } from './steps.js';
 import { animeCanalTextureSteps, closePictures, fetchAnimeCanalPictures } from './textures.js';
@@ -116,6 +117,11 @@ function runLook({
 }) {
   const device = app.graphicsDevice, { scope } = device, parts = [ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, ...mapView];
   const oldSky = app.root.findByName('EnvironmentSkyVisuals'), shown = new Set();
+  // The rooms and the realm of 비룡 lie in the same space as the campus, which the game
+  // switches off while somebody is there. Whatever the look has added goes with it.
+  const stage = new pc.Entity('AnimeCampus');
+  for (const root of app.root.children.filter(({ name }) => /^Anime/.test(name))) root.reparent(stage);
+  app.root.addChild(stage);
   let requested = true, raised = false, weight = 0, time = 0, destroyed = false;
 
   // Each of these brings programs the graphics chip has not drawn with yet, so they
@@ -168,6 +174,7 @@ function runLook({
     if (!allowed()) { leave(); return; }
     time = (time + Math.max(0, Math.min(dt, .1))) % 3600;
     weight = isOutdoors() ? 1 : 0;
+    stage.enabled = chunkRenderer.parent.enabled;
     const policy = animeCanalTierPolicy(getGraphicsTier());
     const light = rig.update(dt, weight, [time, policy.sway ? 1 : 0, 0, 0], camera.getPosition().y);
     maps.update(light, policy, getPlayerPosition(), policy.paintedBuildingShadows ? 0 : lightEntity.light.shadowDistance);
@@ -204,6 +211,7 @@ function runLook({
       destroyed = true;
       app.off('update', update);
       undo();
+      stage.destroy();
     }
   });
 }

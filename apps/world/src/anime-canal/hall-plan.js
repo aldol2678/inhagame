@@ -64,7 +64,7 @@ export function hallBack(s) {
 
 /** The road before 2호관, on top of the bank, and the square at the head of the bridge. */
 export function upperRoad(s) {
-  s.area(PAINT.road, backRing([[-33, 38.3], [-7, 38.3], [-7, 38.4], [5.2, 38.4], [5.2, 38.35], [24.2, 38.35], [24.2, 41], [-33, 41]]));
+  s.area(PAINT.road, backRing([[-33, 38.3], [-7, 38.3], [-7, 38.4], [5.2, 38.4], [5.2, 38.35], [24.2, 38.35], [24.2, 41], [-30, 41], [-30, 41.6], [-33, 41.6]]));
   s.area(PAINT.road, backRing([[-33.5, 41.4], [-9, 41.8], [22.4, 41.8], [21.6, 45.4], [10.4, 45.5], [-9, 45.5], [-24.6, 45.6], [-25.2, 44.6], [-33.5, 44.4]]));
   // The square at the bridge is part of the road; two flights of low steps lead down from it, and a ramp between them.
   s.area(PAINT.road, backRing(SQUARE_EDGE));

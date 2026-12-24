@@ -149,7 +149,8 @@ test('the look comes in one part per frame, and can be stopped at any moment wit
     }
   };
   const count = () => [buffers.size, textures.size ?? textures.length, app.root.children.length, open.size], before = count();
-  const parts = () => app.root.children.filter(({ name, enabled }) => enabled && /^Anime/.test(name) && name !== 'AnimeCanalSky').length;
+  const own = () => [...app.root.children, ...app.root.findByName('AnimeCampus')?.children ?? []].filter(({ name }) => /^Anime/.test(name) && name !== 'AnimeCampus');
+  const parts = () => own().filter(({ name, enabled }) => enabled && name !== 'AnimeCanalSky').length;
   const frame = async () => { app.fire('update', .016); await settle(); };
 
   // Torn down while it is being made: after its first steps, in the middle, and shortly before the end.
@@ -180,6 +181,14 @@ test('the look comes in one part per frame, and can be stopped at any moment wit
   await enter(20);
   assert.equal(look.status().running, true);
   assert.equal(oldTree.render.layers.length, 0);
+  // Into a room, which the game puts where the campus was, and out again.
+  const all = parts();
+  indoors = true; campus.enabled = false;
+  await frame();
+  assert.deepEqual([own().filter(({ enabled }) => enabled).length, look.status().running], [0, true], 'nothing of the campus stands in a room');
+  indoors = false; campus.enabled = true;
+  await frame();
+  assert.equal(parts(), all, 'and all of it is back at once');
   look.destroy();
   assert.deepEqual(count(), before);
   assert.ok(oldTree.render.layers.length > 0);

@@ -106,6 +106,26 @@ test('the look raises the picture only, and gives every mesh back', () => {
   parent.destroy(); camera.destroy();
 });
 
+test('the blue rim of the canal lies level, and the kerbs beside it run straight', async () => {
+  const lift = loadLiftField(), [{ CANAL_FRAME, fromCanal }, { CANAL_ROADS }, { along, beside }] = await Promise.all(['pool-frame', 'campus-ways', 'road-tools'].map(load));
+  const height = ([x, z]) => lift.heightAt(x, z), { halfLength, halfWidth } = CANAL_FRAME, corner = (a, b) => { const { x, z } = fromCanal(a, b); return [x, z]; };
+  for (const out of [-.15, 0, .15]) {               // the rim is .3 wide
+    const ring = [[1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => corner(a * (halfLength + out), b * (halfWidth + out)));
+    ring.forEach((p, k) => {
+      const side = along(p, ring[(k + 1) % 4]);
+      for (let u = 0; u < side.length; u += .1) assert.ok(Math.abs(height(side.at(u)) + .6) < .004, `${out} at ${side.at(u)}`);
+    });
+  }
+  for (const [road, side] of [[CANAL_ROADS.west, 1], [CANAL_ROADS.east, -1]]) {
+    const kerb = beside(road, CANAL_ROADS.kerb * side);
+    for (let k = 1; k < kerb.length; k++) {
+      const line = along(kerb[k - 1], kerb[k]), values = Array.from({ length: Math.floor(line.length / .1) }, (_, n) => height(line.at(n * .1)));
+      // Against the mean of the two units around it.
+      for (let n = 10; n < values.length - 10; n++) assert.ok(Math.abs(values[n] - sum(values.slice(n - 10, n + 11)) / 21) < .02, `the kerb waves at ${line.at(n * .1)}`);
+    }
+  }
+});
+
 test('the baked heights belong to today\'s campus layout', () => {
   const script = fileURLToPath(new URL('../scripts/bake-anime-lift.mjs', import.meta.url));
   execFileSync(process.execPath, [script, '--check'], { stdio: 'pipe' });

@@ -143,7 +143,7 @@ export function mainHallFront(s, { vertices: ring }) {
   }
   // Some more hold the bank beside the flights.
   for (const [u, out, size] of [[-11.7, 13.4, .42], [-12.4, 13.9, .5], [-11.8, 14.7, .46], [-12.6, 15.2, .4], [-13.3, 14.4, .44], [9, 13.7, .4], [9.8, 14.2, .5], [9.1, 15.1, .46], [10.5, 14.9, .42]])
-    s.rock(front.at(u, out), flightHeight(out) + .04, size, BOULDERS[Math.round(out * 10 + 40 + u) % 4], out * 7);
+    s.rock(front.at(u, out), bankHeight(u, out) + .04, size, BOULDERS[Math.round(out * 10 + 40 + u) % 4], out * 7);
 
   // The porch, its steps, and pale slabs before them.
   climb(-half, half, from, to, HALL_PORCH.steps, porchHeight, road - .2);

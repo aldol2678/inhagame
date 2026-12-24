@@ -31,13 +31,24 @@ export const flightHeight = out => slope(out, { foot: HALL_BANK.toe, crown: HALL
 /** The ground from the road into the porch. */
 export const porchHeight = out => slope(out, { foot: HALL_PORCH.from, crown: HALL_PORCH.to, low: HALL_BANK.road, high: HALL_PORCH.floor, round: .5 });
 
+/**
+ * The lawns of the bank begin a little farther out than the flights: the kerb of the road
+ * lies at 11.2, and it runs straight only if the ground stays level a cell and a half beyond.
+ */
+const SHOULDER = 12.6, LAWN = [[SHOULDER, 3.3], [HALL_BANK.toe, .35]];
 /** Between the flights: a sloping lawn, boulders, a narrow green shelf, boulders again. */
-const BANK = [[11.35, 3.3], [13.6, 2.5], [14.1, 1.6], [14.9, 1.5], [15.6, .35]];
-export function bankHeight(out) {
-  const i = BANK.findIndex(([at]) => at > out);
+const BANK = [[SHOULDER, 3.3], [13.6, 2.5], [14.1, 1.6], [14.9, 1.5], [15.25, .35]];
+function profile(points, out) {
+  const i = points.findIndex(([at]) => at > out);
   if (i < 1) return i ? HALL_BANK.foot : HALL_BANK.road;
-  const [[a, high], [b, low]] = [BANK[i - 1], BANK[i]];
+  const [[a, high], [b, low]] = [points[i - 1], points[i]];
   return high + (low - high) * (out - a) / (b - a);
+}
+/** The ground of the whole bank. Every cell a flight touches follows the flight. */
+export function bankHeight(u, out) {
+  const { flights } = HALL_BANK, [west, east] = flights;
+  if (flights.some(([from, to]) => u > from - 1.45 && u < to + 1.45)) return flightHeight(out);
+  return profile(u > west[1] && u < east[0] ? BANK : LAWN, out);
 }
 
 /** A strip along the front as a ring of [x, z] pairs. */

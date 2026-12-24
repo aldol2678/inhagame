@@ -73,7 +73,7 @@ export function fountainGarden(s) {
 export function fountainRoads(s) {
   const place = (u, v) => pair(frontAt(u, v));
   // The lower one, between the courts and the garden.
-  s.area(PAINT.road, frontRing([[53.15, -30.6], [53.15, LOW_KERB], [75.3, LOW_KERB], [76.2, -29], [76.75, -28.4], [76.95, -27.6], [78, -27.6], [78, -30.6]]));
+  s.area(PAINT.road, frontRing([[41.6, -30.9], [41.6, -30.3], [45.6, LOW_KERB], [75.3, LOW_KERB], [76.2, -29], [76.75, -28.4], [76.95, -27.6], [78, -27.6], [78, -30.6]]));
   s.clear(frontRing([[41.5, -29], [41.5, -31.2], [79, -31.2], [79, -29]]), [PAINT.white]);
   const yellow = { paint: PAINT.yellow, dash: 1.15, gap: 1.35 }, west = -32.85, eastward = -30.2;
   s.dashes(place(43.6, -31.5), place(54.9, -31.5), yellow); s.dashes(place(58, -31.5), place(73.2, -31.5), yellow);

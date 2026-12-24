@@ -107,6 +107,29 @@ test('no sheet runs through a stair or a terrace', context => {
   }
 });
 
+test('kerbs run straight along the roads that lie level, and no lawn is left over between two roads', async () => {
+  const [{ asphaltEdges }, { loadLiftField }, { HALL_BANK }, { hallPoint }] = await Promise.all([load('campus-map'), load('lift'), load('hall-front'), import('../src/main-hall-approach.js')]);
+  const lift = loadLiftField(), { road, foot, flights } = HALL_BANK, before = (u, out) => { const { x, z } = hallPoint(u, out); return lift.heightAt(x, z); };
+  // The road before 본관 at the top of its bank, and the path at the foot, away from the great stairs.
+  for (let u = -17.5; u <= 17.5; u += .1) if (!flights.some(([from, to]) => u > from - 2.3 && u < to + 2.3)) assert.ok(Math.abs(before(u, 11.2) - road) < .006, `the kerb above the bank at ${u}`);
+  for (let u = -4; u <= 1; u += .1) for (const out of [16.3, 16.5, 16.7, 16.9]) assert.ok(Math.abs(before(u, out) - foot) < .1, `the path at ${u}, ${out}`);
+  // The road beside the stadium: against the straight line through the three units around.
+  const ring = SPORTS_CUT_RING, beside = [];
+  const away = (x, z) => Math.min(...ring.map((p, k) => { const q = ring[(k + 1) % ring.length], dx = q.x - p.x, dz = q.z - p.z, t = Math.min(1, Math.max(0, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - p.x - dx * t, z - p.z - dz * t); }));
+  for (const [ax, az, bx, bz] of asphaltEdges(scene.faces, triangle => scene.paints[scene.faces.tags[triangle]].kind === KIND.asphalt)) {
+    const long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long;
+    if (long > .3) for (let u = .125; u < long; u += .25) if (away(ax + dx * u, az + dz * u) < 2.6) beside.push([ax + dx * u, az + dz * u, dx, dz]);
+  }
+  assert.ok(beside.length > 200);
+  for (const [x, z, dx, dz] of beside) {
+    const heights = Array.from({ length: 13 }, (_, k) => lift.heightAt(x + dx * (k - 6) * .25, z + dz * (k - 6) * .25)), mean = heights.reduce((a, b) => a + b) / 13, rise = heights.reduce((a, h, k) => a + (k - 6) * h, 0) / 182;
+    assert.ok(heights.every((h, k) => Math.abs(h - mean - rise * (k - 6)) < .12), `the kerb waves at ${x}, ${z}`);
+  }
+  const { kind } = finish(surfaceSteps(scene)), kindAt = (x, z) => kind[Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step) * CAMPUS_MAP.columns + Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step)];
+  // Below the words before the garden of the fountain, behind 본관, and at the end of the lane past 2호관.
+  for (const [x, z] of [[-33.2, 32.4], [-32, 34.6], [-31, 36.6], [43.5, 51], [43.1, 51.3], [74.4, 111.4], [74.7, 112.1], [160.5, -24.5], [156, -22.5]]) assert.ok([KIND.asphalt, KIND.marking].includes(kindAt(x, z)), `${x}, ${z}: ${kindAt(x, z)}`);
+});
+
 test('the ground reaches the edge of the campus on every side', () => {
   const { kind } = finish(surfaceSteps(scene)), at = (x, z) => kind[Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step) * CAMPUS_MAP.columns + Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step)];
   for (let t = .02; t < 1; t += .05) {

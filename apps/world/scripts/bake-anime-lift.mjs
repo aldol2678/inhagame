@@ -25,10 +25,11 @@ const { SPORTS_CUT_RING } = await import('../src/stadium-stands-layout.js');
 const { cageRing, CAGES, TENNIS_LEVEL } = await import('../src/anime-canal/sports-ground.js');
 const { POND_RING, AGORA } = await import('../src/roadview-layout.js');
 const { hallApproachHeight, hallPoint } = await import('../src/main-hall-approach.js');
-const { HALL_BANK, HALL_PORCH, bankHeight, flightHeight, porchHeight } = await import('../src/anime-canal/hall-front.js');
+const { HALL_BANK, HALL_PORCH, bankHeight, porchHeight } = await import('../src/anime-canal/hall-front.js');
 const { TERRACE } = await import('../src/anime-canal/library-front.js');
 const { backAt } = await import('../src/anime-canal/hall-back.js');
 const { hillLift } = await import('../src/anime-canal/raised-ground.js');
+const { CANAL_FRAME, fromCanal } = await import('../src/anime-canal/pool-frame.js');
 const { wideHeight } = await import('../src/anime-canal/land-heights.js');
 const { LIFT_GRID } = await import('../src/anime-canal/lift-shader.js');
 const { createLiftField, packLift, unpackLift } = await import('../src/anime-canal/lift-field.js');
@@ -166,7 +167,7 @@ function layRoads() {
     for (let i = 1; i < vertices.length; i++) starts.push(starts[i - 1] + Math.hypot(vertices[i].x - vertices[i - 1].x, vertices[i].z - vertices[i - 1].z));
     const total = starts[starts.length - 1];
     const heightAlong = (i, t) => stations ? stationHeight(stations, at2(starts[i - 1], starts[i], t) / total) : at2(values[i - 1], values[i], t);
-    const reach = width / 2 + 1.1, { x0, x1, z0, z1 } = box(vertices, reach);
+    const reach = width / 2 + 1.42, { x0, x1, z0, z1 } = box(vertices, reach);
     eachPoint((k, x, z) => {
       if (x < x0 || x > x1 || z < z0 || z > z1) return;
       let best = Infinity, value = 0;
@@ -199,8 +200,8 @@ function layLevels() {
     if (LEVEL_AROUND[id]) setLevel(polygon, GROUND_BEHIND[id] ?? HOUSES[id], LEVEL_AROUND[id]); else holdInside(polygon, HOUSES[id]);
   }
   setLevel(POND_RING, POND_WATER, 1.5);
-  for (const [id, height] of Object.entries(AREAS)) setLevel(placed(id).rings[0], height, 1);
-  setLevel(SPORTS_CUT_RING, .9, 1.2);
+  for (const [id, height] of Object.entries(AREAS)) setLevel(placed(id).rings[0], height, 1.42);
+  setLevel(SPORTS_CUT_RING, .9, .25);                                          // the kerb of the road beside it lies 1.6 away
   for (const [ring, height] of COURTS) setLevel(ring.map(([x, z]) => ({ x, z })), height, .3);
   setLevel(AGORA.ramp, .75, 1.4);
   for (const { owner, frame, u, width, landing, run } of NORTH_APPROACHES) {
@@ -213,7 +214,11 @@ function layLevels() {
   layHallFront();
   // Before 정석 and behind 본관: the hills that carry their terraces.
   eachPoint((k, x, z) => { const height = hillLift(x, z); if (height !== null) { heights[k] = height; weight[k] = 1; level[k] = 1; } });
-  setLevel(SITE_FEATURES.find(f => f.kind === 'reflecting_pool').vertices.slice(0, 4), -POOL_DEPTH, .75);
+  // The blue rim of the canal and the asphalt beside it both have to run straight, and the bank between them is
+  // hardly two cells wide. The cells that carry the rim reach .9 beyond it along the canal and 1.4 at its ends;
+  // a wider floor would pull the edge of the road down with it.
+  const { halfLength, halfWidth } = CANAL_FRAME;
+  setLevel([[1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => fromCanal(a * (halfLength + .5), b * halfWidth)), -POOL_DEPTH, 1.05);
 }
 
 /** 본관: the ground of hall-front.js. Where today's game has stairs of its own, the ground gives way under them. */
@@ -228,7 +233,7 @@ function layHallFront() {
   });
   const { crown, toe, flights: [west, east] } = HALL_BANK, { half } = HALL_PORCH, reach = 6.6;
   lay(-29.5, -half, 1.4, reach, road); lay(half, 24, 1.4, reach, road); lay(24, 46, 4.9, reach, road); lay(-22, 18.5, reach, crown - .3, road);
-  lay(west[0] - 2.8, east[1] + 2.8, crown - .8, toe + 1.2, (u, out) => (u > west[1] + 1 && u < east[0] - 1 ? bankHeight : flightHeight)(out));
+  lay(west[0] - 2.8, east[1] + 2.8, crown - .8, toe + 1.2, bankHeight);
   lay(-half, half, -.01, reach, (u, out, x, z) => porchHeight(out) - hallApproachHeight(x, z));
 }
 

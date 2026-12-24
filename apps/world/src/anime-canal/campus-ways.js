@@ -3,6 +3,8 @@
 // and tied to the houses beside them. They are good to about four metres.
 // The ground, the plants and the maps of the anime look all read them here.
 
+/** The lanes on both sides of the canal, from the gate to the main hall; their kerbs lie 1.75 towards the water. */
+export const CANAL_ROADS = Object.freeze({ west: [[3.4, -74.38], [18.07, -45.13], [36.76, -12.2]], east: [[14.08, -80.18], [30.48, -50.05], [48.1, -17.66]], kerb: 1.75 });
 /** The brick walk between two rows of plane trees, from the evening college past 6·9호관 to the student hall. */
 export const PLANE_WALK = Object.freeze([[69.1, -102.6], [82.2, -77], [120, -22], [126.2, -12.9]]);
 export const PLANE_WALK_WIDTH = 2.4;

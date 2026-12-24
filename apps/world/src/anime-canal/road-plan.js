@@ -2,7 +2,7 @@ import { SITE_FEATURES } from '../basic-campus.js';
 import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from '../campus-road-layout.js';
 import { AGORA, POND_RING } from '../roadview-layout.js';
 import { CAMPUS_FRAME } from './campus-map.js';
-import { GATE_LANE, HALLS_ROAD, HALLS_ROAD_WIDTH, LAW_AISLE, LAW_ROAD, PLANE_WALK, PLANE_WALK_WIDTH } from './campus-ways.js';
+import { CANAL_ROADS, GATE_LANE, HALLS_ROAD, HALLS_ROAD_WIDTH, LAW_AISLE, LAW_ROAD, PLANE_WALK, PLANE_WALK_WIDTH } from './campus-ways.js';
 import { backRing } from './hall-back.js';
 import { HALL_BANK, HALL_PORCH, hallStrip } from './hall-front.js';
 import { hallBack, junction, upperRoad } from './hall-plan.js';
@@ -21,7 +21,7 @@ import { GATE_ISLAND } from './street-things.js';
 // houses stand differently, the pattern follows the game. Sheets are paint: they
 // change nothing about where one can walk.
 
-const WEST = [[3.4, -74.38], [18.07, -45.13], [36.76, -12.2]], EAST = [[14.08, -80.18], [30.48, -50.05], [48.1, -17.66]];
+const { west: WEST, east: EAST, kerb: CANAL_KERB } = CANAL_ROADS;
 const LIBRARY = [[19.57, 42.27], [5, 14.95], [4.41, 13.79], [-16.99, -25.3], [-25.64, -39.68], [-27.22, -45.04]];
 
 /** Lawn between the edge of today's terrain and the land beyond the campus. */
@@ -43,7 +43,7 @@ function bends(s) {
 function canalRoads(s) {
   const CAR = { deep: 2.8, pitch: 1.615 }, LEAN = 1.68;
   for (const [road, side] of [[WEST, -1], [EAST, 1]]) {
-    s.strip(PAINT.lane, road, -1.75 * side, 2.6 * side);
+    s.strip(PAINT.lane, road, -CANAL_KERB * side, 2.6 * side);
     s.strip(PAINT.lot, road, 2.6 * side, 5.35 * side);
   }
   const [w1, w2, e1, e2] = [along(WEST[0], WEST[1]), along(WEST[1], WEST[2]), along(EAST[0], EAST[1]), along(EAST[1], EAST[2])];
@@ -71,7 +71,7 @@ function canalRoads(s) {
   const { toe, flights: [west, east] } = HALL_BANK, foot = toe + .35;
   s.area(PAINT.lane, [w2.at(w2.length - .05, -4.2), w2.at(w2.length - .05, 1.75), ...hallStrip(west[0] - .5, west[1] + .4, toe - .2, foot).slice(0, 2).reverse()]);
   s.area(PAINT.lane, [e2.at(e2.length - .05, -1.75), ...hallStrip(east[0] - .4, east[1] + .5, toe - .2, foot).slice(0, 2), e2.at(e2.length - .05, 4)]);
-  s.strip(PAINT.road, [[west[1] - .4, 17.3], [west[1] + 1.2, 16.55], [-2.6, 16.2], [.4, 16.2], [east[0] - 1.2, 16.5], [east[0] + .4, 17.1]].map(([u, out]) => hallStrip(u, u, out, out)[0]), -.55, .55);
+  s.strip(PAINT.road, [[west[1] - .4, 17.35], [west[1] + 1.2, 16.9], [-2.6, 16.65], [.4, 16.65], [east[0] - 1.2, 16.85], [east[0] + .4, 17.2]].map(([u, out]) => hallStrip(u, u, out, out)[0]), -.5, .5);
 }
 
 /** The main gate: a red half-moon for people on foot, crossings on both sides of it. */
@@ -301,6 +301,7 @@ function engineering(s) {
   s.bed(rounded([[112.9, 71.3], [118.2, 81.2], [120.7, 80.4], [115.1, 70.1]], .5));
   s.bays([117.4, 81.3], [112.6, 72.4], { deep: 2.5, pitch: 1.25, blue: [-1] });
   s.fire([[96.4, 78.4], [101.6, 75.8], [100.3, 73.2], [95.1, 75.8]], [99.6, 84]);
+  s.area(PAINT.road, [[73.6, 111.5], [75.1, 110.4], [75.8, 111], [75.4, 111.9], [74.6, 112.9]]);      // where the lane ends the game leaves a wedge of lawn between two roads
 }
 
 /** The lot of the evening school, reached over a crossing from the ring road. */
@@ -338,7 +339,7 @@ function studentSquare(s) {
   const rear = [[151.2, -21.6], [155.2, -12], [161.9, 1.4], [168.9, 5.2], [172.4, 13]], r = along(rear[1], rear[2]);
   s.strip(PAINT.yard, rear, -1.55, 1.55); s.zebra([152.6, -20.6], [155.2, -21.8], 1.4);
   s.fire([r.at(.8, -1.15), r.at(9.6, -1.15), r.at(9.6, 1.15), r.at(.8, 1.15)], r.at(20), { size: .5, high: .74, band: .34 });
-  s.strip(PAINT.cycle, [f.at(19.6), road[1], road[2]], -2.95, -1.95, LEVEL.paving);
+  s.strip(PAINT.cycle, [f.at(19.6), road[1], road[2]], -2.95, -1.88, LEVEL.paving);
 }
 
 /**
