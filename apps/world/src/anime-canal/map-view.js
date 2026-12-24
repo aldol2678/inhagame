@@ -113,9 +113,9 @@ function createMapView({ screenMaps, getPlayerPosition, documentLike, guide, nam
   function leave() {
     if (!today) return;
     const { minimap, source, guide: own } = today;
+    for (const node of [writing?.sheet, writing?.names, writing?.credit]) node?.remove();
     screenMaps.set({ minimap, source, guide: own });
     show(source, source);
-    for (const node of [writing.sheet, writing.names, writing.credit]) node?.remove();
     today = large = small = middle = writing = null;
     written = '';
   }

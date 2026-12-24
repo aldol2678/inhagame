@@ -33,10 +33,11 @@ export function worldOpened({ app, loading, wanted = () => true, signal }) {
 /**
  * Called by main.js only when the look is switched on. Until the world is open
  * this waits and does nothing else; then the look is downloaded and made beside
- * the running world. Resolves with null when that never happens.
+ * the running world. Resolves with null when that never happens, also when the
+ * engine could not be `prepared` for hills before its first picture.
  */
 export async function startAnimeCanal({
-  app, graphics, player, params, loading = () => getWorldLoading()?.status(), signal = globalThis.__INHA_WORLD_BOOT_RECOVERY__?.signal, load = () => import('./runtime.js'), ...parts
+  app, graphics, player, params, prepared = true, loading = () => getWorldLoading()?.status(), signal = globalThis.__INHA_WORLD_BOOT_RECOVERY__?.signal, load = () => import('./runtime.js'), ...parts
 }) {
   const tiers = animeCanalTiers(params), getGraphicsTier = () => graphics.tier, spent = {};
   let look = null, requested = true, stage = 'waiting for the world';
@@ -44,9 +45,10 @@ export async function startAnimeCanal({
   globalThis.__INHAGAME_ANIME_CANAL__ = Object.freeze({
     get lift() { return look?.lift ?? null; },
     setEnabled(value) { requested = value === true; look?.setEnabled(requested); return requested; },
-    status: () => Object.freeze({ requested, running: false, tier: getGraphicsTier(), ...look?.status(), stage, spent: { ...spent } })
+    status() { const now = look?.status(); return Object.freeze({ requested, running: false, tier: getGraphicsTier(), ...now, stage: now?.failed ? 'failed' : stage, spent: { ...spent } }); }
   });
   try {
+    if (!prepared) { stage = 'not prepared in time'; return null; }
     if (!await worldOpened({ app, loading, wanted, signal })) { stage = 'not started'; return null; }
     stage = 'loading';
     const { createAnimeCanal } = await load();

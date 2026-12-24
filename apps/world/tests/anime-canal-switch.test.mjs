@@ -25,6 +25,23 @@ test('the look stays behind one switch, which here is off unless a preview host 
   assert.ok(!read('../campus/index.html').includes('anime-canal'), 'nothing is preloaded');
 });
 
+test('the world waits a moment for the line that lets the ground rise, and opens without it when it does not come', async () => {
+  const main = read('../src/main.js'), [before, code] = main.split(HOOK), body = code.slice(0, code.indexOf('\n}\n')), start = 'app.start();\n';
+  assert.ok(before.endsWith('let animeGround = null;\n') && code.slice(body.length + 3).startsWith(start) && main.split(start).length === 2);
+  assert.match(main.split(HOOK)[2], /prepared: Boolean\(animeGround\)/);
+  // The game's own lines, with the test's loader and clock in place of the browser's.
+  const settle = () => new Promise(resolve => setImmediate(resolve)), chips = [], ready = { installLift(chip) { chips.push(chip); return 'raised'; } };
+  const opened = new (async () => {}).constructor('load', 'setTimeout', 'device', `let animeGround = null;${body.replace("import('./anime-canal/lift-shader.js')", 'load()')}\nreturn animeGround;`);
+  const late = (ring, ms) => { assert.ok(ms >= 2000 && ms <= 6000, `${ms} ms`); setImmediate(ring); };
+  assert.equal(await opened(async () => ready, () => {}, 'chip'), 'raised');
+  assert.deepEqual(chips, ['chip']);
+  assert.ok(!await opened(async () => { throw new Error('404'); }, () => {}, 'chip'));
+  let arrive;
+  assert.ok(!await opened(() => new Promise(resolve => { arrive = resolve; }), late, 'chip'), 'the world does not wait for ever');
+  arrive(ready); await settle();
+  assert.deepEqual(chips, ['chip'], 'and nothing is changed after the first picture');
+});
+
 test('the public build shows the look to everybody, and ?look=today is the way back', () => {
   const patch = read('../release/cloudflare-live/campus.patch');
   assert.equal(patch.split(`-${HOOK}\n+${PUBLIC}\n`).length - 1, 2, 'both switches');

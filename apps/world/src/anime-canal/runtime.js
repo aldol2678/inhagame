@@ -52,11 +52,14 @@ export async function createAnimeCanal({ fetchImpl, wanted = () => true, spent =
   return look;
 }
 
+/** Puts one thing back. Trouble with it must not keep the others from following. */
+function putBack(work) { try { work(); } catch (error) { console.warn('Anime canal look, putting back:', error); } }
+
 /** Makes everything, showing nothing. Whatever was made is destroyed again when a step fails or the job is closed. */
 function* lookSteps(world) {
   const { app, pictures, chunkRenderer: { base, parent }, camera, lightEntity, environment, getSnowAccumulation = () => 0, getPlayerPosition, getGraphicsTier } = world;
   const { scope } = app.graphicsDevice, made = [], keep = thing => { made.push(thing); return thing; };
-  const undo = () => { for (const thing of made.reverse()) thing.destroy(); };
+  const undo = () => { for (const thing of made.reverse()) putBack(() => thing.destroy()); };
   let whole = false;
   try {
     const textures = keep(yield* animeCanalTextureSteps(app.graphicsDevice, pictures));
@@ -122,7 +125,7 @@ function runLook({
   const stage = new pc.Entity('AnimeCampus');
   for (const root of app.root.children.filter(({ name }) => /^Anime/.test(name))) root.reparent(stage);
   app.root.addChild(stage);
-  let requested = true, raised = false, weight = 0, time = 0, destroyed = false;
+  let requested = true, raised = false, weight = 0, time = 0, destroyed = false, failed = null;
 
   // Each of these brings programs the graphics chip has not drawn with yet, so they
   // enter one per frame. On the flat campus every mixture of old and new fits
@@ -159,18 +162,34 @@ function runLook({
     if (!entered && !weight) return;
     entered = 0; raised = false; weight = 0;
     shown.clear();
-    for (const part of parts) part.setActive(false);
-    lift?.rest();
-    for (const [entity, kept] of hidden) if (entity.render) entity.render.layers = kept;
+    for (const part of parts) putBack(() => part.setActive(false));
+    putBack(() => lift?.rest());
+    for (const [entity, kept] of hidden) if (entity.render) putBack(() => { entity.render.layers = kept; });
     hidden.clear();
     layers.forget();
-    rig.restore();
-    sky.setWeight(0);
+    putBack(() => rig.restore());
+    putBack(() => sky.setWeight(0));
     if (oldSky) oldSky.enabled = true;
   }
+  function destroy() {
+    if (destroyed) return;
+    leave();
+    destroyed = true;
+    app.off('update', update);
+    undo();
+    stage.destroy();
+  }
 
+  /** Half a look is no campus, and a frame that breaks off is no picture. Whatever goes wrong ends the look for this visit: today's campus is there in the same frame. */
   function update(dt) {
     if (destroyed) return;
+    try { draw(dt); } catch (error) {
+      failed = String(error?.message ?? error);
+      console.warn('Anime canal look given up:', error);
+      destroy();
+    }
+  }
+  function draw(dt) {
     if (!allowed()) { leave(); return; }
     time = (time + Math.max(0, Math.min(dt, .1))) % 3600;
     weight = isOutdoors() ? 1 : 0;
@@ -202,16 +221,9 @@ function runLook({
     lift,
     setEnabled(value) { requested = value === true; if (!allowed()) leave(); return requested; },
     status: () => Object.freeze({
-      requested, running: entered === entrances.length, entered, weight, tier: getGraphicsTier(), policy: animeCanalTierPolicy(getGraphicsTier()),
-      paint: maps.status(), light: rig.state ? { altitude: rig.state.altitude, overcast: rig.state.overcast, lamps: rig.state.lamps, byMoon: rig.state.byMoon } : null
+      requested, running: entered === entrances.length, entered, weight, failed, tier: getGraphicsTier(), policy: animeCanalTierPolicy(getGraphicsTier()),
+      paint: destroyed ? null : maps.status(), light: rig.state && !destroyed ? { altitude: rig.state.altitude, overcast: rig.state.overcast, lamps: rig.state.lamps, byMoon: rig.state.byMoon } : null
     }),
-    destroy() {
-      if (destroyed) return;
-      leave();
-      destroyed = true;
-      app.off('update', update);
-      undo();
-      stage.destroy();
-    }
+    destroy
   });
 }

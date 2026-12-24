@@ -306,8 +306,11 @@ app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.scene.ambientLight = new pc.Color(0.48, 0.54, 0.61);
 app.scene.exposure = 1.05;
 // The anime look raises the ground while drawing; its shader line must be in place before the first picture.
+// The world waits for that a moment and no longer: without it this visit keeps today's campus.
+let animeGround = null;
 if (previewHost && startupParams.get('look') === 'anime') {
-  await import('./anime-canal/lift-shader.js').then(({ installLift }) => installLift(device)).catch(() => {});
+  const tooLate = new Promise(resolve => setTimeout(resolve, 4000));
+  animeGround = await Promise.race([import('./anime-canal/lift-shader.js'), tooLate]).then(ready => ready?.installLift(device)).catch(() => null);
 }
 app.start();
 
@@ -2353,7 +2356,7 @@ const streaming = new RenderChunkStreaming(registry,chunkRenderer,{intervalMs:25
 // unless the address says ?look=today. Here it is off unless a preview host opens ?look=anime.
 if (previewHost && startupParams.get('look') === 'anime') {
   import('./anime-canal/start.js').then(({ startAnimeCanal }) => startAnimeCanal({
-    app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams,
+    app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams, prepared: Boolean(animeGround),
     isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong,
     getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
     screenMaps: {

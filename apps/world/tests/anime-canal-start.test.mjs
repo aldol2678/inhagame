@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { startAnswer } from '../src/anime-canal/policy.js';
+import { createMiniMapDataSource } from '../src/minimap/minimap-data.js';
 import { finish, NEXT_FRAME, runBeside } from '../src/anime-canal/steps.js';
 
 const { pc, app } = await nullApp();
@@ -132,8 +133,9 @@ test('when one picture cannot be loaded, the memory of the others is given back'
   assert.equal(open.size, 0);
 });
 
-test('the look comes in one part per frame, and can be stopped at any moment without leaving anything behind', async t => {
-  const { open, fetchImpl } = fakePictures(t), { scope, buffers, textures } = app.graphicsDevice;
+/** A campus with its ground, its sun and one of its trees, and what a test wants to know about it. */
+function smallCampus(t) {
+  const { open, fetchImpl } = fakePictures(t), { buffers, textures } = app.graphicsDevice;
   const campus = new pc.Entity('campus'), base = new pc.Entity('CampusBase'), sun = new pc.Entity('Sun'), camera = new pc.Entity('Camera');
   for (const entity of [campus, sun, camera]) app.root.addChild(entity);
   campus.addChild(base); sun.addComponent('light', { type: 'directional' }); camera.addComponent('camera');
@@ -152,6 +154,11 @@ test('the look comes in one part per frame, and can be stopped at any moment wit
   const own = () => [...app.root.children, ...app.root.findByName('AnimeCampus')?.children ?? []].filter(({ name }) => /^Anime/.test(name) && name !== 'AnimeCampus');
   const parts = () => own().filter(({ name, enabled }) => enabled && name !== 'AnimeCanalSky').length;
   const frame = async () => { app.fire('update', .016); await settle(); };
+  return { campus, oldTree, world, count, before, own, parts, frame };
+}
+
+test('the look comes in one part per frame, and can be stopped at any moment without leaving anything behind', async t => {
+  const { scope } = app.graphicsDevice, { campus, oldTree, world, count, before, own, parts, frame } = smallCampus(t);
 
   // Torn down while it is being made: after its first steps, in the middle, and shortly before the end.
   for (const frames of [1, 12, 40, 80]) {
@@ -193,4 +200,44 @@ test('the look comes in one part per frame, and can be stopped at any moment wit
   assert.deepEqual(count(), before);
   assert.ok(oldTree.render.layers.length > 0);
   assert.ok(scope.resolve('uAcPlan'));
+});
+
+test('whatever goes wrong, the whole look is given up, today\'s campus is there in the same frame, and the game goes on', async t => {
+  const { oldTree, world, count, before, own, parts, frame } = smallCampus(t), warned = t.mock.method(console, 'warn', () => {}), { environment } = world;
+  let trouble = false;
+  const fails = work => (...given) => { if (trouble) throw new Error('no memory'); return work(...given); };
+  const parts12 = async more => { let look = null; createAnimeCanal({ ...world, ...more }).then(value => { look = value; }); while (!look) await frame(); return look; };
+  const today = look => {
+    const { failed, running, entered } = look.status();
+    assert.deepEqual([failed, running, entered, own().length, oldTree.render.layers.length > 0, warned.mock.callCount() > 0], ['no memory', false, 0, 0, true, true]);
+    assert.deepEqual(count(), before, 'and its memory is free again');
+  };
+  // While its parts are coming: the last one, which hands the game other maps, cannot.
+  const maps = { get: () => ({ minimap: null, fullMap: null, source: createMiniMapDataSource(), guide: {} }), set: fails(() => {}) }, documentLike = globalThis.document;
+  t.after(() => { globalThis.document = documentLike; });
+  globalThis.document = { head: { appendChild() {} }, createElement: () => ({ remove() {} }), getElementById: () => null };
+  const first = await parts12({ screenMaps: maps });
+  for (let i = 0; i < 11; i++) await frame();
+  assert.ok(parts() > 8 && first.status().entered === 11 && !oldTree.render.layers.length);
+  trouble = true; await frame(); trouble = false;
+  today(first);
+  for (let i = 0; i < 3; i++) await frame();
+  first.setEnabled(true); await frame(); first.destroy();
+  today(first);
+
+  // Long after it has come: a frame in which the light cannot be worked out.
+  const second = await parts12({ environment: { ...environment, copyVisualLightingState: fails(environment.copyVisualLightingState) } });
+  for (let i = 0; i < 20; i++) await frame();
+  assert.ok(second.status().running && parts() > 8);
+  trouble = true; await frame(); trouble = false;
+  today(second);
+  await frame();
+  today(second);
+});
+
+test('a visit in which the engine could not be prepared for hills keeps today\'s campus', async t => {
+  t.after(() => { delete globalThis.__INHAGAME_ANIME_CANAL__; });
+  const page = new pc.EventHandler(), asked = [];
+  assert.equal(await startAnimeCanal({ app: page, graphics: { tier: 'low' }, player: null, params: new URLSearchParams(), prepared: false, loading: () => ({ ...loadingScreen(), finished: true }), load: async () => { asked.push('code'); } }), null);
+  assert.deepEqual([asked, listeners(page), globalThis.__INHAGAME_ANIME_CANAL__.status().stage], [[], [0, 0], 'not prepared in time']);
 });
