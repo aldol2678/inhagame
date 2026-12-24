@@ -43,3 +43,9 @@ reference.json의 files는 공개 경로와 리뷰한 SHA-256을 담는다. 비�
 - 운영 빌드는 엔진의 동일 출처 주소와 해시, 시작 스크립트·지도 모듈의 버전 URL을 검사한다. 초기 지도 모듈과 의존성이 동기적으로 초기화돼야 출력 폴더가 만들어진다.
 - `iPad campus entry / webkit`은 PR의 운영 빌드에서 외부 요청과 원본 지도 JSON 요청을 차단한 채 실패 이벤트를 발생시킨다. 첫 렌더와 로비 해제 뒤 ‘정문에서 시작’을 터치해 입장하고, 별도의 모듈 실패에서는 원래 오류가 보이고 다시 시도 버튼으로 입장되는지 검사한다. 아이패드 실기기 제보는 별도로 확인한다.
 - `production-delivery`는 main 반영 후 공식 주소의 캠퍼스 HTML과 시작 파일을 배포 명세의 SHA-256과 비교한다. 같은 검사는 `node apps/world/scripts/check-campus-delivery.mjs`로 실행할 수 있다. 불일치하면 출력에 표시된 URL의 Pages 응답과 공식 도메인 응답을 비교하고 해당 URL에 매칭되는 Worker 경로부터 확인한다.
+
+## 소리 묶음 v1
+
+환경음 6개와 효과음 40개는 `assets/audio/v1`에 있고, 목록·받는 순서는 `src/audio/sound-pack.js`가 갖고 있다. 첫 화면에서는 화면 소리 4개(49KB)만 받고, 나머지는 캠퍼스에 들어간 뒤, 한가할 때, 필요할 때(눈·낚시·전투·탈것·기능별) 받는다. 파일을 받지 못하면 그 소리는 코드로 만든 기존 소리로 난다. 파일을 바꾸면 `sound-pack.js`의 크기와 reference.json의 해시를 함께 고친다(`tests/world-sound-pack.test.mjs`가 어긋남을 알려 준다).
+
+배경음악 10곡(`assets/audio/v1/bgm_*.mp3`)은 `data/music/music.json`의 Binding으로 연결한다. 대상 종류 `scene`(`SCENE_TITLE`, `SCENE_BATTLE`, `SCENE_EVENT`, `SCENE_CAMPUS_DAY`, `SCENE_CAMPUS_NIGHT`)이 첫 화면·전투·행사와 캠퍼스 낮밤 기본곡을 가리킨다. 우선순위는 전투·행사, 장소(place), 구역(placeZone), 캠퍼스 기본곡 순이다.

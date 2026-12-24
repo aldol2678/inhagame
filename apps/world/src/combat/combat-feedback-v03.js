@@ -8,6 +8,12 @@ const FEEDBACK = Object.freeze({
   defeat: Object.freeze({ holdMs: 0, css: 'defeat', haptic: [35, 55, 45] })
 });
 
+// Recorded cues per feedback kind; a defeat keeps its procedural tone.
+const COMBAT_SAMPLES = Object.freeze({
+  basic: 'sfx_combat_hit', skill: 'sfx_combat_hit', heavy: 'sfx_combat_hit',
+  break: 'sfx_combat_break', perfect: 'sfx_combat_perfect', playerHit: 'sfx_combat_player_hit'
+});
+
 const nowDefault = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
 
 function tone(ctx, master, freq, dur, type, gain, endFreq = null, delay = 0) {
@@ -50,6 +56,11 @@ export function createCombatFeedbackV03({
   }
 
   let audio = null, master = null, lastGeneration = null;
+  // Recorded sound pack player (worldAudio.playSample). The tones below remain when it returns false.
+  let playSample = null, lastActionSerial = null;
+  const recorded = id => {
+    try { return playSample?.(id) === true; } catch { return false; }
+  };
   let lastTargetHit = 0, lastBreak = 0, lastPlayerHit = 0, lastPerfect = 0;
   let reaction = null, holdUntil = 0, flashTimer = null;
   const cleanups = [];
@@ -79,6 +90,8 @@ export function createCombatFeedbackV03({
   };
 
   const play = kind => {
+    const sample = COMBAT_SAMPLES[kind];
+    if (sample && recorded(sample)) return;
     const ctx = ensureAudio();
     if (!ctx) return;
     if (kind === 'basic' || kind === 'skill') {
@@ -123,7 +136,15 @@ export function createCombatFeedbackV03({
   };
 
   const onState = (state, event) => {
-    if (!state.active) return;
+    if (!state.active) { lastActionSerial = null; return; }
+    // Swing and dodge had no cue before: recorded only, once per accepted action.
+    if (lastActionSerial === null) lastActionSerial = state.actionSerial ?? 0;
+    else if ((state.actionSerial ?? 0) > lastActionSerial) {
+      lastActionSerial = state.actionSerial;
+      const action = state.lastAction?.action;
+      if (action === 'dodge') recorded('sfx_combat_dodge');
+      else if (action === 'basic' || action === 'ultimate' || action?.startsWith?.('active_')) recorded('sfx_combat_swing');
+    }
     const training = state.training;
     if (!training) return;
     if (training.generation !== lastGeneration) {
@@ -202,6 +223,7 @@ export function createCombatFeedbackV03({
   return Object.freeze({
     poseOffsets,
     hitstopActive: () => Number(clock.now()) < holdUntil,
+    setSamplePlayer(player) { playSample = typeof player === 'function' ? player : null; },
     status: () => Object.freeze({
       hitstopRemainingMs: Math.max(0, holdUntil - Number(clock.now())),
       reaction: reaction?.kind ?? null,
