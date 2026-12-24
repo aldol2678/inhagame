@@ -5,6 +5,7 @@ import { createFullMapController } from '../src/minimap/full-map-controller.js';
 import { createMiniMapController } from '../src/minimap/minimap-controller.js';
 import { createMiniMapRenderer } from '../src/minimap/minimap-renderer.js';
 import { createNavigationState } from '../src/navigation/navigation-state.js';
+import { createWorldNavigationControls, createFullMapNavigationAdapter } from '../src/navigation/world-map-navigation.js';
 import { createNavigationHud } from '../src/navigation/navigation-hud.js';
 import { createBiryongMapDataSource } from '../src/biryong/biryong-map-data.js';
 import { createBiryongNavigation } from '../src/biryong/biryong-navigation.js';
@@ -90,11 +91,11 @@ function rig(width=390,height=844){
   const map=createBiryongMapDataSource(),provider=createBiryongNavigation();
   const current={spaceId:region,position:{x:0,z:0}};
   const nav=createNavigationState({solver:provider.solver,guidanceSpaceId:region});
-  const adapter={snapshot:()=>nav.getSnapshot(),canNavigate:id=>id===region&&current.spaceId===region,
-    setPoi:(poi,id)=>{if(id!==current.spaceId)return false;const target=provider.poiTarget(poi,id);if(!target)return false;
-      return nav.setDestination(target,current).status==='GUIDING';},
-    setTarget:target=>{if(target?.mapSourceId!==current.spaceId)return false;return nav.setDestination(target,current).status==='GUIDING';},
-    resolveMapPoint:provider.mapPointTarget,clear:()=>nav.clearDestination(),onChange:nav.onChange};
+  const navigationSpaceId=()=>current.spaceId;
+  const controls=createWorldNavigationControls({navigation:nav,navigationHud:null,navigationSpaceId,
+    biryongRegionId:region,getPosition:()=>current.position,isHudVisible:()=>true});
+  const adapter=createFullMapNavigationAdapter({navigation:nav,hasCampusNavigation:true,navigationSpaceId,
+    navigationProviderFor:id=>id===region?provider:null,setNavigationTarget:controls.setNavigationTarget});
   const controller=createFullMapController({...els,navigation:adapter,dataSource:map,
     getPlayerPosition:()=>current.position,documentLike,windowTarget});
   controller.setDataSource(map,{id:region,label:map.label});

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
+
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 test('closed Cooking B2 is wired into the shared B1 provider without a runtime activation flag', () => {
   assert.match(main, /import \{ createCookingFeature \} from "\.\/rooms\/cooking-feature\.js"/);
@@ -11,7 +13,7 @@ test('closed Cooking B2 is wired into the shared B1 provider without a runtime a
   assert.match(setup, /getUserId: \(\) => roomFunctionAccountId/);
 });
 test('cooking acquires blocking focus and closes on takeover, account reset, transitions and pagehide', () => {
-  assert.match(main, /ownerId: "room-cooking", policy: INPUT_FOCUS_POLICY.BLOCKING_UI/);
+  assert.match(inputOwners, /ownerId: "room-cooking", policy: INPUT_FOCUS_POLICY.BLOCKING_UI/);
   assert.match(main, /if \(!open\) \{ cookingInput.release\(\)/);
   assert.match(main, /snapshot.topOwners.some\(owner => owner !== "room-cooking"\)/);
   const accountReset = main.match(/const nextRoomFunctionAccountId = identity\?\.userId \?\? null;\s*const roomFunctionIdentityChanged = nextRoomFunctionAccountId !== roomFunctionAccountId;\s*roomFunctionAccountId = nextRoomFunctionAccountId;\s*if \(roomFunctionIdentityChanged\) \{([^}]+)\}/);

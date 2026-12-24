@@ -8,12 +8,34 @@ function edges(polygon) {
     return {a,b,length,t:{x:dx/length,z:dz/length},n:{x:(area>0?dz:-dz)/length,z:(area>0?-dx:dx)/length}};
   });
 }
-export function polygonOverlap(x,z,polygon,radius=0) {
+// Keep the previous path for nonstandard/invalid geometry. The normal campus
+// footprints are finite numeric coordinate arrays; no cached state is retained.
+function overlapViaEdges(x,z,polygon,radius) {
   let inside=false;
   for(const {a,b,t,length} of edges(polygon)) {
     if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside;
     const u=Math.max(0,Math.min(length,(x-a.x)*t.x+(z-a.z)*t.z));
     if(Math.hypot(x-a.x-u*t.x,z-a.z-u*t.z)<radius)return true;
+  }
+  return inside;
+}
+export function polygonOverlap(x,z,polygon,radius=0) {
+  if(!Array.isArray(polygon)||Object.getPrototypeOf(polygon)!==Array.prototype)return overlapViaEdges(x,z,polygon,radius);
+  // Validate the whole footprint before early exits. Unusual geometry uses
+  // the old path (including its errors). Coordinates may change between calls.
+  for(let i=0;i<polygon.length;i++){
+    const p=polygon[i];
+    if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return overlapViaEdges(x,z,polygon,radius);
+  }
+  let inside=false;
+  for(let i=0;i<polygon.length;i++){
+    const a=polygon[i],b=polygon[(i+1)%polygon.length];
+    if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside;
+    const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
+    const tx=dx/length,tz=dz/length;
+    const u=Math.max(0,Math.min(length,(x-a.x)*tx+(z-a.z)*tz));
+    // Keep Math.hypot and strict <: sqrt / <= changes exact contact decisions.
+    if(Math.hypot(x-a.x-u*tx,z-a.z-u*tz)<radius)return true;
   }
   return inside;
 }

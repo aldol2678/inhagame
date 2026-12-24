@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
+
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const main = read("../src/main.js");
 const npcRuntime = read("../npc-factory/dev-runtime.mjs");
@@ -9,7 +11,7 @@ const main2Guide = read("../npc-factory/main2-guide-runtime.mjs");
 const mcmRuntime = read("../src/events/zombie-university-2026/event-runtime.js");
 
 test("main owns active NPC dialogue input; archived MCM does not claim focus", () => {
-  assert.match(main, /ownerId: "npc-dialogue".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
+  assert.match(inputOwners, /ownerId: "npc-dialogue".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
   assert.match(main, /onConversationOpen:\s*\(\)\s*=>\s*\{\s*npcDialogueInput\.acquire\(\)/s);
   assert.match(main, /onConversationClose:\s*\(\)\s*=>\s*\{ npcDialogueInput\.release\(\); \}/);
   assert.match(main, /mcmEventRuntime = Object\.freeze\(\{[\s\S]*?isDialogueOpen: \(\) => false,[\s\S]*?retired: true/);

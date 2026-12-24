@@ -85,8 +85,11 @@ if(module) {
   });
   test('main wiring observes existing fishing state and browser/scene/character lifecycle',()=>{
     const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-    assert.match(main,/createFishingRenderer\(/);assert.match(main,/fishingVisuals\.setOpen\(open\)/);
-    assert.match(main,/fishingVisuals\.destroy\(\)/);assert.match(main,/fishingVisuals\.setSuppressed/);
+    const bindings=readFileSync(new URL('../src/life/world-fishing-bindings.js',import.meta.url),'utf8');
+    assert.match(main,/createFishingRenderer\(/);assert.match(main,/createWorldFishingBindings\(\{[\s\S]*?fishingVisuals/);
+    assert.match(main,/onOpenChange: fishingBindings\.onOpenChange/);assert.match(main,/onSettled: fishingBindings\.onSettled/);
+    assert.match(bindings,/fishingVisuals\.setOpen\(open\)/);
+    assert.match(bindings,/fishingVisuals\.destroy\(\)/);assert.match(bindings,/fishingVisuals\.setSuppressed/);
   });
 }
 

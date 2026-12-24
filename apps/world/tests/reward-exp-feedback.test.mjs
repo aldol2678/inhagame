@@ -105,11 +105,11 @@ test("12. reward presentation never touches progression state", () => {
 });
 
 test("13. Daily reward preserves the server toast and re-reads only granted authorities", () => {
-  const main = read("../src/main.js");
-  const start = main.indexOf("onReward: reward => {", main.indexOf("const dailyQuiz = createDailyQuizClient"));
+  const composition = read("../src/life/world-daily-clients.ts");
+  const start = composition.indexOf("onReward: reward => {", composition.indexOf("const dailyQuiz = createDailyQuizClient"));
   assert.ok(start > 0);
-  const body = main.slice(start, main.indexOf("\n  }\n});", start));
-  assert.match(body, /mcmEventUi\.showReward\(/);
+  const body = composition.slice(start, composition.indexOf("\n    }\n  });", start));
+  assert.match(body, /getRewardUi\(\)\.showReward\(/);
   assert.match(body, /entries: reward\.entries/);
   assert.match(body, /void progression\.refresh\("reward"\)/);
   for (const [grant, client] of [["CURRENCY", "wallet"], ["ITEM", "inventory"]]) {
