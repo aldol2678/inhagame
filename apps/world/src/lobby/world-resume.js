@@ -1,6 +1,6 @@
 import {studentCampusGroundHeight} from '../student-center-runtime.js';
-import { WORLD_BOUNDS } from "../campus-layout.js";
-import { roadviewGroundHeight } from "../roadview-layout.js";
+import { OBSTACLES, WORLD_BOUNDS } from "../campus-layout.js";
+import { ownGroundHeight, roadviewGroundHeight } from "../roadview-layout.js";
 import { PLAYER_ORIGIN_Y, WALK_SHAPE } from "../player-dimensions.js";
 import { canOccupy } from "../world-collision.js";
 import { getPlaceZoneAt } from "../place-zone-registry.js";
@@ -53,8 +53,8 @@ export function validateResumeRecord(raw, options = {}) {
     getZone = regional ? getBiryongRealmPlaceZone : getPlaceZoneAt,
     canOccupyPosition = regional
       ? position => canOccupy(position, WALK_SHAPE, BIRYONG_REALM_MOVEMENT_SPACE.obstacles)
-      : position => canOccupy(position, WALK_SHAPE),
-    groundHeight = regional ? BIRYONG_REALM_MOVEMENT_SPACE.groundHeight : roadviewGroundHeight,
+      : position => canOccupy(position, WALK_SHAPE, OBSTACLES),
+    groundHeight = regional ? BIRYONG_REALM_MOVEMENT_SPACE.groundHeight : ownGroundHeight,
     bounds = regional ? BIRYONG_REALM_MOVEMENT_SPACE.bounds : WORLD_BOUNDS
   } = options;
 
@@ -65,7 +65,7 @@ export function validateResumeRecord(raw, options = {}) {
   if ([x, z, storedY, savedAt].some(value => value === null) || savedAt <= 0) return { state: "INVALID", record: null };
   if (!inBounds({ x, z }, bounds)) return { state: "INVALID", record: null };
 
-  const studentGround = groundHeight===roadviewGroundHeight ? studentCampusGroundHeight(x,z,storedY-PLAYER_ORIGIN_Y) : null;
+  const studentGround = groundHeight===ownGroundHeight ? studentCampusGroundHeight(x,z,storedY-PLAYER_ORIGIN_Y) : null;
   // Restore only real source slabs/treads, never an arbitrary saved airborne altitude.
   if(studentGround>0&&Math.abs(storedY-PLAYER_ORIGIN_Y-studentGround)>1e-6)return {state:'INVALID',record:null};
   const y = PLAYER_ORIGIN_Y + (studentGround ?? groundHeight(x, z));
@@ -138,10 +138,14 @@ export function createWorldResumeStore({
     const now = Number(clock.now());
     if (!Number.isFinite(now) || now <= 0 || now - lastWriteAt < saveIntervalMs) return false;
 
+    // A visit resumes on the campus' own ground and among its own walls. Where a look of the
+    // campus has raised the ground, the height below it is what the next visit can use.
+    const { x, z } = position;
+    const raisedBy = regionId === WORLD_REGION_ID.CAMPUS ? roadviewGroundHeight(x, z) - ownGroundHeight(x, z) : 0;
     const candidate = {
       version: WORLD_RESUME_VERSION,
       regionId,
-      x: position.x, y: position.y, z: position.z,
+      x, y: position.y - raisedBy, z,
       yawDeg, cameraYaw, savedAt: now,
       zoneId: place.id, displayName: place.displayName
     };

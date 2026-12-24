@@ -6,9 +6,10 @@ import { ANIME_CANAL_TIER_POLICY as POLICY, animeCanalTierPolicy } from '../src/
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const HOOK = "if (previewHost && startupParams.get('look') === 'anime') {";
+const PUBLIC = "if (startupParams.get('look') !== 'today') {";
 const MIB = 1024 * 1024;
 
-test('the pilot stays behind one switch that only preview hosts read, and is off by default', () => {
+test('the look stays behind one switch, which here is off unless a preview host asks for it', () => {
   const main = read('../src/main.js');
   // Twice: the line that lets the ground rise must be there before the first picture, the look itself comes later.
   const inside = main.split(HOOK).slice(1).map(text => text.slice(0, text.indexOf('\n}\n')));
@@ -20,21 +21,28 @@ test('the pilot stays behind one switch that only preview hosts read, and is off
   const walk = folder => readdirSync(new URL(folder, import.meta.url), { withFileTypes: true }).flatMap(entry =>
     entry.isDirectory() ? (entry.name === 'anime-canal' ? [] : walk(`${folder}${entry.name}/`)) : /\.m?js$/.test(entry.name) ? [`${folder}${entry.name}`] : []);
   const users = walk('../src/').filter(path => read(path).includes('anime-canal'));
-  assert.deepEqual(users, ['../src/main.js'], 'no other module pulls the pilot in');
+  assert.deepEqual(users, ['../src/main.js'], 'no other module pulls the look in');
   assert.ok(!read('../campus/index.html').includes('anime-canal'), 'nothing is preloaded');
 });
 
-test('the production build leaves the pilot out', () => {
+test('the public build shows the look to everybody, and ?look=today is the way back', () => {
   const patch = read('../release/cloudflare-live/campus.patch');
-  assert.equal(patch.split(`-${HOOK}`).length - 1, 2, 'the release patch removes the switch');
-  assert.ok(!/^\+.*anime-canal/m.test(patch));
-  // Nor may the published collision ask anybody else what stands on the campus.
-  assert.match(patch, /^-export function setAddedObstacles/m);
-  assert.ok(!/^[ +].*(campusObstacles|setAddedObstacles)/m.test(patch));
-  // Nor how high the ground is.
-  assert.match(patch, /^-export function setRaisedGround/m);
-  assert.ok(!/^[ +].*(setRaisedGround|raisedHeight)/m.test(patch));
-  assert.ok(!read('../release/cloudflare-live/reference.json').includes('anime-canal'));
+  assert.equal(patch.split(`-${HOOK}\n+${PUBLIC}\n`).length - 1, 2, 'both switches');
+  // Nothing else of the look is patched: collisions, ground heights and maps are published as they are here.
+  assert.equal(patch.split('\n').filter(line => /^[-+].*(anime|RaisedGround|raisedHeight|AddedObstacles|campusObstacles|setCampusNavigation)/.test(line)).length, 2);
+  const shown = new Function('startupParams', `return ${PUBLIC.slice('if '.length, -' {'.length)}`);
+  assert.deepEqual(['', '?look=anime', '?look=today'].map(search => shown(new URLSearchParams(search))), [true, true, false]);
+});
+
+test('every file of the look is published as it is here, under the address of its own revision', () => {
+  const { files, versionedModules } = JSON.parse(read('../release/cloudflare-live/reference.json'));
+  const here = folder => readdirSync(new URL(`../${folder}/`, import.meta.url)).map(name => `${folder}/${name}`);
+  const modules = here('src/anime-canal'), all = [...modules, ...here('assets/anime-canal')];
+  assert.deepEqual(Object.keys(files).filter(path => path.includes('anime-canal')).sort(), all.sort());
+  for (const path of all) assert.equal(files[path], createHash('sha256').update(readFileSync(new URL(`../${path}`, import.meta.url))).digest('hex'), path);
+  // A browser keeps a module for four hours. Neither the look nor what it changed in the game may meet an older copy.
+  const changed = ['world-collision', 'player-controller', 'roadview-layout', 'navigation/world-navigation-bootstrap'].map(name => `src/${name}.js`);
+  assert.deepEqual([...modules, ...changed].filter(path => !versionedModules.includes(path)), []);
 });
 
 test('every graphics tier has its own budget and phones get the cheap shaders', () => {

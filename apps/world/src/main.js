@@ -2349,11 +2349,12 @@ window.__INHAGAME_POND_WEATHER__ = Object.freeze({
   status: () => chunkRenderer.getPondWeatherStatus()
 });
 const streaming = new RenderChunkStreaming(registry,chunkRenderer,{intervalMs:250});
-// Pilot look for the central canal. Off unless a preview host opens ?look=anime.
+// The anime look of the campus. The public build (release/cloudflare-live/campus.patch) shows it
+// unless the address says ?look=today. Here it is off unless a preview host opens ?look=anime.
 if (previewHost && startupParams.get('look') === 'anime') {
   import('./anime-canal/start.js').then(({ startAnimeCanal }) => startAnimeCanal({
     app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams,
-    isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong && !lobbyWorld.active,
+    isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong,
     getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
     screenMaps: {
       get: () => ({ minimap, fullMap, source: campusMapDataSource, guide: campusNavigation }),

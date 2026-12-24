@@ -22,7 +22,8 @@ import { addedSports } from './sports-ground.js';
 // with the fountain and the stairs of 로스쿨관. Everything counts in the
 // flat ground plan the game walks on.
 
-const frozen = solid => Object.freeze({ ...solid, polygon: Object.freeze(solid.polygon.map(({ x, z }) => Object.freeze({ x, z }))) });
+// `finite` keeps the camera out of the outline itself, not of the strip of empty ground in line with a long fence.
+const frozen = solid => Object.freeze({ ...solid, finite: true, polygon: Object.freeze(solid.polygon.map(({ x, z }) => Object.freeze({ x, z }))) });
 /** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. Terraces and gardens need their hills. */
 export const builtSolids = ({ hills = true } = {}) => [
   ...neighbourHouses().filter(({ id }) => id.startsWith('real_')).flatMap(house => solidParts(house).map((part, k) => ({ id: `${house.id}_${k}`, ...part }))),
@@ -35,7 +36,7 @@ export const keptSolids = (own, { hills = true } = {}) => own.filter(solid => !i
 /** The height people walk at where the look has other ground than the game; null everywhere else. `feet()` tells how high whoever asks stands above the lawns of the canal: that decides on or below the bridge. */
 export const raisedWalk = ({ hills = true, feet } = {}) => hills ? (x, z) => hillWalk(x, z, feet) ?? lawWalk(x, z) : lawWalk;
 
-const CELL = 24, AROUND = 8, KEPT = 8;
+const CELL = 24, AROUND = 8, KEPT = 8, STRIDE = 6;   // nothing that moves goes as far as STRIDE in one frame
 const boundsOf = solid => {
   if (!solid.polygon) return solid;
   const xs = solid.polygon.map(p => p.x), zs = solid.polygon.map(p => p.z);
@@ -51,7 +52,7 @@ const bounded = list => list.map(solid => ({ solid, bounds: boundsOf(solid) }));
  */
 export function createSolids({ hills = true, solids = addedSolids({ hills }), getPlayerPosition }) {
   const parts = bounded(solids), owns = new WeakMap();
-  let lists = new Map(), left = new Set();
+  let lists = new Map(), left = new Set(), last = null;
   function near(own, { x, z }, reach = 0) {
     const i = Math.floor(x / CELL), j = Math.floor(z / CELL), wide = AROUND + Math.max(0, Math.ceil((reach + 1 - AROUND) / CELL)) * CELL, key = `${i} ${j} ${wide}`, known = lists.get(key);
     if (known?.own === own) return known.list;
@@ -64,17 +65,21 @@ export function createSolids({ hills = true, solids = addedSolids({ hills }), ge
     lists.set(key, { own, list });
     return list;
   }
-  /** Whoever stands in a house when it appears walks out of it first; until then it is open. */
   const holds = solid => { const { x, z } = getPlayerPosition(); return polygonOverlap(x, z, solid.polygon, WALK_SHAPE.radius); };
+  /** Whoever stands in a house when it appears, or is set down in one, walks out of it first; until then it is open. */
+  function open() { lists = new Map(); left = new Set(solids.filter(holds)); }
   const feet = () => { const { x, y, z } = getPlayerPosition(); return y - PLAYER_ORIGIN_Y + hillGround(x, z); };
   return {
     solids,
     setActive(active) {
-      lists = new Map(); left = active ? new Set(solids.filter(holds)) : new Set();
+      open(); last = null;
       setAddedObstacles(active ? near : null);
       setRaisedGround(active ? raisedWalk({ hills, feet }) : null);
     },
     follow() {
+      const { x, z } = getPlayerPosition(), before = last;
+      last = { x, z };
+      if (before && Math.hypot(x - before.x, z - before.z) > STRIDE) { open(); return; }
       for (const solid of left) if (!holds(solid)) { left.delete(solid); lists.clear(); }
     },
     destroy() { this.setActive(false); }

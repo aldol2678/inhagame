@@ -1,12 +1,12 @@
 // Build a phone preview of the anime look for an address of its own, never for the public site.
 //   node scripts/build-anime-preview.mjs [new folder]   (default dist-anime-preview)
-// It is the public site's campus, as build-cloudflare-live.mjs makes it, with the look's switch put
-// back in. No login, database, chat or statistics can be reached from it. Nothing here changes a
-// file of the game: every difference is made in the new folder.
+// It is the public site's campus, as build-cloudflare-live.mjs makes it, with a first page to choose
+// the look, the hour and the place. No login, database, chat or statistics can be reached from it.
+// Nothing here changes a file of the game: every difference is made in the new folder.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NPC_WORLD_CYCLE_MS, NPC_WORLD_EPOCH_MS, NPC_WORLD_PERIOD_MS, worldScheduleAt } from '../npc-factory/npc-world-time-contract.mjs';
@@ -26,7 +26,7 @@ const LEFT_OUT = [
   /^(hub|hub-editorial|hub-friends|hub-messages|hub-telemetry|hub-world-sessions|game-catalog|game-entry|learn|learning)\.(css|js|mjs)$/,
   /^(achievements|arcade|editor|learn|profile|studio|tests)\//, /^assets\/hub\//, /^data\/(?!music\/)/,
   /^npc-factory\/(contract\.schema\.json|data\/(fixtures\/invalid\/|raw\/|qa-comparison\.csv))/,
-  /^src\/(creature|learning|learning-web|studio|editor\/fixtures)\//, /^src\/music-editor\/(?!music-document\.js)/
+  /^src\/(creature|learning|learning-web|studio|editor\/fixtures)\//, /^src\/editor\/(editor-|inha-tools\.|map-reference-|world-document\.|world[.-]schema\.)/, /^src\/music-editor\/(?!music-document\.js)/
 ];
 
 // Where to look, in the order of a walk: x, z, and the point to face. `spawn` takes these names. All are on ground
@@ -52,16 +52,6 @@ function clearDay() {
     if (parts.every(part => baseWeatherForWorldSchedule(part) === 'CLEAR' && !rainEventForWorldSchedule(part).occurs)) return start;
   }
   throw new Error('No clear day found');
-}
-
-/** Those parts of the public build's patch that take the look's switch out of the game. */
-function switchPatch(text) {
-  const look = /anime-canal|campusObstacles|setRaisedGround/;
-  return text.split(/^(?=--- a\/)/m).map(part => {
-    const [head, ...hunks] = part.split(/^(?=@@ )/m);
-    const kept = hunks.filter(hunk => hunk.split('\n').some(line => line.startsWith('-') && look.test(line)));
-    return kept.length ? head + kept.join('') : '';
-  }).join('');
 }
 
 const page = (title, body) => `<!doctype html>
@@ -165,19 +155,7 @@ try {
     put(name, parts.join(to));
   };
 
-  // The look: its files, its two switches in main.js and what it adds to collisions and ground heights.
-  const files = execFileSync('git', ['ls-files', 'src/anime-canal', 'assets/anime-canal'], { cwd: world, encoding: 'utf8' }).trim().split('\n');
-  assert.ok(files.length > 100, 'The look is missing');
-  for (const name of files) { mkdirSync(dirname(join(stage, name)), { recursive: true }); copyFileSync(join(world, name), join(stage, name)); }
-  const patch = join(room, 'switch.patch');
-  writeFileSync(patch, switchPatch(readFileSync(join(world, 'release/cloudflare-live/campus.patch'), 'utf8')));
-  execFileSync('git', ['apply', '--no-index', '--whitespace=nowarn', '-R', patch], {
-    cwd: stage, env: { ...process.env, GIT_CEILING_DIRECTORIES: room }, stdio: 'inherit'
-  });
-  for (const name of ['src/player-controller.js', 'src/world-collision.js', 'src/roadview-layout.js']) {
-    assert.equal(text(name), readFileSync(join(world, name), 'utf8'), 'Not as in the game: ' + name);
-  }
-  swap('src/main.js', "if (previewHost && startupParams.get('look') === 'anime') {", "if (startupParams.get('look') === 'anime') {", 2);
+  assert.equal(text('src/main.js').split("startupParams.get('look') !== 'today'").length - 1, 2, 'The public build does not show the look');
 
   // As on the public site: its crowd, and a running clock.
   swap('npc-factory/campus-crowd-spike.mjs', "return hostname === 'inhagame.app' || hostname === 'inhagame-playcanvas-live.pages.dev';", 'return true;');

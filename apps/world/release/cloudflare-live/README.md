@@ -15,7 +15,18 @@ reference.json의 files는 공개 경로와 리뷰한 SHA-256을 담는다. 비�
 
 캠퍼스 운영판은 PlayCanvas 2.22.4의 npm 배포본과 MIT 라이선스를 vendor/playcanvas/2.22.4에서 제공한다. 빌드는 src의 정적 JSON import를 공개 목록에 있는 원본 JSON에서 동기식 모듈 상수로 변환한다. 지도와 로더의 수정 버전은 캠퍼스 HTML이 참조하는 URL에 반영된다.
 
-애니메이션풍 새 모습(`src/anime-canal`)은 운영판에 넣지 않는다. campus.patch가 `src/main.js`의 스위치와 `src/world-collision.js`·`src/player-controller.js`의 충돌 연결을 빼므로 운영 파일과 해시는 시범 전과 같다. 시범을 운영판에 넣기로 승인하면 이 부분을 campus.patch에서 지우고 새 파일과 해시를 reference.json에 등록한다.
+## 애니메이션풍 새 모습
+
+운영판의 기본 모습은 애니메이션풍 새 모습(`src/anime-canal`, `assets/anime-canal`)이다. campus.patch가 `src/main.js`의 스위치 두 줄을 바꿔, 주소에 `?look=today`가 없으면 켠다. 저장소 원본을 로컬에서 열면 꺼져 있고 `?look=anime`을 붙여야 켜진다. 그래서 저장소의 기존 화면 검사는 옛 모습을 그대로 검사한다.
+
+캠퍼스는 언제나 옛 모습으로 먼저 열리고, 새 모습은 그 뒤에 내려받아 만든 다음 바뀐다. 만들다가 실패하면 옛 모습이 남는다.
+
+`src/anime-canal`이나 `assets/anime-canal`의 파일을 고치면 reference.json의 해시를 갱신한다. 새 모듈은 files와 versionedModules에 함께 넣는다. 브라우저가 모듈을 네 시간 보관하므로, 버전 주소가 없으면 옛 파일과 새 파일이 섞인다.
+
+옛 모습으로 되돌리는 방법은 두 가지다.
+
+- 한 사람만: 캠퍼스 주소에 `?look=today`를 붙인다.
+- 모두: 운영판에서 새 모습을 켠 커밋 하나만 `git revert`로 되돌려 main에 합친다. 공개 파일이 켜기 전과 같은 1,046개로 돌아간다.
 
 ## 아이패드 캠퍼스 입장 회귀 검사
 

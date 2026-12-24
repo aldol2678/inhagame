@@ -9,9 +9,10 @@ import { campusObstacles, cameraObstaclesNear, cameraSafeFraction, canOccupy, mo
 
 // What nobody walks through while the look is shown, and that nothing of it is left afterwards.
 await nullApp();
-const [{ addedSolids, createSolids, keptSolids }, { campusNavPolylines }, { CAGES, FENCES, inStadium, side, STAND }, spawn, transit, { createMiniMapDataSource }, { rightWay }] = await Promise.all([
+const [{ addedSolids, createSolids, keptSolids }, { campusNavPolylines }, { CAGES, FENCES, inStadium, side, STAND }, spawn, transit, { createMiniMapDataSource }, { rightWay }, { createWorldResumeStore }, { ownGroundHeight, roadviewGroundHeight }] = await Promise.all([
   import('../src/anime-canal/solids.js'), import('../src/navigation/campus-navigation.js'), import('../src/anime-canal/sports-ground.js'),
-  import('../src/campus-spawn.js'), import('../src/mobility/transit-runtime.js'), import('../src/minimap/minimap-data.js'), import('../src/anime-canal/hall-back.js')
+  import('../src/campus-spawn.js'), import('../src/mobility/transit-runtime.js'), import('../src/minimap/minimap-data.js'), import('../src/anime-canal/hall-back.js'),
+  import('../src/lobby/world-resume.js'), import('../src/roadview-layout.js')
 ]);
 const all = addedSolids(), y = WALK_SHAPE.footOffset, player = { x: 0, y, z: -118 }, solids = createSolids({ solids: all, getPlayerPosition: () => player });
 const middle = ({ polygon }) => polygon.reduce((sum, p) => ({ x: sum.x + p.x / polygon.length, z: sum.z + p.z / polygon.length }), { x: 0, z: 0 });
@@ -127,6 +128,51 @@ test('whoever stands in a house when the look begins walks out of it first', () 
   Object.assign(player, { x: 0, z: -118 });
   solids.follow();
   assert.ok(campusObstacles(middle(house)).includes(house));
+  // The look is there from the start screen on: „이어하기" then sets people down where they left, which may be in a house by now.
+  Object.assign(player, middle(house));
+  solids.follow();
+  assert.ok(!campusObstacles(player).includes(house), 'set down inside');
+  const out = { x: Math.max(...house.polygon.map(p => p.x)) + 1, z: player.z };
+  assert.ok(Math.hypot(walk({ ...player, y }, out, 200).x - out.x) < .01, 'and free to leave');
+  for (let k = 1; k <= 200; k++) { player.x += (out.x - player.x) / (201 - k); solids.follow(); }
+  assert.ok(campusObstacles(player).includes(house), 'which closes behind them');
   solids.destroy();
   assert.equal(campusObstacles(player), OBSTACLES);
+});
+
+test('a long fence holds the camera where it stands, not in the empty ground in line with it', () => {
+  let looked = 0;
+  for (const fence of all) {
+    if (!fence.id.startsWith('sports_fence') || fence.maxY < 2) continue;
+    const [p, q] = fence.polygon.map((a, k) => [a, fence.polygon[(k + 1) % fence.polygon.length]]).sort((a, b) => Math.hypot(b[1].x - b[0].x, b[1].z - b[0].z) - Math.hypot(a[1].x - a[0].x, a[1].z - a[0].z))[0];
+    const long = Math.hypot(q.x - p.x, q.z - p.z), at = away => [q.x + (q.x - p.x) / long * away, y + .3, q.z + (q.z - p.z) / long * away];
+    if (long < 8) continue;
+    looked++;
+    assert.equal(cameraSafeFraction(at(1.5), at(5), undefined, [fence]), 1, `${fence.id}: nothing behind whoever looks along it`);
+    assert.ok(cameraSafeFraction(at(1.5), at(-2), undefined, [fence]) < .5, `${fence.id}: held where it stands`);
+  }
+  assert.ok(looked >= 5, `${looked} long fences`);
+});
+test('a visit that ends on ground the look has raised, or where today a house stands, can be taken up again', () => {
+  const kept = new Map(), storage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: key => kept.delete(key) };
+  let now = 1e4; const store = createWorldResumeStore({ storage, clock: { now: () => now } }), place = { id: 'here', displayName: 'here' };
+  const stop = (x, z) => { now += 5000; Object.assign(player, { x, z }); return store.maybeSave({ position: { x, z, y: y + roadviewGroundHeight(x, z) }, place, grounded: true }); };
+  /** The next visit reads the place before the look is there. */
+  const next = () => { solids.setActive(false); const { state, record } = store.read(); solids.setActive(true); return state === 'VALID' ? [record.x, record.z, record.y] : state; };
+  solids.setActive(true);
+  // Before 정석, in its gardens, behind 본관, and on the canal's road, where the ground is as ever.
+  for (const [x, z] of [[-28, -22], [-8, 6], [-32, -36], [82, 5], [0, -76]]) {
+    assert.ok(z === -76 || Math.abs(roadviewGroundHeight(x, z) - ownGroundHeight(x, z)) > .35, `${x} ${z}`);
+    assert.ok(stop(x, z), `${x} ${z} is kept`);
+    assert.deepEqual(next(), [x, z, y + ownGroundHeight(x, z)]);
+  }
+  // Where 로스쿨관 stands today one can walk in the look: the last place that will do is kept.
+  assert.ok(canOccupy({ x: -47, y, z: -47 }) && !canOccupy({ x: -47, y, z: -47 }, WALK_SHAPE, OBSTACLES));
+  assert.equal(stop(-47, -47), false);
+  assert.deepEqual(next(), [0, -76, y]);
+  solids.setActive(false);
+  // Without the look nothing is any different.
+  assert.ok(stop(4, -80));
+  assert.deepEqual(next(), [4, -80, y]);
+  solids.setActive(false);
 });

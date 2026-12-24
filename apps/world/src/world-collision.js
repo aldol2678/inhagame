@@ -106,9 +106,10 @@ export function cameraSafeFraction(from, to, obstacles, candidates) {
   const cameraObstacles = candidates ?? (obstacles === undefined ? campusObstacles({ x: from[0], z: from[2] }, Math.hypot(to[0] - from[0], to[2] - from[2])) : obstacles);
   for (const box of cameraObstacles) {
     if (box.polygon) {
-      // Thin student prisms use the finite boundary sweep already proven at
-      // the gate; expanded triangulation tips otherwise create phantom hits.
-      const finiteBoundary = mainGate || box.id?.startsWith('student:');
+      // Thin student prisms, and the thin fences and walls a look adds, use the
+      // finite boundary sweep already proven at the gate; expanded
+      // triangulation tips otherwise create phantom hits.
+      const finiteBoundary = mainGate || box.finite || box.id?.startsWith('student:');
       fraction = Math.min(fraction, finiteBoundary
         ? mainGatePolygonCameraFraction(from, to, box)
         : polygonCameraFraction(from, to, box));

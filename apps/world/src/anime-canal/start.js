@@ -31,7 +31,7 @@ export function worldOpened({ app, loading, wanted = () => true, signal }) {
 }
 
 /**
- * Called by main.js only when the preview switch is on. Until the world is open
+ * Called by main.js only when the look is switched on. Until the world is open
  * this waits and does nothing else; then the look is downloaded and made beside
  * the running world. Resolves with null when that never happens.
  */

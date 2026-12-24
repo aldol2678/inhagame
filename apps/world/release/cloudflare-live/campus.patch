@@ -89,18 +89,16 @@
  import { createFishingPanel } from "./activity/fishing-panel.js";
  import { createFishingRenderer } from "./activity/fishing-renderer.js";
  import { fishingContextAction, findNearbyFishingSpot } from "./activity/fishing-spots.js";
-@@ -305,10 +307,6 @@
- app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+@@ -306,7 +308,7 @@
  app.scene.ambientLight = new pc.Color(0.48, 0.54, 0.61);
  app.scene.exposure = 1.05;
--// The anime look raises the ground while drawing; its shader line must be in place before the first picture.
+ // The anime look raises the ground while drawing; its shader line must be in place before the first picture.
 -if (previewHost && startupParams.get('look') === 'anime') {
--  await import('./anime-canal/lift-shader.js').then(({ installLift }) => installLift(device)).catch(() => {});
--}
++if (startupParams.get('look') !== 'today') {
+   await import('./anime-canal/lift-shader.js').then(({ installLift }) => installLift(device)).catch(() => {});
+ }
  app.start();
- 
- const assetOptimizationShadow = createAssetOptimizationShadow({
-@@ -851,9 +849,13 @@
+@@ -851,9 +853,13 @@
  const tour = createCampusTour();
  // Social S1-B1: local expression plays at once; members also broadcast it (guests stay local).
  let online = null;
@@ -116,7 +114,7 @@
  });
  // Pet companion runtime is intentionally deferred until the world is stable enough to reintroduce it.
  let accompany = null;
-@@ -982,15 +984,23 @@
+@@ -982,15 +988,23 @@
  });
  // Social S1-C1: Player Inspect, friends, block and report. The database is authoritative;
  // targets are user ids from Presence, never nicknames. Guests have no social layer.
@@ -144,7 +142,7 @@
  });
  // Player Card and Friends panel share one visit entry; the controller exists once rooms do.
  const roomVisitEntry = Object.freeze({
-@@ -1073,8 +1083,15 @@
+@@ -1073,8 +1087,15 @@
    remainingMs: () => rewardToastRemainingMs(),
    show: showWorldStatus
  });
@@ -162,7 +160,7 @@
  const progressionHud = createProgressionHud({
    pill: document.getElementById("progression-hud"),
    pillLevel: document.getElementById("progression-level"),
-@@ -1101,8 +1118,8 @@
+@@ -1101,8 +1122,8 @@
      totalExp: change.snapshot?.totalExp ?? progression.snapshot?.totalExp ?? null
    });
  });
@@ -173,7 +171,7 @@
  wallet.onChange(() => {
    lobbyPlayerSummary.setWalletBalance(wallet.balance());
    npcTest?.observeTmlShadowEconomicState?.({
-@@ -1110,17 +1127,18 @@
+@@ -1110,17 +1131,18 @@
      totalExp: progression.snapshot?.totalExp ?? null
    });
  });
@@ -198,7 +196,7 @@
  // Local Equipment Projection P0: the loadout snapshot (via onChange) is the only equipped authority; the
  // catalog modelAssetId is the asset binding (only the models in EQUIPMENT_MODEL_REGISTRY load and render).
  const equipmentProjection = createEquipmentProjection({
-@@ -1135,7 +1153,9 @@
+@@ -1135,7 +1157,9 @@
  loadout.onChange((change) => online?.setLocalEquipment(change.accountId, publicEquipmentFor(change, change.accountId)));
  // Personal Room Session carries the same public equipment on the room channel.
  loadout.onChange((change) => {
@@ -209,7 +207,7 @@
  });
  // A page restored from the back/forward cache may have missed progression / wallet / inventory changes.
  window.addEventListener("pageshow", (event) => {
-@@ -1151,15 +1171,11 @@
+@@ -1151,15 +1175,11 @@
    preview: mcmEventPreviewMode,
    previewTimed: mcmPreviewStartMs !== null,
    clock: { now: () => Date.now() + mcmPreviewClockOffsetMs },
@@ -230,7 +228,7 @@
  });
  let mcmEventRuntime = null;
  const mcmEventUi = createMcm2026EventUi({
-@@ -1208,12 +1224,12 @@
+@@ -1208,12 +1228,12 @@
  // Unfriend / block from any panel: a live room visit re-asks the server at once (not in 15 s).
  social.onRelationshipChange(() => { void roomSession?.revalidateNow(); });
  const guestbook = new GuestbookClient({
@@ -247,7 +245,7 @@
  });
  const guestbookPanel = createGuestbookPanel({
    panel: document.getElementById("guestbook-panel"),
-@@ -1241,25 +1257,22 @@
+@@ -1241,25 +1261,22 @@
    social,
    friendPanel
  });
@@ -281,7 +279,7 @@
  const inventoryPanel = createInventoryPanel({
    panel: document.getElementById("inventory-panel"),
    inventory,
-@@ -1307,7 +1320,7 @@
+@@ -1307,7 +1324,7 @@
      capabilityMode: shop.mode, capabilityChecking: shop.capabilityChecking });
    if (changed && inventoryPanel.open) void inventoryAcquisition.refresh();
  });
@@ -290,7 +288,7 @@
  const shopFurnitureHandoff = createShopFurnitureHandoff({
    inventory,
    getAccountId: () => online?.userId ?? null,
-@@ -1379,7 +1392,7 @@
+@@ -1379,7 +1396,7 @@
    getState: () => ({
      space: rooms?.currentSpace, position: player.getLocalPosition(), grounded: controller.grounded,
      accountId: shop.accountId,
@@ -299,7 +297,7 @@
      invalid: controller.mounted || seats.isSeated || combatRuntime.active || rooms?.status().busy ||
        lobbyWorld.active || lobbyTransition.active,
      blocked: shopPanel.open || !inputFocus.can("WORLD_ACTION")
-@@ -1533,7 +1546,7 @@
+@@ -1533,7 +1550,7 @@
  attendanceButton?.addEventListener("click", () => attendancePanel.setOpen(true));
  // Life Skill Book P0 (☰ → 📘 생활 스킬): server-owned self views and actions. The menu entry is shown only
  // while the server lists at least one visible (ACTIVE) skill for this account; nothing else decides it.
@@ -308,7 +306,7 @@
  const lifeSkillBookButton = document.getElementById("open-life-skills");
  lifeSkillBookPanel = createLifeSkillBookPanel({
    panel: document.getElementById("life-skill-book-panel"),
-@@ -1551,14 +1564,13 @@
+@@ -1551,14 +1568,13 @@
  // Inkyung fishing (first ACTIVE Life Skill): 🎣 at the two pond spots. The server owns availability, timing,
  // the result and rewards; the action is offered only while the endpoint answers for this permanent account.
  const fishing = createFishingClient({
@@ -330,7 +328,7 @@
  });
  const fishingVisuals = createFishingRenderer({
    pc, app, parent: campusRoot, player, character, camera, fishing, assetShadow: assetOptimizationShadow
-@@ -2047,14 +2059,10 @@
+@@ -2047,14 +2063,10 @@
        placeZoneId: getBiryongRealmPlaceZone(player.getLocalPosition())?.id ?? null
      };
    },
@@ -349,7 +347,7 @@
    getRelationshipStage: npcId => biryongRelationships.stage(npcId),
    getUnlockedFacts: npcId => biryongRelationships.facts(npcId),
    onNavigate: poiId => {
-@@ -2217,9 +2225,13 @@
+@@ -2217,9 +2229,13 @@
        const remote = roomSession?.remotePlayer(sessionId);
        if (remote && !chatPanel.open) void playerCard.openUser(remote.userId, remote.displayName);
      } }),
@@ -365,7 +363,7 @@
    onAccessLost: roomSessionBindings.onAccessLost,
    onChange: roomSessionBindings.onSessionChange
  });
-@@ -2250,8 +2262,8 @@
+@@ -2250,8 +2266,8 @@
  function announceFurnitureCompatibility() { furnitureSceneBindings.announceFurnitureCompatibility(); }
  personalRoomScene.ownedFurniture.root.on("visualchange", furnitureSceneBindings.onVisualChange);
  roomFurniture = createFurnitureClient({
@@ -376,7 +374,7 @@
    onChange: furnitureSceneBindings.onFurnitureChange
  });
  const housingPanelBindings = createWorldHousingPanelBindings({
-@@ -2310,7 +2322,7 @@
+@@ -2310,7 +2326,7 @@
  // B2 candidate stays closed by default. Tests inject availability into the module fixture only;
  // no URL/local-storage/player toggle may turn a COMING_SOON recipe into an enabled consumer.
  cookingFeature = createCookingFeature({
@@ -385,29 +383,16 @@
    getUserId: () => roomFunctionAccountId,
    getRoomState: getRoomFunctionState,
    inventory,
-@@ -2349,21 +2361,6 @@
-   status: () => chunkRenderer.getPondWeatherStatus()
- });
+@@ -2351,7 +2367,7 @@
  const streaming = new RenderChunkStreaming(registry,chunkRenderer,{intervalMs:250});
--// Pilot look for the central canal. Off unless a preview host opens ?look=anime.
+ // The anime look of the campus. The public build (release/cloudflare-live/campus.patch) shows it
+ // unless the address says ?look=today. Here it is off unless a preview host opens ?look=anime.
 -if (previewHost && startupParams.get('look') === 'anime') {
--  import('./anime-canal/start.js').then(({ startAnimeCanal }) => startAnimeCanal({
--    app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams,
--    isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong && !lobbyWorld.active,
--    getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
--    screenMaps: {
--      get: () => ({ minimap, fullMap, source: campusMapDataSource, guide: campusNavigation }),
--      set: next => {
--        ({ minimap, source: campusMapDataSource, guide: campusNavigation } = next);
--        worldNavigation.setCampusNavigation(campusNavigation);
--      }
--    }
--  })).catch(error => console.warn('Anime canal look unavailable:', error));
--}
- const inkyungSideEvent = createInkyungMechanicalDuckEvent();
- if (previewHost && startupParams.get("inkyungDuckEvent") === "1") inkyungSideEvent.setUnlocked(true);
- const inkyungDucks = createInkyungDuckSystem({
-@@ -2418,7 +2415,7 @@
++if (startupParams.get('look') !== 'today') {
+   import('./anime-canal/start.js').then(({ startAnimeCanal }) => startAnimeCanal({
+     app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams,
+     isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong,
+@@ -2419,7 +2435,7 @@
    }
  });
  const biryongCloudSync = createBiryongCloudSync({
@@ -416,19 +401,7 @@
    progress: {
      snapshot: () => biryong?.progressSnapshot() ?? {},
      setScope: (scope, options) => biryong?.setLocalScope(scope, options),
-@@ -2469,9 +2466,8 @@
- const navigationSpaceId = () => lobbyWorld.active || lobbyTransition.active ? "lobby"
-   : biryongRealm?.inBiryong ? WORLD_REGION_ID.BIRYONG_REALM
-     : rooms?.insideRoom ? (rooms.status().roomId ?? "room") : CAMPUS_NAV_SPACE;
--const worldNavigation = createWorldNavigation({ navigationSpaceId, getElement: id => document.getElementById(id) });
--const { navigation, biryongNavigation, navigationHud, navigationProviderFor } = worldNavigation;
--let { campusNavigation } = worldNavigation;
-+const { navigation, campusNavigation, biryongNavigation, navigationHud, navigationProviderFor } =
-+  createWorldNavigation({ navigationSpaceId, getElement: id => document.getElementById(id) });
- 
- const canUseAutoMove = () => (!controller.mounted || controller.onGroundMount) && !seats.isSeated && !rooms?.insideRoom &&
-   (biryongRealm?.inCampus ?? true) && !follow.active && !lobbyWorld.active && !lobbyTransition.active;
-@@ -2728,7 +2724,7 @@
+@@ -2729,7 +2745,7 @@
  
  // Inner reader and public-side fictional guide; RPCs retain sole eligibility/economy authority.
  const jeongseok = createJeongseokFeature({
@@ -437,7 +410,7 @@
    getContext: () => ({ space: rooms.currentSpace, position: player.getLocalPosition(),
      grounded: controller.grounded, mounted: controller.mounted, busy: rooms.status().busy }),
    onEnter: snapshot => jeongseokInterior.enterFromServerGrant(snapshot, { mounted: controller.mounted }),
-@@ -2772,7 +2768,7 @@
+@@ -2773,7 +2789,7 @@
  smartphone = createSmartphone({
    learning,
    inputFocus, photoMode, getMap: () => fullMap, getSettings: () => viewSettings,
@@ -446,7 +419,7 @@
    getProgression: () => ({ state: progression.state, snapshot: progression.snapshot }),
    getClock: () => worldTimeHud.status().clock,
    onAlbumViewed: record => roomPhotoStory?.albumViewed(record),
-@@ -2927,7 +2923,7 @@
+@@ -2928,7 +2944,7 @@
  });
  
  const accompanyClient = new AccompanyClient({
@@ -455,7 +428,7 @@
  });
  accompany = new AccompanyController({
    client: accompanyClient,
-@@ -3065,14 +3061,10 @@
+@@ -3066,14 +3082,10 @@
          // emitted by core15-funnel-telemetry only after reward + growth + next-goal presentation.
          if (freshFirstCampusReward) core15Funnel?.coreLoopComplete();
        },
@@ -474,7 +447,7 @@
        onConversationOpen: () => {
          npcDialogueInput.acquire();
          emoteMenu.setOpen(false);
-@@ -3351,7 +3343,7 @@
+@@ -3352,7 +3364,7 @@
      createAvatar: createRemoteAvatarFactory({ app, parent: campusRoot, camera, canvas,
        // Tapping a nameplate inspects that player; never while typing a chat message.
        onInspect: (sessionId) => { if (!chatPanel.open) void playerCard.open(sessionId); } }),
@@ -483,7 +456,7 @@
      hudElement: document.getElementById("online-status"),
      isSeated: () => seats.isSeated
    });
-@@ -3383,20 +3375,27 @@
+@@ -3384,20 +3396,27 @@
        lobbyPresenceSummary.setFriends(null);
      }
      void syncBiryongAccount(identity);
@@ -520,7 +493,7 @@
      const nextRoomUserId = online?.userId ?? null;
      inkyungSideEvent.setScope(nextRoomUserId ?? "guest");
      const roomIdentityChanged = lastPersonalRoomUserId !== null && nextRoomUserId !== lastPersonalRoomUserId;
-@@ -3448,9 +3447,8 @@
+@@ -3449,9 +3468,8 @@
  // World-wide population telemetry is independent from signed-in Realtime Presence so guests count too.
  // It never affects gameplay; if telemetry is unavailable the World continues normally.
  try {
@@ -531,7 +504,7 @@
      onRevoked: () => {
        // A world-only operator kick does not delete the account or character.
        // Stop Realtime immediately; the server rejects further heartbeats until expiry.
-@@ -3470,7 +3468,6 @@
+@@ -3471,7 +3489,6 @@
    const startPopulationCount = () => {
      if (populationCount) return populationCount;
      populationCount = startWorldPopulationCount({
@@ -539,7 +512,7 @@
        onChange: () => lobbyPresenceSummary.update()
      });
      lobbyPresenceSummary.update();
-@@ -3499,7 +3496,7 @@
+@@ -3500,7 +3517,7 @@
  const bootDegraded = !online;
  await waitForWorldRender(createWorldRenderGate({
    app, worldLoading, character, lobbyWorld, orbit, player, streaming,
@@ -548,110 +521,3 @@
    recovery: () => globalThis.__INHA_WORLD_BOOT_RECOVERY__
  }));
  worldLoading?.setRenderReady(true);
---- a/src/navigation/world-navigation-bootstrap.js
-+++ b/src/navigation/world-navigation-bootstrap.js
-@@ -47,9 +47,5 @@
-     navigation = null;
-     navigationHud = null;
-   }
--  return {
--    navigation, campusNavigation, biryongNavigation, navigationHud, navigationProviderFor,
--    // A look of the campus may bring a guide who knows its streets. Destination, HUD and solver state stay as they are.
--    setCampusNavigation: next => { campusNavigation = next; }
--  };
-+  return { navigation, campusNavigation, biryongNavigation, navigationHud, navigationProviderFor };
- }
---- a/src/player-controller.js
-+++ b/src/player-controller.js
-@@ -14,7 +14,7 @@
- import { findGroundSummonPose, findNearbyGroundSummonPose } from "./mobility/ground-summon.js";
- import { OBSTACLES } from "./campus-layout.js";
- import { EXTERIOR_WORLD_BOUNDS as WORLD_BOUNDS } from "./world-exterior-bounds.js";
--import { moveAroundObstacles, resolveHeight, canOccupy, campusObstacles } from "./world-collision.js";
-+import { moveAroundObstacles, resolveHeight, canOccupy } from "./world-collision.js";
- import { MOUNT_SHAPE, PLAYER_ORIGIN_Y } from './player-dimensions.js';
- import { roadviewGroundHeight } from './roadview-layout.js';
- import { constrainPondWalk, overPondWater } from './landmark-detail-layout.js';
-@@ -1202,7 +1202,7 @@
- 
-     const space = this.space;
-     const obstacles = this.onBike
--      ? (space.obstacles ?? campusObstacles(pos, 0, CAMPUS_OBSTACLES_WITHOUT_BIKE()))
-+      ? (space.obstacles ?? CAMPUS_OBSTACLES_WITHOUT_BIKE())
-       : space.obstacles;
-     const groundVehicleShape = (this.onKickboard || this.onKart) ? {
-       radius: getMobilityByMountId(this.mountId).summonClearance.radius,
---- a/src/roadview-layout.js
-+++ b/src/roadview-layout.js
-@@ -187,12 +187,7 @@
-   return 0;
- }
- 
--// A look that draws the campus with other ground may say how high people walk on it; null leaves a place as it is.
--let raised=null;
--export function setRaisedGround(height=null) { raised=height; }
- export function roadviewGroundHeight(x,z) {
--  const raisedHeight=raised?.(x,z)??null;
--  if(raisedHeight!==null)return raisedHeight;
-   const sportsHeight=stadiumGroundHeight(x,z);
-   if(sportsHeight!==null)return sportsHeight;
-   const gardenHeight=libraryGardenGroundHeight(x,z);
---- a/src/world-collision.js
-+++ b/src/world-collision.js
-@@ -6,12 +6,6 @@
- const { radius: RADIUS, footOffset: FOOT_OFFSET, headOffset: HEAD_OFFSET } = WALK_SHAPE;
- const EPSILON = 0.001;
- 
--// A look of the campus may draw more than today's campus has. While it is shown it
--// answers what stands within `reach` of a place, given today's list; by default nobody does.
--let added = null;
--export function setAddedObstacles(near = null) { added = near; }
--export const campusObstacles = (place, reach = 0, own = OBSTACLES) => added ? added(own, place, reach) : own;
--
- function horizontalOverlap(x, z, box, radius = RADIUS) {
-   if (box.polygon) return polygonOverlap(x, z, box.polygon, radius);
-   return x > box.minX - radius && x < box.maxX + radius &&
-@@ -23,14 +17,14 @@
- }
- 
- // Shape changes must fit before they take effect; swept movement assumes a clear start.
--export function canOccupy(position, shape = WALK_SHAPE, obstacles = campusObstacles(position, shape.radius)) {
-+export function canOccupy(position, shape = WALK_SHAPE, obstacles = OBSTACLES) {
-   return !obstacles.some(box => verticalOverlap(position.y, box, shape.footOffset, shape.headOffset) &&
-     horizontalOverlap(position.x, position.z, box, shape.radius));
- }
- 
- // Swept, axis-separated collision lets the player slide along a facade even at
- // sprint speed, without depending on whether the visible zone mesh is loaded.
--export function moveAroundObstacles(position, dx, dz, obstacles = campusObstacles(position, Math.hypot(dx, dz)), { radius = RADIUS, footOffset = FOOT_OFFSET, headOffset = HEAD_OFFSET } = {}) {
-+export function moveAroundObstacles(position, dx, dz, obstacles = OBSTACLES, { radius = RADIUS, footOffset = FOOT_OFFSET, headOffset = HEAD_OFFSET } = {}) {
-   let x = position.x;
-   let z = position.z;
-   let nextX = x + dx;
-@@ -55,7 +49,7 @@
- 
- // The underside of an overhead beam limits ascent, and the top of a roof
- // supports a flying mount until it moves away. Dismount only at actual ground.
--export function resolveHeight(position, requestedY, groundY = FOOT_OFFSET, obstacles = campusObstacles(position), { radius = RADIUS, footOffset = FOOT_OFFSET, headOffset = HEAD_OFFSET } = {}) {
-+export function resolveHeight(position, requestedY, groundY = FOOT_OFFSET, obstacles = OBSTACLES, { radius = RADIUS, footOffset = FOOT_OFFSET, headOffset = HEAD_OFFSET } = {}) {
-   let nextY = Math.max(groundY, requestedY);
-   for (const box of obstacles) {
-     if (!horizontalOverlap(position.x, position.z, box, radius)) continue;
-@@ -88,7 +82,7 @@
- // `obstacles` value to cameraSafeFraction so its own policy (the Campus default and the
- // main-gate finite boundary) still applies.
- export function cameraObstaclesNear(center, radius, obstacles) {
--  const source = obstacles === undefined ? campusObstacles(center, radius) : obstacles;
-+  const source = obstacles === undefined ? OBSTACLES : obstacles;
-   // 0.35 camera skin plus margin; every narrow-phase test expands by at most that much.
-   const reach = radius + 0.5;
-   return source.filter(box => {
-@@ -103,7 +97,7 @@
- export function cameraSafeFraction(from, to, obstacles, candidates) {
-   let fraction = 1;
-   const mainGate = obstacles === undefined && inMainGateCameraArea(from);
--  const cameraObstacles = candidates ?? (obstacles === undefined ? campusObstacles({ x: from[0], z: from[2] }, Math.hypot(to[0] - from[0], to[2] - from[2])) : obstacles);
-+  const cameraObstacles = candidates ?? (obstacles === undefined ? OBSTACLES : obstacles);
-   for (const box of cameraObstacles) {
-     if (box.polygon) {
-       // Thin student prisms use the finite boundary sweep already proven at
