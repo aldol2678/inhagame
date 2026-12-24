@@ -13,6 +13,15 @@ export function assertC04Hosted(env) {
   assert.equal(env.WORLD_SMOKE_DISABLE_WEBGPU, '1');
   assert.equal(env.WORLD_SMOKE_BROWSER, 'chrome');
 }
+// The world clock gives up on a request after its own 3 seconds, keeps the last time and asks
+// again (npc-world-clock.mjs). A slow runner reaches that limit. Only such an abort is set
+// aside, one problem per measured timeout; an earlier abort or any other failure stays.
+export const CLOCK_TIMEOUT_MS = 3000;
+export function withoutClockTimeouts(problems, abortedAfterMs) {
+  let timeouts = abortedAfterMs.filter(ms => ms >= CLOCK_TIMEOUT_MS - 50).length;
+  return problems.filter(problem =>
+    !(/^request failed: http:\/\/127\.0\.0\.1:\d+\/api\/world-time net::ERR_ABORTED$/.test(problem) && timeouts-- > 0));
+}
 export const angleError = (a,b) => Math.abs(((a-b+540)%360)-180);
 export function assertC04Frame(frame, { id, phase }) {
   assert.equal(frame.actor.id,id);
