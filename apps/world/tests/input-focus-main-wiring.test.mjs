@@ -144,7 +144,9 @@ test("Room transition and Back Gate arrival use SYSTEM_LOCK owners", () => {
   for (const owner of ["room-transition", "back-gate-arrival"]) {
     assert.match(inputOwners, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.SYSTEM_LOCK`, "s"));
   }
-  assert.match(main, /createRoomTransition\(\{[\s\S]*onBusyChange:\s*\(busy\)[\s\S]*roomTransitionInput\.acquire\(\)[\s\S]*roomTransitionInput\.release\(\)/s);
+  const bindings = readFileSync(new URL('../src/rooms/world-region-bindings.js', import.meta.url), 'utf8');
+  assert.match(main, /createRoomTransition\(\{[\s\S]*onBusyChange:\s*regionBindings\.roomBusy/s);
+  assert.match(bindings, /roomBusy\(busy\) \{[\s\S]*d\.roomTransitionInput\.acquire\(\)[\s\S]*d\.roomTransitionInput\.release\(\)/s);
   assert.match(main, /createBackGateArrivalEvent\(\{[\s\S]*onInputLockChange:\s*\(locked\)[\s\S]*backGateArrivalInput\.acquire\(\)[\s\S]*backGateArrivalInput\.release\(\)/s);
   assert.match(main, /roomTransition:\s*roomTransitionInput\.active/);
   assert.match(main, /backGateArrival:\s*backGateArrivalInput\.active/);

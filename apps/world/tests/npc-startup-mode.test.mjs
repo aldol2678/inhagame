@@ -2,22 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { resolveNpcStartupModes } from '../src/boot/world-startup-modes.js';
 
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const previewHostDeclaration = main.match(/^const previewHost = .*;$/m)?.[0];
-const modes = main.slice(main.indexOf('const npcTestMode ='), main.indexOf('const campusLifePreview ='));
-assert.ok(previewHostDeclaration && modes.startsWith('const npcTestMode ='), 'exercise the actual boot declarations');
+assert.ok(previewHostDeclaration, 'exercise the actual boot host declaration');
+assert.match(main, /resolveNpcStartupModes\(location.hostname, startupParams, previewHost\)/);
 
 function startup(url) {
   const location = new URL(url);
-  return runInNewContext(`
-    const startupParams = new URLSearchParams(location.search);
-    ${previewHostDeclaration}
-    ${modes}
-    ({ enabled: npcEnabled, production: npcProductionMode, shared: npcSharedScheduleMode,
-       social: npcSocialProductionMode, test: npcTestMode, aiPilot: npcAiPilotMode,
-       authorityPreview: npcSharedAuthorityPreviewMode });
-  `, { location, URLSearchParams });
+  const previewHost = runInNewContext(`${previewHostDeclaration} previewHost;`, { location });
+  const modes = resolveNpcStartupModes(location.hostname, new URLSearchParams(location.search), previewHost);
+  return { enabled: modes.npcEnabled, production: modes.npcProductionMode, shared: modes.npcSharedScheduleMode,
+    social: modes.npcSocialProductionMode, test: modes.npcTestMode, aiPilot: modes.npcAiPilotMode,
+    authorityPreview: modes.npcSharedAuthorityPreviewMode };
 }
 
 test('ordinary custom-domain entry starts NPCs with shared schedules without query flags', () => {

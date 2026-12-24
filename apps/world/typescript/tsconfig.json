@@ -20,6 +20,12 @@
     "../src/life/world-life-panels.ts",
     "../src/life/world-fishing-bindings.ts",
     "../src/rooms/world-room-session-bindings.ts",
+    "../src/rooms/world-housing-panels.ts",
+    "../src/rooms/world-region-bindings.ts",
+    "../src/rooms/world-furniture-scene-bindings.ts",
+    "../src/runtime/world-frame-stages.ts",
+    "../src/boot/world-startup-modes.ts",
+    "../src/boot/world-boot-bindings.ts",
     "../src/world-scale.ts",
     "type-contract.ts"
   ]

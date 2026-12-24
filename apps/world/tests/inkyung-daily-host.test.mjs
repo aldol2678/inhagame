@@ -16,16 +16,18 @@ function mountDailyFrame() {
  const start = source.indexOf('const dailyCampusVisible =');
  const globalsEnd = source.indexOf('const biryongCloudSync =', start);
  const frameStart = source.indexOf('function updateInkyungDailyNpcs(');
+ const stageStart = source.indexOf('const worldFrameStages = createWorldFrameStages({');
  const mainStart = source.indexOf('app.on("update", (dt) => {');
- assert.ok(frameStart > globalsEnd && frameStart < mainStart,
-   'daily updater is separately attached before the unchanged campus frame');
+ assert.ok(frameStart > globalsEnd && frameStart < stageStart && stageStart < mainStart,
+   'daily updater is separately attached before the composed campus frame');
+ assert.match(source.slice(frameStart, stageStart), /app\.on\("update", updateInkyungDailyNpcs\);/);
  const frames = new Set();
  const lifecycle = new Map();
  const calls = [];
  const state = { busy: false, inside: false, roomOpening: false, regionBusy: false,
    inBiryong: false, lobby: false, lobbyTransition: false, cinematic: false, mounted: false,
    worldAction: true, topOwners: [] };
- runInNewContext(`let inkyungDailyNpcs;\n${source.slice(start, globalsEnd)}\n${source.slice(frameStart, mainStart)}`, {
+ runInNewContext(`let inkyungDailyNpcs;\n${source.slice(start, globalsEnd)}\n${source.slice(frameStart, stageStart)}`, {
   app: {
    on: (event, handler) => { assert.equal(event, 'update'); frames.add(handler); },
    off: (event, handler) => { assert.equal(event, 'update'); frames.delete(handler); }

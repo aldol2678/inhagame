@@ -135,7 +135,9 @@ test('runtime wiring keeps Recast shadow opt-in and exposes read-only diagnostic
   assert.match(runtime, /recastRuntimeShadowEnabled = false/);
   assert.match(runtime, /recast_runtime_shadow: navigator\.recastRuntimeShadow\.status\(\)/);
   assert.match(runtime, /__RECAST_RUNTIME_SHADOW__/);
-  assert.match(main, /const npcRecastRuntimeShadowMode = npcProductionMode && startupParams\.get\('recastShadow'\) === '1'/);
+  const startup = readFileSync(new URL('../src/boot/world-startup-modes.js', import.meta.url), 'utf8');
+  assert.match(main, /resolveNpcStartupModes\(location.hostname, startupParams, previewHost\)/);
+  assert.match(startup, /const npcRecastRuntimeShadowMode = npcProductionMode && startupParams\.get\('recastShadow'\) === '1'/);
   assert.match(main, /recastRuntimeShadowEnabled: npcRecastRuntimeShadowMode/);
   assert.doesNotMatch(main, /createRecastNpcNavigator/);
 });

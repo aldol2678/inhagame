@@ -31,9 +31,10 @@ test('Combat v0.3 PC input preserves v9.22 action grammar without replacing Worl
   assert.doesNotMatch(main, /world_combat_start_v1/);
   assert.match(main, /combatRuntime\.update\(\)/);
   assert.match(main, /combatTargetRenderer\.update\(dt\)/);
-  assert.match(main, /combatWorldMotion\.update\(\)/);
-  assert.match(main, /combatFeedback\.hitstopActive\(\)/);
-  assert.match(main, /poseOffsets: combatFeedback\.poseOffsets\(\) \?\? biryong\?\.poseOffsets\(\) \?\? null/);
+  assert.match(main, /worldFrameStages\.updateLocomotion\(dt, inside\)/);
+  const frame = readFileSync(new URL('../src/runtime/world-frame-stages.js', import.meta.url), 'utf8');
+  assert.match(frame, /if \(!d\.combatFeedback\.hitstopActive\(\)\)\s*d\.combatWorldMotion\.update\(\)/);
+  assert.match(frame, /poseOffsets: d\.combatFeedback\.poseOffsets\(\) \?\? d\.biryong\?\.poseOffsets\(\) \?\? null/);
 });
 
 test('Production removes the prototype combat panel while retaining runtime feedback', () => {

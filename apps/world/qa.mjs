@@ -493,7 +493,10 @@ assert.match(mainSource, /createRoomMapDataSource\(status\.roomId\)/,
   "M2-2 resolves the active interior map without duplicating room coordinates");
 assert.match(mainSource, /get\('start'\) === 'club-room'/,
   "Room-map preview can boot directly into the club room");
-assert.match(mainSource, /rooms\.enter\("ROOM_CLUBHOUSE_01"\)/,
+assert.match(mainSource, /prepareWorldInitialScene\(\{/,
+  "World invokes room-map preview composition");
+const bootBindingsSource = readFileSync(new URL("./src/boot/world-boot-bindings.js", import.meta.url), "utf8");
+assert.match(bootBindingsSource, /d\.rooms\.enter\("ROOM_CLUBHOUSE_01"\)/,
   "Room-map preview enters the existing Room transition instead of teleporting ad hoc");
 assert.match(mainSource, /minimap\?\.setDataSource\([\s\S]*indoor:\s*true/,
   "M2-2 keeps the Mini-map active with a room-local profile");

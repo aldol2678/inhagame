@@ -8,12 +8,15 @@ import { createCampusKart } from "./mounts/campus-kart-render.js";
 import { CAMPUS_KICKBOARD_ID, setCampusKickboardPropRoot } from "./mounts/campus-kickboard-world.js";
 import { createCampusKickboard } from "./mounts/campus-kickboard-render.js";
 import * as pc from "playcanvas";
+import { createWorldFrameStages } from './runtime/world-frame-stages.js';
 import { PlayerController } from "./player-controller.js";
 import { OrbitCameraController } from "./orbit-camera-controller.js";
 import { startNpcRefresh } from '../npc-factory/npc-model-refresh.mjs';
 import { chooseDialogueShot } from '../npc-factory/dialogue-shot.mjs';
 import { cameraObstaclesNear, cameraSafeFraction } from './world-collision.js';
 import { installRuntimeDiagnostics } from './diagnostics/runtime-diagnostics-runtime.js';
+import { resolveNpcStartupModes } from "./boot/world-startup-modes.js";
+import { prepareWorldInitialScene, createWorldRenderGate, installWorldPlayerDiagnostics, reportWorldBootFailure } from "./boot/world-boot-bindings.js";
 import { PlaceZoneRegistry, PLACE_ZONES } from './place-zone-registry.js';
 import { createWorldAudio } from './audio/world-audio.js';
 import { createPlayerActivityAudio } from './audio/player-activity-audio.js';
@@ -123,6 +126,9 @@ import { createRoomHud } from "./rooms/room-hud.js";
 import { DORM_1_CAMPUS_RETURN } from "./dorm1-layout.js";
 import { RoomKnockClient, createOwnerKnockWatcher, diffRoomVisitors } from "./rooms/room-knock.js";
 import { createWorldRoomSessionBindings } from "./rooms/world-room-session-bindings.js";
+import { createWorldFurnitureSceneBindings } from "./rooms/world-furniture-scene-bindings.js";
+import { createWorldRegionBindings, bindBiryongVisualLifecycle } from "./rooms/world-region-bindings.js";
+import { createWorldHousingPanelBindings } from "./rooms/world-housing-panels.js";
 import { createKnockPrompt } from "./rooms/knock-prompt.js";
 import { createFurnitureClient } from "./rooms/furniture-client.js";
 import { createFurnitureEditor } from "./rooms/furniture-editor.js";
@@ -255,28 +261,11 @@ const lobbyPreview = !roomPreviewStart && !dormLobbyPreviewStart && !personalRoo
 const rendererEl = document.getElementById("renderer");
 const zoneEl = document.getElementById("zone");
 const worldTimeEl = document.getElementById("world-time-chip");
-const npcTestMode = ['localhost', '127.0.0.1'].includes(location.hostname) &&
-  startupParams.get('npcTest') === 'a-r1';
-const npcAiPilotMode = npcTestMode && startupParams.get('npcAiPilot') === '1';
-const npcSharedAuthorityPreviewMode = npcTestMode && startupParams.get('npcAuthority') === 'p0' && startupParams.get('npcSync') === 'ng2';
-// Normal deployments start campus NPCs without a domain allowlist. Local and Vercel
-// preview hosts retain the explicit selectors below; API flags still own AI/quest access.
-const npcProductionMode = !previewHost;
-const npcRecastRuntimeShadowMode = npcProductionMode && startupParams.get('recastShadow') === '1';
-const npcPreviewMode = location.hostname.endsWith('.vercel.app') &&
-  startupParams.get('npcTest') === 'a-r1';
-// Production shares server time and deterministic NPC routes across clients.
-const npcSharedScheduleMode = npcProductionMode || (previewHost && startupParams.get('npcSync') === 'ng2');
-const npcRosterPreviewMode = previewHost && startupParams.get('campusLife') === 'roster';
-const npcSocialPreviewLevel = previewHost ? startupParams.get('npcSocial') : null;
-const npcObservedConversationPreview = previewHost && startupParams.get('npcConversation') === 'p0';
-// Ambient observed conversations are presentation-only and safe to enable on normal deployments.
-const npcObservedConversationMode = npcProductionMode || npcObservedConversationPreview;
-const npcSocialBehaviorPreviewMode = npcSocialPreviewLevel === 'ng15';
-const npcSocialPreviewMode = npcSocialPreviewLevel === 'ng1' || npcSocialBehaviorPreviewMode;
-const npcSocialProductionMode = npcProductionMode;
-const npcSocialMode = npcSocialProductionMode || npcSocialPreviewMode || npcObservedConversationMode;
-const npcEnabled = npcSharedScheduleMode || npcTestMode || npcProductionMode || npcPreviewMode || npcRosterPreviewMode || npcSocialMode;
+const {
+  npcTestMode, npcAiPilotMode, npcSharedAuthorityPreviewMode, npcProductionMode, npcRecastRuntimeShadowMode,
+  npcPreviewMode, npcSharedScheduleMode, npcRosterPreviewMode, npcSocialPreviewLevel, npcObservedConversationPreview,
+  npcObservedConversationMode, npcSocialBehaviorPreviewMode, npcSocialPreviewMode, npcSocialProductionMode, npcSocialMode, npcEnabled
+} = resolveNpcStartupModes(location.hostname, startupParams, previewHost);
 const campusLifePreview = previewHost && startupParams.get('campusLife') === 'p0a';
 // Approved public-lobby activation. The inner gate still requires a fresh server grant;
 // no Production query parameter grants access. The resolver stays fail-closed when unconfigured,
@@ -876,8 +865,7 @@ let roomFurniture = null;
 let furnitureEditor = null;
 let roomPhotoStory = null;
 let trophyDisplay = null, trophyDisplayPanel = null;
-let cookingFeature = null, cookingOpening = false, roomFunctionAccountId = null;
-let furnitureRefreshSeconds = 0;
+let cookingFeature = null, roomFunctionAccountId = null;
 let friendRoomVisit = null;
 const lobbyQuestHighlight = createLobbyQuestHighlight({
   root: document.getElementById("lobby-quest-highlight"),
@@ -1862,33 +1850,30 @@ const preparePersonalRoom = createPersonalRoomPreparation({
   getFurniture: () => roomFurniture, getScene: () => personalRoomScene,
   getUserId: () => online?.userId ?? null
 });
-window.addEventListener("pagehide", () => {
-  personalRoomInteraction?.cancelOpen?.();
-  rooms?.cancelPending?.();
+const regionBindings = createWorldRegionBindings({
+  roomTransitionInput, biryongRegionTransitionInput, roomLoadingOverlay, showWorldStatus, zoneEl,
+  bodyDataset: () => document.body.dataset,
+  personalRoomInteraction: () => personalRoomInteraction, rooms: () => rooms,
+  dormShop: () => dormShop, unbindDormShopAccount, unbindDormShopFocus, dormShopVendor: () => dorm1Lobby.shopVendor,
+  cookingFeature: () => cookingFeature, trophyDisplayPanel: () => trophyDisplayPanel, furnitureEditor: () => furnitureEditor,
+  playerAutoMove: () => playerAutoMove, backgateTransitPanel: () => backgateTransitPanel, fullMap: () => fullMap,
+  biryongPerformance: () => biryongPerformance, biryongRelationships: () => biryongRelationships,
+  biryongRealm: () => biryongRealm, biryongVillageDialogue: () => biryongVillageDialogue, biryongVillageNpcs: () => biryongVillageNpcs,
+  emoteMenu: () => emoteMenu, chatPanel: () => chatPanel, playerCard: () => playerCard, guestbookPanel: () => guestbookPanel,
+  shopPanel: () => shopPanel, inventoryPanel: () => inventoryPanel, mobilityBook: () => mobilityBook, wardrobePanel: () => wardrobePanel,
+  dailyQuizPanel: () => dailyQuizPanel, attendancePanel: () => attendancePanel,
+  lifeSkillBookPanel: () => lifeSkillBookPanel, fishingPanel: () => fishingPanel, questJournal: () => questJournal
 });
+window.addEventListener("pagehide", regionBindings.roomPageHide);
 rooms = createRoomTransition({
   // The lobby doors are static meshes. This is a UI door-opening illustration, with no
   // animation timer gating readiness or delaying a fast room load.
   fade: (run, context) => context?.prepared ? run() : fadeSwitch(run),
   prepareRoom: context => context.roomId === "ROOM_PERSONAL_BASIC"
     ? preparePersonalRoom.prepare(context) : undefined,
-  onPreparationChange: ({ active, text }) => {
-    if (!active) { roomLoadingOverlay.hide(); return; }
-    if (!roomLoadingOverlay.isVisible()) roomLoadingOverlay.show({ onCancel: () => rooms.cancelPending() });
-    if (text) roomLoadingOverlay.stage(text === "furniture" ? "저장된 가구 배치 확인 중" :
-      text === "visuals" ? "방과 가구 모습 준비 중" : text);
-  },
-  onError: ({ recovered }) => showWorldStatus(recovered
-    ? "방을 전환하지 못했어요. 이전 위치에서 다시 시도해 주세요."
-    : "방 전환을 복구하지 못했어요. 새로고침해 주세요."),
-  onBusyChange: (busy) => {
-    if (busy) {
-      // A programmatic/forced transition supersedes any door authority lookup before
-      // claiming the shared owner, so late lookup cleanup cannot unlock this transition.
-      personalRoomInteraction?.cancelOpen?.();
-      roomTransitionInput.acquire();
-    } else roomTransitionInput.release();
-  },
+  onPreparationChange: regionBindings.roomPreparationChange,
+  onError: regionBindings.roomError,
+  onBusyChange: regionBindings.roomBusy,
   canEnter: (_entrance, room) => room?.id !== MCM_2026_ROOM_ID ||
     (mcmEventPreviewMode && mcmEvent.state?.eventState === "ACTIVE") || mcm2026CanEnterVenue(mcmEvent.state),
   // Fail closed: without this predicate (or before the Jeongseok flow exists) no Jeongseok room opens.
@@ -1904,26 +1889,10 @@ rooms = createRoomTransition({
     },
     follow, stopFollowReason: FollowStopReason.ROOM, seating, seats, emotes,
     getOnline: () => online, places, streaming: { update: (dt, p) => streaming.update(dt, p) },
-    closePanels: () => {
-      dormShop.cancel();
-      cookingFeature?.reset();
-      trophyDisplayPanel?.close({ restoreFocus: false });
-      furnitureEditor?.forceClose();
-      emoteMenu.setOpen(false);
-      chatPanel.setOpen(false, { focus: false });
-      playerCard.close();
-      void guestbookPanel.setOpen(false);
-      shopPanel.setOpen(false);
-      inventoryPanel.setOpen(false);
-      mobilityBook.setOpen(false);
-      wardrobePanel.setOpen(false);
-      dailyQuizPanel.setOpen(false);
-      attendancePanel.setOpen(false); lifeSkillBookPanel?.setOpen(false); fishingPanel?.setOpen(false);
-      questJournal?.setOpen(false);
-    },
-    getLocationLabel: () => zoneEl.textContent,
-    setLocationLabel: (text) => { zoneEl.textContent = text; },
-    markSpace: (id) => { if (id) document.body.dataset.space = id; else delete document.body.dataset.space; }
+    closePanels: regionBindings.roomClosePanels,
+    getLocationLabel: regionBindings.getLocationLabel,
+    setLocationLabel: regionBindings.setLocationLabel,
+    markSpace: regionBindings.markSpace
   })
 });
 jeongseokInterior = createJeongseokInterior({ rooms, policy: jeongseokPolicy, scenes: jeongseokScenes,
@@ -1991,43 +1960,16 @@ const biryongCampusReturnAnchor = Object.freeze({
 });
 biryongRealm = createBiryongRealmTransition({
   fade: fadeSwitch,
-  onError: ({ recovered }) => showWorldStatus(recovered
-    ? "지역 이동을 완료하지 못해 원래 위치로 돌아왔어요. 다시 시도해 주세요."
-    : "지역 이동을 복구하지 못했어요. 새로고침해 주세요."),
+  onError: regionBindings.biryongError,
   campusReturnAnchor: biryongCampusReturnAnchor,
-  onBusyChange: busy => {
-    if (busy) biryongRegionTransitionInput.acquire();
-    else biryongRegionTransitionInput.release();
-  },
+  onBusyChange: regionBindings.biryongBusy,
   world: createBiryongRealmWorldAdapter({
     player, controller, orbit, campusRoot, biryongRoot: biryongRealmScene.root,
     follow, stopFollowReason: FollowStopReason.ROOM, seating, seats, emotes,
     getOnline: () => online, places, getStreaming: () => streaming,
-    closePanels: () => {
-      playerAutoMove?.pause(AUTO_MOVE_CANCEL_REASON.TRANSPORT);
-      backgateTransitPanel.setOpen(false, { restoreFocus: false });
-      fullMap?.close?.();
-      cookingFeature?.reset();
-      trophyDisplayPanel?.close({ restoreFocus: false });
-      furnitureEditor?.forceClose();
-      emoteMenu.setOpen(false);
-      chatPanel.setOpen(false, { focus: false });
-      playerCard.close();
-      void guestbookPanel.setOpen(false);
-      shopPanel.setOpen(false);
-      inventoryPanel.setOpen(false);
-      mobilityBook.setOpen(false);
-      wardrobePanel.setOpen(false);
-      dailyQuizPanel.setOpen(false);
-      attendancePanel.setOpen(false); lifeSkillBookPanel?.setOpen(false); fishingPanel?.setOpen(false);
-      questJournal?.setOpen(false);
-    },
-    setLocationLabel: text => { zoneEl.textContent = text; },
-    markRegion: id => {
-      biryongPerformance.suspend();
-      document.body.dataset.worldRegion = id;
-      fullMap?.close?.();
-    }
+    closePanels: regionBindings.biryongClosePanels,
+    setLocationLabel: regionBindings.setLocationLabel,
+    markRegion: regionBindings.markRegion
   })
 });
 const biryongVisualLighting = createBiryongVisualLighting({
@@ -2079,26 +2021,11 @@ window.__INHAGAME_BIRYONG_PERFORMANCE__ = Object.freeze({
   status: () => biryongPerformance.status(),
   reset: () => biryongPerformance.reset()
 });
-// Non-persisted teardown releases the region experiment; BFCache retains its live graph.
-let biryongVisualDestroyed = false;
-function destroyBiryongVisualLab() {
-  if (biryongVisualDestroyed) return;
-  biryongVisualDestroyed = true;
-  app.off("update", updateBiryongDensity);
-  app.off("update", updateBiryongLighting);
-  app.off("update", updateBiryongAtmosphere);
-  app.off("postrender", updateBiryongPerformance);
-  document.removeEventListener("visibilitychange", suspendBiryongPerformance);
-  biryongAtmosphere.destroy();
-  biryongVisualLighting.destroy();
-  biryongRealmScene.environmentDensity.destroy();
-  biryongPerformance.reset();
-}
-window.addEventListener("pagehide", event => {
-  biryongPerformance.suspend();
-  if (!event.persisted) destroyBiryongVisualLab();
+bindBiryongVisualLifecycle({
+  app, document, window, updateBiryongDensity, updateBiryongLighting, updateBiryongAtmosphere,
+  updateBiryongPerformance, suspendBiryongPerformance, biryongAtmosphere, biryongVisualLighting,
+  biryongRealmScene, biryongPerformance
 });
-app.once("destroy", destroyBiryongVisualLab);
 biryongVillageNpcs = createBiryongVillageNpcRuntime({
   app,
   root: biryongRealmScene.root,
@@ -2149,26 +2076,9 @@ if (npcProductionMode) {
     .then(result => biryongVillageDialogue?.setJevEnabled(result === FLAG_ENABLED))
     .catch(() => biryongVillageDialogue?.setJevEnabled(false));
 }
-biryongRealm.onChange(status => {
-  if (status.inBiryong) void biryongRelationships.refresh("region-enter");
-  else biryongVillageDialogue?.close();
-});
-window.addEventListener("pagehide", event => {
-  biryongRealm?.cancelResume();
-  if (!event.persisted) {
-    biryongRealm?.dispose();
-    biryongVillageDialogue?.destroy();
-    biryongVillageNpcs?.destroy();
-  }
-});
-
-window.addEventListener("pagehide", event => {
-  dormShop.cancel();
-  if (!event.persisted) {
-    unbindDormShopAccount(); unbindDormShopFocus();
-    dormShop.destroy(); dorm1Lobby.shopVendor.destroy();
-  }
-});
+biryongRealm.onChange(regionBindings.biryongChange);
+window.addEventListener("pagehide", regionBindings.biryongPageHide);
+window.addEventListener("pagehide", regionBindings.dormShopPageHide);
 
 biryongStationTransit = createBiryongStationTransitInteraction({
   getPosition: () => player.getLocalPosition(),
@@ -2235,7 +2145,6 @@ if (audioDebug) {
   });
   document.body.append(audioDebug);
 }
-let lastAudioDebugAt = 0;
 personalRoomInteraction = createPersonalRoomInteraction({
   client: personalRoom,
   rooms,
@@ -2324,80 +2233,39 @@ friendRoomVisit = createFriendRoomVisitController({
   onStatus: showWorldStatus
 });
 // Housing D3: drafts stay account/room-scoped; visitors only receive server-authorized saved layouts.
-const moveOutOfFurniture = () => {
-  if (rooms.status().busy || rooms.currentSpace !== "ROOM_PERSONAL_BASIC") return;
-  const pos = player.getLocalPosition();
-  const blocked = personalRoomScene.ownedFurniture.obstacles.some(box => box.id && !box.id.startsWith("personal_") &&
-    pos.x > box.minX - .24 && pos.x < box.maxX + .24 && pos.z > box.minZ - .24 && pos.z < box.maxZ + .24);
-  if (blocked) {
-    const spawn = PERSONAL_ROOM_BASIC_SPAWN.position;
-    controller.velocityY = 0; player.setLocalPosition(spawn.x,spawn.y,spawn.z);
-  }
-};
-let furnitureSceneSignature = "";
-let furnitureCompatibilityNoticeKey = "";
-function announceFurnitureCompatibility() {
-  const notices=personalRoomScene.ownedFurniture.placementNotices();
-  const key=JSON.stringify(notices);
-  if(!notices.length) { furnitureCompatibilityNoticeKey=""; return; }
-  if(rooms.status().busy || rooms.currentSpace!=="ROOM_PERSONAL_BASIC" || key===furnitureCompatibilityNoticeKey)return;
-  furnitureCompatibilityNoticeKey=key;
-  showWorldStatus(notices[0].notice);
-}
-personalRoomScene.ownedFurniture.root.on("visualchange", () => {
-  // Parsing can finish during live editing. Match physical state to the displayed model
-  // before another frame, safely standing an occupied changing seat and clearing overlap.
-  if(rooms.status().busy || rooms.currentSpace!=="ROOM_PERSONAL_BASIC")return;
-  seating.beforeController();
-  if(!seats.isSeated)moveOutOfFurniture();
-  announceFurnitureCompatibility();
-  if(roomFurniture)furnitureEditor?.update(roomFurniture.state());
+const furnitureSceneBindings = createWorldFurnitureSceneBindings({
+  rooms: () => rooms, player, controller, spawn: PERSONAL_ROOM_BASIC_SPAWN,
+  personalRoomScene, seating, seats,
+  roomFurniture: () => roomFurniture, furnitureEditor: () => furnitureEditor,
+  minimap: () => minimap, fullMap: () => fullMap,
+  createRoomMapDataSource, setPersonalRoomMapFurniture, showWorldStatus, shopPanel,
+  trophyDisplay: () => trophyDisplay, cookingFeature: () => cookingFeature
 });
+const moveOutOfFurniture = furnitureSceneBindings.moveOutOfFurniture;
+// Keep the hoisted callback captured earlier by the room-session bindings.
+function announceFurnitureCompatibility() { furnitureSceneBindings.announceFurnitureCompatibility(); }
+personalRoomScene.ownedFurniture.root.on("visualchange", furnitureSceneBindings.onVisualChange);
 roomFurniture = createFurnitureClient({
   getClient: () => online?.supabase ?? null,
   getUserId: () => online?.userId ?? null,
-  onChange: state => {
-    const signature = JSON.stringify(state.objects);
-    if (signature !== furnitureSceneSignature) {
-      furnitureSceneSignature = signature;
-      personalRoomScene.ownedFurniture.setObjects(state.objects);
-      setPersonalRoomMapFurniture(state.objects);
-      if (!rooms.status().busy && rooms.currentSpace === "ROOM_PERSONAL_BASIC") {
-        const map = createRoomMapDataSource("ROOM_PERSONAL_BASIC");
-        minimap?.setDataSource(map,{ id:map.id,indoor:true,radiusWorld:map.radiusWorld });
-        fullMap?.setDataSource(map,{ id:map.id,label:map.label });
-        // A refreshed saved layout may remove/move the chair a visitor is using.
-        seating.beforeController();
-        if (!state.editing && !seats.isSeated) moveOutOfFurniture();
-      }
-    }
-    announceFurnitureCompatibility();
-    furnitureEditor?.update(state);
-    shopPanel.render();
-    trophyDisplay?.update();
-    cookingFeature?.update();
-  }
+  onChange: furnitureSceneBindings.onFurnitureChange
+});
+const housingPanelBindings = createWorldHousingPanelBindings({
+  furnitureInput, trophyDisplayInput, cookingInput, seating, moveOutOfFurniture,
+  rooms: () => rooms, furnitureEditor: () => furnitureEditor, roomFurniture: () => roomFurniture,
+  cookingFeature: () => cookingFeature, trophyDisplayPanel: () => trophyDisplayPanel,
+  trophyDisplay: () => trophyDisplay, roomPhotoStory: () => roomPhotoStory,
+  fullMap: () => fullMap, smartphone: () => smartphone,
+  inventoryPanel: () => inventoryPanel, shopPanel: () => shopPanel, wardrobePanel: () => wardrobePanel,
+  mobilityBook: () => mobilityBook, dailyQuizPanel: () => dailyQuizPanel, attendancePanel: () => attendancePanel,
+  lifeSkillBookPanel: () => lifeSkillBookPanel, fishingPanel: () => fishingPanel, questJournal: () => questJournal,
+  emoteMenu: () => emoteMenu, chatPanel: () => chatPanel, playerCard: () => playerCard, guestbookPanel: () => guestbookPanel
 });
 furnitureEditor = createFurnitureEditor({
   client:roomFurniture, inventory,
   getPlacementGeometry: () => personalRoomScene.ownedFurniture.placementGeometry,
   getPlacementNotices: () => personalRoomScene.ownedFurniture.placementNotices(),
-  onOpenChange: open => {
-    if (open) {
-      cookingFeature?.panel.close({ restoreFocus: false });
-      trophyDisplayPanel?.close({ restoreFocus: false });
-      seating.standUp("furniture-edit");
-      furnitureInput.acquire();
-      inventoryPanel.setOpen(false); shopPanel.setOpen(false); wardrobePanel.setOpen(false);
-      dailyQuizPanel.setOpen(false); attendancePanel.setOpen(false); lifeSkillBookPanel?.setOpen(false); fishingPanel?.setOpen(false); questJournal?.setOpen(false);
-      emoteMenu.setOpen(false); chatPanel.setOpen(false,{ focus:false }); playerCard.close();
-      void guestbookPanel.setOpen(false);
-    } else {
-      furnitureInput.release(); moveOutOfFurniture();
-      // Closing a conflicting draft must read the latest revision before the next edit session.
-      if (rooms.currentSpace === "ROOM_PERSONAL_BASIC" && roomFurniture?.state().roomId) void roomFurniture.refresh();
-    }
-  }
+  onOpenChange: housingPanelBindings.furniture
 });
 // B1 furniture functions share the existing F/mobile action slot. No secondary key listener.
 const getRoomFunctionState = () => {
@@ -2428,24 +2296,12 @@ roomPhotoStory = createRoomPhotoStory({
 });
 app.on("update", () => roomPhotoStory.update());
 rooms.onChange(() => roomPhotoStory.update());
-window.addEventListener("pagehide", event => {
-  // BFCache preserves unsaved furniture exactly like ordinary editing; only its old guide callback expires.
-  if (event.persisted) { if (furnitureEditor?.guided) furnitureEditor.detachGuide(); }
-  else {
-    if (furnitureEditor?.guided) furnitureEditor.forceClose();
-    roomPhotoStory.destroy();
-  }
-});
+window.addEventListener("pagehide", housingPanelBindings.photoPageHide);
 trophyDisplay = createTrophyDisplay({ inventory, getContext: getRoomFunctionState,
   onChange: state => { personalRoomScene.ownedFurniture.setDisplays(state.displays); trophyDisplayPanel?.update(state); }
 });
 trophyDisplayPanel = createTrophyDisplayPanel({ display: trophyDisplay,
-  onOpenChange: open => {
-    if (open) {
-      trophyDisplayInput.acquire();
-      emoteMenu.setOpen(false); chatPanel.setOpen(false, { focus: false }); playerCard.close();
-    } else trophyDisplayInput.release();
-  }
+  onOpenChange: housingPanelBindings.trophy
 });
 // B2 candidate stays closed by default. Tests inject availability into the module fixture only;
 // no URL/local-storage/player toggle may turn a COMING_SOON recipe into an enabled consumer.
@@ -2454,21 +2310,7 @@ cookingFeature = createCookingFeature({
   getUserId: () => roomFunctionAccountId,
   getRoomState: getRoomFunctionState,
   inventory,
-  onOpenChange: open => {
-    if (!open) { cookingInput.release(); return; }
-    cookingOpening = true;
-    try {
-      trophyDisplayPanel?.close({ restoreFocus: false });
-      if (furnitureEditor?.open) furnitureEditor.forceClose();
-      inventoryPanel.setOpen(false); shopPanel.setOpen(false); wardrobePanel.setOpen(false); mobilityBook.setOpen(false);
-      dailyQuizPanel.setOpen(false); attendancePanel.setOpen(false); lifeSkillBookPanel?.setOpen(false);
-      fishingPanel?.setOpen(false); questJournal?.setOpen(false);
-      fullMap?.close(); smartphone?.close();
-      emoteMenu.setOpen(false); chatPanel.setOpen(false, { focus: false }); playerCard.close();
-      void guestbookPanel.setOpen(false);
-      cookingInput.acquire();
-    } finally { cookingOpening = false; }
-  }
+  onOpenChange: housingPanelBindings.cooking
 });
 const roomFurnitureFunctions = createFurnitureFunctionProvider({
   getState: getRoomFunctionState, getPosition: () => player.getLocalPosition(),
@@ -2476,16 +2318,9 @@ const roomFurnitureFunctions = createFurnitureFunctionProvider({
   isAvailable: feature => cookingFeature.isAvailable(feature)
 });
 inventory.onChange(() => trophyDisplay.update());
-inputFocus.subscribe(snapshot => {
-  trophyDisplayPanel.observeFocus(snapshot);
-  if (!cookingOpening && cookingFeature.panel.open && snapshot.topOwners.some(owner => owner !== "room-cooking"))
-    cookingFeature.panel.close({ restoreFocus: false });
-});
-window.addEventListener("pagehide", () => { cookingFeature.reset(); trophyDisplayPanel.close({ restoreFocus: false }); trophyDisplay.reset(); });
-window.addEventListener("beforeunload", event => {
-  const state = roomFurniture.state();
-  if (state.editing && (state.dirty || state.pending)) { event.preventDefault(); event.returnValue = ""; }
-});
+inputFocus.subscribe(housingPanelBindings.observeFocus);
+window.addEventListener("pagehide", housingPanelBindings.housingPageHide);
+window.addEventListener("beforeunload", housingPanelBindings.beforeUnload);
 
 // The room scene is shared; the session (who is here, which channel) follows the room metadata.
 rooms.onChange(roomSessionBindings.onRoomChange);
@@ -3273,144 +3108,34 @@ places.onPlaceZoneChanged((previous,next)=>{
   }
 });
 
-const LOBBY_SUMMARY_INTERVAL_S = 0.25;
 // Same local-body envelope the orbit uses before it hides the player's own mesh.
 const PHOTO_SUBJECT_CLEARANCE = 0.6;
-let lobbySummaryElapsed = LOBBY_SUMMARY_INTERVAL_S;
-// The lobby camera and player are static, so the map/zone/HUD readbacks only need to settle once
-// per lobby position instead of every frame. Reset outside the lobby so re-entry settles again.
-let lobbyHudSettledKey = null;
 // Run independently of campus early returns so lobby/room transitions release dialogue input.
 function updateInkyungDailyNpcs(dt) {
   inkyungDailyNpcs.update(dt, { visible: dailyCampusVisible(), blocked: dailyInteractionBlocked() });
 }
 app.on("update", updateInkyungDailyNpcs);
+const worldFrameStages = createWorldFrameStages({
+  syncAudio, photoMode, dormShop, shopPanel, get activeShopAccess() { return activeShopAccess; },
+  get rooms() { return rooms; }, get personalRoomInteraction() { return personalRoomInteraction; },
+  get biryongRealm() { return biryongRealm; }, lobbyWorld, lobbyTransition, controller, combatRuntime,
+  playerActivityAudio, orbit, player, character, get roomSession() { return roomSession; },
+  get roomFurniture() { return roomFurniture; }, audioDebug, now: () => performance.now(),
+  get worldAudio() { return worldAudio; }, get inkyungLivingMoment() { return inkyungLivingMoment; },
+  guestbookWorldLabel, contextActions, backgateTransitPanel, lobbyPresenceSummary, lobbyQuestHighlight,
+  backGateLock, helicopterFlightHud, streaming, places, get minimap() { return minimap; },
+  get fullMap() { return fullMap; }, renderNavigationHud, cinematic, follow,
+  get playerAutoMove() { return playerAutoMove; }, navigation, jeongseokInterior, jeongseokScenes,
+  jeongseokPolicy, get jeongseokCheckAt() { return jeongseokCheckAt; }, refreshJeongseokStay,
+  seating, seats, combatFeedback, combatWorldMotion, emotes, locomotion, emoteMenu, roadviewGroundHeight,
+  get biryong() { return biryong; }
+});
 app.on("update", (dt) => {
-  syncAudio();
-  photoMode.update();
-  dormShop.update();
-  if (shopPanel.open && activeShopAccess && (rooms.status().busy || biryongRealm?.busy ||
-      lobbyWorld.active || lobbyTransition.active || controller.mounted || combatRuntime.active || !activeShopAccess())) {
-    shopPanel.setOpen(false);
-  }
-  if (rooms.status().busy || personalRoomInteraction?.opening || biryongRealm?.busy || lobbyWorld.active || lobbyTransition.active) playerActivityAudio.reset();
-  // Only render the camera while a room/region transaction owns the coordinate frame.
-  // Campus observers, resume writes and local motion must not consume an intermediate pose.
-  if (rooms.status().busy || personalRoomInteraction?.opening || biryongRealm?.busy) {
-    orbit.apply(player.getLocalPosition(), character.eyeHeight);
-    return;
-  }
-  roomSession?.update(dt);
-  if (rooms.currentSpace === "ROOM_PERSONAL_BASIC") {
-    furnitureRefreshSeconds += dt;
-    if (furnitureRefreshSeconds >= 15) { furnitureRefreshSeconds = 0; void roomFurniture?.refresh(); }
-  } else furnitureRefreshSeconds = 0;
-  if (audioDebug && performance.now() - lastAudioDebugAt > 250) {
-    lastAudioDebugAt = performance.now();
-    audioDebug.textContent = JSON.stringify({ ...(worldAudio?.status() ?? { degraded: true }), activity: playerActivityAudio.status() }, null, 2);
-  }
-  if (lobbyWorld.active || lobbyTransition.active) {
-    inkyungLivingMoment?.setSuppressed(true);
-    guestbookWorldLabel.hide();
-    contextActions.set("backgate-transit", null);
-    backgateTransitPanel.setOpen(false, { restoreFocus: false });
-    // The summaries are DOM readbacks of slow-moving state; they do not need to run every frame.
-    lobbySummaryElapsed += dt;
-    if (lobbySummaryElapsed >= LOBBY_SUMMARY_INTERVAL_S) {
-      lobbySummaryElapsed = 0;
-      lobbyPresenceSummary.update();
-      lobbyQuestHighlight.update();
-      backGateLock.refresh();
-    }
-  }
-  if (lobbyTransition.active) {
-    helicopterFlightHud.update({ suppressed: true });
-    const pos = player.getLocalPosition();
-    lobbyTransition.update(Math.min(dt, 0.05));
-    streaming.update(dt, pos);
-    places.update(pos);
-    minimap?.update();
-    fullMap?.update();
-    renderNavigationHud();
-    return;
-  }
-  if (lobbyWorld.active) {
-    helicopterFlightHud.update({ suppressed: true });
-    const pos = player.getLocalPosition();
-    lobbyWorld.update(Math.min(dt, 0.05));
-    streaming.update(dt, pos);
-    const lobbyHudKey = `${pos.x}|${pos.z}`;
-    if (lobbyHudKey !== lobbyHudSettledKey) {
-      places.update(pos);
-      minimap?.update();
-      fullMap?.update();
-      renderNavigationHud();
-      // Keep refreshing until the minimap exists so it still gets its hidden state and geometry mount.
-      lobbyHudSettledKey = minimap ? lobbyHudKey : null;
-    }
-    return;
-  }
-  lobbyHudSettledKey = null;
-  if (cinematic.active) {
-    const step = Math.min(dt, 0.05);
-    const pos = player.getLocalPosition();
-    playerActivityAudio.reset();
-    inkyungLivingMoment?.setSuppressed(true);
-    guestbookWorldLabel.hide();
-    helicopterFlightHud.update({ suppressed: true });
-    cinematic.update(dt);
-    character.setMounted(false);
-    character.setFirstPerson(false);
-    character.update(step, {
-      mounted: false, moving: false, grounded: controller.grounded, emote: null, seated: false
-    });
-    streaming.update(step, pos, cinematic.streamingInterestPoints());
-    places.update(pos);
-    orbit.apply(pos, character.eyeHeight);
-    cinematic.applyCamera();
-    minimap?.update();
-    fullMap?.update();
-    renderNavigationHud();
-    return;
-  }
+  if (worldFrameStages.handleGuardedFrame(dt)) return;
   // Locomotion input and zone changes stand a seated player up before the controller moves.
   const inBiryong = biryongRealm?.inBiryong === true;
   const inside = rooms.insideRoom || inBiryong;
-  inkyungLivingMoment?.setSuppressed(inside);
-  // Follow reads human input first. Auto Move then contributes the same world-space assist contract;
-  // neither system writes transforms, so PlayerController keeps all collision and existing motion.
-  follow.update();
-  playerAutoMove?.update(navigation?.getSnapshot() ?? null, player.getLocalPosition());
-  // Correct restored/teleported unauthorized positions and refresh collision before locomotion.
-  jeongseokInterior.update();
-  jeongseokScenes.activeScene()?.setGateAccess(jeongseokPolicy.allowsStay());
-  if (performance.now() - jeongseokCheckAt > 30_000) refreshJeongseokStay();
-  const footstepFrom = player.getLocalPosition().clone();
-  const footstepGroundedBefore = controller.grounded;
-  if (!seating.beforeController()) controller.update(Math.min(dt, 0.05), orbit.yaw);
-  playerActivityAudio.observeMove({
-    from: footstepFrom, to: player.getLocalPosition(), dt, space: controller.space.id,
-    groundedBefore: footstepGroundedBefore, grounded: controller.grounded, moving: controller.moving,
-    inputEnabled: controller.inputEnabled, mounted: controller.mounted, swimming: controller.swimming === true,
-    seated: seats.isSeated, blocked: controller.groundMovementLocks.size > 0,
-    walkSpeed: controller.walkSpeed, maxSpeed: controller.sprintSpeed
-  });
-  if (!combatFeedback.hitstopActive()) combatWorldMotion.update();
-  helicopterFlightHud.update();
-  orbit.setMounted(controller.mounted);
-  character.setMounted(controller.mounted);
-  // Photo Mode shows the local body once its camera leaves the eye (see subject clearance below).
-  character.setFirstPerson(orbit.firstPerson && !photoMode.active);
-  // Locomotion outranks expression: moving, mounting or an incompatible jump ends the emote.
-  const emote = emotes.update(locomotion());
-  emoteMenu.setAvailable(!controller.mounted && !combatRuntime.active);
-  character.update(Math.min(dt, 0.05), {
-    ...locomotion(),
-    flightClearance: player.getLocalPosition().y - controller.groundY - roadviewGroundHeight(player.getLocalPosition().x, player.getLocalPosition().z),
-    emote,
-    seated: seats.isSeated,
-    poseOffsets: combatFeedback.poseOffsets() ?? biryong?.poseOffsets() ?? null
-  });
+  worldFrameStages.updateLocomotion(dt, inside);
 
   const pos = player.getLocalPosition();
   if (!inside) {
@@ -3743,54 +3468,20 @@ window.addEventListener("pagehide", event => {
   if (!event.persisted) populationCount?.stop();
 });
 
-streaming.update(1, player.getLocalPosition());
-// Essential readiness is granted only after the walking model settles.
-minimapReady = true;
-minimap?.update({ force: true });
-if (roomPreviewStart) rooms.enter("ROOM_CLUBHOUSE_01");
-if (dormLobbyPreviewStart) rooms.enter("ROOM_DORM1_LOBBY");
-if (mcmMinigamePreviewStart) rooms.enter(MCM_2026_ROOM_ID);
-if (personalRoomPreviewStart) {
-  const off = rooms.onChange((state, event) => {
-    if (event !== "enter" || state.roomId !== "ROOM_DORM1_LOBBY") return;
-    off();
-    setTimeout(() => rooms.enterNested("ROOM_PERSONAL_BASIC", {
-      fromRoomId: "ROOM_DORM1_LOBBY",
-      returnPosition: DORM_1_LOBBY_MY_ROOM_RETURN.position,
-      returnYaw: DORM_1_LOBBY_MY_ROOM_RETURN.yaw
-    }), ROOM_TRANSITION_COOLDOWN_MS + 20);
-  });
-  rooms.enter("ROOM_DORM1_LOBBY");
-}
-if (lobbyWorld.active) {
-  places.update(player.getLocalPosition());
-  lobbyWorld.update(0);
-} else {
-  if (!npcTestMode) tour.update(player.getLocalPosition(), places.update(player.getLocalPosition())?.id, orbit.yaw);
-  else places.update(player.getLocalPosition());
-  orbit.apply(player.getLocalPosition(), character.eyeHeight);
-  character.setCameraOccluded(orbit.localVisualOccluded);
-  profile.update(false, character.nameplateHeight);
-}
+prepareWorldInitialScene({
+  streaming, player, minimapReady: () => { minimapReady = true; }, minimap: () => minimap,
+  previews: { room: roomPreviewStart, dorm: dormLobbyPreviewStart, mcm: mcmMinigamePreviewStart, personal: personalRoomPreviewStart },
+  mcmRoomId: MCM_2026_ROOM_ID, rooms, personalReturn: DORM_1_LOBBY_MY_ROOM_RETURN,
+  transitionCooldownMs: ROOM_TRANSITION_COOLDOWN_MS, setTimeout: (fn, delay) => setTimeout(fn, delay),
+  lobbyWorld, places, tour, npcTestMode, orbit, character, profile
+});
 
 const bootDegraded = !online;
-worldLoading?.setPhase("ASSETS");
-await waitForWorldRender({
-  app,
-  ready: character.ready.then(() => {
-    if (character.modelState !== "glb") {
-      throw Object.assign(new Error("Required walking character model unavailable"), { code: "ASSET_LOAD_FAILED" });
-    }
-    worldLoading?.setEssentialReady(true);
-    worldLoading?.setPhase("RENDERING");
-    // The model swap changes eye height; apply the camera before counting rendered frames.
-    if (lobbyWorld.active) lobbyWorld.update(0);
-    else orbit.apply(player.getLocalPosition(), character.eyeHeight);
-  }),
-  signal: globalThis.__INHA_WORLD_BOOT_RECOVERY__?.signal,
-  onProgress: () => globalThis.__INHA_WORLD_BOOT_RECOVERY__?.progress("RENDERING"),
-  isSceneReady: () => streaming.pending.length === 0
-});
+await waitForWorldRender(createWorldRenderGate({
+  app, worldLoading, character, lobbyWorld, orbit, player, streaming,
+  isRequiredCharacterUnavailable: () => character.modelState !== "glb",
+  recovery: () => globalThis.__INHA_WORLD_BOOT_RECOVERY__
+}));
 worldLoading?.setRenderReady(true);
 worldLoading?.finish({ degraded: bootDegraded });
 void loadOptionalNpcRuntime();
@@ -4129,65 +3820,19 @@ window.__INHAGAME_P0__ = {
 
 // Player-facing runtime diagnostics use narrow existing readers, never getStatus()/online.status().
 // Installed after boot so the separate boot-recovery system keeps its existing ownership.
-const runtimeDiagnostics = installRuntimeDiagnostics({
-  app, device, online, inputFocus,
-  opener: document.getElementById("open-runtime-diagnostics"),
-  publicZoneIds: [...PLACE_ZONES, ...BIRYONG_REALM_PLACE_ZONES].map(zone => zone.id),
-  readState: () => ({
-    renderer: rendererName,
-    quality: graphics.tier,
-    qualityPreference: graphics.preference,
-    worldId: rooms.insideRoom ? "INTERIOR" : biryongRealm?.inBiryong ? "BIRYONG"
-      : editorWorldStatus?.state?.startsWith("ready") ? "EDITOR" : lobbyWorld.active ? "LOBBY" : "CAMPUS",
-    zoneId: rooms.insideRoom ? null : (biryongRealm?.inBiryong
-      ? getBiryongRealmPlaceZone(player.getLocalPosition()) : places.getCurrentPlaceZone())?.id ?? null,
-    network: navigator.onLine === false ? "OFFLINE" : online?.network?.state ?? "OFFLINE"
-  }),
-  beforeOpen: () => {
-    viewSettings.setOpen(false, { focus: false });
-    hudMenu.setOpen(false, { focus: false });
-    lobbyMenu.setOpen(false, { focus: false });
-  },
-  returnFocus: () => document.getElementById(lobbyWorld.active ? "lobby-menu-toggle" : "hud-menu-toggle")
+const runtimeDiagnostics = installWorldPlayerDiagnostics({
+  install: installRuntimeDiagnostics, app, device, online: () => online, inputFocus,
+  doc: document, navigator, publicZoneIds: () => [...PLACE_ZONES, ...BIRYONG_REALM_PLACE_ZONES].map(zone => zone.id),
+  rendererName, graphics, rooms, biryongRealm: () => biryongRealm, editorWorldStatus: () => editorWorldStatus,
+  lobbyWorld, player, getBiryongRealmPlaceZone, places, viewSettings, hudMenu, lobbyMenu
 });
 window.__INHA_WORLD_RUNTIME_DIAGNOSTICS__ = Object.freeze({ status: runtimeDiagnostics.status });
 
 }
 
-boot().catch((error) => {
-  if (error?.code === "BOOT_CANCELLED") return; // Manual retry owns the next document.
-  const unsupported = error instanceof GraphicsUnavailableError && error.code !== "GRAPHICS_INIT_TIMEOUT";
-  globalThis.__INHA_WORLD_BOOT_RECOVERY__?.fail(["ASSET_LOAD_FAILED", "ASSET_LOADING_TIMEOUT", "INITIAL_RENDER_TIMEOUT", "GRAPHICS_INIT_TIMEOUT"].includes(error?.code) ? error.code
-    : unsupported || worldLoading?.status().phase === "RENDERER" ? "GRAPHICS_INIT_FAILED"
-    : worldLoading?.status().phase === "RENDERING" ? "INITIAL_RENDER_FAILED" : "BOOT_INIT_FAILED");
-  worldLoading?.fail(
-    unsupported ? "이 환경에서는 INHA WORLD 3D 렌더링을 사용할 수 없습니다." : "월드를 시작하지 못했습니다.",
-    unsupported ? "브라우저와 그래픽 드라이버를 최신 상태로 업데이트한 뒤 다시 시도해 주세요." : undefined
-  );
-  window.InhaHubTelemetry?.track("campus_boot_error", "campus");
-  window.InhaGameEntry?.error();
-  rendererEl.textContent = "사용 불가";
-  zoneEl.textContent = "초기화 실패";
-  const hint = document.querySelector("#hud .hint");
-  hint.textContent = unsupported
-    ? "이 환경에서는 INHA WORLD 3D 렌더링을 사용할 수 없습니다. 브라우저와 그래픽 드라이버를 최신 상태로 업데이트한 뒤 다시 시도해 주세요."
-    : "3D 화면을 시작하지 못했습니다. 네트워크 연결을 확인해 주세요.";
-  hint.setAttribute("role", "alert");
-  hint.style.display = "block";
-  hint.style.opacity = "1";
-  hint.style.color = "#ffcece";
-  hint.style.maxWidth = "320px";
-  window.__INHAGAME_P0__ = {
-    getStatus: () => ({
-      renderer: "UNAVAILABLE",
-      activeZone: null,
-      zones: null,
-      position: null,
-      loading: worldLoading?.status?.() ?? null,
-      bootRecovery: globalThis.__INHA_WORLD_BOOT_RECOVERY__?.status() ?? null,
-      error: String(error)
-    })
-  };
-  if (unsupported) console.warn("INHAGAME Campus WebGPU unavailable:", error);
-  else console.error("INHAGAME Campus initialization failed:", error);
-});
+boot().catch(error => reportWorldBootFailure({
+  GraphicsUnavailableError, worldLoading, recovery: () => globalThis.__INHA_WORLD_BOOT_RECOVERY__,
+  telemetry: () => window.InhaHubTelemetry, entry: () => window.InhaGameEntry,
+  rendererEl, zoneEl, doc: document, setDebugStatus: value => { window.__INHAGAME_P0__ = value; },
+  logger: console
+}, error));

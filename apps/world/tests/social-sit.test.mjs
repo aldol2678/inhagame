@@ -245,7 +245,9 @@ test("24–26. seating is independent of camera, view distance and render chunks
   }
   const main = code("../src/main.js");
   assert.match(main, /orbit\.apply\(pos, character\.eyeHeight\)/, "first-person eye follows the (seated) character height");
-  assert.match(main, /if \(!seating\.beforeController\(\)\) controller\.update/, "the controller does not move a seated player");
+  assert.match(main, /worldFrameStages\.updateLocomotion\(dt, inside\)/);
+  const frame = code("../src/runtime/world-frame-stages.js");
+  assert.match(frame, /if \(!d\.seating\.beforeController\(\)\)\s*d\.controller\.update/, "the controller does not move a seated player");
 });
 
 test("28. mobile: seating uses the shared context-action slot", () => {

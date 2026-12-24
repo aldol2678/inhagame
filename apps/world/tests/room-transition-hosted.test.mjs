@@ -32,8 +32,9 @@ test('browser receipt includes desktop/mobile failure-retry and fail-closed cove
 });
 test('latest main loading render and offline shared-clock contracts remain intact', () => {
   const main=read('../src/main.js'), harness=read('./browser/harness.mjs');
-  assert.match(main,/await waitForWorldRender\(\{/);
-  assert.match(main,/isSceneReady: \(\) => streaming.pending.length === 0/);
+  assert.match(main,/await waitForWorldRender\(createWorldRenderGate\(\{/);
+  const boot=read('../src/boot/world-boot-bindings.js');
+  assert.match(boot,/isSceneReady: \(\) => d\.streaming.pending.length === 0/);
   assert.match(main,/worldLoading\?\.setRenderReady\(true\)/);
   assert.match(harness,/url.pathname === "\/api\/world-time"/);
 });
