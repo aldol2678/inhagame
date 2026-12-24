@@ -17,8 +17,9 @@ const output = resolve(process.argv[2] || join(world, 'dist-anime-preview'));
 if (existsSync(output)) throw new Error('Choose a new build directory: ' + output);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
-// Cloudflare Pages takes folders of up to 1,000 files, 25 MiB each, dropped onto its page.
-const MOST_FILES = 1000, MOST_BYTES = 25 * 1024 * 1024;
+// Cloudflare Pages takes up to 20,000 files in one site, 25 MiB each. A folder dropped onto its page may hold
+// only 1,000: with the sound pack the preview has more, so it is uploaded with Wrangler instead.
+const MOST_FILES = 20000, MOST_BYTES = 25 * 1024 * 1024;
 
 // The hub, the editors, the learning pages, the statistics and the data that is already inside the code.
 const LEFT_OUT = [

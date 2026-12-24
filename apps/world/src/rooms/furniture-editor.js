@@ -3,6 +3,7 @@ import { FURNITURE_BY_ID, ROOM_FURNITURE, SURFACE_NAMES, FURNITURE_ERRORS, first
   positionOnSurface, validateFurniture, canonicalFurniture, FURNITURE_LIMIT } from "./furniture-layout.js";
 import { PERSONAL_ROOM_BASIC, PERSONAL_ROOM_BASIC_FURNITURE, PERSONAL_ROOM_PLACEMENT_ENVELOPE } from "./personal-room-layout.js";
 import { personalRoomSeatAnchors } from "./personal-room-seats.js";
+import { requestSound } from "../audio/sound-pack.js";
 
 // DOM-only editor: tap the plan or use the same movement buttons on desktop and mobile.
 // The client keeps the draft; closing a dirty draft always offers keep editing / discard.
@@ -107,6 +108,7 @@ export function createFurnitureEditor({ client, inventory, onOpenChange = () => 
     for (const surface of item.surfaces) { position = firstFurniturePosition(itemId, surface, state.objects, owned(), options); if (position) break; }
     if (!position) { message = "보유 수량 또는 놓을 공간을 확인해 주세요."; render(); return; }
     const object = { ...position, id: globalThis.crypto.randomUUID() };
+    requestSound(panel, "sfx_furniture_place");
     edit([...state.objects, object], object.id);
   }
   function recommend(style) {

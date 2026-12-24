@@ -80,12 +80,17 @@ export function createJeongseokGatePanel({ doc = document } = {}) {
     destroy() { root.remove(); } };
 }
 
-// Short procedural reader cues routed through worldAudio.playCue (its master volume / mute).
+// Short reader cues routed through worldAudio (its master volume / mute).
 const TONES = Object.freeze({
   scan: [[880, .06]], grant: [[988, .09], [1319, .14]], deny: [[220, .22]], open: [[392, .12], [523, .16]]
 });
+// Recorded cues from the sound pack; the tones above remain when a file is not available.
+const GATE_SAMPLES = Object.freeze({ scan: "sfx_student_id_tag", deny: "sfx_ui_denied" });
 export function createGateCues({ audio } = {}) {
   return name => {
+    const sample = GATE_SAMPLES[name];
+    try { if (sample && audio?.playSample?.(sample) === true) return true; }
+    catch { /* Fall through to the procedural tone. */ }
     const tones = TONES[name];
     if (!tones || !audio?.playCue) return false;
     return audio.playCue((context, output) => {

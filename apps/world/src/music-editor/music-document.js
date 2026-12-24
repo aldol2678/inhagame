@@ -1,6 +1,6 @@
 export const MUSIC_SCHEMA_VERSION = 1;
 export const MUSIC_BUSES = Object.freeze(["music", "diegetic"]);
-export const MUSIC_BINDING_TARGET_TYPES = Object.freeze(["placeZone", "place", "room"]);
+export const MUSIC_BINDING_TARGET_TYPES = Object.freeze(["placeZone", "place", "room", "scene"]);
 export const MUSIC_BINDING_FALLBACKS = Object.freeze(["silence"]);
 
 const copy = value => structuredClone(value);
@@ -185,13 +185,16 @@ export function validateMusicProject(project, { placeZoneIds = null, placeIds = 
       ? /^AREA_[A-Z0-9_]+$/
       : binding.targetType === "place"
         ? /^PLACE_[A-Z0-9_]+$/
-        : /^ROOM_[A-Z0-9_]+$/;
+        : binding.targetType === "scene"
+          ? /^SCENE_[A-Z0-9_]+$/
+          : /^ROOM_[A-Z0-9_]+$/;
     if (!nonempty(binding.targetId) || !expected.test(binding.targetId)) {
       error("E_MUSIC_BINDING_TARGET_ID_INVALID", `${path}.targetId`, binding.targetId);
     } else {
       const known = binding.targetType === "placeZone" ? placeZoneIds
         : binding.targetType === "place" ? placeIds
-          : roomIds;
+          : binding.targetType === "scene" ? null
+            : roomIds;
       if (known && !known.has(binding.targetId)) warning("W_MUSIC_BINDING_TARGET_UNKNOWN", `${path}.targetId`, binding.targetId);
     }
     if (!cueIds.has(binding.cueId)) error("E_MUSIC_BINDING_CUE_NOT_FOUND", `${path}.cueId`, binding.cueId);

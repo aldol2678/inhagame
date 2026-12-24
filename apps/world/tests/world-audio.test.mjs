@@ -37,7 +37,8 @@ function rig({ locked = false, unavailable = false } = {}) {
     emit(type) { for (const handler of listeners.get(type) ?? []) handler(); },
     count() { return [...listeners.values()].reduce((n, group) => n + group.size, 0); }
   };
-  const audio = createWorldAudio({ documentLike, AudioContextClass: unavailable ? null : Context,
+  // samples: false is the path a visitor gets when the recorded files cannot be fetched.
+  const audio = createWorldAudio({ documentLike, AudioContextClass: unavailable ? null : Context, samples: false,
     setTimeoutFn: handler => { const id = ++timerId; timers.set(id, handler); return id; },
     clearTimeoutFn: id => timers.delete(id) });
   const flush = () => { for (const [id, handler] of [...timers]) { timers.delete(id); handler(); } };

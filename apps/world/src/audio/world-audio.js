@@ -1,4 +1,5 @@
-import { AUDIO_TRANSITION, resolveAudioZone } from "./audio-zones.js";
+import { AUDIO_TRANSITION, resolveAmbientBed, resolveAudioZone } from "./audio-zones.js";
+import { createSampleBank } from "./sample-bank.js";
 import { makeAmbienceBuffer } from "./synth-ambience.js";
 import { createRuntimeMusicLayer } from "./music-runtime.js";
 
@@ -9,6 +10,9 @@ export function createWorldAudio({
   AudioContextClass = globalThis.AudioContext ?? globalThis.webkitAudioContext,
   fadeSeconds = AUDIO_TRANSITION.fadeSeconds,
   musicAssetLoader = undefined,
+  // Recorded sound pack. Pass `samples: false` to run on the procedural cues alone.
+  samples: sampleOption = undefined,
+  sampleLoader = undefined,
   setTimeoutFn = globalThis.setTimeout,
   clearTimeoutFn = globalThis.clearTimeout
 } = {}) {
@@ -16,13 +20,19 @@ export function createWorldAudio({
   let master = null;
   let ambienceBus = null;
   let musicBus = null;
-  let desired = { space: "campus", placeZoneId: null, placeId: null };
+  let sfxBus = null;
+  let desired = { space: "campus", placeZoneId: null, placeId: null, phase: "day", snow: false, scene: null };
   let volume = 1;
   let musicVolume = 1;
   let degraded = false;
   let disposed = false;
   const handles = new Map();
   const buffers = new Map();
+  const samples = sampleOption === false ? null : sampleOption ?? createSampleBank({
+    getContext: () => context,
+    getOutput: () => sfxBus,
+    ...(sampleLoader ? { loadBytes: sampleLoader } : {})
+  });
   const music = createRuntimeMusicLayer({
     getContext: () => context,
     getOutput: () => musicBus,
@@ -35,8 +45,11 @@ export function createWorldAudio({
     const handle = handles.get(id);
     if (!handle) return;
     if (handle.timer) clearTimeoutFn(handle.timer);
-    for (const source of handle.sources) { try { source.stop(); } catch { /* Already stopped. */ } source.disconnect(); }
-    for (const node of handle.nodes) node.disconnect();
+    if (handle.loop) { handle.loop.stop(); handle.gain.disconnect(); }
+    else {
+      for (const source of handle.sources) { try { source.stop(); } catch { /* Already stopped. */ } source.disconnect(); }
+      for (const node of handle.nodes) node.disconnect();
+    }
     handles.delete(id);
   }
 
@@ -82,15 +95,47 @@ export function createWorldAudio({
     }
   }
 
+  function startBed(file) {
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    gain.connect(ambienceBus);
+    const loop = samples.startLoop(file, { output: gain });
+    if (!loop) { gain.disconnect(); return null; }
+    const id = `bed:${file}`;
+    const handle = { id, gain, sources: [loop.source], nodes: [gain, loop.gain], timer: null, loop };
+    handles.set(id, handle);
+    return handle;
+  }
+
+  // Which loops should sound now: the recorded bed when its file is decoded, the procedural
+  // profile when the file failed (or always, for a layered profile such as the pond water).
+  function wantedHandles() {
+    const wanted = new Map();
+    const plan = samples ? resolveAmbientBed(desired) : null;
+    if (!plan) {
+      const profile = samples ? null : resolveAudioZone(desired);
+      if (profile) wanted.set(profile.id, { profile });
+      return wanted;
+    }
+    if (samples.ready(plan.file)) wanted.set(`bed:${plan.file}`, { file: plan.file });
+    else if (!samples.pending(plan.file) && !samples.failed(plan.file)) {
+      void samples.prepare([plan.file]).then(() => { try { apply(); } catch { degraded = true; } });
+    }
+    if (plan.synth && (plan.synthMode === "layer" || samples.failed(plan.file))) {
+      wanted.set(plan.synth.id, { profile: plan.synth });
+    }
+    return wanted;
+  }
+
   function apply() {
     if (!context || context.state !== "running" || disposed) return;
-    const profile = resolveAudioZone(desired);
+    const wanted = wantedHandles();
     for (const [id, handle] of handles) {
-      if (id !== profile?.id && !handle.timer) fade(handle, 0);
+      if (!wanted.has(id) && !handle.timer) fade(handle, 0);
     }
-    if (profile) {
-      const handle = handles.get(profile.id) ?? startProfile(profile);
-      if (handle.timer || handle.gain.gain.value < 1) fade(handle, 1);
+    for (const [id, want] of wanted) {
+      const handle = handles.get(id) ?? (want.file ? startBed(want.file) : startProfile(want.profile));
+      if (handle && (handle.timer || handle.gain.gain.value < 1)) fade(handle, 1);
     }
   }
 
@@ -102,6 +147,9 @@ export function createWorldAudio({
         master = context.createGain();
         ambienceBus = context.createGain();
         musicBus = context.createGain();
+        sfxBus = context.createGain();
+        sfxBus.gain.value = 1;
+        sfxBus.connect(master);
         master.gain.value = volume;
         ambienceBus.gain.value = 1;
         musicBus.gain.value = musicVolume;
@@ -112,6 +160,7 @@ export function createWorldAudio({
       if (context.state !== "running") await context.resume();
       if (context.state !== "running") { degraded = true; return false; }
       degraded = false;
+      samples?.warm();
       apply();
       await music.refresh();
       return true;
@@ -121,8 +170,25 @@ export function createWorldAudio({
     }
   }
 
+  function normalizeState(state) {
+    return {
+      space: state?.space ?? "campus", placeZoneId: state?.placeZoneId ?? null, placeId: state?.placeId ?? null,
+      phase: state?.phase === "night" ? "night" : "day", snow: state?.snow === true,
+      scene: typeof state?.scene === "string" && state.scene ? state.scene : null
+    };
+  }
+  // Fetch (and, once unlocked, decode) what another state would need, without switching to it:
+  // the next time of day shortly before sunset or sunrise, or a place the player is approaching.
+  function preloadState(state) {
+    const next = normalizeState({ ...desired, ...state });
+    const plan = samples ? resolveAmbientBed(next) : null;
+    return Promise.all([
+      plan ? samples.prepare([plan.file]) : false,
+      music.preload(next)
+    ]).then(results => results.some(Boolean), () => false);
+  }
   function setState(state) {
-    desired = { space: state?.space ?? "campus", placeZoneId: state?.placeZoneId ?? null, placeId: state?.placeId ?? null };
+    desired = normalizeState(state);
     try { apply(); } catch { degraded = true; }
     return music.setState(desired);
   }
@@ -161,14 +227,30 @@ export function createWorldAudio({
     try { render(context, master); return true; }
     catch { return false; }
   }
+  // Recorded one-shot through the same master volume. False means "not available yet": the
+  // caller keeps its procedural cue, and the file is fetched for next time.
+  function playSample(id, options) {
+    if (disposed || !samples) return false;
+    return samples.play(id, options);
+  }
+  function startSampleLoop(id, options) {
+    if (disposed || !samples) return null;
+    return samples.startLoop(id, options);
+  }
+  function prepareSamples(ids) {
+    return disposed || !samples ? Promise.resolve(false) : samples.prepare(ids);
+  }
   const onGesture = () => { void unlock(); };
   for (const type of ["pointerdown", "keydown", "touchend"]) documentLike?.addEventListener?.(type, onGesture, { passive: true });
   documentLike?.addEventListener?.("visibilitychange", onVisibility);
 
   return {
     unlock, setState, setVolume, setMusicProject, setMusicConfigError, setMusicVolume, playCue,
+    playSample, startSampleLoop, prepareSamples, preloadState,
+    hasSample: id => Boolean(samples?.ready(id)),
     status() {
       const profile = resolveAudioZone(desired);
+      const plan = samples ? resolveAmbientBed(desired) : null;
       const ambienceSources = [...handles.values()].reduce((count, handle) => count + handle.sources.length, 0);
       const musicStatus = music.status();
       return {
@@ -178,6 +260,9 @@ export function createWorldAudio({
         ambienceSources,
         activeSources: ambienceSources + musicStatus.activeSources,
         context: context?.state ?? "locked", degraded, volume,
+        bed: plan && handles.has(`bed:${plan.file}`) ? plan.file : null,
+        phase: desired.phase, snow: desired.snow, scene: desired.scene,
+        samples: samples?.status() ?? null,
         music: { ...musicStatus, volume: musicVolume }
       };
     },
@@ -188,6 +273,8 @@ export function createWorldAudio({
       documentLike?.removeEventListener?.("visibilitychange", onVisibility);
       for (const id of [...handles.keys()]) stopHandle(id);
       music.dispose();
+      samples?.dispose();
+      sfxBus?.disconnect();
       ambienceBus?.disconnect();
       musicBus?.disconnect();
       master?.disconnect();
