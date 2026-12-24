@@ -79,6 +79,9 @@ export function createCraftedPlacement({ doc = document, windowRef = window, sto
     event.preventDefault(); event.stopPropagation(); act();
   };
   windowRef.addEventListener("keydown", onKey, true);
+  // While the mouse is locked the browser keeps the first Escape for itself: the page only hears that the lock is gone.
+  const onLockChange = () => { if (placing && !doc.pointerLockElement && doc.hasFocus()) stop(); };
+  doc.addEventListener("pointerlockchange", onLockChange);
 
   return Object.freeze({
     get active() { return placing !== null; },
@@ -112,6 +115,6 @@ export function createCraftedPlacement({ doc = document, windowRef = window, sto
       contextActions.set(PLACE_ACTION_ID, store.held(LIFE_ITEM.CUSHION) ? { id: PLACE_ACTION_ID, icon: "🛋️", label: "쿠션 놓기", shortcut: "F", priority: PLACE_PRIORITY, distance: 0, pressed: false, trigger: () => start(LIFE_ITEM.CUSHION) } : null);
       return near?.piece ?? null;
     },
-    dispose() { stop(); windowRef.removeEventListener("keydown", onKey, true); contextActions.clear(PLACE_ACTION_ID); contextActions.clear(MOVE_ACTION_ID); bar.remove(); }
+    dispose() { stop(); windowRef.removeEventListener("keydown", onKey, true); doc.removeEventListener("pointerlockchange", onLockChange); contextActions.clear(PLACE_ACTION_ID); contextActions.clear(MOVE_ACTION_ID); bar.remove(); }
   });
 }

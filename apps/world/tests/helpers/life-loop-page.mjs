@@ -52,7 +52,7 @@ class Node extends Target {
 
 export function lifeLoopPage() {
   const page = { windowRef: new Target(), doc: new Target() }, { windowRef, doc } = page;
-  Object.assign(doc, { hidden: false, activeElement: null, createElement: tag => new Node(page, tag) });
+  Object.assign(doc, { hidden: false, focused: true, hasFocus: () => doc.focused, activeElement: null, pointerLockElement: null, createElement: tag => new Node(page, tag) });
   doc.body = doc.createElement('body'); doc.activeElement = doc.body;
   doc.querySelector = selector => doc.body.querySelector(selector);
   doc.getElementById = id => [...doc.body.below()].find(node => node.id === id) ?? null;

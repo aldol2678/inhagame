@@ -161,6 +161,18 @@ test('whatever takes the player away puts the ghost away and changes nothing', (
   assert.equal(r.contextActions.active, null);
 });
 
+test('the Escape a browser keeps to free a locked mouse cancels as well', () => {
+  const r = room(), lock = element => { r.doc.pointerLockElement = element; r.send('pointerlockchange', r.doc); r.frame(); };
+  r.press(); r.frame(); lock(r.doc.body);
+  assert.equal(r.placement.active, true, 'locking the mouse is no reason to stop');
+  r.doc.focused = false; lock(null);
+  assert.equal(r.placement.active, true, 'another window in front takes the lock too, without an Escape');
+  r.doc.focused = true; lock(r.doc.body); lock(null);
+  assert.deepEqual([r.placement.active, r.held(), r.store.state.placements.length, r.layer.status().ghost, r.bar.hidden], [false, 1, 0, false, true]);
+  r.press(); r.frame(); r.placement.dispose();
+  assert.equal(r.doc.listeners.length, 0, 'and nothing listens once the trial has ended');
+});
+
 test('the keys stay with a text field and with the browser', () => {
   const r = room(), field = r.doc.createElement('input');
   r.doc.body.append(field); r.press(); r.frame();

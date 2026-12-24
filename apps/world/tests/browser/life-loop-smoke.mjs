@@ -246,7 +246,9 @@ try {
     // activity again with every picture it draws while it is refused, as the synthetic account refuses it.
     const { ms: _, ...busy } = result.calls.busy, more = Object.entries(busy).filter(([call, times]) => !/^fetch \/assets\/audio\/|touch_inhagame_member_activity_v1$/.test(call) && times > (result.calls.idle[call] ?? 0) + 1);
     assert.deepEqual(more, [], "an idle room asks the server just as often");
-    assert.deepEqual(Object.keys(busy).filter(call => !(call in result.calls.idle) && !/^fetch \/assets\/audio\//.test(call)), [], "and for the same things");
+    // The World reads the room again every fifteen seconds of its own, slower clock: not always within these twenty.
+    const before = count(0, busyFrom);
+    assert.deepEqual(Object.keys(busy).filter(call => !(call in before) && !/^fetch \/assets\/audio\//.test(call)), [], "and for nothing it had not asked for before");
   }
 
   await open(() => page.goto(`${smoke.origin}/campus/?life=loop&look=anime&envTime=day&envWeather=clear`, { waitUntil: "domcontentloaded", timeout: TIMEOUT_MS }));
