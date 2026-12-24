@@ -19,6 +19,7 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const HARVEST_END_TEXT = Object.freeze({
   MOVED: "움직여서 채집을 멈췄어요.", LEFT: "자원에서 멀어져 채집을 멈췄어요.", AIRBORNE: "점프해서 채집을 멈췄어요.", VIEW_CHANGED: "시점이 바뀌어 채집을 멈췄어요.",
   RELEASED: "손을 떼서 채집을 멈췄어요. 끝날 때까지 누르고 있어 주세요.", FRAME_GAP: "화면이 잠시 멈춰서 채집을 멈췄어요. 다시 눌러 주세요.",
+  POINTER_CANCELLED: "터치가 끊겨서 채집을 멈췄어요. 다시 눌러 주세요.", SCREEN_TURNED: "화면이 돌아가 채집을 멈췄어요. 다시 눌러 주세요.",
   NODE_EMPTY: "이미 채집한 자리예요. 다시 자랄 때까지 기다려 주세요.", BAG_FULL: "가방이 가득 찼어요. 작업대에서 재료를 써 보세요."
 });
 

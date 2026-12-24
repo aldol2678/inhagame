@@ -92,7 +92,10 @@ try {
   async function gather(wanted, title = null) {
     await offered("섬유 채집");
     if (title) await photo(`${title}-near`); // sharp from here on, so that the next one is taken while holding
-    await hold(true); await holding(.25);
+    await hold(true); await holding(.1);
+    // No finger lies quite still: it slides a little while it holds, further than what a browser takes for a scroll.
+    if (mobile) { const { x, y } = await middle("#context-action"); for (const slid of [8, 16, 24]) await fingers("touchMove", { x: x + slid / 2, y: y - slid }); }
+    await holding(.25);
     if (title) await photo(`${title}-hold`);
     await until("one more fibre", wanted => window.__INHAGAME_LIFE_LOOP__.store.state.bag["material.plant_fiber"] === wanted, wanted);
     if (title) await photo(`${title}-gain`);

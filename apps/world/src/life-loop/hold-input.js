@@ -29,6 +29,9 @@ export function createHoldInput({ windowRef = window, documentRef = document, bu
     pointerId = event.pointerId;
     interact();
   });
+  // The slot's button lets the browser scroll, as a tap may. A finger that slides a little while it holds would
+  // then lose its press to that; like on RUN and JUMP, a touch that holds belongs to the page alone.
+  listen(button, "touchstart", event => { if (pointerId !== null) event.preventDefault(); }, { passive: false });
   const letGo = reason => event => { if (event.pointerId === pointerId) releasePointer(reason); };
   // On the window: the button may be hidden or relabelled while the finger is still on it.
   listen(windowRef, "pointerup", letGo("RELEASED"), true);

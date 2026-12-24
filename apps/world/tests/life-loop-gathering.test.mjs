@@ -117,6 +117,23 @@ test('a finger on the button works the same, and the click that follows it is no
   y.fingerDown(); assert.equal(y.send('contextmenu', y.button).defaultPrevented, false, 'the plant is empty, so nothing is held');
 });
 
+test('a hold the phone itself takes away says so', () => {
+  for (const [code, happen] of Object.entries({ POINTER_CANCELLED: y => y.send('pointercancel', y.doc.body, { pointerId: 1 }), SCREEN_TURNED: y => y.send('orientationchange', y.windowRef) })) {
+    const y = yard();
+    y.fingerDown(); y.frames(300); happen(y); y.frames(fibre.holdMs * 2);
+    assert.deepEqual([y.gathering.active, y.fibres(), y.said], [false, 0, [HARVEST_END_TEXT[code]]], code);
+  }
+});
+
+test('a touch that holds is kept from the browser, which would take a sliding finger for a scroll', () => {
+  const y = yard();
+  y.fingerDown(); assert.equal(y.send('touchstart', y.button).defaultPrevented, true);
+  y.frames(fibre.holdMs + 50); y.fingerUp();
+  assert.equal(y.fibres(), 1);
+  y.contextActions.set('other', { id: 'other', label: '작업대 쓰기', priority: 205, distance: 0, trigger: () => {} });
+  y.fingerDown(); assert.equal(y.send('touchstart', y.button).defaultPrevented, false, 'a tap still needs its click');
+});
+
 test('a finger that lifts long after its hold was ended starts nothing any more', () => {
   const ways = { 'losing the window': y => y.send('blur', y.windowRef), 'the page being hidden': y => { y.doc.hidden = true; y.send('visibilitychange', y.doc); y.doc.hidden = false; }, 'turning the phone': y => y.send('orientationchange', y.windowRef),
     'jumping': y => { y.situation.grounded = false; y.frame(); y.situation.grounded = true; }, 'a window': y => { y.situation.blocked = 'INPUT_LOCKED'; y.frame(); y.situation.blocked = null; } };
