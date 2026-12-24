@@ -99,62 +99,104 @@ export function paintBytes({ kind, paint, raised = false }) {
 
 const BATCH = 512, PIECES = 3000;      // triangles taken from today's ground, and pieces joined, per step
 
+/** The triangles of one tile: three corners and one look each. */
+class Tile {
+  constructor() { this.count = 0; this.at = new Float32Array(9 * 256); this.look = new Uint32Array(256); }
+  add(at, a, b, c, look) {
+    if (this.count === this.look.length) {
+      const wider = new Float32Array(this.at.length * 2), more = new Uint32Array(this.look.length * 2);
+      wider.set(this.at); more.set(this.look); this.at = wider; this.look = more;
+    }
+    let to = this.count * 9;
+    for (const from of [a, b, c]) for (let n = 0; n < 3; n++) this.at[to++] = at[from + n];
+    this.look[this.count++] = look;
+  }
+  /** Its triangles, the top layer first: what that covers is then thrown away before it is painted. */
+  fromAbove() {
+    const { at, count } = this, layers = new Map(), order = new Uint32Array(count);
+    for (let t = 0; t < count; t++) {
+      const height = Math.max(at[t * 9 + 1], at[t * 9 + 4], at[t * 9 + 7]), layer = layers.get(height);
+      if (layer) layer.push(t); else layers.set(height, [t]);
+    }
+    let to = 0;
+    for (const [, layer] of [...layers].sort(([p], [q]) => q - p)) for (const t of layer) order[to++] = t;
+    return order;
+  }
+}
+
+/** Gives equal corners of equal look one number, in the order they come. */
+class Corners {
+  constructor(most) {
+    let room = 16;
+    while (room < most * 2) room *= 2;
+    this.table = new Int32Array(room).fill(-1); this.count = 0;
+    this.place = new Float32Array(most * 3); this.bits = new Uint32Array(this.place.buffer); this.look = new Uint32Array(most);
+  }
+  number(x, y, z, look) {
+    const { table, place, bits } = this, last = table.length - 1, to = this.count, k = to * 3;
+    place[k] = x + 0; place[k + 1] = y + 0; place[k + 2] = z + 0;      // there is no other zero than 0
+    const p = bits[k], q = bits[k + 1], r = bits[k + 2];
+    let slot = Math.imul(Math.imul(Math.imul(p ^ 2166136261, 16777619) ^ q, 16777619) ^ r, 16777619) ^ look;
+    slot = Math.imul(slot ^ slot >>> 15, 2246822507);
+    for (slot = (slot ^ slot >>> 13) & last; ; slot = (slot + 1) & last) {
+      const n = table[slot];
+      if (n < 0) { table[slot] = to; this.look[to] = look; this.count++; return to; }
+      if (bits[n * 3] === p && bits[n * 3 + 1] === q && bits[n * 3 + 2] === r && this.look[n] === look) return n;
+    }
+  }
+}
+
 /** Builds the tiles. `field` is the height field the triangles are cut along, or null for the flat campus. */
 export function* groundTiles(device, { faces, paints }, field) {
   // One number per piece names both the paint and the side it shows.
-  const looks = [], names = new Map(), tiles = new Map();
+  const looks = [], names = new Map(), tiles = new Map(), { normals, tags } = faces, side = v => Math.round(v * 127);
   for (let from = 0; from < faces.count; from += BATCH) {
-    const count = Math.min(BATCH, faces.count - from), tag = new Float32Array(count * 3), places = new Float64Array(count * 6), corners = faces.corners.subarray(from * 9, (from + count) * 9);
+    const count = Math.min(BATCH, faces.count - from), tag = new Float32Array(count * 3), places = new Float64Array(count * 6), indices = new Uint32Array(count * 3), corners = faces.corners.subarray(from * 9, (from + count) * 9);
     for (let t = 0; t < count; t++) {
-      const face = from + t, n = Array.from(faces.normals.subarray(face * 3, face * 3 + 3), v => Math.round(v * 127)), key = `${faces.tags[face]}:${n}`;
-      if (!names.has(key)) { names.set(key, looks.length); looks.push({ normal: [n[0], n[1], -n[2], 0], paint: paintBytes(paints[faces.tags[face]]) }); }
-      for (let k = 0; k < 3; k++) {
-        tag[t * 3 + k] = names.get(key);
-        places[(t * 3 + k) * 2] = corners[t * 9 + k * 3]; places[(t * 3 + k) * 2 + 1] = corners[t * 9 + k * 3 + 2];
-      }
+      const face = from + t, x = side(normals[face * 3]), y = side(normals[face * 3 + 1]), z = side(normals[face * 3 + 2]), key = ((tags[face] * 256 + x + 128) * 256 + y + 128) * 256 + z + 128;
+      let name = names.get(key);
+      if (name === undefined) { names.set(key, name = looks.length); looks.push({ normal: [x, y, -z, 0], paint: paintBytes(paints[tags[face]]) }); }
+      for (let k = t * 3; k < t * 3 + 3; k++) { tag[k] = name; indices[k] = k; places[k * 2] = corners[k * 3]; places[k * 2 + 1] = corners[k * 3 + 2]; }
     }
-    const whole = { streams: [{ data: corners, size: 3 }, { data: tag, size: 1 }], indices: Uint32Array.from({ length: count * 3 }, (_, k) => k), places };
-    const { streams: [{ data: at }, { data: look }], indices } = (field && cutTriangles(whole, field)) || whole;
-    for (let t = 0; t < indices.length; t += 3) {
-      const [a, b, c] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3];
-      const key = `${Math.floor((at[a] + at[b] + at[c]) / 3 / TILE)},${Math.floor((at[a + 2] + at[b + 2] + at[c + 2]) / 3 / TILE)}`;
+    const whole = { streams: [{ data: corners, size: 3 }, { data: tag, size: 1 }], indices, places };
+    const { streams: [{ data: at }, { data: look }], indices: cut } = (field && cutTriangles(whole, field)) || whole;
+    for (let t = 0; t < cut.length; t += 3) {
+      const a = cut[t] * 3, b = cut[t + 1] * 3, c = cut[t + 2] * 3;
+      const key = Math.floor((at[a] + at[b] + at[c]) / 3 / TILE) * 65536 + Math.floor((at[a + 2] + at[b + 2] + at[c + 2]) / 3 / TILE);
       let tile = tiles.get(key);
-      if (!tile) tiles.set(key, tile = { at: [], look: [] });
-      tile.at.push(at[a], at[a + 1], at[a + 2], at[b], at[b + 1], at[b + 2], at[c], at[c + 1], at[c + 2]);
-      tile.look.push(Math.round(look[indices[t]]));
+      if (!tile) tiles.set(key, tile = new Tile());
+      tile.add(at, a, b, c, Math.round(look[cut[t]]));
     }
     yield;
   }
   const meshes = [];
   let whole = false;
   try {
-    for (const { at, look } of tiles.values()) {
-      // The top layer first: what it covers is then thrown away before it is painted.
-      const height = t => Math.max(at[t * 9 + 1], at[t * 9 + 4], at[t * 9 + 7]);
-      const sorted = look.map((_, t) => [height(t), t]).sort((p, q) => q[0] - p[0]);
-      const order = new Map(), position = [], normal = [], color = [], index = [];
-      const put = (k, own, name) => {
-        const key = `${at[k]},${at[k + 1]},${at[k + 2]},${name}`;
-        let to = order.get(key);
-        if (to === undefined) {
-          to = order.size; order.set(key, to);
-          position.push(at[k], at[k + 1], -at[k + 2]); normal.push(...own.normal); color.push(...own.paint);
+    for (const tile of tiles.values()) {
+      const { at, look, count } = tile, order = tile.fromAbove(), corners = new Corners(count * 3), index = new Uint32Array(count * 3);
+      const position = new Float32Array(count * 9), normal = new Int8Array(count * 12), color = new Uint8Array(count * 12);
+      const put = (k, name) => {
+        const before = corners.count, to = corners.number(at[k], at[k + 1], at[k + 2], name);
+        if (to === before) {
+          const own = looks[name];
+          position[to * 3] = at[k]; position[to * 3 + 1] = at[k + 1]; position[to * 3 + 2] = -at[k + 2];
+          normal.set(own.normal, to * 4); color.set(own.paint, to * 4);
         }
         return to;
       };
-      for (const [done, [, t]] of sorted.entries()) {
+      for (let done = 0; done < count; done++) {
         if (done % PIECES === PIECES - 1) yield;
-        const [a, b, c] = [t * 9, t * 9 + 3, t * 9 + 6], own = looks[look[t]], n = own.normal;
-        const e = [at[b] - at[a], at[b + 1] - at[a + 1], at[a + 2] - at[b + 2]], f = [at[c] - at[a], at[c + 1] - at[a + 1], at[a + 2] - at[c + 2]];
-        const facing = (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2];
-        index.push(put(a, own, look[t]), ...(facing < 0 ? [c, b] : [b, c]).map(k => put(k, own, look[t])));
+        const t = order[done], a = t * 9, b = a + 3, c = a + 6, name = look[t], n = looks[name].normal;
+        const e0 = at[b] - at[a], e1 = at[b + 1] - at[a + 1], e2 = at[a + 2] - at[b + 2], f0 = at[c] - at[a], f1 = at[c + 1] - at[a + 1], f2 = at[a + 2] - at[c + 2];
+        const turned = (e1 * f2 - e2 * f1) * n[0] + (e2 * f0 - e0 * f2) * n[1] + (e0 * f1 - e1 * f0) * n[2] < 0;
+        index[done * 3] = put(a, name); index[done * 3 + 1] = put(turned ? c : b, name); index[done * 3 + 2] = put(turned ? b : c, name);
       }
-      const mesh = new pc.Mesh(device);
+      const mesh = new pc.Mesh(device), size = corners.count;
       meshes.push(mesh);
-      mesh.setPositions(position);
-      mesh.setVertexStream(pc.SEMANTIC_NORMAL, Int8Array.from(normal), 4, position.length / 3, pc.TYPE_INT8, true);
-      mesh.setColors32(Uint8Array.from(color));
-      mesh.setIndices(order.size > 65535 ? Uint32Array.from(index) : Uint16Array.from(index));
+      mesh.setPositions(position.slice(0, size * 3));
+      mesh.setVertexStream(pc.SEMANTIC_NORMAL, normal.slice(0, size * 4), 4, size, pc.TYPE_INT8, true);
+      mesh.setColors32(color.slice(0, size * 4));
+      mesh.setIndices(size > 65535 ? index : Uint16Array.from(index));
       mesh.update();
       yield;
     }

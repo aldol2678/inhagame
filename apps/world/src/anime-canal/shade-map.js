@@ -26,7 +26,7 @@ function stampEllipse({ data, columns, rows, step, minX, minZ, stride, channel }
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const dx = minX + (i + .5) * step - cx, dz = minZ + (j + .5) * step - cz;
     const u = (dx * dirX + dz * dirZ) / along, v = (-dx * dirZ + dz * dirX) / across;
-    const cover = clamp01(.5 + (1 - Math.hypot(u, v)) * soft);
+    const cover = clamp01(.5 + (1 - Math.sqrt(u * u + v * v)) * soft);
     const k = (j * columns + i) * stride + channel, value = Math.round(cover * 255);
     if (value > data[k]) data[k] = value;
   }
