@@ -108,6 +108,12 @@ const targets = [
     part: horrorPart,
     intro: '건물은 도면과 현장 사진을 보고 만든 모식입니다. 이어지는지 확인하지 못한 계단은 막아 두었고, 5층은 남서쪽만 있으며, 532호 말고는 방 안에 들어갈 수 없습니다.',
   },
+  { // v05.0에 콘텐츠 기획의 첫 묶음 「건물 한 바퀴」를 얹은 것
+    name: '5ho-gwan-horror-v05.1', shell: 'shell-horror-v05.1.html', main: 'horror-v05.1.js', title: '5호관: 없는 복도 v05.1 (건물 한 바퀴)',
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.1.js'],
+    part: horrorPart,
+    intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 현장 사진을 보고 만든 모식이고, 이어지는지 확인하지 못한 계단은 막아 두었습니다. 532호 말고는 방 안에 들어갈 수 없습니다.',
+  },
 ];
 for (const t of targets) {
   const game = fill(src(t.main).replace('%%MODULES%%', () => t.modules.map((f) => t.part ? t.part(f, src(f)) : src(f)).join('\n\n'))) + '\n';
