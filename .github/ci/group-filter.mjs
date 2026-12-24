@@ -101,6 +101,7 @@ export const BASE_GROUPS = Object.freeze({
         'apps/world/src/render-chunk-registry.js',
         'apps/world/tests/*north-walkway*',
         'apps/world/tests/browser/north-walkway-*',
+        'apps/world/tests/fixtures/north-walkway-october.json',
         'apps/world/tests/browser/north-landmark-null-smoke.mjs'
       ]
     })

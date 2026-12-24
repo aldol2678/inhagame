@@ -160,8 +160,9 @@ test('automatic runs check the current facades; the older version is compared on
   assert.equal(manual.match(/WORLD_HALL_LIBRARY_HISTORY: compare/g).length, 1);
   const { BASELINE, CURRENT_MAIN } = await import('./browser/backgate-restoration-qa-plan.mjs');
   const hall = read('./browser/hall-library-hosted-smoke.mjs');
+  const { OCTOBER_BASELINE } = await import('./browser/north-walkway-baseline.mjs');
   const pinned = ['BASELINE', 'CURRENT_MAIN', 'PREVIOUS', 'PRE_EXTERIOR'].map(name => hall.match(new RegExp(`const ${name} = '([0-9a-f]{40})'`))[1]);
-  for (const commit of [plan.BASELINE, plan.CURRENT_MAIN, BASELINE, CURRENT_MAIN, ...pinned]) assert.ok(manual.includes(commit), commit);
+  for (const commit of [plan.BASELINE, plan.CURRENT_MAIN, BASELINE, CURRENT_MAIN, OCTOBER_BASELINE, ...pinned]) assert.ok(manual.includes(commit), commit);
   for (const smoke of ['backgate-shopfront-smoke.mjs', 'backgate-restoration-smoke.mjs']) {
     const source = read('./browser/' + smoke);
     assert.match(source, /for \(const variant of variants\)/, smoke);

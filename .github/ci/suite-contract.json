@@ -124,6 +124,7 @@
         "apps/world/src/render-chunk-registry.js",
         "apps/world/tests/*north-walkway*",
         "apps/world/tests/browser/north-walkway-*",
+        "apps/world/tests/fixtures/north-walkway-october.json",
         ".github/workflows/north-walkway-browser.yml"
       ],
       "groupPaths": [

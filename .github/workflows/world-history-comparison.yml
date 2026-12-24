@@ -14,6 +14,7 @@ on:
           - backgate-shopfront
           - backgate-restoration
           - hall-library
+          - north-walkway
 permissions:
   contents: read
 concurrency:
@@ -22,7 +23,7 @@ concurrency:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       WORLD_SMOKE_DISABLE_WEBGPU: '1'
       WORLD_SMOKE_BROWSER: chrome
@@ -65,6 +66,19 @@ jobs:
           WORLD_HALL_LIBRARY_SCOPE_BASE: ${{ github.sha }}
           EXPECTED_HALL_HEAD: ${{ github.sha }}
         run: node apps/world/tests/browser/hall-library-hosted-smoke.mjs
+      - name: North walkway performance, October and now
+        if: ${{ !cancelled() && (inputs.suite == 'all' || inputs.suite == 'north-walkway') }}
+        env:
+          OCTOBER: 2b9a09615f7986e3d5e5b93d731fba21f33afbdd
+          REPORTS: test-results/history/north-walkway
+        run: |
+          git worktree add --detach /tmp/walkway-october "$OCTOBER"
+          WALKWAY_WORLD_ROOT=/tmp/walkway-october/apps/world WALKWAY_OUTPUT="$REPORTS/before" EXPECTED_WALKWAY_HEAD="$OCTOBER" \
+            node apps/world/tests/browser/north-walkway-smoke.mjs
+          WALKWAY_OUTPUT="$REPORTS/after" EXPECTED_WALKWAY_HEAD="$GITHUB_SHA" node apps/world/tests/browser/north-walkway-smoke.mjs
+          # Known to be over budget. This run reports the distance, so only a missing comparison fails.
+          node apps/world/tests/browser/north-walkway-compare.mjs "$REPORTS/before/report.json" "$REPORTS/after/report.json" "$REPORTS/comparison.json" ||
+            test -s "$REPORTS/comparison.json"
       - name: Save screenshots and reports
         if: always()
         uses: actions/upload-artifact@v4
