@@ -1,0 +1,71 @@
+// 층 전체 월드 검사 (1~4층). 실제 페이지에서 동선·막힘·안내·새는 틈을 훑고 시점별 화면을 저장한다.
+//   node tests/floors.browser.cjs <dist 폴더> <화면 폴더> <1f|2f|3f|4f> [배율=1] [walk|leak]   (층마다, 또 walk/leak을 따로 동시에 돌리면 빠르다)
+const path = require('path'); const fs = require('fs'); const { chromium } = require('playwright');
+const [, , dist, out, F, scale, part] = process.argv; fs.mkdirSync(out, { recursive: true });
+const name = `5ho-gwan-${F}-world-v01.html`, results = [], T = (n, ok, d) => results.push(`${ok ? 'PASS' : 'FAIL'}  [${F}] ${n}${d === undefined || d === '' ? '' : ' — ' + d}`);
+const ORIGINAL = /사용금지|전공박람회|오픈런|openlearn|포카리|POCARI|하나은행|ITTC|AMANO|항상연주회|화우미전|INHA UNIV/i;
+const HALF = 12 * 0.165;
+// 층마다 꼭 갈 수 있어야 하는 곳 [이름, x, z, y]
+const MUST = {
+  '1f': [['5남 144·145호 앞', -1, -13, 0], ['북쪽 유리문 앞', 3, -22.5, -HALF], ['열린 휴게 공간', 41, -2, 0], ['정문 쪽 홀', 48, -3, -0.99], ['1.5층 참', 51, -11.6, HALF], ['163호 앞', 82.5, -14, 0], ['중앙 홀', 101, -3, 0], ['중앙 계단참', 102, -19, HALF], ['아트리움 아래층 끝', 138, -11.6, -11 * 0.165], ['156호 앞', 118.8, -14, 0], ['동쪽 계단 위 참', 150, -8.5, HALF], ['동쪽 계단 아래 참', 150, -11.5, -HALF], ['동쪽 현관', 149, -18, 0], ['5동 출입 홀', 148, -66.3, 0], ['주차장 유리문 앞', 129, -68, -HALF], ['5동 복도', 139.3, -100, 0], ['승강기 앞', 133, -115, 0], ['북동 출입문', 144, -115, 0], ['5북 안뜰 출구', 51.8, -107.5, 0], ['5북 북쪽 출구', 51.8, -124, 0], ['5북 134호 앞', 48, -118.5, 0], ['5북 북서 홀', 4.5, -108, 0]],
+  '2f': [['연결통로 끝', -26, -10.8, 0], ['246호 앞', -1, -13.7, 0], ['승강기 홀', 0, -24, 0], ['승강기 홀 쪽 계단 참', 4, -22.3, -HALF], ['서쪽 복도', 30, -10.8, 0], ['X자 계단 참', 51, -10, -HALF], ['가운데 북쪽 복도', 75, -14, 0], ['가운데 남쪽 복도', 75, -8.5, 0], ['중앙 계단참', 102, -19, HALF], ['동쪽 홀', 141, -10, 0], ['5동 앞부분', 139.3, -34, 0], ['5서 복도', 4, -60, 0], ['안뜰 유리문 앞', 14.3, -74.5, -HALF], ['휴게 홀', 6, -113, 0], ['휴게 홀 위 참', 12.5, -108, HALF], ['5북 앞부분', 30, -115, 0]],
+  '3f': [['342호 앞', -1, -2.6, 0], ['X자 계단 참', 51, -10, -HALF], ['승강기 홀 쪽 계단 참', 4, -22.3, -HALF], ['가운데 북쪽 복도', 75, -14, 0], ['354호 앞', 119, -14, 0], ['중앙 계단참', 102, -19, HALF], ['동쪽 홀', 142, -23, 0], ['5동 앞부분', 139.3, -40, 0], ['5서 앞부분', 4, -39, 0]],
+  '4f': [['437호 앞', -1, -1, 0], ['X자 계단 참', 51, -10, -HALF], ['승강기 홀 쪽 계단 참', 4, -22.3, -HALF], ['가운데 북쪽 복도', 75, -14, 0], ['454호 앞', 119, -14, 0], ['중앙 계단참', 102, -19, HALF], ['동쪽 홀', 144, -18, 0], ['5동 앞부분', 139.3, -42, 0], ['5서 앞부분', 4, -47, 0]],
+}[F];
+const flood = (S) => {
+  const w = window.__world, seen = new Map(), key = (p) => `${Math.round(p.x / S)},${Math.round(p.z / S)},${Math.round(p.y / 0.4)}`, q = [], bad = [], v = w.WORLD.views[0];
+  const p0 = { x: Math.round(v[1] / S) * S, y: v[2], z: Math.round(v[3] / S) * S }; q.push(p0); seen.set(key(p0), p0);
+  while (q.length && seen.size < 90000) { const p = q.pop(); for (const [dx, dz] of [[S, 0], [-S, 0], [0, S], [0, -S]]) { const n = w.step(p, dx, dz); if (Math.abs(n.x - p.x) + Math.abs(n.z - p.z) < S * 0.6) continue; n.x = Math.round(n.x / S) * S; n.z = Math.round(n.z / S) * S; if (Math.abs(n.y - p.y) > 0.35) bad.push(`${(n.y - p.y).toFixed(2)}m @ ${n.x.toFixed(1)},${n.z.toFixed(1)}`); const k = key(n); if (!seen.has(k)) { seen.set(k, n); q.push(n); } } }
+  return { bad: bad.slice(0, 5), pts: [...seen.values()].map((p) => [p.x, p.y, p.z]) };
+};
+async function open(browser, opt) {
+  const page = await (await browser.newContext(Object.assign({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: Number(scale || 1) }, opt))).newPage(), err = [], net = [];
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning' && /THREE/.test(m.text())) err.push(m.text()); }); page.on('pageerror', (e) => err.push(e.message)); page.on('request', (r) => { if (/^https?:/.test(r.url())) net.push(r.url()); });
+  await page.addInitScript(() => { window.__d = 0; const P = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = P[k]; P[k] = function (...a) { window.__d++; return f.apply(this, a); }; } });
+  await page.goto('file://' + path.resolve(dist, name)); await page.waitForFunction(() => window.__world, null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(500); return { page, err, net };
+}
+async function walk(browser) {
+  const { page, err, net } = await open(browser);
+  T('시작 전에는 움직이지 않음', await page.evaluate(async () => { const s = __world.state, a = [s.x, s.z]; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); await new Promise((r) => setTimeout(r, 300)); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); return s.x === a[0] && s.z === a[1]; })); await page.click('#startBtn');
+  const S = 0.25, r = await page.evaluate(`(${flood})(${S})`); T('갑자기 떨어지거나 뛰어오르는 곳 없음', r.bad.length === 0, r.bad.join(' / ')); T('훑기가 끝까지 돌았음', r.pts.length < 90000, `걸을 수 있는 넓이 ${(r.pts.length * S * S).toFixed(0)}㎡`);
+  for (const [n, x, z, y] of MUST) T(`갈 수 있음: ${n}`, r.pts.some((p) => Math.hypot(p[0] - x, p[2] - z) < 0.8 && Math.abs(p[1] - y) < 0.1));
+  const v = await page.evaluate((P) => {
+    const w = window.__world, o = { views: [], infos: [], rooms: [], empty: [], n: w.infos.length, rn: 0 };
+    for (const a of w.areas) { const inside = P.find((p) => p[0] > a.x0 + 0.05 && p[0] < a.x1 - 0.05 && p[2] > a.z0 + 0.05 && p[2] < a.z1 - 0.05); if (a.g === 'C') { o.rn++; if (inside && !/흰 평판/.test(a.label)) o.rooms.push(`${a.label || '빈칸'}@${inside.map((q) => q.toFixed(1))}`); } else if (!inside && !/OPEN|아트리움 \(|안전망/.test(a.label)) o.empty.push(`${a.label || '이름 없음'} ${a.x0.toFixed(1)},${a.z0.toFixed(1)}`); }
+    for (const q of w.WORLD.views) { const y = w.groundAt(q[1], q[3], q[2]); if (y === null || Math.abs(y - q[2]) > 0.05 || w.hitAt(q[1], q[3], y)) o.views.push(q[0]); }
+    for (const i of w.infos) { const c = [(i.x0 + i.x1) / 2, (i.y0 + i.y1) / 2, (i.z0 + i.z1) / 2], near = P.map((p) => [Math.hypot(c[0] - p[0], c[1] - p[1] - 1.62, c[2] - p[2]), p]).filter((q) => q[0] > 0.5 && q[0] < 8.5).sort((a, b) => a[0] - b[0]), st = Math.max(1, Math.floor(near.length / 160)); let ok = false;
+      for (let k = 0; k < near.length && !ok; k += st) { const [l, p] = near[k]; ok = w.lookInfo({ x: p[0], y: p[1] + 1.62, z: p[2] }, { x: (c[0] - p[0]) / l, y: (c[1] - p[1] - 1.62) / l, z: (c[2] - p[2]) / l }) === i; } if (!ok) o.infos.push(`${i.title}@${c[0].toFixed(1)},${c[2].toFixed(1)}`); }
+    o.grades = w.infos.every((i) => ['A', 'B', 'C'].includes(i.grade)); o.text = JSON.stringify([w.infos, w.WORLD, w.areas]) + document.body.innerText; return o;
+  }, r.pts);
+  T(`방과 미확인 구역 ${v.rn}곳에 들어갈 수 없음`, v.rooms.length === 0, v.rooms.join(' ')); T('지도에 있는 길은 모두 갈 수 있음', v.empty.length === 0, v.empty.join(' / ')); T('시점 자리가 모두 바닥 위이고 벽에 끼지 않음', v.views.length === 0, v.views.join(', ')); T(`안내 ${v.n}개를 모두 볼 수 있음`, v.infos.length === 0, v.infos.slice(0, 12).join(', ')); T('안내마다 근거 등급이 있음', v.grades); T('사진 속 상표·공지 문구 없음', !ORIGINAL.test(v.text));
+  const src = fs.readFileSync(path.join(dist, name.replace('.html', '.game.js')), 'utf8'); T('사진·모델 데이터 없음 (코드로 그린 것만)', !/data:image|base64|glTF|TextureLoader/.test(src));
+  const n = await page.evaluate(() => __world.WORLD.views.length); let most = 0;
+  for (let i = 0; i < n; i++) { await page.evaluate((k) => { __world.goView(k); document.getElementById('toast').style.display = 'none'; }, i); await page.waitForTimeout(450); most = Math.max(most, await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => { const a = __d; requestAnimationFrame(() => ok(__d - a)); })))); await page.screenshot({ path: path.join(out, `${F}-${String(i + 1).padStart(2, '0')}.png`) }); }
+  T('그리기 호출이 300보다 적음', most < 300, `최대 ${most}`);
+  await page.keyboard.press('KeyN'); await page.keyboard.press('KeyM'); await page.evaluate(() => { __world.goView(1); document.getElementById('toast').style.display = 'none'; }); await page.waitForTimeout(400); await page.screenshot({ path: path.join(out, `${F}-night-map.png`) }); T('불 끄기와 지도', await page.evaluate(() => __world.state.night && document.getElementById('mapWrap').classList.contains('show'))); await page.keyboard.press('KeyN'); await page.keyboard.press('KeyM');
+  // 실제 키 입력으로 계단 지나기
+  await page.setViewportSize({ width: 320, height: 200 }); const K = F === '1f' ? { from: [57.9, 0, -11.6, Math.PI / 2], to: 45, y: 0, n: '키보드로 1.5층 참을 넘어 서쪽 복도까지' } : { from: [43.7, 0, -11.6, -Math.PI / 2], to: -58.8, y: 0, n: '키보드로 X자 계단을 내려갔다 올라가 건너편까지' };
+  await page.evaluate((k) => Object.assign(__world.state, { x: k.from[0], y: k.from[1], z: k.from[2], yaw: k.from[3], pitch: 0 }), K); await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); await page.waitForFunction((t) => t < 0 ? __world.state.x > -t : __world.state.x < t, F === '1f' ? 44.2 : -58.8, { timeout: 20000 }).catch(() => {}); await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft'); const s = await page.evaluate(() => [__world.state.x, __world.state.y]); T(K.n, Math.abs(s[1]) < 0.02 && (F === '1f' ? s[0] < 44.2 : s[0] > 58.8), s.map((q) => q.toFixed(2)).join(', '));
+  T('콘솔 오류 0', err.length === 0, err[0]); T('외부 요청 0', net.length === 0, net[0]);
+}
+async function phone(browser) {
+  const { page, err } = await open(browser, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); T('휴대폰 가로: 시작 버튼이 화면 안', await page.evaluate(() => { const b = document.getElementById('startBtn').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })); await page.tap('#startBtn');
+  const m = await page.evaluate(async () => { const j = document.getElementById('joy'), b = j.getBoundingClientRect(), c = __world.state, a = { ...c }, e = (t, y) => j.dispatchEvent(new PointerEvent(t, { pointerId: 5, clientX: b.left + 65, clientY: b.top + y, bubbles: true })); j.setPointerCapture = () => {}; e('pointerdown', 10); const t = performance.now(); while (Math.hypot(c.x - a.x, c.z - a.z) < 0.5 && performance.now() - t < 6000) await new Promise((r) => setTimeout(r, 50)); e('pointerup', 10); return Math.hypot(c.x - a.x, c.z - a.z); }); T('휴대폰(에뮬레이션): 조이스틱 이동', m > 0.3, m.toFixed(2) + 'm'); await page.screenshot({ path: path.join(out, `${F}-phone.png`) }); T('휴대폰(에뮬레이션) 오류 0', err.length === 0, err[0]);
+}
+// 새는 틈: 배경을 자홍색으로 바꾸고 걸을 수 있는 자리 곳곳에서 네 방향을 찍어, 벽 사이로 배경이 보이는지 센다
+async function leak(browser) {
+  const { page } = await open(browser, { viewport: { width: 240, height: 150 }, deviceScaleFactor: 1 }); await page.evaluate(() => { document.getElementById('startBtn').click(); }); const r = await page.evaluate(`(${flood})(0.5)`);
+  const o = await page.evaluate(async (P) => {
+    const w = window.__world, cv = document.querySelector('#app canvas'), c = document.createElement('canvas'); c.width = 120; c.height = 75; const g = c.getContext('2d', { willReadFrequently: true }); w.WORLD.sky = 0xff00ff; w.setNight(false);
+    const spots = [], used = new Set(); for (const p of P) { if (w.hitAt(p[0], p[2], p[1])) continue; const k = `${Math.round(p[0] / 5)},${Math.round(p[2] / 5)},${Math.round(p[1])}`; if (!used.has(k)) { used.add(k); spots.push(p); } }
+    const bad = [], t0 = performance.now(); let shots = 0;
+    for (const p of spots) for (let k = 0; k < 4; k++) { if (performance.now() - t0 > 80000) return { bad, shots, spots: spots.length, cut: true }; Object.assign(w.state, { x: p[0], y: p[1], z: p[2], yaw: k * Math.PI / 2 + 0.35, pitch: k % 2 ? 0.25 : -0.25 }); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); g.drawImage(cv, 0, 0, 120, 75); const d = g.getImageData(0, 0, 120, 75).data; let n = 0, at = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 90 && d[i + 2] > 150) { n++; at = i / 4; } shots++; if (n > 1) bad.push([p.map((q) => +q.toFixed(1)), +(w.state.yaw).toFixed(2), w.state.pitch, n, [at % 120, (at / 120) | 0]]); }
+    return { bad, shots, spots: spots.length };
+  }, r.pts);
+  T(`벽 사이로 배경이 보이는 곳 없음 (${o.spots}자리 × 4방향, ${o.shots}장)`, o.bad.length === 0 && !o.cut, (o.cut ? '시간 초과로 일부만 봄. ' : '') + o.bad.sort((a, b) => b[3] - a[3]).slice(0, 14).map((b) => JSON.stringify(b)).join(' ')); 
+}
+(async () => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
+  if (part !== 'leak') { await walk(browser); await phone(browser); } if (part !== 'walk') await leak(browser);
+  await browser.close(); for (const r of results) console.log(r); const f = results.filter((r) => r.startsWith('FAIL')).length; console.log(`=== ${F}: ${results.length - f} PASS, ${f} FAIL ===`); process.exit(f ? 1 : 0);
+})();

@@ -39,6 +39,22 @@ const targets = [
     name: '5ho-gwan-1f-atrium-v01', shell: 'shell-world.html', main: 'atrium.js', modules: ['kit.js', 'world-core.js'], title: '5남관 1층 아트리움',
     intro: '현장 사진 52~55번으로 만든 미리보기입니다. 156호 쪽과 163~167호 쪽은 안내판에서 서로 반대 방향이라 두 구역으로 나눴습니다. 두 곳을 잇는 길, 방위, 층수는 미확인이고 길이와 높이는 모식입니다.',
   },
+  {
+    name: '5ho-gwan-1f-world-v01', shell: 'shell-world.html', main: 'floor-1f.js', modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts.js'], title: '5호관 1층: 5남 · 5동 · 5북',
+    intro: '1층 피난계획도 세 장과 현장 사진 52~64, 70~73번을 맞춰 만든 미리보기입니다. 5서 1층은 도면이 없어 막아 두었습니다. 방 안쪽은 미확인이라 문을 닫아 두었고, 높이와 단 수는 모식입니다.',
+  },
+  {
+    name: '5ho-gwan-2f-world-v01', shell: 'shell-world.html', main: 'floor-2f.js', modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts.js'], title: '5호관 2층: 5서 · 5남 · 사범대 연결통로',
+    intro: '2층 피난계획도 두 장과 현장 사진 74~84번을 맞춰 만든 미리보기입니다. 5동과 5북은 도면에 있는 앞부분까지만 만들었습니다. 방 안쪽은 미확인이라 문을 닫아 두었고, 높이와 단 수는 모식입니다.',
+  },
+  {
+    name: '5ho-gwan-3f-world-v01', shell: 'shell-world.html', main: 'floor-3f.js', modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts.js'], title: '5호관 3층: 5남',
+    intro: '5남 3층 피난계획도로 만든 미리보기입니다. 3층 사진은 없어서 벽과 문, 난간 모양은 1·2층의 같은 자리 사진을 따른 모식입니다. 방 안쪽은 미확인이라 문을 닫아 두었습니다.',
+  },
+  {
+    name: '5ho-gwan-4f-world-v01', shell: 'shell-world.html', main: 'floor-4f.js', modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts.js'], title: '5호관 4층: 5남',
+    intro: '5남 4층 피난계획도로 만든 미리보기입니다. 4층 사진은 없어서 벽과 문, 난간 모양은 1·2층의 같은 자리 사진을 따른 모식입니다. 방 안쪽은 미확인이라 문을 닫아 두었습니다.',
+  },
 ];
 for (const t of targets) {
   const game = fill(src(t.main).replace('%%MODULES%%', () => t.modules.map(src).join('\n\n'))) + '\n';
