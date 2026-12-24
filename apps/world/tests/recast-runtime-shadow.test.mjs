@@ -1,3 +1,6 @@
+import { readFileSync as readNpcStartupFile } from "node:fs";
+const npcStartupSource = readNpcStartupFile(new URL("../src/runtime/world-npc-startup.ts", import.meta.url), "utf8");
+const npcStartupBody = npcStartupSource.slice(npcStartupSource.indexOf("export async function loadWorldNpcRuntime")).replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "").replace("worldClock: worldClock,", "worldClock,");
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -138,6 +141,6 @@ test('runtime wiring keeps Recast shadow opt-in and exposes read-only diagnostic
   const startup = readFileSync(new URL('../src/boot/world-startup-modes.js', import.meta.url), 'utf8');
   assert.match(main, /resolveNpcStartupModes\(location.hostname, startupParams, previewHost\)/);
   assert.match(startup, /const npcRecastRuntimeShadowMode = npcProductionMode && startupParams\.get\('recastShadow'\) === '1'/);
-  assert.match(main, /recastRuntimeShadowEnabled: npcRecastRuntimeShadowMode/);
+  assert.match(npcStartupBody, /recastRuntimeShadowEnabled: npcRecastRuntimeShadowMode/);
   assert.doesNotMatch(main, /createRecastNpcNavigator/);
 });

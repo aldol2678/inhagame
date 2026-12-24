@@ -221,7 +221,8 @@ test("25–27. Esc and outside taps close the card; nameplate taps do not; canva
   assert.match(avatar, /plate\.addEventListener\("click"[^\n]*onInspect/);
   assert.match(avatar, /plate\.addEventListener\("pointerdown", \(event\) => event\.stopPropagation\(\)\)/, "a tap on the plate never starts a camera drag");
   assert.doesNotMatch(code("../src/orbit-camera-controller.js"), /onInspect|playerCard/);
-  assert.match(code("../src/main.js"), /onInspect: \(sessionId\) => \{ if \(!chatPanel\.open\)/, "no inspect while typing chat");
+  assert.match(code("../src/main.js"), /createRemoteAvatarFactory\(onlinePresentation\.avatarOptions\(/);
+  assert.match(code("../src/online/world-online-bindings.js"), /onInspect: \(sessionId\) => \{ if \(!d\.chatPanel\(\)\.open\)/, "no inspect while typing chat");
 });
 
 test("28. mobile: card and panel fit a 375 px screen", () => {

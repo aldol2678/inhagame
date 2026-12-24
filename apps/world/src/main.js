@@ -1,3 +1,4 @@
+import { loadWorldNpcRuntime } from "./runtime/world-npc-startup.js";
 import { updateWorldContextActions, updateWorldFrameReadbacks } from "./runtime/world-frame-readbacks.js";
 import { createWorldDebugStatus } from './runtime/world-debug-status.js';
 import { busyNpcIds } from './network/npc-talk-presence.js';
@@ -32,6 +33,7 @@ import { legacyTelemetryTarget } from './legacy-zone-compat.js';
 import { createViewDistanceSettings } from './view-distance-settings.js';
 import { createGraphicsPresetController } from './graphics-presets.js';
 import { createEnvironmentDirector } from './environment/environment-director.js';
+import { createWorldEnvironmentScene, bindWorldEnvironmentPresentation, bindWorldCampusWeather } from "./environment/world-environment-scene.js";
 import { createBiryongVisualLighting } from './biryong/biryong-visual-lighting.js';
 import { createBiryongAtmosphere } from './biryong/biryong-atmosphere.js';
 import { createBiryongPerformanceMonitor } from './biryong/biryong-performance-monitor.js';
@@ -71,6 +73,7 @@ import { LANDMARKS, TOUR_STOPS } from "./campus-layout.js";
 import { worldToMeters } from "./world-scale.js";
 import { startWorldOnline, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./online/world-online.js";
 import { startWorldPopulationCount, startWorldPopulationHeartbeat } from "./online/world-population-heartbeat.js";
+import { createOnlinePresentation, bindWorldOnlineEvents, startPopulationLifecycle, bindPopulationPageHide } from "./online/world-online-bindings.js";
 import { createRemoteAvatarFactory } from "./online/remote-avatar.js";
 import { EmoteController } from "./online/emotes.js";
 import { createEmoteMenu } from "./online/emote-menu.js";
@@ -85,6 +88,7 @@ import { createPhotoCapture } from "./photo/photo-capture.js";
 import { createPhotoModePanel } from "./photo/photo-mode-panel.js";
 import { createPhotoCameraController } from "./photo/photo-camera-controller.js";
 import { createPhotoInput } from "./photo/photo-input.js";
+import { createWorldPhotoBindings, createWorldPhonePresentationBindings } from "./photo/world-photo-bindings.js";
 import { overPondWater } from "./landmark-detail-layout.js";
 import { INKYUNG_WATER_Y } from "./mounts/duck-boat-motion.js";
 import { createInkyungLivingMoment, INKYUNG_LIVING_ZONE_ID } from "./inkyung-living-moment.js";
@@ -348,52 +352,10 @@ worldLoading?.setPhase("WORLD");
 window.addEventListener("resize", () => app.resizeCanvas());
 rendererEl.textContent = rendererName;
 
-const light = new pc.Entity("Sun");
-light.addComponent("light", {
-  type: "directional",
-  color: new pc.Color(1, 0.94, 0.81),
-  intensity: 1.15,
-  castShadows: true,
-  shadowIntensity: 0.48,
-  shadowBias: 0.3,
-  normalOffsetBias: 0.2,
-  shadowResolution: 1024,
-  shadowDistance: 75
-});
-light.setEulerAngles(55, 30, 0);
-app.root.addChild(light);
-const graphics = createGraphicsPresetController({
-  app, device, light: light.light,
-  viewport: {
-    width: window.innerWidth, height: window.innerHeight,
-    dpr: window.devicePixelRatio || 1,
-    mobile: matchMedia("(pointer: coarse)").matches,
-    maxTextureSize: device.maxTextureSize || 0
-  }
-});
-
-window.addEventListener('pagehide', event => {
-  if (!event.persisted) graphics.destroy();
-});
-app.on('destroy', () => graphics.destroy());
-
-const camera = new pc.Entity("Camera");
-camera.addComponent("camera", {
-  clearColor: new pc.Color(0.52, 0.71, 0.84),
-  // Preserve depth precision across the expanded campus, including thin roof caps.
-  nearClip: 0.3,
-  farClip: 700,
-  fov: 62
-});
-camera.camera.toneMapping = pc.TONEMAP_NEUTRAL;
-app.root.addChild(camera);
-
-const environment = createEnvironmentDirector({
-  scene: app.scene,
-  lightEntity: light,
-  camera,
-  initialTime: resolveEnvironmentRuntimeTime(startupParams, { previewHost }),
-  initialWeather: resolveEnvironmentRuntimeWeather(startupParams, { previewHost })
+const { light, graphics, camera, environment } = createWorldEnvironmentScene({
+  pc, app, device, target: window, matchMedia: query => matchMedia(query),
+  createGraphicsPresetController, createEnvironmentDirector, resolveEnvironmentRuntimeTime,
+  resolveEnvironmentRuntimeWeather, startupParams, previewHost
 });
 // Production sky/light follows the shared INHA WORLD clock. Preview hosts keep
 // manual envTime controls deterministic for QA and never infer from local time.
@@ -404,39 +366,9 @@ const environmentWorldTime = createEnvironmentWorldTime({
   enabled: worldClock !== null
 });
 if (worldClock) await environmentWorldTime.sync();
-const worldTimeHud = createWorldTimeHud({
-  element: worldTimeEl,
-  getStatus: () => environmentWorldTime.status()
-});
-app.on("update", dt => {
-  environmentWorldTime.update();
-  environment.update(dt);
-  worldTimeHud.update(dt);
-});
-window.__INHAGAME_WORLD_TIME__ = Object.freeze({
-  status: () => environmentWorldTime.status()
-});
-window.__INHAGAME_WORLD_TIME_HUD__ = Object.freeze({
-  status: () => worldTimeHud.status()
-});
-window.__INHAGAME_ENVIRONMENT__ = Object.freeze({
-  status: () => environment.status(),
-  ...(previewHost ? {
-    setTimeOfDay: (value, options) => environment.setTimeOfDay(value, options),
-    setWeather: (value, options) => environment.setWeather(value, options)
-  } : {})
-});
-
-const skyVisuals = createSkyVisuals({
-  app,
-  camera,
-  lightEntity: light,
-  copyEnvironmentSkyState: out => environment.copySkyVisualState(out),
-  getGraphicsTier: () => graphics.tier
-});
-app.on("update", dt => skyVisuals.update(dt));
-window.__INHAGAME_SKY__ = Object.freeze({
-  status: () => skyVisuals.status()
+const { worldTimeHud } = bindWorldEnvironmentPresentation({
+  app, camera, light, graphics, worldTimeEl, environmentWorldTime, environment, target: window,
+  previewHost, createWorldTimeHud, createSkyVisuals
 });
 
 const player = new pc.Entity("Player");
@@ -459,120 +391,12 @@ player.setLocalPosition(spawn.x,spawn.y,spawn.z);
 campusRoot.addChild(player);
 startNpcRefresh(app,player);
 
-const nightStreetLights = createNightStreetLights({
-  root: campusRoot,
-  app,
-  getPlayerPosition: () => player.getLocalPosition(),
-  getArtificialLightFactor: () => environment.artificialLightFactor(),
-  getGraphicsTier: () => graphics.tier
-});
-app.on("update", dt => nightStreetLights.update(dt));
-window.__INHAGAME_NIGHT_LIGHTS__ = Object.freeze({
-  status: () => nightStreetLights.status()
-});
-
-// Main Gate / Dormitory 1 junction: one shared deterministic controller drives every signal head.
-const trafficSignals = createTrafficSignals({ root: campusRoot });
-app.on("update", dt => trafficSignals.update(dt));
-window.__INHAGAME_TRAFFIC_SIGNALS__ = Object.freeze({
-  status: () => trafficSignals.status()
-});
-
-const nightBuildingWindows = createNightBuildingWindows({
-  root: campusRoot,
-  app,
-  getArtificialLightFactor: () => environment.artificialLightFactor(),
-  getGraphicsTier: () => graphics.tier
-});
-app.on("update", () => nightBuildingWindows.update());
-window.__INHAGAME_NIGHT_WINDOWS__ = Object.freeze({
-  status: () => nightBuildingWindows.status()
-});
-
-const rainWeatherEffects = createRainWeatherEffects({
-  root: campusRoot,
-  app,
-  getPlayerPosition: () => player.getLocalPosition(),
-  getRainIntensity: () => environment.rainIntensity(),
-  getWetnessFactor: () => environment.wetnessFactor(),
-  getGraphicsTier: () => graphics.tier
-});
-app.on("update", dt => rainWeatherEffects.update(dt));
-window.__INHAGAME_RAIN__ = Object.freeze({
-  status: () => rainWeatherEffects.status()
-});
-
-const snowWeatherEffects = createSnowWeatherEffects({
-  root: campusRoot,
-  app,
-  getPlayerPosition: () => player.getLocalPosition(),
-  getSnowIntensity: () => environment.snowIntensity(),
-  getGraphicsTier: () => graphics.tier,
-  getFootprintsEnabled: () =>
-    !controller.mounted && !rooms?.insideRoom && !biryongRealm?.inBiryong
-});
-app.on("update", dt => snowWeatherEffects.update(dt));
-window.__INHAGAME_SNOW__ = Object.freeze({
-  status: () => snowWeatherEffects.status()
-});
-
-const snowObjectEffects = createSnowObjectEffects({
-  root: campusRoot,
-  app,
-  getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
-  getGraphicsTier: () => graphics.tier
-});
-app.on("update", () => snowObjectEffects.update());
-window.__INHAGAME_SNOW_OBJECTS__ = Object.freeze({
-  status: () => snowObjectEffects.status()
-});
-
-const snowDepthEffects = createSnowDepthEffects({
-  root: campusRoot,
-  app,
-  getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
-  getGraphicsTier: () => graphics.tier
-});
-app.on("update", () => snowDepthEffects.update());
-window.__INHAGAME_SNOW_DEPTH__ = Object.freeze({
-  status: () => snowDepthEffects.status()
-});
-
-const snowThawEffects = createSnowThawEffects({
-  root: campusRoot,
-  app,
-  getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
-  getSnowIntensity: () => environment.snowIntensity(),
-  getWetnessFactor: () => environment.wetnessFactor(),
-  getGraphicsTier: () => graphics.tier
-});
-app.on("update", () => snowThawEffects.update());
-window.__INHAGAME_SNOW_THAW__ = Object.freeze({
-  status: () => snowThawEffects.status()
-});
-
-const meltwaterEffects = createMeltwaterEffects({
-  root: campusRoot,
-  app,
-  getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
-  getSnowIntensity: () => environment.snowIntensity(),
-  getWetnessFactor: () => environment.wetnessFactor(),
-  getGraphicsTier: () => graphics.tier
-});
-app.on("update", dt => meltwaterEffects.update(dt));
-window.__INHAGAME_MELTWATER__ = Object.freeze({
-  status: () => meltwaterEffects.status()
-});
-
-window.__INHAGAME_WINTER_QA__ = Object.freeze({
-  status: () => winterPerformanceSnapshot({
-    tier: graphics.tier,
-    snow: snowWeatherEffects.status(),
-    objects: snowObjectEffects.status(),
-    depth: snowDepthEffects.status(),
-    thaw: snowThawEffects.status(),
-    meltwater: meltwaterEffects.status()
-  })
+const { snowWeatherEffects } = bindWorldCampusWeather({
+  app, campusRoot, player, target: window, graphics, environment,
+  getController: () => controller, getRooms: () => rooms, getBiryongRealm: () => biryongRealm,
+  createNightStreetLights, createTrafficSignals, createNightBuildingWindows, createRainWeatherEffects,
+  createSnowWeatherEffects, createSnowObjectEffects, createSnowDepthEffects, createSnowThawEffects,
+  createMeltwaterEffects, winterPerformanceSnapshot
 });
 
 // The main-gate shuttle is intentionally withheld until the Songdo campus route exists.
@@ -1513,15 +1337,19 @@ keyboardHelp = createKeyboardShortcutsPanel({
 // Photo Mode 2.0: opens from the HUD 📷 (or P) anywhere in normal play, never by place.
 // PhotoMode owns lifecycle, InputFocus and the play-camera snapshot; while it is open the
 // PhotoCameraRig is the only writer of the camera transform (see the update loop).
+const photoBindings = createWorldPhotoBindings({
+  orbit, controller, player, lobbyWorld, lobbyTransition, combatRuntime, cinematic, pointerLock, follow,
+  rooms: () => rooms, biryongRealm: () => biryongRealm, getAccountId: () => online?.userId ?? null,
+  playerAutoMove: () => playerAutoMove, emoteMenu, emotes, seats, requestEmote, inputFocus,
+  stopReason: FollowStopReason.EMOTE, pauseReason: AUTO_MOVE_CANCEL_REASON.INTERACTION,
+  overPondWater, waterY: INKYUNG_WATER_Y, smartphone: () => smartphone, roomPhotoStory: () => roomPhotoStory
+});
 const photoCamera = createPhotoCameraController({
   camera,
   collision: {
     // The gameplay chase camera's own obstacle authority; rooms and regions swap it in.
-    obstacles: () => orbit.indoor ? orbit.indoor.obstacles : orbit.outdoorObstacles,
-    floorHeight: (x, z) => {
-      const ground = controller.space?.groundHeight?.(x, z);
-      return rooms.insideRoom || !overPondWater(x, z) ? ground : Math.max(ground, INKYUNG_WATER_Y);
-    }
+    obstacles: photoBindings.obstacles,
+    floorHeight: photoBindings.floorHeight
   }
 });
 const photoMode = createPhotoMode({
@@ -1530,45 +1358,25 @@ const photoMode = createPhotoMode({
   getMount: () => controller.getPhotoHoldTarget(),
   getMountBounds: () => character.getPhotoSubjectBounds(controller.mountId),
   getPosition: () => player.getLocalPosition(),
-  getState: () => ({
-    world: player.parent !== null && !lobbyWorld.active && !lobbyTransition.active,
-    region: biryongRealm?.inBiryong === true ? "biryong" : "campus",
-    space: rooms?.currentSpace ?? null,
-    grounded: controller.grounded,
-    mounted: controller.mounted, combat: combatRuntime.active, cinematic: cinematic.active === true,
-    transitioning: rooms?.status().busy === true || biryongRealm?.busy === true,
-    accountId: online?.userId ?? null
-  }),
-  getPointerLocked: () => pointerLock.status().locked,
-  beforeOpen: () => {
-    follow.stop(FollowStopReason.EMOTE);
-    playerAutoMove?.pause(AUTO_MOVE_CANCEL_REASON.INTERACTION);
-    emoteMenu.setOpen(false);
-    emotes.cancel("photo-mode");
-  },
+  getState: photoBindings.getState,
+  getPointerLocked: photoBindings.getPointerLocked,
+  beforeOpen: photoBindings.beforeOpen,
   // A seated emote would stand the player up and move the subject out of frame.
-  requestPose: () => seats.isSeated ? "seated" : requestEmote("photo_pose"),
-  cancelPose: () => { if (emotes.active?.id === "photo_pose") emotes.cancel("photo-mode-close"); }
+  requestPose: photoBindings.requestPose,
+  cancelPose: photoBindings.cancelPose
 });
 const photoInput = createPhotoInput({
   mode: photoMode, rig: photoCamera, canvas,
-  canUseShortcut: () => inputFocus.can("GAMEPLAY_SHORTCUT"),
-  getMouseLook: () => ({ sensitivity: orbit.mouseSensitivity, invertY: orbit.invertMouseY })
+  canUseShortcut: photoBindings.canUseShortcut,
+  getMouseLook: photoBindings.getMouseLook
 });
 const photoModePanel = createPhotoModePanel({ mode: photoMode, rig: photoCamera, input: photoInput, fallbackFocus: canvas,
   capture: createPhotoCapture({ app, canvas, mode: photoMode }),
-  getCaptureContext: () => ({ ...smartphone?.captureContext(), roomStoryTicket: roomPhotoStory?.ticket() }),
-  onCaptured: async (result, context) => {
-    const stored = await smartphone?.capture(result, context) ?? null;
-    roomPhotoStory?.captured(stored, context.roomStoryTicket);
-    return stored;
-  },
-  getAlbumLatest: () => smartphone?.latestPhoto() ?? null,
-  onOpenAlbum: record => smartphone?.openAlbum(record) === true });
-window.addEventListener("pagehide", event => {
-  photoMode.close("lifecycle");
-  if (!event.persisted) { photoModePanel.destroy(); photoInput.destroy(); photoMode.destroy(); }
-});
+  getCaptureContext: photoBindings.getCaptureContext,
+  onCaptured: photoBindings.onCaptured,
+  getAlbumLatest: photoBindings.getAlbumLatest,
+  onOpenAlbum: photoBindings.onOpenAlbum });
+window.addEventListener("pagehide", event => photoBindings.pageHide(event, photoMode, photoModePanel, photoInput));
 // Single input authority: migrated owners resolve WORLD_ACTION through InputFocusManager.
 const worldActionsSuspended = () => !inputFocus.can("WORLD_ACTION");
 // F: the interaction slot's current action (NPC talk, seat, guestbook, doors, Follow stop).
@@ -2642,8 +2450,15 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) jeong
 window.addEventListener("pageshow", event => { if (event.persisted) resumeJeongseokAccess(); });
 window.addEventListener("focus", resumeJeongseokAccess);
 // PHONE-MVP-01: presentation/integration only. Existing Photo/Map/Progression own their data.
+const phoneBindings = createWorldPhonePresentationBindings({
+  smartphone: () => smartphone, roomPhotoStory: () => roomPhotoStory,
+  player, places, rooms: () => rooms, navigationSpaceId, environmentWorldTime, environment,
+  lobbyWorld, lobbyTransition, biryongRealm: () => biryongRealm, inputFocus,
+  playerAutoMove: () => playerAutoMove, pauseReason: AUTO_MOVE_CANCEL_REASON.INTERACTION,
+  hudMenu, chatPanel, emoteMenu, social, friendPanel, navigation: () => navigation
+});
 const learning = createLearningLauncher({
-  onReturn: () => smartphone?.close()
+  onReturn: phoneBindings.learningReturn
 });
 smartphone = createSmartphone({
   learning,
@@ -2651,32 +2466,16 @@ smartphone = createSmartphone({
   getIdentity: () => online?.identity ?? null, getClient: () => online?.supabase ?? null,
   getProgression: () => ({ state: progression.state, snapshot: progression.snapshot }),
   getClock: () => worldTimeHud.status().clock,
-  onAlbumViewed: record => roomPhotoStory?.albumViewed(record),
-  getCaptureContext: () => {
-    const p = player.getLocalPosition(), place = places.getCurrentPlaceZone();
-    const room = rooms?.status();
-    return { position: { x: p.x, y: p.y, z: p.z }, mapSourceId: navigationSpaceId(),
-      locationId: room?.insideRoom ? room.roomId : place?.id ?? null,
-      locationName: room?.insideRoom ? (room.roomName || "실내") : place?.displayName || "캠퍼스",
-      capturedAtWorld: { period: environmentWorldTime.status().period, environmentTime: environmentWorldTime.status().environmentTime,
-        serverNowMs: environmentWorldTime.status().clock.serverNowMs }, weatherId: environment.status().targetWeather };
-  },
-  canOpen: () => !lobbyWorld.active && !lobbyTransition.active && !rooms?.status().busy && !biryongRealm?.busy &&
-    (inputFocus.can("WORLD_ACTION") || inputFocus.snapshot().topOwners.every(id => id === "hud-menu")),
-  beforeOpen: () => {
-    playerAutoMove?.pause(AUTO_MOVE_CANCEL_REASON.INTERACTION);
-    hudMenu.setOpen(false, { focus: false }); chatPanel.setOpen(false, { focus: false }); emoteMenu.setOpen(false);
-  },
+  onAlbumViewed: phoneBindings.albumViewed,
+  getCaptureContext: phoneBindings.getCaptureContext,
+  canOpen: phoneBindings.canOpen,
+  beforeOpen: phoneBindings.beforeOpen,
   toggle: document.getElementById("phone-toggle"), mapElement: document.getElementById("full-map-panel"),
   settingsElement: document.getElementById("view-settings"),
   dailyQuizElement: document.getElementById("daily-quiz-panel"), attendanceElement: document.getElementById("attendance-panel"),
   getDailyQuizPanel: () => dailyQuizPanel, getAttendancePanel: () => attendancePanel,
   getDailyQuiz: () => dailyQuiz, getAttendance: () => attendance,
-  getSocial: () => social, onOpenFriends: () => {
-    if(!social.available)return false;
-    void friendPanel.setOpen(true);
-    return friendPanel.open;
-  },
+  getSocial: () => social, onOpenFriends: phoneBindings.openFriends,
   onWarning: showWorldStatus, jeongseok
 });
 // PWA-SHORTCUT-01: shortcut intents wait for the *normal* lobby, cinematic and Phone gates.
@@ -2706,11 +2505,8 @@ if(pwaShortcut.pending){
   window.addEventListener("pagehide",()=>app.off("update",openPwaShortcut),{once:true});
 }
 // Controller's existing destination handler runs first; Phone returns to World only on a solved route.
-document.getElementById("full-map-set-destination")?.addEventListener("click", () => {
-  const snapshot = navigation?.getSnapshot();
-  if (snapshot?.status === "GUIDING") smartphone?.navigationStarted(snapshot.destination);
-});
-window.addEventListener("pagehide", event => { if (!event.persisted) smartphone?.destroy(); });
+document.getElementById("full-map-set-destination")?.addEventListener("click", phoneBindings.destinationClick);
+window.addEventListener("pagehide", phoneBindings.pageHide);
 
 // Quest Journal P1 consumes the shared Quest Runtime only. Existing quest clients remain the progress
 // authorities; the journal never writes quest stages or rewards.
@@ -2833,112 +2629,51 @@ const accompanyPanel = createAccompanyPanel({ ...socialPanels.accompany(), contr
 accompany.onChange(() => playerCard.refresh());
 rooms.onChange(status => { if (status.insideRoom && accompany.session) void accompany.end("room"); });
 let npcAiSignedIn = false;
-async function loadOptionalNpcRuntime() {
-  if (!npcEnabled) return null;
-  let npcAiEnabled = npcAiPilotMode;
-  let npcJevEnabled = false;
-  let npcRelationshipEnabled = false;
-  let npcSharedAuthorityEnabled = npcSharedAuthorityPreviewMode;
-  let npcQuestEnabled = npcTestMode || (npcPreviewMode && startupParams.get('backGateArrival') === 'preview');
-  // CORE-15: each flag probe is bounded, so a slow AI flag never holds the NPCs or the first quest.
-  // A transient quest-flag failure starts the NPCs with the quest off and turns it on once it resolves.
-  let questFlagPending = false;
-  let relationshipFlagPending = false;
-  if (npcProductionMode) {
-    const [aiResult, questResult, jevResult, sharedAuthorityResult, relationshipResult] = await Promise.all([
-      probeFeatureFlag('/api/npc-ai'),
-      probeFeatureFlag('/api/world-quest'),
-      probeFeatureFlag('/api/npc-dialogue-route'),
-      probeFeatureFlag('/api/npc-shared-state'),
-      probeFeatureFlag('/api/npc-relationship')
-    ]);
-    npcAiEnabled = aiResult === FLAG_ENABLED;
-    npcJevEnabled = jevResult === FLAG_ENABLED;
-    npcRelationshipEnabled = relationshipResult === FLAG_ENABLED;
-    npcSharedAuthorityEnabled = sharedAuthorityResult === FLAG_ENABLED;
-    npcQuestEnabled = questResult === FLAG_ENABLED;
-    questFlagPending = questResult === FLAG_UNAVAILABLE;
-    relationshipFlagPending = relationshipResult === FLAG_UNAVAILABLE;
-  }
-  try {
-    const module = await import('../npc-factory/dev-runtime.mjs');
-    const runtime = await module.createNpcDevRuntime({
-      app, campusRoot, player, orbit,
-      studentCenterVendors: false,
-      sharedSchedulePreview: npcSharedScheduleMode,
-      worldClock,
-      sharedAuthorityEnabled: npcSharedAuthorityEnabled,
-      sharedAuthorityEndpoint: '/api/npc-shared-state',
-      getSharedAuthorityPlaceZoneId: () => places.getCurrentPlaceZone()?.id ?? null,
-      recastRuntimeShadowEnabled: npcRecastRuntimeShadowMode,
-      // The lobby keeps quest/status readbacks only; NPC simulation and route compilation wait for START.
-      isSimulationHeld: () => lobbyWorld.active,
-      onNpcTalk: (id, now) => online?.network?.setNpcTalk(id, now),
-      getBusyNpcIds: now => busyNpcIds(online?.network?.remotes.inZone(online.network.placeZoneId) ?? [], now),
-      production: npcSharedScheduleMode || npcProductionMode || npcPreviewMode || npcRosterPreviewMode || npcSocialPreviewMode || npcObservedConversationMode,
-      socialEnabled: npcSocialMode,
-      socialPreview: npcSocialPreviewMode,
-      socialBehaviorPreview: npcSocialBehaviorPreviewMode,
-      observedConversationEnabled: npcObservedConversationMode,
-      isObservedConversationBlocked: () => !inputFocus.can('WORLD_ACTION') ||
-        hudContext.snapshot().mode === 'COMBAT' || lobbyWorld.active || lobbyTransition.active ||
-        rooms?.insideRoom === true || mcmEventUi.openState || mcmEventRuntime.isDialogueOpen() ||
-        fullMap?.openState === true,
-      externalContextAction: true,
-      aiPilot: npcAiEnabled,
-      aiEndpoint: npcAiPilotMode ? '/npc-ai/decide' : '/api/npc-ai',
-      jevEnabled: npcJevEnabled,
-      jevEndpoint: '/api/npc-dialogue-route',
-      relationshipEnabled: npcRelationshipEnabled,
-      relationshipEndpoint: '/api/npc-relationship',
-      questEnabled: npcQuestEnabled,
-      questEndpoint: npcTestMode ? '/npc-quest' : '/api/world-quest',
-      sideEvent: inkyungSideEvent,
-      // P9: TML observes accepted Main 2 server results and existing Wallet/Progression readbacks only.
-      // It sends no request, owns no write and cannot block the legacy quest path.
-      tmlShadowEnabled: true,
-      getTmlShadowEconomicState: () => ({
-        walletBalance: wallet.balance(),
-        totalExp: progression.snapshot?.totalExp ?? null
-      }),
-      getDialogueWorldContext: () => {
-        const env = environment.status();
-        return {
-          weather: env.targetWeather,
-          environmentTime: env.targetTime,
-          placeZoneId: online?.network?.placeZoneId ?? null
-        };
-      },
-      // P1c / P1d: First Campus (badge + EXP) and Main2 (coin + EXP) completions carry the server Reward
-      // result. Shown through the existing reward toast lane, then the authorities the entries touched
-      // are re-read (never computed here); LEVEL UP follows the toast.
-      onQuestStateChange: progress => {
-        const next = nextDiscovery?.syncProgress(progress) ?? null;
-        const main1 = progress?.quest ?? null;
-        if (main1?.enabled === true && main1.signedIn === true && main1.ready === true &&
-            Number.isInteger(main1.stage) && main1.stage >= 0 && main1.stage < 5) {
-          core15Funnel?.firstGoalSeen();
-          if (main1.stage > 0) core15Funnel?.questStarted();
-        }
-        if (next) core15Funnel?.nextGoalSeen();
-      },
-      onQuestReward: reward => {
-        const firstCampusReward = reward.rewardId === FIRST_CAMPUS_REWARD_ID;
-        const freshFirstCampusReward = firstCampusReward && reward.status === "SUCCESS" && reward.replayed !== true;
-        if (firstCampusReward) core15Funnel?.firstReward();
-        mcmEventUi.showReward(
-          { status: reward.replayed ? "ALREADY_CLAIMED" : "CLAIMED", replayed: reward.replayed,
-            rewardResult: { status: reward.status, entries: reward.entries } },
-          freshFirstCampusReward ? { onShown: () => core15Funnel?.rewardSeen() } : undefined
-        );
-        void progression.refresh(freshFirstCampusReward ? "core15-first-campus-reward" : "reward");
-        if (reward.entries.some(entry => entry.grantType === "CURRENCY")) void wallet.refresh("reward");
-        if (reward.entries.some(entry => entry.grantType === "ITEM")) void inventory.refresh("reward");
-        // Historical metric remains at settlement for continuity. Product CORE-15 completion is
-        // emitted by core15-funnel-telemetry only after reward + growth + next-goal presentation.
-        if (freshFirstCampusReward) core15Funnel?.coreLoopComplete();
-      },
-      getAiSession: async () => {
+function loadOptionalNpcRuntime() {
+  return loadWorldNpcRuntime({
+    get npcEnabled() { return npcEnabled; },
+    get npcAiPilotMode() { return npcAiPilotMode; },
+    get npcSharedAuthorityPreviewMode() { return npcSharedAuthorityPreviewMode; },
+    get npcTestMode() { return npcTestMode; },
+    get npcPreviewMode() { return npcPreviewMode; },
+    get startupParams() { return startupParams; },
+    get npcProductionMode() { return npcProductionMode; },
+    get probeFeatureFlag() { return probeFeatureFlag; },
+    get FLAG_ENABLED() { return FLAG_ENABLED; },
+    get FLAG_UNAVAILABLE() { return FLAG_UNAVAILABLE; },
+    loadRuntimeModule: () => import('../npc-factory/dev-runtime.mjs'),
+    get app() { return app; },
+    get campusRoot() { return campusRoot; },
+    get player() { return player; },
+    get orbit() { return orbit; },
+    get npcSharedScheduleMode() { return npcSharedScheduleMode; },
+    get worldClock() { return worldClock; },
+    get places() { return places; },
+    get npcRecastRuntimeShadowMode() { return npcRecastRuntimeShadowMode; },
+    get lobbyWorld() { return lobbyWorld; },
+    get online() { return online; },
+    get busyNpcIds() { return busyNpcIds; },
+    get npcRosterPreviewMode() { return npcRosterPreviewMode; },
+    get npcSocialPreviewMode() { return npcSocialPreviewMode; },
+    get npcObservedConversationMode() { return npcObservedConversationMode; },
+    get npcSocialMode() { return npcSocialMode; },
+    get npcSocialBehaviorPreviewMode() { return npcSocialBehaviorPreviewMode; },
+    get inputFocus() { return inputFocus; },
+    get hudContext() { return hudContext; },
+    get lobbyTransition() { return lobbyTransition; },
+    get rooms() { return rooms; },
+    get mcmEventUi() { return mcmEventUi; },
+    get mcmEventRuntime() { return mcmEventRuntime; },
+    get fullMap() { return fullMap; },
+    get inkyungSideEvent() { return inkyungSideEvent; },
+    get wallet() { return wallet; },
+    get progression() { return progression; },
+    get environment() { return environment; },
+    get nextDiscovery() { return nextDiscovery; },
+    get core15Funnel() { return core15Funnel; },
+    get FIRST_CAMPUS_REWARD_ID() { return FIRST_CAMPUS_REWARD_ID; },
+    get inventory() { return inventory; },
+    getAiSession: async () => {
         const client = online?.supabase;
         if (!client || !online?.userId) return null;
         const { data, error } = await client.auth.getSession();
@@ -2946,42 +2681,20 @@ async function loadOptionalNpcRuntime() {
         return !error && session?.user?.id === online.userId && session.user.is_anonymous !== true
           ? session.access_token : null;
       },
-      onConversationOpen: () => {
-        npcDialogueInput.acquire();
-        emoteMenu.setOpen(false);
-        if (accompany?.active && accompany.session.inviteeId === online?.userId) void accompany.end("npc_dialogue");
-      },
-      onConversationClose: () => { npcDialogueInput.release(); }
-    });
-    npcTest = runtime;
-    const initialQuestStatus = runtime.getQuestStatus?.() ?? runtime.getStatus?.() ?? null;
-    questRuntime.update(initialQuestStatus ? {
-      quest: initialQuestStatus.quest,
-      main2Quest: initialQuestStatus.main2Quest
-    } : null);
-    inkyungLivingMoment?.setNpcAvailable(true);
-    npcTest?.setAiSignedIn?.(npcAiSignedIn);
-    if (questFlagPending) {
-      retryFeatureFlag('/api/world-quest', {
-        onResolved: enabled => { if (enabled && npcTest === runtime) void runtime.setQuestEnabled(true); }
-      });
-    }
-    if (relationshipFlagPending) {
-      retryFeatureFlag('/api/npc-relationship', {
-        onResolved: enabled => { if (enabled && npcTest === runtime) runtime.setRelationshipEnabled(true); }
-      });
-    }
-    npcTest?.observeNavigation?.(navigation?.getSnapshot?.() ?? null);
-    const autoMoveSnapshot = playerAutoMove?.snapshot?.();
-    if (autoMoveSnapshot) npcTest?.observeAutoMove?.(autoMoveSnapshot, autoMoveSnapshot.active ? 'ready' : 'sync');
-    lobbyQuestHighlight.update();
-    backGateLock.refresh();
-    return runtime;
-  } catch (error) {
-    inkyungLivingMoment?.setNpcAvailable(false);
-    console.warn('Campus NPC unavailable; continuing without NPCs:', error);
-    return null;
-  }
+    get npcDialogueInput() { return npcDialogueInput; },
+    get emoteMenu() { return emoteMenu; },
+    get accompany() { return accompany; },
+    publishRuntime: runtime => { npcTest = runtime; },
+    get questRuntime() { return questRuntime; },
+    get inkyungLivingMoment() { return inkyungLivingMoment; },
+    get npcTest() { return npcTest; },
+    get npcAiSignedIn() { return npcAiSignedIn; },
+    get retryFeatureFlag() { return retryFeatureFlag; },
+    get navigation() { return navigation; },
+    get playerAutoMove() { return playerAutoMove; },
+    get lobbyQuestHighlight() { return lobbyQuestHighlight; },
+    get backGateLock() { return backGateLock; }
+  });
 }
 places.onPlaceZoneChanged((previous,next)=>{
   syncAudio();
@@ -3155,14 +2868,13 @@ app.on("update", (dt) => {
 // Online P0 observes the local player after it moves; any failure leaves the World offline.
 worldLoading?.setPhase("ONLINE");
 try {
+  const onlinePresentation = createOnlinePresentation({ document, chatPanel: () => chatPanel, playerCard: () => playerCard, seats });
   online = startWorldOnline({
     app, places, player, controller,
-    createAvatar: createRemoteAvatarFactory({ app, parent: campusRoot, camera, canvas,
-      // Tapping a nameplate inspects that player; never while typing a chat message.
-      onInspect: (sessionId) => { if (!chatPanel.open) void playerCard.open(sessionId); } }),
+    createAvatar: createRemoteAvatarFactory(onlinePresentation.avatarOptions(app, campusRoot, camera, canvas)),
     moderation: { check: () => ({ ok: true }), isBlocked: (userId) => social.isBlocked(userId) },
-    hudElement: document.getElementById("online-status"),
-    isSeated: () => seats.isSeated
+    hudElement: onlinePresentation.hudElement(),
+    isSeated: onlinePresentation.isSeated
   });
   online.setLocalEquipment(loadout.accountId, publicEquipmentFor(loadout, loadout.accountId));
   // Nickname authority: the INHAGAME profile via the online identity; guests show 인덕이.
@@ -3245,11 +2957,7 @@ try {
     }
     lobbyPresenceSummary.update();
   });
-  online.chat.feed.onChange((entries) => chatPanel.renderFeed(entries));
-  online.onRemoteTeleport((userId) => {
-    follow.notifyTeleport(userId);
-    if (accompany?.peerId === userId) void accompany.end("teleport");
-  });
+  bindWorldOnlineEvents(online, { chatPanel: () => chatPanel, follow, accompany: () => accompany });
 } catch (error) {
   console.warn("INHAGAME Campus online layer unavailable; continuing offline:", error);
 }
@@ -3258,44 +2966,17 @@ try {
 // It never affects gameplay; if telemetry is unavailable the World continues normally.
 try {
   const populationClient = window.supabase?.createClient?.(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-  populationHeartbeat = startWorldPopulationHeartbeat({
-    client: populationClient,
-    onRevoked: () => {
-      // A world-only operator kick does not delete the account or character.
-      // Stop Realtime immediately; the server rejects further heartbeats until expiry.
-      online?.stop();
-      const status = document.getElementById('online-status');
-      if (status) status.textContent = '관리자가 월드 접속을 종료했습니다. 차단 해제 후 새로고침하세요.';
-    },
-    getSnapshot: () => ({
-      placeZoneId: rooms.insideRoom ? null : places.getCurrentPlaceZone()?.id ?? null,
-      space: rooms.insideRoom
-        ? rooms.room?.type === "housing_lobby" ? "housing_lobby"
-          : rooms.room?.type === "personal" ? "personal_room"
-          : "club_room"
-        : lobbyWorld.active ? "lobby" : "campus"
-    })
+  startPopulationLifecycle({
+    document, online: () => online, rooms: () => rooms, places, lobbyWorld, lobbyPresenceSummary,
+    startHeartbeat: callbacks => startWorldPopulationHeartbeat({ client: populationClient, ...callbacks }),
+    startCount: callbacks => startWorldPopulationCount({ client: populationClient, ...callbacks }),
+    getHeartbeat: () => populationHeartbeat, setHeartbeat: value => { populationHeartbeat = value; },
+    getCount: () => populationCount, setCount: value => { populationCount = value; }
   });
-  const startPopulationCount = () => {
-    if (populationCount) return populationCount;
-    populationCount = startWorldPopulationCount({
-      client: populationClient,
-      onChange: () => lobbyPresenceSummary.update()
-    });
-    lobbyPresenceSummary.update();
-    return populationCount;
-  };
-  if (populationHeartbeat?.initialPulse?.finally) {
-    void populationHeartbeat.initialPulse.finally(startPopulationCount);
-  } else {
-    startPopulationCount();
-  }
 } catch (error) {
   console.warn("INHAGAME Campus population heartbeat unavailable:", error);
 }
-window.addEventListener("pagehide", event => {
-  if (!event.persisted) populationCount?.stop();
-});
+bindPopulationPageHide(window, () => populationCount);
 
 prepareWorldInitialScene({
   streaming, player, minimapReady: () => { minimapReady = true; }, minimap: () => minimap,

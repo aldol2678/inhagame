@@ -132,7 +132,7 @@ test("chat panel clearDraft drops the previous account's unsent text", () => {
 // handler gains a dependency (or its closing lines change), update the regex / fakes here.
 function identityHarness() {
   const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-  const body = source.match(/online\.onIdentity\(\(identity\) => \{([\s\S]*?)\n  \}\);\n  online\.chat\.feed/)?.[1];
+  const body = source.match(/online\.onIdentity\(\(identity\) => \{([\s\S]*?)\n  \}\);\n  bindWorldOnlineEvents/)?.[1];
   assert.ok(body, "identity handler found in main.js");
   const log = [];
   const fake = pendingRpcClient();
