@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -29,6 +31,6 @@ test('cooking acquires blocking focus and closes on takeover, account reset, tra
   assert.match(main,/closePanels: regionBindings\.roomClosePanels/);
   assert.match(main,/closePanels: regionBindings\.biryongClosePanels/);
   assert.match(region,/d\.cookingFeature\(\)\?\.reset\(\);\s*d\.trophyDisplayPanel\(\)\?\.close/);
-  assert.match(main, /cookingFeature.update\(\);\n\s+contextActions.set\("room-furniture"/);
+  assert.match(frameReadbackSource, /cookingFeature.update\(\);\n\s+contextActions.set\("room-furniture"/);
   assert.match(housing, /d.fullMap\(\)\?\.close\(\);\s*d.smartphone\(\)\?\.close\(\)/);
 });

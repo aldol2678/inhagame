@@ -198,10 +198,13 @@ test("B. retained transport button and M obey Combat locks and the live Explore 
   const subscriptionEnd = main.indexOf("}, { emitCurrent: true });", subscriptionStart) + "}, { emitCurrent: true });".length;
   new Function("combatRuntime", "hudContext", "HUD_MODE", "controller", main.slice(subscriptionStart, subscriptionEnd))(
     runtime, { setMode() {} }, { COMBAT: "COMBAT", EXPLORE: "EXPLORE" }, r.controller);
-  const slotStart = main.indexOf("// Transport has its own slot:");
-  const slotEnd = main.indexOf("if (combatRuntime.active)", slotStart);
-  const publish = new Function("controller", "transportActions", main.slice(slotStart, slotEnd));
-  const refresh = () => { publish(r.controller, s.transport); s.transport.refresh(); };
+  assert.match(main, /updateWorldContextActions\(contextActionDeps, dt, pos, inside, inBiryong, place\)/);
+  const readbacks = code("../src/runtime/world-frame-readbacks.js");
+  const slotStart = readbacks.indexOf("// Transport has its own slot:");
+  const slotEnd = readbacks.indexOf("if (d.combatRuntime.active)", slotStart);
+  assert.ok(slotStart >= 0 && slotEnd > slotStart);
+  const publish = new Function("d", readbacks.slice(slotStart, slotEnd));
+  const refresh = () => { publish({ controller: r.controller, transportActions: s.transport }); s.transport.refresh(); };
   refresh();
   runtime.startTraining({ sourceRef: "combat.building5.training_gate", placeZoneId: "AREA_BUILDING_5_WEST" });
   r.key("KeyM");
@@ -365,7 +368,8 @@ test("space safety: rooms, lobby and teleports keep the existing mount policy", 
   assert.equal(r.controller.mounted, true);
   // Existing policy: doors refuse a mounted player (no auto-dismount), so F cannot enter a room
   // while mounted, and M stays the way out.
-  assert.match(code("../src/main.js"), /rooms\.contextAction\(\{ position: pos, grounded: controller\.grounded, mounted: controller\.mounted \}\)/);
+  assert.match(code("../src/main.js"), /updateWorldContextActions\(contextActionDeps, dt, pos, inside, inBiryong, place\)/);
+  assert.match(code("../src/runtime/world-frame-readbacks.js"), /d\.rooms\.contextAction\(\{ position: pos, grounded: d\.controller\.grounded, mounted: d\.controller\.mounted \}\)/);
   assert.equal(r.controller.getMountContextAction().id, "mount");
 });
 

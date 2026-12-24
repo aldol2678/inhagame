@@ -174,7 +174,9 @@ test("main.js wiring: member client, identity, open, shop purchase, archived MCM
   const main = source("../src/main.js");
   assert.match(main, /createInventoryClient\(\{ getClient: \(\) => online\?\.supabase \?\? null \}\)/);
   assert.match(main, /void inventory\.setAccount\(identity \? online\?\.userId \?\? null : null\)/);
-  assert.match(main, /onPurchase: \(\) => \{\s*const inventoryRead = inventory\.refresh\("purchase"\);/, "shop purchase success re-reads the inventory");
+  assert.match(main, /onPurchase: commerceBindings\.purchase/);
+  const commerce = readFileSync(new URL("../src/inventory/world-commerce-panel-bindings.js", import.meta.url), "utf8");
+  assert.match(commerce, /purchase\(\) \{\s*const inventoryRead = d\.inventory\.refresh\("purchase"\);/, "shop purchase success re-reads the inventory");
   assert.match(main, /const mcmMinigame = Object\.freeze\(\{[\s\S]*?contextAction: \(\) => null,[\s\S]*?retired: true, active: false/,
     "archived MCM exposes no launch or new reward path");
   assert.doesNotMatch(main, /createMcm2026MinigameRuntime\(/);

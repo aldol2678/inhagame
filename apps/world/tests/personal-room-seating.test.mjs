@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -302,13 +304,13 @@ test("owner/visitor/late joiner share sit and stand only in their room; occupied
 
 test("main wires one existing F/mobile seat slot, editor stand, scoped pose and indoor lookup", () => {
   const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-  assert.equal((main.match(/contextActions\.set\("seat"/g) ?? []).length, 1);
-  assert.match(main, /const nearbySeat = seating\.refreshNearby\(\)/);
+  assert.equal(((main + frameReadbackSource).match(/contextActions\.set\("seat"/g) ?? []).length, 1);
+  assert.match(frameReadbackSource, /const nearbySeat = seating\.refreshNearby\(\)/);
   const housing = readFileSync(new URL("../src/rooms/world-housing-panels.js", import.meta.url), "utf8");
   assert.match(main, /onOpenChange: housingPanelBindings.furniture/);
   assert.match(housing, /seating\.standUp\("furniture-edit"\)/);
   assert.match(main, /isSeated: \(\) => seats\.isSeated && seats\.seated\?\.roomId === personalSeatRoomId\(\)/);
   const furnitureScene = readFileSync(new URL("../src/rooms/world-furniture-scene-bindings.js", import.meta.url), "utf8");
   assert.match(furnitureScene, /!state\.editing && !d.seats\.isSeated/);
-  assert.doesNotMatch(main, /const nearbySeat = inside \? null/);
+  assert.doesNotMatch(main + frameReadbackSource, /const nearbySeat = inside \? null/);
 });

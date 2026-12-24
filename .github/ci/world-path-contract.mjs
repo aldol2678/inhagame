@@ -156,5 +156,13 @@ export function inheritedSuitePaths(suite, original) {
   if (KOREAN_FONT_SUITES.includes(suite)) more.push(KOREAN_FONT_INSTALLER_PATH);
   if (PLAYWRIGHT_DEPS_SUITES.includes(suite)) more.push(PLAYWRIGHT_DEPS_PATH);
   if (['biryong-main-control','biryong-map-guidance','graphics-integration'].includes(suite)) more.push('apps/world/tests/browser/biryong-entry-qa-fixture.mjs');
+  // The extracted commerce binding owns modal and preview focus; release-only
+  // shop transports must not silently skip the grouped or legacy shop gate.
+  if (['npc-shop-routing', 'shop-panel-focus'].includes(suite)) more.push(
+    'apps/world/src/inventory/world-commerce-panel-bindings.ts',
+    'apps/world/src/inventory/world-commerce-panel-bindings.js',
+    'apps/world/release/cloudflare-live/overrides/src/shop/**',
+    'apps/world/release/cloudflare-live/campus.patch'
+  );
   return [...new Set([...original, ...more])];
 }

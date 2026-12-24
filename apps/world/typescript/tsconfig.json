@@ -26,6 +26,10 @@
     "../src/runtime/world-frame-stages.ts",
     "../src/boot/world-startup-modes.ts",
     "../src/boot/world-boot-bindings.ts",
+    "../src/inventory/world-commerce-panel-bindings.ts",
+    "../src/social/world-social-panels.ts",
+    "../src/runtime/world-debug-status.ts",
+    "../src/runtime/world-frame-readbacks.ts",
     "../src/world-scale.ts",
     "type-contract.ts"
   ]

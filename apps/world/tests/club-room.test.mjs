@@ -1,3 +1,5 @@
+import { readFileSync as readFrameFile } from "node:fs";
+const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 // Club Room P0 · main-hall entrance → ROOM_CLUBHOUSE_01 (local interior) → back outside.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -80,13 +82,13 @@ test("2–5, 35. the enter action: only at the doorway, never mounted or airborn
   assert.equal(selectContextAction([action, c("seat", 260)]).id, "seat");
   assert.equal(selectContextAction([action, c("npc", 300), c("seat", 280)]).id, "npc");
   const main = code("../src/main.js");
-  assert.match(main, /contextActions\.set\("room-door", rooms\.contextAction\(\{ position: pos, grounded: controller\.grounded, mounted: controller\.mounted \}\)\);/);
-  for (const id of ["seat", "follow", "npc"]) assert.match(main, new RegExp(`contextActions\\.set\\("${id}"`), `${id} still publishes`);
+  assert.match(frameReadbackSource, /contextActions\.set\("room-door", rooms\.contextAction\(\{ position: pos, grounded: controller\.grounded, mounted: controller\.mounted \}\)\);/);
+  for (const id of ["seat", "follow", "npc"]) assert.match(frameReadbackSource, new RegExp(`contextActions\\.set\\("${id}"`), `${id} still publishes`);
   // Transport has its own slot (M): the door and the mount never compete for one button.
-  assert.match(main, /const mountContextAction = controller\.getMountContextAction\(\);/, "controller provides the mount offer");
-  assert.match(main, /transportActions\.set\("mount", mountContextAction \? \{ \.\.\.mountContextAction, trigger: \(\) => controller\.transportAction\(\) \} : null\);/,
+  assert.match(frameReadbackSource, /const mountContextAction = controller\.getMountContextAction\(\);/, "controller provides the mount offer");
+  assert.match(frameReadbackSource, /transportActions\.set\("mount", mountContextAction \? \{ \.\.\.mountContextAction, trigger: \(\) => controller\.transportAction\(\) \} : null\);/,
     "mount publishes to the transport slot and rechecks controller authority on activation");
-  assert.doesNotMatch(main, /contextActions\.set\("mount"/, "mount is not an interaction-slot action");
+  assert.doesNotMatch(main + frameReadbackSource, /contextActions\.set\("mount"/, "mount is not an interaction-slot action");
   assert.match(read("../npc-factory/dev-runtime.mjs"), /priority: 300/);
 });
 

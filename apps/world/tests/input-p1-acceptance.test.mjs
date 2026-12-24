@@ -9,6 +9,7 @@ const runtime = read("../src/input/pointer-lock-runtime.js");
 const hint = read("../src/input/pointer-lock-hint.js");
 const orbit = read("../src/orbit-camera-controller.js");
 const settings = read("../src/input/camera-input-settings.js");
+const debugStatus = readFileSync(new URL("../src/runtime/world-debug-status.js", import.meta.url), "utf8");
 const main = read("../src/main.js");
 const html = read("../campus/index.html");
 const css = read("../styles.css");
@@ -59,8 +60,12 @@ test("P1 acceptance: guidance and settings stay desktop-only without stealing in
 });
 
 test("P1 acceptance: debug snapshot exposes camera, Pointer Lock and guidance state", () => {
-  assert.match(main, /pointerLock:\s*pointerLock\.status\(\)/);
-  assert.match(main, /pointerLockHint:\s*pointerLockHint\.status\(\)/);
-  assert.match(main, /cameraInput:\s*cameraInputSettings\.current/);
-  assert.match(main, /camera:\s*\{ yaw: orbit\.yaw, pitch: orbit\.pitch, distance: orbit\.distance, firstPerson: orbit\.firstPerson/);
+  assert.match(debugStatus, /pointerLock:\s*d\.pointerLock\.status\(\)/);
+  assert.match(main, /get pointerLock\(\) \{ return pointerLock; \}/);
+  assert.match(debugStatus, /pointerLockHint:\s*d\.pointerLockHint\.status\(\)/);
+  assert.match(main, /get pointerLockHint\(\) \{ return pointerLockHint; \}/);
+  assert.match(debugStatus, /cameraInput:\s*d\.cameraInputSettings\.current/);
+  assert.match(main, /get cameraInputSettings\(\) \{ return cameraInputSettings; \}/);
+  assert.match(debugStatus, /camera:\s*\{ yaw: d\.orbit\.yaw, pitch: d\.orbit\.pitch, distance: d\.orbit\.distance, firstPerson: d\.orbit\.firstPerson/);
+  assert.match(main, /get orbit\(\) \{ return orbit; \}/);
 });

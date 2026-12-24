@@ -40,6 +40,37 @@ for(const [name,viewport,mobile] of [['desktop',{width:1280,height:720},false],[
   await expectFocus(null,true);
   result.steps.push('menu-focus','quest-handoff','focus-release');
   console.log(name,'modal focus cycle');
+  if(process.env.REFACTOR_UI_CHECK==="1"){
+    // Existing native HUD menu opens the guest inventory, wardrobe and mobility UI, without
+    // inventing membership or performing a purchase/equip/summon. Open next via existing
+    // debug methods to exercise actual synchronous mutual exclusion and focus handoff.
+    await (mobile?menu.tap():menu.click());
+    const invBtn=page.locator("#open-inventory");
+    await (mobile?invBtn.tap():invBtn.click());
+    await page.locator("#inventory-panel").waitFor({state:"visible"});
+    await expectFocus("inventory",false);result.steps.push("inventory-native-open");
+    await page.evaluate(()=>window.__INHAGAME_P0__.wardrobePanel.setOpen(true));
+    await expectFocus("wardrobe",false);
+    await page.locator("#inventory-panel").waitFor({state:"hidden"});
+    await page.locator("#wardrobe-panel").waitFor({state:"visible"});result.steps.push("wardrobe-handoff");
+    await page.evaluate(()=>window.__INHAGAME_P0__.wardrobePanel.setOpen(false));
+    await expectFocus(null,true);await (mobile?menu.tap():menu.click());
+    const mobilityBtn=page.locator("#open-mobility-book");await (mobile?mobilityBtn.tap():mobilityBtn.click());
+    await expectFocus("mobility-book",false);
+    await page.locator("#wardrobe-panel").waitFor({state:"hidden"});result.steps.push("mobility-handoff");
+    const closeMobility=page.locator("#mobility-book-panel .profile-close");await (mobile?closeMobility.tap():closeMobility.click());
+    await expectFocus(null,true);result.steps.push("commerce-focus-release");
+    const nearby=page.locator("#nearby-toggle");
+    await (mobile?nearby.tap():nearby.click());
+    await page.locator("#nearby-panel").waitFor({state:"visible"});
+    await expectFocus("nearby-panel",false);
+    await page.evaluate(()=>window.__INHAGAME_P0__.nearbyPanel.setOpen(false));await expectFocus(null,true);
+    result.steps.push("social-nearby-focus");
+    const debug=await page.evaluate(()=>{const d=window.__INHAGAME_P0__,s=d.getStatus();return {renderer:s.renderer,space:s.space,focus:s.inputFocus,maps:["minimap","fullMap"].every(k=>Object.hasOwn(s,k)),separate:!!window.__INHA_WORLD_RUNTIME_DIAGNOSTICS__?.status};});
+    assert.equal(debug.renderer,"WebGL2");assert.equal(debug.space,"campus");assert.equal(debug.focus.movement,true);assert.equal(debug.maps,true);assert.equal(debug.separate,true);
+    result.steps.push("debug-status-readback");console.log(name,"commerce/social/debug cycles");
+  }
+
   // Real World guest panels, same shared client, no login or server mutations.
   for(const [id,owner,statusKey] of [['daily-quiz','daily-quiz','dailyQuiz'],['attendance','attendance','attendance']]){
     await (mobile?menu.tap():menu.click());
