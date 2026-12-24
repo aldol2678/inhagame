@@ -32,14 +32,19 @@ test('all published public pages have distinct titles and consistent canonical/s
   }
 });
 
-test('existing public icon is accurately labelled, reachable in the source tree and not a screenshot claim', () => {
+test('home uses the reviewed campus screenshot; other public pages retain the branded icon', () => {
   for(const [file] of publicPages){
     const html=read(file);
-    assert.deepEqual(meta(html,'og:image'),[origin+'/campus/icons/icon-512.png']);
-    assert.deepEqual(meta(html,'og:image:alt'),['인하월드 앱 아이콘']);
-    assert.deepEqual(meta(html,'twitter:card'),['summary']);
+    const home=file==='index.html';
+    assert.deepEqual(meta(html,'og:image'),[origin+(home?'/assets/hub/renewal/og-campus.webp':'/campus/icons/icon-512.png')]);
+    assert.deepEqual(meta(html,'og:image:alt'),[home?'인하월드 중앙 수로와 본관의 캠퍼스 화면':'인하월드 앱 아이콘']);
+    assert.deepEqual(meta(html,'twitter:card'),[home?'summary_large_image':'summary']);
+    if(home){assert.deepEqual(meta(html,'og:image:width'),['1200']);assert.deepEqual(meta(html,'og:image:height'),['630']);}
     assert.ok(head(html).includes('/campus/icons/favicon-32.png'));
   }
+  const screenshot=readFileSync(new URL('../assets/hub/renewal/og-campus.webp',import.meta.url));
+  assert.equal(screenshot.subarray(0,4).toString(),'RIFF');
+  assert.equal(screenshot.subarray(8,12).toString(),'WEBP');
   for(const path of ['campus/icons/icon-512.png','campus/icons/favicon-32.png']){
     const png=readFileSync(new URL('../'+path,import.meta.url));
     assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
@@ -59,10 +64,11 @@ test('all public documents provide a large branded icon and image-preview permis
   assert.equal(icon.readUInt32BE(20), 192);
 });
 
-test('public navigation links to the independent campus page and identifies concept imagery', () => {
+test('public navigation links to the independent campus page and identifies renewed campus imagery', () => {
   const home = read('index.html');
   assert.ok(home.includes('<a class="editorial-nav-link" href="/campus/">캠퍼스</a>'));
-  assert.ok(home.includes('<img src="/assets/hub/campus-concept.svg" alt="인하월드 캠퍼스 콘셉트 일러스트"'));
+  assert.ok(home.includes('src="/assets/hub/renewal/hero-campus.webp"'));
+  assert.ok(home.includes('alt="중앙 수로 옆길에서 본관을 향해 걷는 인덕이"'));
   for (const file of ['support.html', 'updates.html', 'privacy.html', 'terms.html']) {
     assert.ok(read(file).includes('<a href="/campus/">캠퍼스</a>'), file);
   }

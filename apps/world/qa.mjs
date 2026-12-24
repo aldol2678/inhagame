@@ -993,8 +993,19 @@ assert.match(hubAccountSource, /getPermanentSession\(\)/,
 assert.match(hubCss, /\.linked-identities\s*\{/,
   "Hub renders a dedicated identity-linking surface");
 
-assert.equal((hubHtml.match(/href="\/campus\/\?lobby=1"/g) ?? []).length, 1,
-  "Hub exposes one primary Campus entry and routes it through Main Lobby");
+// The redesigned landing retains a unique primary hero entry and adds two
+// intentional contextual entries (bottom CTA and place/gallery preview).
+// Every launch still goes through the same Main Lobby route.
+for (const html of [hubHtml, readFileSync(new URL("./release/cloudflare-live/overrides/index.html", import.meta.url), "utf8")]) {
+  const launchAnchors = [...html.matchAll(/<a\b[^>]*href="\/campus\/\?lobby=1"[^>]*>/g)];
+  assert.equal(launchAnchors.length, 3, "Hub has exactly the three designed Campus entrances");
+  for (const [group, label] of [["hero-actions", "primary hero"], ["cta-actions", "bottom CTA"], ["dialog-foot", "preview dialog"]]) {
+    const blocks = [...html.matchAll(new RegExp('<div class="' + group + '">([\\s\\S]*?)<\\/div>', "g"))];
+    assert.equal(blocks.length, 1, label + " is unique");
+    assert.equal((blocks[0][1].match(/<a\b[^>]*href="\/campus\/\?lobby=1"[^>]*>/g) ?? []).length, 1,
+      label + " routes exactly once through Main Lobby");
+  }
+}
 assert.equal(hubCatalog.games.find(game => game.id === "campus")?.playUrl, "/campus/?lobby=1",
   "Campus catalog route remains Main Lobby for non-home consumers");
 assert.equal(gameCatalog.checkedPlayUrl('/campus/?lobby=1', 'campus'), '/campus/?lobby=1',
