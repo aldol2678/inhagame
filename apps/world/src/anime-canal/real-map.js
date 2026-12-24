@@ -1,4 +1,5 @@
 import { REAL_MAP } from './real-map-data.js';
+import { SOSUNG_RO, GATE_DORM_PATHS } from '../main-gate-road-layout.js';
 
 // The real streets, houses and greens around the campus, unpacked once. Places are
 // [x, z] pairs in campus units (x east, z north), rings are open.
@@ -61,4 +62,34 @@ export function stretch(points, from, to) {
     s += long;
   }
   return out;
+}
+
+
+// The west end of the authored gate road and the OSM centre line disagree by
+// about half a carriageway. Keep the map source and gameplay authority unchanged;
+// blend only the generated paint, on the last straight approach before the seam.
+const laneLength = (a,b) => Math.hypot(b[0]-a[0],b[1]-a[1]);
+const pairOf = ({x,z}) => [x,z];
+const unit = (a,b) => { const d=laneLength(a,b); return [(b[0]-a[0])/d,(b[1]-a[1])/d]; };
+const blend = (a,b,t) => a+(b-a)*t;
+const ease = t => t*t*(3-2*t);
+export function sosungWestTransition(street) {
+  if(street.name!=='소성로'||street.kind!=='main'||street.wide!==SOSUNG_RO.width||street.open.length!==2||street.open[0][0]!==0) return null;
+  const end=street.open[0][1],start=end-32,old=SOSUNG_RO.vertices.map(pairOf),past=stretch(street.points,start,end);
+  if(past.length!==2 || !(start>0) || laneLength(past[1],old[0])>6) return null;
+  const a=past[0],b=old[0],u=unit(past[0],past[1]),v=unit(old[0],old[1]),distance=laneLength(a,b),handle=distance/3;
+  const c=a.map((x,i)=>x+u[i]*handle),d=b.map((x,i)=>x-v[i]*handle);
+  // Evaluate the Hermite/Bezier centre and tangent together, so every offset
+  // strip uses the very same cross-section and exactly matches the authored end.
+  const at=t=>{
+    const r=1-t,point=a.map((x,i)=>r*r*r*x+3*r*r*t*c[i]+3*r*t*t*d[i]+t*t*t*b[i]);
+    const tangent=a.map((x,i)=>3*r*r*(c[i]-x)+6*r*t*(d[i]-c[i])+3*t*t*(b[i]-d[i]));
+    const length=Math.hypot(...tangent),normal=[tangent[1]/length,-tangent[0]/length],soft=ease(t);
+    const walkNorth=GATE_DORM_PATHS.find(p=>p.id==='sosung_north_sidewalk_west').width;
+    const walkSouth=GATE_DORM_PATHS.find(p=>p.id==='sosung_south_sidewalk').width;
+    return {point,normal,walkNorth:blend(street.walk,walkNorth,soft),walkSouth:blend(street.walk,walkSouth,soft),soft};
+  };
+  const knots=Array.from({length:65},(_,i)=>at(i/64));
+  const prefix=stretch(street.points,0,start);
+  return {start,end,old,knots,prefix};
 }
