@@ -17,6 +17,7 @@ const report = { head, status: 'RUNNING', cases: [],
   limits: ['Synthetic local saved records; authenticated lifecycle is covered by Node integration tests',
     'Touch emulation is not physical-device testing', 'Screenshots still require independent visual review'] };
 const key = 'inhagame-world-resume-v1:guest';
+const invalidNextDocument = 'resume-qa-invalid-next-document';
 const seed = { version: 2, regionId: 'BIRYONG_REALM', x: 0, y: 1.15, z: 75,
   yawDeg: 47, cameraYaw: .8, savedAt: 10_000 };
 const flush = () => writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
@@ -45,10 +46,17 @@ try {
         await wait(() => { const s = window.__INHAGAME_P0__?.getStatus?.(); return s?.renderer === 'UNAVAILABLE' || s?.loading?.finished; });
         assert.equal(await page.evaluate(() => window.__INHAGAME_P0__.getStatus().renderer), 'WebGL2');
       };
-      await page.addInitScript(({ key, seed }) => {
+      await page.addInitScript(({ key, seed, invalidNextDocument }) => {
+        // Seed an invalid record only after the old gameplay document is gone: its
+        // periodic frame save may otherwise overwrite the injected record before reload.
+        if (sessionStorage.getItem(invalidNextDocument) === '1') {
+          sessionStorage.removeItem(invalidNextDocument);
+          localStorage.setItem(key, JSON.stringify({ ...seed, x: -24, z: 58 }));
+          return;
+        }
         if (sessionStorage.getItem('resume-qa-seeded')) return;
         localStorage.setItem(key, JSON.stringify(seed)); sessionStorage.setItem('resume-qa-seeded', '1');
-      }, { key, seed });
+      }, { key, seed, invalidNextDocument });
       await page.goto(`${smoke.origin}/campus/?lobby=1&envTime=day&envWeather=clear`, { waitUntil: 'domcontentloaded' });
       await boot();
       assert.equal(await page.locator('#resume-last-location').isVisible(), true);
@@ -74,8 +82,15 @@ try {
       await page.screenshot({ path: path.join(output, `${spec.name}-resumed.png`) });
       report.cases.push({ name: spec.name, arrived, saved, reloaded });
       // Unsafe saved building coordinates must leave the safe Main Gate CTA available.
-      await page.evaluate(({ key, seed }) => localStorage.setItem(key, JSON.stringify({ ...seed, x: -24, z: 58 })), { key, seed });
+      await page.evaluate(flag => sessionStorage.setItem(flag, '1'), invalidNextDocument);
       await page.reload({ waitUntil: 'domcontentloaded' }); await boot();
+      const invalidFixture = await page.evaluate(key => ({
+        raw: JSON.parse(localStorage.getItem(key)),
+        state: window.__INHAGAME_P0__.resumeStore.read().state
+      }), key);
+      assert.equal(invalidFixture.raw?.x, -24);
+      assert.equal(invalidFixture.raw?.z, 58);
+      assert.equal(invalidFixture.state, 'INVALID');
       assert.equal(await page.locator('#resume-last-location').isVisible(), false);
       await page.locator('#main-gate-start').click();
       await wait(() => {
