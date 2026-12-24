@@ -16,16 +16,25 @@ const require = createRequire(new URL('../../../../apps/world/tests/browser/pack
 const { chromium } = require('playwright');
 const groups = JSON.parse(await readFile(new URL('./shots.json', import.meta.url), 'utf8'));
 const layout = JSON.parse(await readFile(new URL('./room-layout.json', import.meta.url), 'utf8'));
+const social = JSON.parse(await readFile(new URL('./social.json', import.meta.url), 'utf8'));
 const unknown = only.filter(name => !groups[name]);
 if (unknown.length) throw new Error(`unknown group: ${unknown.join(', ')}`);
 
-// 내 방은 회원만 열 수 있어서, 이 컴퓨터 안에서만 쓰는 가짜 회원으로 연다. 실제 계정·서버에는 닿지 않는다.
+// 내 방과 친구·쪽지는 회원만 열 수 있어서, 이 컴퓨터 안에서만 쓰는 가짜 회원으로 연다. 실제 계정·서버에는 닿지 않는다.
 const FAKE_SESSION = '5b8e2c74-6d13-4f0a-8c39-1e7a90b2d655';
 const FAKE_ROOM = '7f0d5f0e-3b52-4b6e-9a51-2c6f8a1d4e10';
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.wasm': 'application/wasm'
+};
+
+const fakeConversation = ({ userId, nickname, minutesAgo, last }, index) => {
+  const createdAt = new Date(Date.now() - minutesAgo * 60000).toISOString();
+  return {
+    conversationId: `conversation-${index}`, other: { userId, nickname }, updatedAt: createdAt, unreadCount: 0, blockedByMe: false,
+    lastMessage: { id: `message-${index}`, senderId: userId, body: last, deleted: false, createdAt }
+  };
 };
 
 function apiReply(path, session) {
@@ -39,6 +48,9 @@ function apiReply(path, session) {
   if (path === '/api/world-personal-room') {
     return { roomId: FAKE_ROOM, ownerUserId: session, roomType: 'DORM_1_BASIC', visibility: 'private' };
   }
+  if (path === '/api/world-social') return { friends: social, incoming: [], outgoing: [], blocked: [] };
+  if (path === '/api/hub-messages') return social.map(fakeConversation);
+  if (path === '/api/hub-messages/unread') return 0;
   if (path === '/api/world-room-furniture') return { roomId: FAKE_ROOM, role: 'owner', revision: 1, objects: layout };
   return null;
 }
@@ -47,8 +59,8 @@ const server = createServer(async (request, response) => {
   let path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
   if (path.startsWith('/api/')) {
     const body = apiReply(path, request.headers['x-session-id']);
-    response.writeHead(body ? 200 : 204, { 'content-type': 'application/json' });
-    return response.end(body ? JSON.stringify(body) : undefined);
+    response.writeHead(body === null ? 204 : 200, { 'content-type': 'application/json' });
+    return response.end(body === null ? undefined : JSON.stringify(body));
   }
   if (path.endsWith('/')) path += 'index.html';
   const file = resolve(join(root, path));
@@ -124,7 +136,7 @@ async function enterRoom() {
 async function captureGroup(browser, name, { size: [width, height], shots }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, serviceWorkers: 'block' });
   await context.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
-  if (name === 'room') await context.addInitScript(id => localStorage.setItem('inhaworld-firebase-session-v1', id), FAKE_SESSION);
+  if (name === 'room' || name === 'social') await context.addInitScript(id => localStorage.setItem('inhaworld-firebase-session-v1', id), FAKE_SESSION);
   await context.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
   const page = await context.newPage();
   const lobby = name === 'lobby' ? 'lobby=1&' : '';
@@ -141,7 +153,14 @@ async function captureGroup(browser, name, { size: [width, height], shots }) {
     } else {
       const result = await page.evaluate(options => window.__shoot(options), { ...shot, room: name === 'room' });
       if (!result.newLook || result.tier !== 'high') throw new Error(`${shot.id}: new look ${result.newLook}, tier ${result.tier}`);
-      await writeFile(file, Buffer.from(result.png, 'base64'));
+      if (name === 'social') {
+        await page.locator('#phone-toggle').click();
+        await page.locator('.smartphone-app[data-app-id="messages"]').click();
+        await page.locator('.phone-messages-inbox-item').nth(social.length - 1).waitFor();
+        await page.mouse.move(2, 2);
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: file });
+      } else await writeFile(file, Buffer.from(result.png, 'base64'));
     }
     console.log(`${name}/${shot.id}`);
   }

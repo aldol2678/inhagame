@@ -1,0 +1,6 @@
+[
+  { "userId": "11111111-1111-4111-8111-111111111111", "nickname": "수로산책", "avatar": "explorer", "minutesAgo": 2, "last": "정석학술정보관 앞 단풍도 예뻐. 꼭 들러 봐!" },
+  { "userId": "22222222-2222-4222-8222-222222222222", "nickname": "단풍수집가", "avatar": "star", "minutesAgo": 14, "last": "인경호 노을 사진 찍었어. 하늘이 온통 분홍색!" },
+  { "userId": "33333333-3333-4333-8333-333333333333", "nickname": "책읽는오리", "avatar": "scholar", "minutesAgo": 47, "last": "오늘의 퀴즈 풀었어?" },
+  { "userId": "44444444-4444-4444-8444-444444444444", "nickname": "방꾸미기", "avatar": "classic", "minutesAgo": 95, "last": "책상을 창가로 옮겼더니 훨씬 좋아." }
+]

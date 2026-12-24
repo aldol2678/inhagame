@@ -7,9 +7,9 @@ RPG 게임 공식 홈페이지처럼 만든 새 첫 화면 시안이다. **공�
 ## 1. 파일
 
 - `index.html`, `styles.css`, `main.js`: 화면
-- `assets/shots/`: 사진. `play-social.svg`만 임시 그림이다.
+- `assets/shots/`: 사진
 - `_headers`: 미리보기 배포용 `noindex`. 운영에 옮길 때는 빼야 한다.
-- `capture/`: 사진을 다시 찍는 스크립트와 촬영 위치
+- `capture/`: 사진을 다시 찍는 스크립트와 촬영 위치, 가짜 응답
 
 ## 2. 구성
 
@@ -28,9 +28,10 @@ RPG 게임 공식 홈페이지처럼 만든 새 첫 화면 시안이다. **공�
 | 장소 | `place-lake` | 인경호 | 낮 |
 | 장소 | `place-canal` | 중앙 수로 | 낮 |
 | 장소 | `place-bldg5` | 5호관 외관 | 낮 |
-| 장소 | `place-biryong` | 비룡타워(게임 안 이름은 비룡탑) | 낮 |
+| 장소 | `place-biryong` | 비룡탑 | 낮 |
 | 플레이 | `play-explore` | 중앙 수로 옆길 | 낮 |
 | 플레이 | `play-quest` | 정문 시작 화면(게스트) | 낮 |
+| 플레이 | `play-social` | 본관 앞에서 연 폰 메시지함 | 낮 |
 | 플레이 | `play-room` | 제1생활관 내 방 | 실내 |
 | 갤러리 | `gallery-01` | 인경호와 정자 | 노을 |
 | 갤러리 | `gallery-02` | 본관 앞 | 밤 |
@@ -40,11 +41,12 @@ RPG 게임 공식 홈페이지처럼 만든 새 첫 화면 시안이다. **공�
 | 갤러리 | `gallery-06` | 중앙 수로 | 밤 |
 
 - 내 방은 회원만 열 수 있어서, 촬영용 서버의 가짜 회원과 상점에 있는 가구 6개로 찍었다. 실제 계정과 서버는 쓰지 않았다.
+- 친구·채팅은 실제 게임의 폰 메시지함이다. 친구 이름과 쪽지는 `capture/social.json`에 적은 가짜 내용이고, 실제 계정끼리 주고받는 것은 확인하지 않았다.
 - 아케이드 4장은 2026-12-24에 각 게임 화면을 찍은 것이다. 캠퍼스 그래픽과 관계없어 다시 찍지 않았다.
 
-## 4. 아직 비어 있는 자리
+## 4. 운영 반영 전에 정할 것
 
-**친구·채팅** (`play-social.svg`, "촬영 예정" 배지). 지금 공개 빌드의 캠퍼스는 `LocalOnlyTransport`를 써서 다른 플레이어가 화면에 나타나지 않고 실시간 채팅도 오가지 않는다. 연출해서 찍으면 없는 기능을 있는 것처럼 보이게 되므로 비워 두었다. 같은 이유로 세계관과 친구·채팅 카드의 "실시간" 문구도 운영 반영 전에 정해야 한다.
+**"실시간" 문구.** 친구와 1:1 쪽지는 공개 사이트에 있다(회원 전용). 반면 캠퍼스 안에서 다른 플레이어를 보고 채팅하는 기능은 화면만 있고, 공개 빌드가 `LocalOnlyTransport`를 써서 서로 이어지지 않는다. 그래서 세계관의 "실시간으로 만날 수 있습니다"와 친구·채팅 카드의 "실시간으로 대화합니다"는 지금 공개 빌드와 맞지 않는다.
 
 ## 5. 사진 다시 찍기
 
@@ -54,4 +56,4 @@ Node.js 22.12 이상과 Playwright가 필요하다. 저장소 루트에서:
     node apps/world/scripts/build-cloudflare-live.mjs /tmp/inha-live
     node docs/prototypes/homepage-renewal/capture/capture.mjs /tmp/inha-live /tmp/inha-shots
 
-뒤에 `campus-wide`, `campus-tall`, `campus-card`, `lobby`, `room` 가운데 필요한 묶음만 적을 수도 있다. 캠퍼스는 늘 옛 모습으로 먼저 열리므로, 스크립트는 새 모습이 실제로 떠 있을 때만 사진을 저장한다. 나온 PNG를 WebP로 바꿔 `assets/shots/`에 넣는다.
+뒤에 `campus-wide`, `campus-tall`, `campus-card`, `lobby`, `room`, `social` 가운데 필요한 묶음만 적을 수도 있다. 캠퍼스는 늘 옛 모습으로 먼저 열리므로, 스크립트는 새 모습이 실제로 떠 있을 때만 사진을 저장한다. 나온 PNG를 WebP로 바꿔 `assets/shots/`에 넣는다.
