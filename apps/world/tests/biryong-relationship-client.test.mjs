@@ -100,7 +100,9 @@ test("main uses server relationship projection for dialogue and identity boundar
   assert.match(main, /getRelationshipStage: npcId => biryongRelationships\.stage\(npcId\)/);
   assert.match(main, /getUnlockedFacts: npcId => biryongRelationships\.facts\(npcId\)/);
   assert.match(main, /biryongRelationships\.setAccount\(identity \? online\?\.userId \?\? null : null\)/);
-  assert.match(main, /biryongRelationships\.refresh\("region-enter"\)/);
+  const bindings = readFileSync(new URL('../src/rooms/world-region-bindings.js', import.meta.url), 'utf8');
+  assert.match(main, /biryongRealm\.onChange\(regionBindings\.biryongChange\)/);
+  assert.match(bindings, /biryongRelationships\(\)\.refresh\("region-enter"\)/);
   assert.match(dialogue, /getUnlockedFacts = \(\) => \[\]/);
   assert.match(dialogue, /fact\.dialogueLine/);
   assert.doesNotMatch(dialogue, /world_biryong_npc_relationship_advance_v1/);

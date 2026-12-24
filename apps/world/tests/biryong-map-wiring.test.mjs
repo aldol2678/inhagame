@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+const autoMove=readFileSync(new URL('../src/navigation/world-auto-move.js',import.meta.url),'utf8');
+const bootstrap=readFileSync(new URL('../src/navigation/world-navigation-bootstrap.js',import.meta.url),'utf8');
 test('main mounts region-specific maps instead of hiding Biryong behind the indoor guard',()=>{
   assert.match(main,/createBiryongMapDataSource\(\)/);
   assert.match(main,/setDataSource\(biryongMapDataSource, \{ id: WORLD_REGION_ID.BIRYONG_REALM, indoor: false/);
@@ -9,9 +11,11 @@ test('main mounts region-specific maps instead of hiding Biryong behind the indo
   assert.match(main,/if \(rooms\?\.insideRoom \|\| biryongRealm\?\.inBiryong\) return null/,'Campus objective never appears in Biryong local x/z');
 });
 test('main routes Biryong through its provider and scopes old Campus quest observers',()=>{
-  assert.match(main,/createBiryongNavigation\(\)/);
-  assert.match(main,/navigationProviderFor\(navigationSpaceId\(\)\)/);
-  assert.match(main,/snapshot\.destination\?\.mapSourceId === CAMPUS_NAV_SPACE/);
+  assert.match(main,/createWorldNavigation\(\{ navigationSpaceId, getElement:/);
+  assert.match(bootstrap,/createBiryongNavigation\(\)/);
+  assert.match(bootstrap,/navigationProviderFor\(navigationSpaceId\(\)\)/);
+  assert.match(main,/campusSpaceId: CAMPUS_NAV_SPACE/);
+  assert.match(autoMove,/snapshot\.destination\?\.mapSourceId === campusSpaceId/);
   assert.match(main,/onNavigate: poiId =>/);
   assert.match(main,/biryongMapDataSource\?\.poiRegistry\(\)\.get\(poiId\)/);
 });

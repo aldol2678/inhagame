@@ -32,21 +32,27 @@ test('NPC role alone cannot bind trade; exact NPC, vendor and shop are required'
 
 test('main has no Student Center HUD/entrance/vendor entry and still closes invalid shop access', async () => {
   const { readFileSync } = await import('node:fs');
-  const { default: vm } = await import('node:vm');
+  const { createWorldFrameStages } = await import('../src/runtime/world-frame-stages.js');
   const source = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /shopButton|shopEntry|createShopEntryCompatibility|createStudentVendorInteraction|guideStudentCenterShops/);
   assert.match(source, /studentCenterVendors: false/);
   assert.doesNotMatch(source, /getShopRoutes:/);
-  const condition = source.match(/  if \(shopPanel.open && activeShopAccess &&[\s\S]*?shopPanel.setOpen\(false\);\n  \}/)[0];
-  for (const cause of ['access', 'room', 'realm', 'lobby', 'transition', 'mount', 'combat']) {
-    let closes = 0;
-    vm.runInNewContext(condition, {
+  assert.match(source, /if \(worldFrameStages\.handleGuardedFrame\(dt\)\) return;/);
+  for (const cause of ['access', 'room', 'realm', 'lobby', 'transition', 'mount', 'combat', 'valid']) {
+    let closes = 0, statusReads = 0;
+    // Allow the access predicate's first room read to represent the test cause;
+    // the subsequent busy state keeps the rest of the frame out of this isolated fixture.
+    const frame = createWorldFrameStages({
+      syncAudio() {}, photoMode: { update() {} }, dormShop: { update() {} },
       shopPanel: { open: true, setOpen: open => { assert.equal(open, false); closes++; } },
-      activeShopAccess: () => cause !== 'access', rooms: { status: () => ({ busy: cause === 'room' }) },
+      activeShopAccess: () => cause !== 'access', rooms: { status: () => ({ busy: ++statusReads > 1 || cause === 'room' }) },
       biryongRealm: { busy: cause === 'realm' }, lobbyWorld: { active: cause === 'lobby' },
       lobbyTransition: { active: cause === 'transition' }, controller: { mounted: cause === 'mount' },
-      combatRuntime: { active: cause === 'combat' }
+      combatRuntime: { active: cause === 'combat' }, playerActivityAudio: { reset() {} },
+      orbit: { apply() {} }, player: { getLocalPosition: () => ({ x: 0, y: 0, z: 0 }) },
+      character: { eyeHeight: 1.6 }
     });
-    assert.equal(closes, 1, cause);
+    assert.equal(frame.handleGuardedFrame(.016), true);
+    assert.equal(closes, cause === 'valid' ? 0 : 1, cause);
   }
 });

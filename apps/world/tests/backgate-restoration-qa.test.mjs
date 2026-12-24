@@ -17,7 +17,7 @@ test('browser QA refuses non-hosted runs or an unpinned head',()=>{
 });
 test('combined browser fixture retains exact-head, same-camera, stationary and controller checks',async()=>{
   const source=await readFile(new URL('./browser/backgate-restoration-smoke.mjs',import.meta.url),'utf8');
-  for(const expected of ['expectedScreenshots=EXPECTED_SCREENSHOTS','assert.equal(stable.changed, 0)','assert.equal(stable.changedFacade, 0)','assert.deepEqual(newRoad.cases,oldRoad.cases','assert.deepEqual(current.camera, old.camera','EXPECTED_BACKGATE_HEAD'])assert.ok(source.includes(expected),expected);
+  for(const expected of ['expectedScreenshots=EXPECTED_PAIRS*variants.length','assert.equal(stable.changed, 0)','assert.equal(stable.changedFacade, 0)','assert.deepEqual(newRoad.cases,oldRoad.cases','assert.deepEqual(current.camera, old.camera','EXPECTED_BACKGATE_HEAD'])assert.ok(source.includes(expected),expected);
 });
 
 test('only the historically absent side-crossing accepts zero baseline contribution; every new target must render',async()=>{

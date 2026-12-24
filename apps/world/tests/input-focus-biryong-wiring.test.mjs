@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
+
 const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 const biryong = readFileSync(new URL("../src/biryong/biryong-system.js", import.meta.url), "utf8");
 
 test("Biryong scripted flow uses one BLOCKING_UI owner in main", () => {
-  assert.match(main, /ownerId: "biryong-scripted".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
+  assert.match(inputOwners, /ownerId: "biryong-scripted".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
   assert.match(main, /onInputLockChange:\s*\(locked\)\s*=>\s*\{[\s\S]*biryongScriptedInput\.acquire\(\)[\s\S]*biryongScriptedInput\.release\(\)/s);
   const createBlock = main.match(/biryong = createBiryongSystem\(\{[\s\S]*?\n\}\);/)?.[0] ?? "";
   assert.doesNotMatch(createBlock, /\bcontroller\b/, "Biryong no longer receives direct PlayerController authority");

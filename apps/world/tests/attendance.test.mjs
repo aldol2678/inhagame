@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createAttendanceClient, parseAttendance, ATTENDANCE_RPC, ATTENDANCE_STATE } from "../src/attendance/attendance-client.js";
 import { createAttendancePanel, calendarCells, monthLabel, ATTENDANCE_TEXT } from "../src/attendance/attendance-panel.js";
 import { rewardToastMessage, rewardLine } from "../src/events/zombie-university-2026/event-ui.js";
+
+const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
 
 const coinReward = (rewardId, amount) => Object.freeze({
   rewardId, rewardVersion: 1, rewardTransactionId: `tx-${rewardId}`, status: "SUCCESS", replayed: false, completedAt: "2026-09-29T00:00:00Z",
@@ -189,10 +192,11 @@ test("main.js wiring: ☰ 📅 출석부, own BLOCKING_UI owner, account binding
   const html = await readFile(new URL("../campus/index.html", import.meta.url), "utf8");
   assert.match(html, /id="hud-menu"[\s\S]*id="open-attendance"[^>]*>📅 <span>출석부<\/span><\/button>/);
   assert.match(html, /id="attendance-panel"[^>]*role="dialog"/);
-  assert.match(main, /ownerId: "attendance".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
+  assert.match(inputOwners, /ownerId: "attendance".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
   assert.match(main, /void attendance\.setAccount\(identity \? online\?\.userId \?\? null : null\)/);
-  const block = main.slice(main.indexOf("const attendance = createAttendanceClient"), main.indexOf("\n});", main.indexOf("const attendance = createAttendanceClient")));
-  assert.match(block, /mcmEventUi\.showReward\(/);
+  const dailyComposition = await readFile(new URL("../src/life/world-daily-clients.ts", import.meta.url), "utf8");
+  const block = dailyComposition.slice(dailyComposition.indexOf("const attendance = createAttendanceClient"), dailyComposition.indexOf("\n  });", dailyComposition.indexOf("const attendance = createAttendanceClient")));
+  assert.match(block, /getRewardUi\(\)\.showReward\(/);
   assert.match(block, /누적 출석 보상/);
   assert.match(block, /wallet\.refresh\("reward"\)/);
   assert.doesNotMatch(block, /progression\.refresh|inventory\.refresh|\+ *(10|30|50|100|150)\b|Date|balance/, "coin only, no client math");

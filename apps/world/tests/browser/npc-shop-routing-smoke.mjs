@@ -26,6 +26,10 @@ try{
    const result=await evalQA(()=>{const q=window.__NPC_SHOPS__,a=q.place(0),label=a.label;q.place(1);const stale=a.trigger();q.setGate({available:false});const locked=q.interaction.observe();q.setGate({available:true,ready:false});const missing=q.interaction.observe();q.setGate({ready:true});const v=q.vendors[1];q.setPosition({...v.position,y:v.position.y+10});return{label,stale,locked:locked.disabled,missing,above:q.interaction.observe(),ids:q.ids};});
    assert.match(result.label,/나수현/);assert.equal(result.stale,false);assert.equal(result.locked,true);assert.equal(result.missing,null);assert.equal(result.above,null);assert.equal(new Set(result.ids).size,3);
   });
+  await run('retired Student Center vendors never open a shop or read stock',async()=>{
+   const result=await evalQA(()=>{const q=window.__NPC_SHOPS__;q.setGate({available:true,ready:true,blocked:false});return q.vendors.map((v,i)=>({fresh:q.place(i).trigger(),calls:q.calls.length}));});
+   assert.deepEqual(result,[{fresh:false,calls:0},{fresh:false,calls:0}]);assert.equal(await page.locator('#shop').isVisible(),false);
+  });
   await run('rapid vendor switching isolates late read and displayed title',async()=>{
    await evalQA(()=>window.__NPC_SHOPS__.holdRead(window.__NPC_SHOPS__.ids[0]));await page.locator('#vendor-0').click();await open(1);
    await evalQA(()=>window.__NPC_SHOPS__.finish('read'));await page.waitForFunction(()=>window.__NPC_SHOPS__.shop.state==='READY');

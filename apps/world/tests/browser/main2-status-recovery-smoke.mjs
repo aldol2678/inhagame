@@ -72,7 +72,8 @@ const server = createServer(async (req, res) => {
     if (req.url === '/fixture.mjs') { res.setHeader('Content-Type', 'text/javascript'); res.end(fixture); return; }
     const path = resolve(worldRoot, `.${new URL(req.url, 'http://localhost').pathname}`);
     if (!path.startsWith(worldRoot.endsWith(sep) ? worldRoot : worldRoot + sep)) throw Error('invalid path');
-    res.setHeader('Content-Type', extname(path) === '.css' ? 'text/css' : 'text/javascript');
+    // Browsers refuse a JSON module import that is not served as JSON.
+    res.setHeader('Content-Type', { '.css': 'text/css', '.json': 'application/json' }[extname(path)] ?? 'text/javascript');
     res.end(await readFile(path));
   } catch { res.writeHead(404); res.end(); }
 });
@@ -118,15 +119,19 @@ if (process.env.WORLD_SMOKE_SERVE_ONLY === '1') {
   await page.getByRole('button', { name: 'Main 2 퀘스트 다시 불러오기' }).click();
   await page.waitForFunction(() => fixture.status().statusState === 'READY');
   assert.equal(await page.evaluate(() => fixture.requests.length), 5);
-  assert.equal(await page.getByRole('button', { name: '후문 안내 학생까지 길 안내' }).isVisible(), true);
+  assert.deepEqual(await page.evaluate(() => ({ quest: document.getElementById('quest-hud').dataset.state,
+    label: document.getElementById('next-discovery-primary').getAttribute('aria-label') })),
+    { quest: 'AVAILABLE', label: '후문 안내 학생까지 길 안내' }, 'the recovered quest reached the card');
+  assert.equal(await page.locator('#quest-hud').isVisible(), false, 'recovered guidance stays off the campus screen');
   assert.equal(await page.locator('#quest-hud-open').isDisabled(), false);
-  await page.getByRole('button', { name: '후문 안내 학생까지 길 안내' }).click();
-  assert.equal(await page.evaluate(() => fixture.navigations), 1);
   if (output) await page.screenshot({ path: resolve(output, 'main2-recovered-1280.png') });
+  await page.evaluate(() => document.getElementById('next-discovery-primary').click());
+  assert.equal(await page.evaluate(() => fixture.navigations), 1, 'the guide action still routes when its card is hidden');
   await page.evaluate(() => fixture.signOut());
   assert.equal(await page.locator('#quest-hud').isVisible(), false);
   await page.evaluate(() => fixture.signIn());
-  assert.equal(await page.getByRole('button', { name: '후문 안내 학생까지 길 안내' }).isVisible(), true);
+  assert.equal(await page.evaluate(() => fixture.status().statusState), 'READY');
+  assert.equal(await page.locator('#quest-hud').isVisible(), false);
   for (const lateSuccess of [true, false]) {
     await page.evaluate(async () => { fixture.mode = 'fail'; await fixture.signIn(); await fixture.drain(); });
     assert.equal(await page.evaluate(() => fixture.status().statusState), 'UNAVAILABLE');
@@ -134,6 +139,7 @@ if (process.env.WORLD_SMOKE_SERVE_ONLY === '1') {
     await page.getByRole('button', { name: 'Main 2 퀘스트 다시 불러오기' }).click();
     await page.waitForFunction(index => fixture.requests.length === index + 1, oldRequest);
     assert.equal(await page.evaluate(() => fixture.status().statusState), 'LOADING');
+    assert.equal(await page.locator('#quest-hud').isVisible(), true, 'the card stays while the retry runs');
     await page.evaluate(async () => { fixture.mode = 'success'; fixture.available = false; await fixture.signIn(); });
     await page.evaluate(async ({ index, ok }) => {
       fixture.release(index, ok); await fixture.retryPromise.catch(() => {});
@@ -152,7 +158,7 @@ if (process.env.WORLD_SMOKE_SERVE_ONLY === '1') {
   if (output) await writeFile(resolve(output, 'main2-recovery-result.json'), JSON.stringify({
     result: 'PASS', browserVersion: browser.version(), fixture: 'committed client/runtime/HUD with synthetic sessions and responses',
     widths: [360, 390, 1280], retryDelaysMs: [1000, 3000, 8000], initialFailedRequests: 4,
-    manualRetryAndGuideClick: true, signOutAndReconnect: true, lateAccountSuccessIgnored: true, lateAccountFailureIgnored: true,
+    manualRetryClick: true, guideAction: true, recoveredGuidanceHidden: true, signOutAndReconnect: true, lateAccountSuccessIgnored: true, lateAccountFailureIgnored: true,
     pageErrors: errors, offOriginRequests: offOrigin
   }, null, 2) + '\n');
   console.log(`Main2 recovery browser smoke PASS: Chromium ${browser.version()}, real client + HUD, synthetic responses only`);

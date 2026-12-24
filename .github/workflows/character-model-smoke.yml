@@ -17,6 +17,10 @@ on:
       - 'apps/world/assets/induck-v3.glb'
       - 'apps/world/assets/annyongi-flight-v1.glb'
       - '.github/workflows/character-model-smoke.yml'
+      - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
+      - 'apps/world/src/rooms/furniture-visual-assets.js'
+      - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -47,7 +51,9 @@ jobs:
         run: node --test apps/world/tests/browser/character-model-loading-runtime.test.mjs
       - name: Install Chromium
         working-directory: apps/world/tests/browser
-        run: npx playwright install --with-deps chromium
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
+          npx playwright install --with-deps chromium
       - name: Actual WebGL2 partial failure and disposal
         env:
           WORLD_SMOKE_DISABLE_WEBGPU: '1'

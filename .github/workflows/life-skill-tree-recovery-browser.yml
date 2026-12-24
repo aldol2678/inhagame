@@ -7,6 +7,13 @@ on:
       - 'apps/world/styles.css'
       - 'apps/world/tests/browser/life-skill-tree-recovery-*'
       - '.github/workflows/life-skill-tree-recovery-browser.yml'
+      - 'apps/world/tests/browser/harness.mjs'
+      - 'apps/world/tests/browser/harness-source.mjs'
+      - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
+      - 'apps/world/src/rooms/furniture-visual-assets.js'
+      - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -30,8 +37,9 @@ jobs:
       - name: Install Chromium and Korean glyph coverage
         working-directory: apps/world/tests/browser
         run: |
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
           npx playwright install --with-deps chromium
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Verify read recovery and stale-response regressions
         run: node --test apps/world/tests/life-skill-book.test.mjs
       - name: Render offline read failure and retry flows

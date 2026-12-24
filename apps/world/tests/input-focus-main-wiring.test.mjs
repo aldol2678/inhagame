@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
+
 const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 const orbit = readFileSync(new URL("../src/orbit-camera-controller.js", import.meta.url), "utf8");
 const pointerLock = readFileSync(new URL("../src/input/pointer-lock-runtime.js", import.meta.url), "utf8");
@@ -62,7 +64,7 @@ test("chat open state owns one CHAT claim and releases the same token", () => {
 
 test("HUD menu, keyboard help and Full Map use reusable BLOCKING_UI owners", () => {
   for (const owner of ["hud-menu", "keyboard-help", "full-map"]) {
-    assert.match(main, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.BLOCKING_UI`, "s"));
+    assert.match(inputOwners, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.BLOCKING_UI`, "s"));
   }
   assert.match(main, /onOpen:\s*\(\)\s*=>\s*\{\s*hudMenuInput\.acquire\(\)/s);
   assert.match(main, /onClose:\s*\(\)\s*=>\s*\{ hudMenuInput\.release\(\); \}/);
@@ -79,7 +81,7 @@ test("HUD menu, keyboard help and Full Map use reusable BLOCKING_UI owners", () 
 
 test("Shop, Inventory and Wardrobe use BLOCKING_UI owners before closing sibling panels", () => {
   for (const owner of ["shop", "inventory", "wardrobe"]) {
-    assert.match(main, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.BLOCKING_UI`, "s"));
+    assert.match(inputOwners, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.BLOCKING_UI`, "s"));
   }
 
   const inventory = main.match(/const inventoryPanel = createInventoryPanel\(\{[\s\S]*?inventoryButton\?\.addEventListener/)?.[0] ?? "";
@@ -103,8 +105,8 @@ test("Shop, Inventory and Wardrobe use BLOCKING_UI owners before closing sibling
 });
 
 test("Lobby stays SYSTEM_LOCK while the entry transition preserves desktop Pointer Lock", () => {
-  assert.match(main, /ownerId: "lobby-world".*policy: INPUT_FOCUS_POLICY\.SYSTEM_LOCK/s);
-  assert.match(main, /ownerId: "lobby-transition"[\s\S]*priority: INPUT_FOCUS_POLICY\.SYSTEM_LOCK\.priority \+ 10[\s\S]*pointerLockDesired: true/s);
+  assert.match(inputOwners, /ownerId: "lobby-world".*policy: INPUT_FOCUS_POLICY\.SYSTEM_LOCK/s);
+  assert.match(inputOwners, /ownerId: "lobby-transition"[\s\S]*priority: INPUT_FOCUS_POLICY\.SYSTEM_LOCK\.priority \+ 10[\s\S]*pointerLockDesired: true/s);
   assert.match(main, /createLobbyWorldMode\(\{[\s\S]*onActiveChange:\s*\(active\)\s*=>\s*\{[\s\S]*lobbyWorldInput\.acquire\(\)[\s\S]*lobbyWorldInput\.release\(\)/s);
   assert.match(main, /createLobbyTransition\(\{[\s\S]*onActiveChange:\s*\(active\)\s*=>\s*\{[\s\S]*lobbyTransitionInput\.acquire\(\)[\s\S]*lobbyTransitionInput\.release\(\)/s);
   assert.match(main, /lobbyWorld:\s*lobbyWorldInput\.active/);
@@ -113,7 +115,7 @@ test("Lobby stays SYSTEM_LOCK while the entry transition preserves desktop Point
 
 test("Profile and View Settings use BLOCKING_UI owners", () => {
   for (const owner of ["profile", "view-settings"]) {
-    assert.match(main, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.BLOCKING_UI`, "s"));
+    assert.match(inputOwners, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.BLOCKING_UI`, "s"));
   }
   assert.match(main, /createCampusProfile\(player, camera, canvas, \{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*profileInput\.acquire\(\)[\s\S]*profileInput\.release\(\)/s);
   assert.match(main, /createViewDistanceSettings\(streaming,camera,graphics,\{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*viewSettingsInput\.acquire\(\)[\s\S]*viewSettingsInput\.release\(\)/s);
@@ -123,7 +125,7 @@ test("Profile and View Settings use BLOCKING_UI owners", () => {
 
 test("Social and Guestbook surfaces use BLOCKING_UI owners with safe handoffs", () => {
   for (const owner of ["friend-panel", "nearby-panel", "player-card", "guestbook"]) {
-    assert.match(main, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.BLOCKING_UI`, "s"));
+    assert.match(inputOwners, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.BLOCKING_UI`, "s"));
   }
   assert.match(main, /createPlayerCard\(\{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*playerCardInput\.acquire\(\)[\s\S]*playerCardInput\.release\(\)/s);
   assert.match(main, /createNearbyPanel\(\{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*nearbyPanelInput\.acquire\(\)[\s\S]*nearbyPanelInput\.release\(\)/s);
@@ -140,16 +142,18 @@ test("Social and Guestbook surfaces use BLOCKING_UI owners with safe handoffs", 
 
 test("Room transition and Back Gate arrival use SYSTEM_LOCK owners", () => {
   for (const owner of ["room-transition", "back-gate-arrival"]) {
-    assert.match(main, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.SYSTEM_LOCK`, "s"));
+    assert.match(inputOwners, new RegExp(`ownerId: "${owner}".*policy: INPUT_FOCUS_POLICY\\.SYSTEM_LOCK`, "s"));
   }
-  assert.match(main, /createRoomTransition\(\{[\s\S]*onBusyChange:\s*\(busy\)[\s\S]*roomTransitionInput\.acquire\(\)[\s\S]*roomTransitionInput\.release\(\)/s);
+  const bindings = readFileSync(new URL('../src/rooms/world-region-bindings.js', import.meta.url), 'utf8');
+  assert.match(main, /createRoomTransition\(\{[\s\S]*onBusyChange:\s*regionBindings\.roomBusy/s);
+  assert.match(bindings, /roomBusy\(busy\) \{[\s\S]*d\.roomTransitionInput\.acquire\(\)[\s\S]*d\.roomTransitionInput\.release\(\)/s);
   assert.match(main, /createBackGateArrivalEvent\(\{[\s\S]*onInputLockChange:\s*\(locked\)[\s\S]*backGateArrivalInput\.acquire\(\)[\s\S]*backGateArrivalInput\.release\(\)/s);
   assert.match(main, /roomTransition:\s*roomTransitionInput\.active/);
   assert.match(main, /backGateArrival:\s*backGateArrivalInput\.active/);
 });
 
 test("MCM info modal is the last BLOCKING_UI owner and legacy world-action list is gone", () => {
-  assert.match(main, /ownerId: "mcm-event-info".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
+  assert.match(inputOwners, /ownerId: "mcm-event-info".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
   assert.match(main, /createMcm2026EventUi\(\{[\s\S]*onOpenChange:\s*\(open\)[\s\S]*mcmEventInfoInput\.acquire\(\)[\s\S]*mcmEventInfoInput\.release\(\)/s);
   assert.match(main, /const worldActionsSuspended = \(\) => !inputFocus\.can\("WORLD_ACTION"\);/);
   const worldGate = main.match(/const worldActionsSuspended = \(\) =>[^;]+;/)?.[0] ?? "";

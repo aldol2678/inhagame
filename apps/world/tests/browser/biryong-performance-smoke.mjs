@@ -1,3 +1,4 @@
+import { enableBiryongEntryForQa } from './biryong-entry-qa-fixture.mjs';
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { startSmoke, TIMEOUT_MS } from "./harness.mjs";
@@ -195,6 +196,7 @@ function assertComparable(baseline, visual) {
 }
 try {
   smoke = await startSmoke({ worldRoot: process.env.BIRYONG_PERF_WORLD_ROOT });
+      await enableBiryongEntryForQa(smoke);
   const baselinePage = await bootScenario('baseline', '');
   for (const tier of TIERS) {
     await phase(`baseline:${tier}:settle`, () => setTier(baselinePage, tier), baselinePage);

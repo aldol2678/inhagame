@@ -8,6 +8,12 @@ on:
       - 'apps/world/tests/ui-icon-runtime.test.mjs'
       - 'apps/world/tests/browser/ui-icon-runtime-smoke.mjs'
       - '.github/workflows/ui-icons-runtime-browser.yml'
+      - 'apps/world/tests/browser/harness.mjs'
+      - 'apps/world/tests/browser/harness-source.mjs'
+      - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
+      - 'apps/world/src/rooms/furniture-visual-assets.js'
+      - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
 permissions:
   contents: read
 concurrency:
@@ -27,8 +33,7 @@ jobs:
           node-version: '24.19.0'
       - name: Install Korean glyphs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Install pinned existing browser dependencies
         working-directory: apps/world/tests/browser
         run: npm ci --ignore-scripts --no-audit --no-fund

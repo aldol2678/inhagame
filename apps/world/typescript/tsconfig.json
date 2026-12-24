@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmitOnError": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true
+  },
+  "files": [
+    "../src/navigation/route-solver.ts",
+    "../src/navigation/navigation-state.ts",
+    "../src/navigation/player-auto-move.ts",
+    "../src/navigation/navigation-hud.ts",
+    "../src/navigation/auto-move-hud.ts",
+    "../src/navigation/world-auto-move.ts",
+    "../src/navigation/world-map-navigation.ts",
+    "../src/life/world-daily-clients.ts",
+    "../src/life/world-life-panels.ts",
+    "../src/life/world-fishing-bindings.ts",
+    "../src/rooms/world-room-session-bindings.ts",
+    "../src/rooms/world-housing-panels.ts",
+    "../src/rooms/world-region-bindings.ts",
+    "../src/rooms/world-furniture-scene-bindings.ts",
+    "../src/runtime/world-frame-stages.ts",
+    "../src/boot/world-startup-modes.ts",
+    "../src/boot/world-boot-bindings.ts",
+    "../src/world-scale.ts",
+    "type-contract.ts"
+  ]
+}

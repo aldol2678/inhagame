@@ -89,3 +89,16 @@ test('HUD opens the journal for the tracked quest and hides on sign-out', () => 
   assert.equal(h.objective.textContent, '');
   assert.equal(h.bearing.hidden, true);
 });
+
+test('only a Main 02 load that gave up, and its retry, mark the card for recovery', () => {
+  const h = harness();
+  const load = statusState => h.runtime.update({ ...state(5, true, 0, false),
+    main2Quest: { enabled: true, signedIn: true, ready: false, stage: 0, available: false, statusState } });
+  for (const waiting of ['LOADING', 'RETRY']) { load(waiting); assert.equal(h.root.dataset.recovery, undefined, waiting); }
+  load('UNAVAILABLE'); assert.equal(h.root.dataset.recovery, 'true');
+  for (const retry of ['LOADING', 'RETRY', 'UNAVAILABLE']) { load(retry); assert.equal(h.root.dataset.recovery, 'true', retry); }
+  h.runtime.update(state(5, true, 0, true));
+  assert.equal(h.root.dataset.recovery, undefined, 'recovered quest guidance stays off the campus screen');
+  load('UNAVAILABLE'); h.runtime.update(null);
+  assert.equal(h.root.dataset.recovery, undefined);
+});

@@ -33,7 +33,7 @@ function fixture({ fade, failAt } = {}) {
   const errors = [], events = [];
   const focus = createInputFocusManager();
   const input = createInputFocusOwner({ manager: focus, ownerId: "biryong-region", policy: INPUT_FOCUS_POLICY.SYSTEM_LOCK });
-  const transition = createBiryongRealmTransition({ world, campusReturnAnchor: { x: 12, y: 1.15, z: -82 },
+  const transition = createBiryongRealmTransition({ world, allowEntry: true, campusReturnAnchor: { x: 12, y: 1.15, z: -82 },
     clock: { now: () => now }, fade, onBusyChange: busy => busy ? input.acquire() : input.release(), onError: error => errors.push(error) });
   transition.onChange((status, event) => events.push({ status, event }));
   return { focus, input, events, orbit, camera, world, transition, player, controller, online, campusRoot, biryongRoot, errors,
@@ -170,9 +170,12 @@ test('active region disposal releases its camera ownership without resuming camp
 test('non-persisted pagehide disposes Biryong transition and recovery feedback is wired', async () => {
   const { readFile } = await import('node:fs/promises');
   const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /if \(!event\.persisted\) \{\s*biryongRealm\?\.dispose\(\);\s*biryongVillageDialogue/);
+  const bindings = await readFile(new URL('../src/rooms/world-region-bindings.js', import.meta.url), 'utf8');
+  assert.match(main, /window\.addEventListener\("pagehide", regionBindings\.biryongPageHide\)/);
+  assert.match(bindings, /if \(!event\.persisted\) \{\s*d\.biryongRealm\(\)\?\.dispose\(\);\s*d\.biryongVillageDialogue/);
   const start = main.indexOf('biryongRealm = createBiryongRealmTransition({');
-  assert.match(main.slice(start, main.indexOf('world: createBiryongRealmWorldAdapter', start)), /onError:[\s\S]*showWorldStatus/);
+  assert.match(main.slice(start, main.indexOf('world: createBiryongRealmWorldAdapter', start)), /onError: regionBindings\.biryongError/);
+  assert.match(bindings, /biryongError\(\{ recovered \}\) \{\s*return d\.showWorldStatus/);
 });
 
 

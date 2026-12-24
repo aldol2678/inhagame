@@ -1,0 +1,30 @@
+{
+ "note":"Draw calls and triangles per view at the original #365 baseline, measured with north-walkway-smoke.mjs. Frozen: these do not change when main does.",
+ "head":"2b9a09615f7986e3d5e5b93d731fba21f33afbdd",
+ "views":{
+  "desktop/CAM-A":[962,249780],
+  "desktop/CAM-B":[845,403810],
+  "desktop/CAM-C":[1269,321365],
+  "desktop/CAM-D":[1101,374017],
+  "desktop/CAM-E":[907,418975],
+  "desktop/CAM-F":[865,338266],
+  "desktop/CAM-G":[890,249688],
+  "desktop/FIVE-SOUTH-ENTRY":[981,306436],
+  "portrait/CAM-A":[239,105570],
+  "portrait/CAM-B":[145,166302],
+  "portrait/CAM-C":[280,59433],
+  "portrait/CAM-D":[284,87317],
+  "portrait/CAM-E":[204,159062],
+  "portrait/CAM-F":[113,50265],
+  "portrait/CAM-G":[153,43918],
+  "portrait/FIVE-SOUTH-ENTRY":[155,102279],
+  "landscape/CAM-A":[340,117476],
+  "landscape/CAM-B":[259,184724],
+  "landscape/CAM-C":[652,85926],
+  "landscape/CAM-D":[511,153739],
+  "landscape/CAM-E":[319,202566],
+  "landscape/CAM-F":[287,103992],
+  "landscape/CAM-G":[252,50299],
+  "landscape/FIVE-SOUTH-ENTRY":[347,147200]
+ }
+}

@@ -11,6 +11,9 @@ const output=process.env.WALKWAY_OUTPUT||'test-results/north-walkway';
 const root=process.env.WALKWAY_WORLD_ROOT;
 const samples=Number(process.env.WALKWAY_SAMPLES||60);
 assert.ok(Number.isInteger(samples)&&samples>=60,'at least 60 measured completed frames per view');
+// With a 60 Hz display clock an interval can only be a multiple of 16.7 ms, so a 67 ms frame
+// near a step reads as 66.8 or 83.3 ms: 25% apart for identical work, against a 15% limit.
+const UNTHROTTLED_FRAMES=['--disable-frame-rate-limit','--disable-gpu-vsync'];
 const head=execFileSync('git',['-C',root||process.cwd(),'rev-parse','HEAD'],{encoding:'utf8'}).trim();
 if(process.env.EXPECTED_WALKWAY_HEAD)assert.equal(head,process.env.EXPECTED_WALKWAY_HEAD);
 await mkdir(output,{recursive:true});
@@ -28,10 +31,10 @@ const cameras=[
   view('CAM-G',xyz(WALKWAY_SOUTH_ANCHOR,4),[-18,12,-81],'P-05','TEXT_ONLY_NO_PHOTO_MATCH'),
   view('FIVE-SOUTH-ENTRY',xyz(fiveEntry.frame.at(fiveEntry.u,34),12),xyz(fiveEntry.frame.at(fiveEntry.u,0),11),'USER-CORRECTION','USER_CONFIRMED_RELATIVE_ALIGNMENT_SURVEY_TBD')
 ];
-const report={head,sourceRoot:root||'candidate',renderer:null,scope:'Offline Chromium software GPU, viewport emulation; not physical mobile performance',measurement:'requestAnimationFrame intervals around explicit app.render + synchronous 1px framebuffer readback; frozen engine tick; completed-frame wall time and raw samples retained; draw/triangle counts include all passes',cameras,views:[]};
+const report={head,sourceRoot:root||'candidate',renderer:null,scope:'Offline Chromium software GPU, viewport emulation; not physical mobile performance',measurement:'unthrottled requestAnimationFrame callback intervals around explicit app.render + synchronous 1px framebuffer readback; frozen engine tick; completed-frame wall time and raw samples retained; draw/triangle counts include all passes',cameras,views:[]};
 try{
  for(const [name,viewport]of [['desktop',{width:1280,height:720}],['portrait',{width:390,height:844}],['landscape',{width:844,height:390}]]){
-  const smoke=await startSmoke({worldRoot:root,viewport,contextOptions:{deviceScaleFactor:1,isMobile:name!=='desktop',hasTouch:name!=='desktop'}});
+  const smoke=await startSmoke({worldRoot:root,chromiumArgs:UNTHROTTLED_FRAMES,viewport,contextOptions:{deviceScaleFactor:1,isMobile:name!=='desktop',hasTouch:name!=='desktop'}});
   try{
    const page=await smoke.context.newPage(),fatal=smoke.watch(page);
    await page.goto(`${smoke.origin}/campus/?envTime=day&envWeather=clear`,{waitUntil:'domcontentloaded',timeout:TIMEOUT_MS});
@@ -57,6 +60,14 @@ try{
    },{north:SIDE_GATE_PATHS[0].frame.at(1.4),south:WALKWAY_SOUTH_ANCHOR,entry:FIVE_SOUTH_ENTRY_APPROACH});
    assert.ok(traversal.every(t=>t.status==='ARRIVED'&&t.distance<.5));
    (report.traversals??=[]).push({viewport:name,traversal});
+   // The robot duck joins the pond in a few visits only, at random, and adds 10 to 20 draws.
+   // Both sides are measured without it, so an unlucky visit is not read as a regression.
+   const robotDuck=await page.evaluate(()=>{
+    const duck=window.__INHAGAME_P0__.app.root.findByName('inkyung_duck_mechanical_01');
+    if(duck)duck.enabled=false;return !!duck;
+   });
+   (report.robotDuckHidden??=[]).push({viewport:name,present:robotDuck});
+   const heapSession=await smoke.context.newCDPSession(page);
    for(const camera of cameras){
     const receipt=await page.evaluate(async({camera,samples})=>{
      const d=window.__INHAGAME_P0__,app=d.app,{viewDistancePreset}=await import('/src/view-distance.js');
@@ -76,7 +87,7 @@ try{
       return draw.call(this,primitive,indexBuffer,instances,...args);
      };
      let previous=null;const completionPixel=new Uint8Array(4);
-     const frame=()=>new Promise(resolve=>requestAnimationFrame(timestamp=>{
+     const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>{
       drawCalls=0;triangles=0;const t=performance.now();app.render();
       // Chromium can enqueue gl.finish() without waiting for the GPU process.
       // A synchronous framebuffer read forces this frame to finish before the
@@ -84,7 +95,9 @@ try{
       const gl=device.gl,binding=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
       try{gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,completionPixel);}
       finally{gl.bindFramebuffer(gl.READ_FRAMEBUFFER,binding);}
-      const interval=previous===null?0:timestamp-previous;previous=timestamp;resolve({interval,wall:performance.now()-t});
+      // From one callback start to the next. The frame time handed to the callback is
+      // sometimes batched, reading 1 and 34 ms for two even 18 ms frames.
+      const interval=previous===null?0:t-previous;previous=t;resolve({interval,wall:performance.now()-t});
      }));
      const times=[],wallTimes=[];
      try{for(let i=0;i<12;i++)await frame();for(let i=0;i<samples;i++){const t=await frame();times.push(t.interval);wallTimes.push(t.wall);}}
@@ -96,14 +109,21 @@ try{
      const colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add(`${pixels[i]},${pixels[i+1]},${pixels[i+2]}`);
      return {camera:c.getPosition().toArray(),p50Ms:times[Math.floor(times.length*.5)],p95Ms:times[Math.floor(times.length*.95)],
       completedFrameP50Ms:wallTimes.sort((a,b)=>a-b)[Math.floor(wallTimes.length*.5)],completedFrameP95Ms:wallTimes[Math.floor(wallTimes.length*.95)],rawIntervals,rawCompletedFrameMs,fps:1000/(times.reduce((s,t)=>s+t,0)/times.length),samples:times.length,drawCalls,triangles,
-      vramBytes:app.stats.vram.totalUsed,heapBytes:performance.memory?.usedJSHeapSize??null,glError:gl.getError(),centerColors:colors.size,
+      vramBytes:app.stats.vram.totalUsed,uncollectedHeapBytes:performance.memory?.usedJSHeapSize??null,glError:gl.getError(),centerColors:colors.size,
       framebuffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],clock:!!app.root.findByName('bldg_05_clock_core'),tower:!!app.root.findByName('bldg_60th_tower')};
     },{camera,samples});
+    // performance.memory also counts garbage nobody has collected yet, and the hosted browser
+    // rounds it and repeats one reading for all eight views. The limit applies to the exact
+    // memory still held once the view is measured: JavaScript objects plus array buffers.
+    await heapSession.send('HeapProfiler.collectGarbage');
+    const held=await heapSession.send('Runtime.getHeapUsage');
+    receipt.heapBytes=held.usedSize+held.backingStorageSize;
     assert.equal(receipt.glError,0);assert.ok(receipt.clock&&receipt.tower);assert.ok(receipt.centerColors>1,'nonblank rendered view');
     await page.locator('#application').screenshot({path:`${output}/${name}-${camera.id}.png`,animations:'disabled',timeout:TIMEOUT_MS});
     report.views.push({viewport:name,id:camera.id,photoMatch:camera.grade,...receipt});
     console.log(`${name} ${camera.id}: ${receipt.p50Ms.toFixed(1)}/${receipt.p95Ms.toFixed(1)}ms, ${receipt.drawCalls} draws`);
    }
+   await heapSession.detach();
    // Supplemental only: after all eight timed views, never used to override
    // the original raw heap/performance admission. Fresh browser per viewport.
    let cdp;

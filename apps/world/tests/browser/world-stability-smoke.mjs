@@ -8,7 +8,7 @@ const output=process.env.WORLD_STABILITY_OUTPUT||'test-results/world-stability';
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 assert.equal(head,process.env.EXPECTED_STABILITY_HEAD,'browser evidence must match the requested PR head');
 await mkdir(output,{recursive:true});
-const sourcePaths=['styles.css','src/main.js','src/attendance/attendance-client.js','src/attendance/attendance-panel.js','src/daily-quiz/daily-quiz-client.js','src/daily-quiz/daily-quiz-panel.js','src/wallet/wallet-client.js','src/progression/progression-client.js','src/progression/progression-hud.js','tests/browser/world-stability-daily-reward-fixture.mjs','tests/browser/world-stability-smoke.mjs','tests/browser/world-stability-fixture.mjs','tests/browser/world-stability-harness.html','tests/browser/harness.mjs','tests/browser/package-lock.json'];
+const sourcePaths=['styles.css','src/main.js','src/life/world-daily-clients.js','src/attendance/attendance-client.js','src/attendance/attendance-panel.js','src/daily-quiz/daily-quiz-client.js','src/daily-quiz/daily-quiz-panel.js','src/wallet/wallet-client.js','src/progression/progression-client.js','src/progression/progression-hud.js','tests/browser/world-stability-daily-reward-fixture.mjs','tests/browser/world-stability-smoke.mjs','tests/browser/world-stability-fixture.mjs','tests/browser/world-stability-harness.html','tests/browser/harness.mjs','tests/browser/package-lock.json'];
 const sourceHashes=Object.fromEntries(await Promise.all(sourcePaths.map(async path=>[path,createHash('sha256').update(await readFile(new URL(`../../${path}`,import.meta.url))).digest('hex')])));
 const mainComposition=extractDailyComposition(await readFile(new URL('../../src/main.js',import.meta.url),'utf8'));
 

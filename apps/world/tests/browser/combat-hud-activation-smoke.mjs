@@ -18,7 +18,7 @@ const { startSmoke, TIMEOUT_MS } = await import('./harness.mjs');
 const output = resolve(process.env.COMBAT_QA_OUTPUT || 'test-results/combat-input');
 await mkdir(output, { recursive: true });
 const report = { head, status: 'RUNNING', cases: [], screenshots: [],
-  scope: 'Native Chromium input in real source modules, followed by full offline Campus HUD rendering',
+  scope: 'Native Chromium input in real source modules, followed by native canvas and keyboard combat on the full offline Campus',
   limits: ['Touch is native browser emulation, not a physical device',
     'DOM click models assistive activation; no screen-reader claim', 'Screenshots require independent visual review'] };
 const shot = async (page, name) => {
@@ -108,6 +108,21 @@ try {
       await page.keyboard.down('Digit1');
       assert.ok((await snapshot()).keys.includes('Digit1'), 'Other physical hotkeys still bubble');
       await page.keyboard.up('Digit1');
+      for (const code of ['ShiftLeft', 'ShiftRight']) {
+        await load();
+        await page.evaluate(() => document.activeElement?.blur());
+        await page.keyboard.down(code);
+        assert.ok((await snapshot()).keys.includes(code), `${code} outside the HUD does reach gameplay`);
+        await page.keyboard.up(code);
+        await page.locator('[data-combat-action="active_1"]').focus();
+        await page.keyboard.down(code);
+        assert.ok(!(await snapshot()).keys.includes(code), `${code} on a HUD button never reaches gameplay`);
+        await page.keyboard.press('Tab');
+        await page.keyboard.up(code);
+        assert.equal(await page.evaluate(() => document.activeElement?.dataset.combatAction), 'basic', 'Native backward Tab remains intact');
+        assert.deepEqual((await snapshot()).calls, [], 'Shift+Tab cannot dispatch an action or dodge');
+        report.cases.push({ viewport: spec.name, action: 'native-Shift-Tab-zero-dodge', code, focusedAction: 'basic' });
+      }
       for (const focusClass of ['CHAT', 'BLOCKING_UI', 'SYSTEM_LOCK']) {
         await page.evaluate(value => window.combatInputAcceptance.block(value), focusClass);
         assert.equal(await basic.isDisabled(), true);
@@ -166,37 +181,37 @@ try {
         const app = window.__INHAGAME_P0__.app;
         app.once('postrender', () => app.once('postrender', resolve));
       }));
-      const campusBasic = page.locator('[data-combat-action="basic"]');
-      await campusBasic.focus();
-      await page.keyboard.press('Tab');
-      assert.equal(await page.evaluate(() => document.activeElement?.dataset.combatAction), 'active_1', 'Actual HUD is tabbable');
+      // Production ships no combat panel. Players use the canvas and the keyboard.
+      assert.equal(await page.locator('[data-combat-action], [data-combat-reset]').count(), 0, 'Prototype combat panel stays out of Campus');
       const motion = () => page.evaluate(() => {
         const d = window.__INHAGAME_P0__, state = d.combatRuntime.snapshot(), p = d.player.getLocalPosition();
         return { serial: state.actionSerial, position: { x: p.x, y: p.y, z: p.z },
           cooldown: state.training.cooldowns.dodge, dodge: state.training.player.dodge };
       });
-      for (const code of ['ShiftLeft', 'ShiftRight']) {
-        await page.locator('[data-combat-action="active_1"]').focus();
-        const beforeShiftTab = await motion();
-        assert.equal(beforeShiftTab.serial, 0, 'No combat actions precede navigation acceptance');
-        await page.keyboard.down(code);
-        assert.deepEqual(await motion(), beforeShiftTab, `${code} alone on a HUD button cannot dodge`);
-        await page.keyboard.press('Tab');
-        await page.keyboard.up(code);
-        assert.equal(await page.evaluate(() => document.activeElement?.dataset.combatAction), 'basic', 'Native backward Tab remains intact');
-        await page.evaluate(() => new Promise(resolve => {
-          const app = window.__INHAGAME_P0__.app;
-          app.once('postrender', () => app.once('postrender', resolve));
-        }));
-        const afterShiftTab = await motion();
-        assert.deepEqual(afterShiftTab, beforeShiftTab, 'Shift+Tab cannot change actions, position, dodge or cooldown');
-        report.cases.push({ viewport: spec.name, action: 'native-Shift-Tab-zero-dodge', code,
-          before: beforeShiftTab, after: afterShiftTab, focusedAction: 'basic' });
-      }
+      assert.equal((await motion()).serial, 0, 'No combat actions precede campus input acceptance');
       const before = await page.evaluate(() => ({ serial: window.__INHAGAME_P0__.combatRuntime.snapshot().actionSerial,
         y: window.__INHAGAME_P0__.player.getLocalPosition().y }));
-      for (const key of ['Enter', 'Space']) await page.keyboard.press(key);
-      await (spec.mobile ? campusBasic.tap() : campusBasic.click());
+      const acted = [];
+      const act = async (expected, trigger) => {
+        await trigger();
+        const last = await page.evaluate(() => window.__INHAGAME_P0__.combatRuntime.snapshot());
+        assert.equal(last.actionSerial, before.serial + acted.length + 1, `${expected}: exactly one campus action`);
+        assert.equal(last.lastAction.action, expected);
+        acted.push(expected);
+      };
+      // An unobstructed canvas point: input must land on the world, not on another control.
+      const worldPoint = await page.evaluate(() => {
+        const canvas = window.__INHAGAME_P0__.app.graphicsDevice.canvas;
+        for (let y = .3; y < .7; y += .05) for (let x = .3; x < .7; x += .05) {
+          const p = { x: Math.round(innerWidth * x), y: Math.round(innerHeight * y) };
+          if (document.elementFromPoint(p.x, p.y) === canvas) return p;
+        }
+        return null;
+      });
+      assert.ok(worldPoint, 'Campus canvas is reachable during combat');
+      await act('basic', () => spec.mobile ? page.touchscreen.tap(worldPoint.x, worldPoint.y) : page.mouse.click(worldPoint.x, worldPoint.y));
+      await act('active_1', () => page.keyboard.press('Digit1'));
+      await act('ultimate', () => page.keyboard.press('KeyF'));
       const after = await page.evaluate(() => {
         const d = window.__INHAGAME_P0__;
         return { serial: d.combatRuntime.snapshot().actionSerial, y: d.player.getLocalPosition().y,
@@ -207,10 +222,9 @@ try {
       assert.equal(after.chatOpen, false);
       assert.equal(after.jumpQueued, false);
       assert.equal(after.ascendHeld, false);
-      assert.ok(Math.abs(after.y - before.y) < .15, 'Space activation does not launch the player');
-      await campusBasic.focus();
-      await shot(page, `${spec.name}-campus-combat-focused`);
-      report.cases.push({ viewport: spec.name, action: 'actual-campus-HUD', before, after });
+      assert.ok(Math.abs(after.y - before.y) < .15, 'Combat input does not launch the player');
+      await shot(page, `${spec.name}-campus-combat`);
+      report.cases.push({ viewport: spec.name, action: 'actual-campus-input', acted, before, after });
       await page.evaluate(() => document.activeElement?.blur());
       assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-combat-action], [data-combat-reset]'))), false);
       const beforeGameplayShift = await motion();
@@ -223,13 +237,13 @@ try {
       await page.keyboard.down('Shift');
       await page.keyboard.up('Shift');
       const afterGameplayShift = await motion();
-      assert.equal(afterGameplayShift.serial, beforeGameplayShift.serial + 1, 'Outside the HUD, held Shift stays single-shot even after cooldown');
+      assert.equal(afterGameplayShift.serial, beforeGameplayShift.serial + 1, 'Held Shift stays single-shot even after cooldown');
       assert.equal(afterGameplayShift.cooldown, 0);
       assert.equal(await page.evaluate(() => window.__INHAGAME_P0__.combatRuntime.snapshot().lastAction.action), 'dodge');
       await wait(() => window.__INHAGAME_P0__.combatRuntime.snapshot().training.player.dodge.travelled > 0);
       const moved = await motion();
       assert.ok(Math.hypot(moved.position.x - beforeGameplayShift.position.x, moved.position.z - beforeGameplayShift.position.z) > 0,
-        'Normal outside-HUD Shift still moves the player');
+        'Normal gameplay Shift still moves the player');
       report.cases.push({ viewport: spec.name, action: 'native-gameplay-Shift-one-dodge',
         before: beforeGameplayShift, first: firstGameplayShift, after: afterGameplayShift, moved });
 

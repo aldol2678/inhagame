@@ -12,7 +12,7 @@ An unknown readback result must not change a same-account committed SUCCESS into
 
 ## Hosted Chromium
 
-Workflow: `.github/workflows/world-stability-browser.yml`
+Workflow: the `world-stability` job in `.github/workflows/world-browser-qa.yml`. Its standalone workflow retired on 2026-12-23; the conditions, checks and evidence did not change.
 
 It checks out the exact PR head, uses the pinned browser dependencies, and runs:
 

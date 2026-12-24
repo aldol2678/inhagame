@@ -1,4 +1,5 @@
 // Informational stop P0: derived from the current road frames, no route activation or spawn grant.
+import { BIRYONG_ENTRY_ENABLED } from "../biryong/biryong-entry-policy.js";
 import { geoToWorld } from '../geo-coordinates.js';
 import { metersToWorld } from '../world-scale.js';
 import { roadFrame } from '../campus-road-layout.js';
@@ -29,7 +30,7 @@ export const BACKGATE_TRANSIT = Object.freeze({
   boarding: point(segment.frame.at(U-1.3, -3.85)),
   busCenter: point(segment.frame.at(U, -2.4)),
   // F1 is a game-world region handoff. No live timetable or physical bus simulation is implied.
-  gameMobilityId: 'transit.biryong_bus.f1', gameStatus: 'AVAILABLE',
+  gameMobilityId: 'transit.biryong_bus.f1', gameStatus: BIRYONG_ENTRY_ENABLED ? 'AVAILABLE' : 'COMING_SOON',
   destinationSpawnId: 'BIRYONG_STATION', destinationRegionId: 'BIRYONG_REALM',
   interactionRadius: metersToWorld(3.5), u: U,
   sidewalk: Object.freeze({ minU: U-3, maxU: U+1.5, minV: -4.9, maxV: -3.6 })

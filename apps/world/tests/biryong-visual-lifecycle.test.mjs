@@ -71,12 +71,14 @@ test('atmosphere captures each entry baseline and restores on destroy', () => {
 
 test('visual teardown removes update listeners without breaking BFCache resume', async () => {
   const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const bindings = await readFile(new URL('../src/rooms/world-region-bindings.js', import.meta.url), 'utf8');
+  assert.match(main, /bindBiryongVisualLifecycle\(\{[\s\S]*?app, document, window, updateBiryongDensity, updateBiryongLighting, updateBiryongAtmosphere/);
   for (const name of ['updateBiryongDensity', 'updateBiryongLighting', 'updateBiryongAtmosphere']) {
-    assert.ok(main.includes(`app.off("update", ${name})`), name);
+    assert.ok(bindings.includes(`d.app.off("update", d.${name})`), name);
   }
-  assert.ok(main.includes('app.off("postrender", updateBiryongPerformance)'));
-  assert.match(main, /if \(!event.persisted\) destroyBiryongVisualLab\(\)/);
-  assert.match(main, /app.once\("destroy", destroyBiryongVisualLab\)/);
+  assert.ok(bindings.includes('d.app.off("postrender", d.updateBiryongPerformance)'));
+  assert.match(bindings, /if \(!event.persisted\)\s*destroyBiryongVisualLab\(\)/);
+  assert.match(bindings, /d.app.once\("destroy", destroyBiryongVisualLab\)/);
 });
 
 test('Biryong lighting restores current canonical celestial pose rather than old preset angles', async () => {

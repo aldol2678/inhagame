@@ -18,6 +18,9 @@
         {"run":["node --test apps/world/tests/backgate-shopfront*.test.mjs"]},
         {"run":["node apps/world/tests/browser/backgate-shopfront-null-smoke.mjs","node apps/world/tests/browser/backgate-shopfront-fixture-null-smoke.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_SMOKE_TIMEOUT_MS":"60000","WORLD_SHOPFRONT_QA_OUTPUT":"test-results/backgate-shopfronts","EXPECTED_SHOPFRONT_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["timeout --signal=TERM --kill-after=15s 12m node apps/world/tests/browser/backgate-shopfront-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"18","setup":{"node":"24.19.0","packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","fetch-depth":"0","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"backgate-shopfront-browser-${{ github.event.pull_request.head.sha }}","path":"test-results/backgate-shopfronts/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "backgate-restoration": {
@@ -40,12 +43,18 @@
         "apps/world/tests/browser/backgate-restoration-*",
         ".github/workflows/backgate-restoration-browser.yml"
       ],
+      "groupPaths": [
+        "apps/world/tests/browser/backgate-shopfront-qa-plan.mjs"
+      ],
       "checks": [
         {"run":["git cat-file -e 3b95e37f3dec477ebe7e06456907176bb81a63a2^{commit}"]},
         {"run":["node --test apps/world/tests/backgate-infill*.test.mjs apps/world/tests/backgate-road*.test.mjs apps/world/tests/backgate-restoration*.test.mjs apps/world/tests/back-market.test.mjs apps/world/tests/backgate-shopfronts.test.mjs"]},
         {"if":"github.event.pull_request.head.ref == 'release/2026-10-13-ci-runtime-diagnostics'","run":["node --test apps/world/tests/north-walkway.test.mjs apps/world/tests/north-walkway-batching.test.mjs apps/world/tests/north-landmark-restoration.test.mjs apps/world/tests/campus-material-profile.test.mjs apps/world/tests/runtime-diagnostics.test.mjs apps/world/tests/photo-capture.test.mjs apps/world/tests/photo-mode-panel.test.mjs"]},
         {"run":["node apps/world/tests/browser/backgate-infill-null-smoke.mjs","node apps/world/tests/browser/backgate-road-null-smoke.mjs","node apps/world/tests/browser/backgate-restoration-fixture-null-smoke.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_SMOKE_TIMEOUT_MS":"60000","WORLD_BACKGATE_QA_OUTPUT":"test-results/backgate-restoration","EXPECTED_BACKGATE_HEAD":"${{ github.event.pull_request.head.sha }}","WORLD_BACKGATE_SCOPE_BASE":"${{ github.event.pull_request.head.ref == 'release/2026-10-13-ci-runtime-diagnostics' && github.event.pull_request.base.sha || '' }}","WORLD_BACKGATE_SCOPE_EXTENSION":"${{ github.event.pull_request.head.ref == 'release/2026-10-13-ci-runtime-diagnostics' && 'release-2026-10-13' || '' }}"},"run":["timeout --signal=TERM --kill-after=15s 18m node apps/world/tests/browser/backgate-restoration-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"25","setup":{"node":"24.19.0","packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","fetch-depth":"0","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"backgate-restoration-browser-${{ github.event.pull_request.head.sha }}","path":"test-results/backgate-restoration/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "jeongseok-interior": {
@@ -62,9 +71,15 @@
         "apps/world/tests/browser/jeongseok-interior-smoke.mjs",
         ".github/workflows/jeongseok-interior-browser.yml"
       ],
+      "groupPaths": [
+        "apps/world/tests/browser/jeongseok-synthetic-access.mjs"
+      ],
       "checks": [
         {"run":["node --test apps/world/tests/jeongseok-interior.test.mjs apps/world/tests/room-transition-*.test.mjs apps/world/tests/club-room.test.mjs apps/world/tests/dorm1-lobby.test.mjs apps/world/tests/personal-room.test.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","JSL_B_QA_OUTPUT":"test-results/jeongseok-interior","EXPECTED_JSL_B_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["timeout --signal=TERM --kill-after=10s 900s node apps/world/tests/browser/jeongseok-interior-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"20","setup":{"node":"24.19.0","koreanFonts":true,"packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"jeongseok-interior-browser-evidence","path":"test-results/jeongseok-interior/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "north-landmark": {
@@ -83,11 +98,18 @@
         "apps/world/tests/browser/north-landmark-*",
         ".github/workflows/north-landmark-browser.yml"
       ],
+      "groupPaths": [
+        "apps/world/tests/browser/hall-library-integration-null-smoke.mjs",
+        "apps/world/tests/browser/hall-library-hosted-views.js"
+      ],
       "checks": [
         {"run":["node --test apps/world/tests/north-landmark-restoration.test.mjs apps/world/tests/north-campus.test.mjs apps/world/tests/roadview-details.test.mjs apps/world/tests/campus-facilities.test.mjs apps/world/tests/student-center-campus.test.mjs"]},
         {"run":["node apps/world/tests/browser/north-landmark-null-smoke.mjs","node apps/world/tests/browser/hall-library-integration-null-smoke.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome"},"run":["baseline=9fa74a0b69c85e3a4ba57ceba38fb0d28019706b","git worktree add --detach /tmp/north-landmark-before \"$baseline\"","cp apps/world/tests/browser/north-landmark-smoke.mjs /tmp/north-landmark-before/apps/world/tests/browser/","ln -s \"$PWD/apps/world/tests/browser/node_modules\" /tmp/north-landmark-before/apps/world/tests/browser/node_modules","output=\"$PWD/test-results/north-landmarks/before\"","(cd /tmp/north-landmark-before && NORTH_LANDMARK_MODE=baseline EXPECTED_NORTH_HEAD=\"$baseline\" NORTH_LANDMARK_OUTPUT=\"$output\" node apps/world/tests/browser/north-landmark-smoke.mjs)"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","NORTH_LANDMARK_OUTPUT":"test-results/north-landmarks/after","EXPECTED_NORTH_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/north-landmark-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"20","setup":{"node":"24.19.0","packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","fetch-depth":"0","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"north-landmark-browser-evidence","path":"test-results/north-landmarks/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "north-walkway": {
@@ -102,7 +124,11 @@
         "apps/world/src/render-chunk-registry.js",
         "apps/world/tests/*north-walkway*",
         "apps/world/tests/browser/north-walkway-*",
+        "apps/world/tests/fixtures/north-walkway-october.json",
         ".github/workflows/north-walkway-browser.yml"
+      ],
+      "groupPaths": [
+        "apps/world/tests/browser/north-landmark-null-smoke.mjs"
       ],
       "checks": [
         {"job":{"env":["WORLD_SMOKE_DISABLE_WEBGPU: '1'"]}},
@@ -122,6 +148,9 @@
         {"run":["node apps/world/tests/browser/north-walkway-compare.mjs test-results/north-walkway/before/report.json test-results/north-walkway/after/report.json test-results/north-walkway/comparison.json"]},
         {"if":"${{ !cancelled() }}","run":["node apps/world/tests/browser/north-walkway-pixel-parity.mjs test-results/north-walkway/after/report.json test-results/north-walkway/pixel-parity.json"]},
         {"timeout-minutes":"5","if":"${{ !cancelled() }}","env":{"EXPECTED_WALKWAY_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/north-walkway-ablation.mjs test-results/north-walkway/after/report.json test-results/north-walkway/ablation/report.json"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"45","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","fetch-depth":"0","persist-credentials":"false"}},{"uses":"actions/upload-artifact@v4","if":"always()","with":{"name":"north-walkway-exact-head-evidence","path":"test-results/north-walkway/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "housing": {
@@ -161,6 +190,9 @@
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","ROOM_VISUAL_QA_OUTPUT":"test-results/personal-room-visual-foundation","WORLD_SMOKE_TIMEOUT_MS":"90000"},"run":["mkdir -p test-results/personal-room-visual-foundation","git rev-parse HEAD > test-results/personal-room-visual-foundation/head-sha.txt","set -o pipefail","timeout --signal=TERM --kill-after=10s 480s node apps/world/tests/browser/personal-room-visual-foundation-smoke.mjs 2>&1 | tee test-results/personal-room-visual-foundation/smoke.log"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_SMOKE_TIMEOUT_MS":"540000","HOUSING_SMOKE_SHOTS":"test-results/housing"},"run":["mkdir -p test-results/housing","git rev-parse HEAD > test-results/housing/head-sha.txt","set -o pipefail","timeout --signal=TERM --kill-after=10s 960s node apps/world/tests/browser/housing-smoke.mjs 2>&1 | tee test-results/housing/smoke.log"]},
         {"if":"${{ !cancelled() }}","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_TIMEOUT_MS":"90000"},"run":["node apps/world/tests/browser/housing-sofa-glb-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"30","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"sample-room-trial-${{ github.event.pull_request.head.sha }}","path":"test-results/sample-room-trial/","if-no-files-found":"warn","retention-days":"7"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"personal-room-visual-foundation-${{ github.event.pull_request.head.sha }}","path":"test-results/personal-room-visual-foundation/","if-no-files-found":"error","retention-days":"7"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"housing-browser-evidence","path":"test-results/housing/","if-no-files-found":"error","retention-days":"7"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"sofa-glb-pilot-${{ github.event.pull_request.head.sha }}","path":"test-results/sofa-glb-pilot/","if-no-files-found":"warn","retention-days":"7"}}]}
       ]
     },
     "life-housing": {
@@ -206,7 +238,14 @@
         {"job":{"strategy":["fail-fast: false","matrix:","  smoke:","    - personal-room-seating","    - furniture-history","    - furniture-recommendations","    - personal-room-environment","    - room-photo-story","    - trophy-display","    - trophy-display-null","    - shop-furniture","    - fishing-skill-effects"]}},
         {"env":{"SMOKE":"${{ matrix.smoke }}"},"run":["mkdir -p test-results","git rev-parse HEAD > test-results/head-sha.txt","find apps/world/src apps/world/tests/browser -type f -not -path '*/node_modules/*' -print0 | sort -z | xargs -0 sha256sum > test-results/source-hashes.txt","sha256sum apps/world/styles.css apps/world/phone.css >> test-results/source-hashes.txt"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_TIMEOUT_MS":"120000","SMOKE":"${{ matrix.smoke }}","TROPHY_DISPLAY_QA_OUTPUT":"test-results/trophy-display","ROOM_PHOTO_STORY_HEAD_SHA":"${{ github.event.pull_request.head.sha }}"},"run":["set -o pipefail","timeout --signal=TERM --kill-after=10s 840s node \"apps/world/tests/browser/${SMOKE}-smoke.mjs\" 2>&1 | tee \"test-results/${SMOKE}.log\""]}
-      ]
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"20","setup":[{"node":"24.19.0"},{"packages":true},{"browser":"chromium","browserFlags":"--with-deps","koreanFonts":true,"conditions":{"if":"matrix.smoke != 'trophy-display-null'"}}],"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"life-housing-${{ matrix.smoke }}-evidence","path":"test-results/","if-no-files-found":"error","retention-days":"7"}}]}
+      ],
+      "groupExecution": [
+        {"runner":"ubuntu-latest","timeout":"20","setup":{"node":"24.19.0","packages":true,"browser":"${{ matrix.smoke != 'trophy-display-null' && 'chromium' || '' }}","browserFlags":"--with-deps","koreanFonts":"${{ matrix.smoke != 'trophy-display-null' && 'true' || 'false' }}"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"life-housing-${{ matrix.smoke }}-evidence","path":"test-results/","if-no-files-found":"error","retention-days":"7"}}]}
+      ],
+      "groupDifference": "The group picks the same browser and fonts through setup inputs; the original skips that step for the null smoke."
     },
     "life-skill-tree-recovery": {
       "group": "housing",
@@ -222,6 +261,9 @@
       "checks": [
         {"run":["node --test apps/world/tests/life-skill-book.test.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","EXPECTED_LIFE_TREE_HEAD":"${{ github.event.pull_request.head.sha }}","LIFE_TREE_QA_OUTPUT":"test-results/life-skill-tree-recovery"},"run":["node apps/world/tests/browser/life-skill-tree-recovery-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"12","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps","koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"life-skill-tree-recovery-${{ github.event.pull_request.head.sha }}","path":"test-results/life-skill-tree-recovery/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "room-transition-recovery": {
@@ -244,6 +286,9 @@
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["fc-match 'Noto Sans CJK KR'","dpkg-query -W fonts-noto-cjk"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["node --test apps/world/tests/room-transition-*.test.mjs apps/world/tests/space-fade.test.mjs apps/world/tests/club-room.test.mjs apps/world/tests/personal-room.test.mjs apps/world/tests/room-session.test.mjs apps/world/tests/world-loading-render.test.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","ROOM_RECOVERY_QA_OUTPUT":"test-results/room-transition-recovery","EXPECTED_ROOM_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["timeout --signal=TERM --kill-after=10s 540s node apps/world/tests/browser/room-transition-recovery-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"12","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"koreanFonts":true,"packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"room-transition-recovery-browser-evidence","path":"test-results/room-transition-recovery/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "wardrobe-inventory-retry": {
@@ -267,6 +312,9 @@
       "checks": [
         {"run":["node --test apps/world/tests/wardrobe-panel.test.mjs apps/world/tests/panel-keyboard-focus.test.mjs apps/world/tests/inventory-*.test.mjs apps/world/tests/item-acquisition-guide.test.mjs apps/world/tests/loadout-client.test.mjs"]},
         {"env":{"WARDROBE_RETRY_HEAD":"${{ github.event.pull_request.head.sha }}","WARDROBE_RETRY_OUTPUT":"test-results/wardrobe-inventory-retry"},"run":["node apps/world/tests/browser/wardrobe-inventory-retry-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"10","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps","koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"wardrobe-inventory-retry-browser-evidence","path":"test-results/wardrobe-inventory-retry/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "phone": {
@@ -299,6 +347,9 @@
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","PHONE_HEAD_SHA":"${{ github.event.pull_request.head.sha }}"},"run":["timeout --signal=TERM --kill-after=10s 900s node apps/world/tests/browser/phone-campus-smoke.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome"},"run":["timeout --signal=TERM --kill-after=10s 600s node apps/world/tests/browser/phone-album-manager-smoke.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","PHONE_HEAD_SHA":"${{ github.event.pull_request.head.sha }}"},"run":["timeout --signal=TERM --kill-after=10s 480s node apps/world/tests/browser/phone-messages-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"20","setup":{"node":"24.19.0","koreanFonts":true,"packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"commission-trials-${{ github.event.pull_request.head.sha }}","path":"test-results/commission-trials/","if-no-files-found":"warn","retention-days":"7"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"phone-browser-evidence","path":["test-results/phone-campus/","test-results/phone-album-manager/","test-results/phone-messages/","test-results/commission-trials/"],"if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "photo-mode": {
@@ -337,7 +388,6 @@
         {"run":["node --test apps/world/tests/world-bounds-boot-order.test.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1"},"run":["timeout --signal=TERM --kill-after=10s 180s node apps/world/tests/browser/ipad-webkit-boot-smoke.mjs"]}
       ],
-      "groupDifference": "The group runs the three Chromium shards as one matrix job; same smokes and time limits.",
       "groupChecks": [
         {"job":{"strategy":["fail-fast: false","matrix:","  include:","    - shard: controls","      timeout: 15","      smoke: photo-mode-smoke.mjs","      smoke-seconds: 420","      output-variable: PHOTO_MODE_QA_OUTPUT","    - shard: png","      timeout: 10","      smoke: photo-mode-png-smoke.mjs","      smoke-seconds: 240","      output-variable: PHOTO_PNG_QA_OUTPUT","    - shard: campus","      timeout: 30","      smoke: photo-mode-campus-smoke.mjs","      smoke-seconds: 1560","      output-variable: PHOTO_MODE_QA_OUTPUT"]}},
         {"if":"matrix.shard == 'controls'","run":["node --test apps/world/tests/photo-*.test.mjs apps/world/tests/inkyung-photo-point.test.mjs apps/world/tests/world-boot-diagnostics.test.mjs","node apps/world/npc-factory/tests-dev-runtime.mjs"]},
@@ -345,7 +395,20 @@
         {"if":"${{ always() }}","env":{"SHARDS_RESULT":"${{ needs.photo-mode.result }}"},"run":["test \"$SHARDS_RESULT\" = \"success\""]},
         {"run":["node --test apps/world/tests/world-bounds-boot-order.test.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1"},"run":["timeout --signal=TERM --kill-after=10s 180s node apps/world/tests/browser/ipad-webkit-boot-smoke.mjs"]}
-      ]
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","koreanFonts":true,"packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"photo-mode-part-controls","path":"test-results/photo-mode/","if-no-files-found":"warn","retention-days":"1"}}]},
+        {"runner":"ubuntu-latest","timeout":"10","setup":{"node":"24.19.0","koreanFonts":true,"packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"photo-mode-part-png","path":"test-results/photo-mode/","if-no-files-found":"warn","retention-days":"1"}}]},
+        {"runner":"ubuntu-latest","timeout":"30","setup":{"node":"24.19.0","koreanFonts":true,"packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"photo-mode-part-campus","path":"test-results/photo-mode/","if-no-files-found":"warn","retention-days":"1"}}]},
+        {"runner":"ubuntu-latest","timeout":"5","needs":["chromium-controls","chromium-png","chromium-campus"],"if":"${{ always() }}","actions":[{"if":"${{ always() }}","uses":"actions/download-artifact@v4","with":{"pattern":"photo-mode-part-*","path":"test-results/photo-mode","merge-multiple":"true"}},{"if":"${{ always() }}","uses":"actions/upload-artifact@v4","with":{"name":"photo-mode-browser-evidence","path":"test-results/photo-mode/","if-no-files-found":"error","retention-days":"7"}}]},
+        {"runner":"ubuntu-latest","timeout":"12","setup":{"node":"24.19.0","packages":true,"browser":"webkit","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"uses":"actions/cache@v4","with":{"path":"~/.cache/ms-playwright","key":"playwright-webkit-${{ runner.os }}-${{ hashFiles('apps/world/tests/browser/package-lock.json') }}"}}]}
+      ],
+      "groupExecution": [
+        {"runner":"ubuntu-latest","timeout":"${{ matrix.timeout }}","setup":{"koreanFonts":true,"node":"24.19.0","packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"photo-mode-part-${{ matrix.shard }}","path":"test-results/photo-mode/","if-no-files-found":"warn","retention-days":"1"}}]},
+        {"runner":"ubuntu-latest","timeout":"5","needs":["photo-mode"],"if":"${{ always() }}","actions":[{"if":"${{ always() }}","uses":"actions/download-artifact@v4","with":{"pattern":"photo-mode-part-*","path":"test-results/photo-mode","merge-multiple":"true"}},{"if":"${{ always() }}","uses":"actions/upload-artifact@v4","with":{"name":"photo-mode-browser-evidence","path":"test-results/photo-mode/","if-no-files-found":"error","retention-days":"7"}}]},
+        {"runner":"ubuntu-latest","timeout":"12","setup":{"node":"24.19.0","packages":true,"browser":"webkit","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"uses":"actions/cache@v4","with":{"path":"~/.cache/ms-playwright","key":"playwright-webkit-${{ runner.os }}-${{ hashFiles('apps/world/tests/browser/package-lock.json') }}"}}]}
+      ],
+      "groupDifference": "The group runs the three Chromium shards as one matrix job; same smokes, installs and time limits."
     },
     "campus-terrain": {
       "group": "campus-map",
@@ -364,6 +427,9 @@
         {"run":["node --test apps/world/tests/campus-terrain.test.mjs apps/world/tests/campus-terrain-diagnostic.test.mjs"]},
         {"timeout-minutes":"14","run":["node apps/world/tests/browser/campus-terrain-baseline-control.mjs"]},
         {"timeout-minutes":"5","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_TERRAIN_QA_OUTPUT":"test-results/campus-terrain"},"run":["timeout --signal=TERM --kill-after=10s 270s node apps/world/tests/browser/campus-terrain-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"20","setup":{"node":"24.19.0","packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"campus-terrain-browser-evidence","path":"test-results/campus-terrain/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "campus-visual-parity": {
@@ -402,6 +468,10 @@
         "apps/world/tests/browser/campus-visual-parity-*",
         ".github/workflows/campus-visual-parity-browser.yml"
       ],
+      "groupPaths": [
+        "apps/world/tests/browser/hall-library-integration-null-smoke.mjs",
+        "apps/world/tests/browser/hall-library-hosted-views.js"
+      ],
       "checks": [
         {"job":{"env":["WORLD_SURROUNDINGS_BASE: ${{ github.event.pull_request.head.ref == 'fix/campus-surroundings-parity-20261004' && '0f875b88cc39a7432253e4cd52b2b489d37a3df2' || '' }}","WORLD_FOREST_BASE: ${{ startsWith(github.event.pull_request.head.ref, 'codex/heidegger-greenery-slice-') && github.event.pull_request.base.sha || '' }}"]}},
         {"if":"env.WORLD_SURROUNDINGS_BASE != ''","run":["git fetch --no-tags --depth=1 origin \"$WORLD_SURROUNDINGS_BASE\""]},
@@ -412,6 +482,9 @@
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_VISUAL_PARITY_OUTPUT":"test-results/campus-visual-parity","EXPECTED_VISUAL_PARITY_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/campus-visual-parity-smoke.mjs"]},
         {"if":"env.WORLD_FOREST_BASE != ''","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_FOREST_OUTPUT":"test-results/campus-visual-parity/forest","EXPECTED_FOREST_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/heidegger-forest-smoke.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_MATCHING_TREE_OUTPUT":"test-results/campus-visual-parity/matching-tree","EXPECTED_MATCHING_TREE_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/matching-tree-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"20","setup":{"node":"24.19.0","koreanFonts":true,"packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","fetch-depth":"2","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"campus-visual-parity-browser-evidence","path":"test-results/campus-visual-parity/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "full-map-readability": {
@@ -437,6 +510,9 @@
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","FULL_MAP_NAVIGATION_OUTPUT":"test-results/full-map-navigation","EXPECTED_MAP_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/full-map-navigation-smoke.mjs"]},
         {"if":"${{ success() || failure() }}","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_CINEMATIC_QA_OUTPUT":"test-results/main-gate-cinematic","EXPECTED_MAP_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/full-map-main-gate-cinematic-smoke.mjs"]},
         {"if":"${{ success() || failure() }}","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_FULL_MAP_QA_OUTPUT":"test-results/full-map-readability","EXPECTED_MAP_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/full-map-readability-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"20","setup":{"node":"24.19.0","packages":true,"koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"full-map-browser-${{ github.event.pull_request.head.sha }}","path":["test-results/full-map-readability/","test-results/full-map-navigation/","test-results/main-gate-cinematic/"],"if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "mounted-photo-maps": {
@@ -479,6 +555,9 @@
       "checks": [
         {"job":{"strategy":["fail-fast: false","matrix:","  viewport: [desktop, portrait, landscape]"]}},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","MOUNTED_PHOTO_HEAD_SHA":"${{ github.event.pull_request.head.sha }}","MOUNTED_PHOTO_QA_CASES":"${{ matrix.viewport }}"},"run":["timeout --signal=TERM --kill-after=10s 720s node apps/world/tests/browser/mounted-photo-maps-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","koreanFonts":true,"packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"mounted-photo-maps-${{ matrix.viewport }}","path":"test-results/mounted-photo-maps/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "student-center-campus": {
@@ -517,6 +596,9 @@
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["node --test apps/world/tests/student-center-candidate.test.mjs apps/world/tests/student-center-connected.test.mjs apps/world/tests/student-center-campus.test.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["node apps/world/tests/browser/student-center-campus-null-smoke.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","timeout-minutes":"10","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_STUDENT_CAMPUS_QA_OUTPUT":"test-results/student-center-campus","EXPECTED_STUDENT_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["timeout --signal=TERM --kill-after=10s 570s node apps/world/tests/browser/student-center-campus-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"student-center-campus-browser-evidence","path":"test-results/student-center-campus/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "biryong-cloud-sync": {
@@ -539,6 +621,9 @@
       "checks": [
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["node --test apps/world/tests/biryong-cloud-*.test.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","env":{"BIRYONG_CLOUD_SYNC_HEAD":"${{ github.event.pull_request.head.sha }}","BIRYONG_CLOUD_SYNC_OUTPUT":"test-results/biryong-cloud-sync"},"run":["node apps/world/tests/browser/biryong-cloud-sync-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"10","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"packages":true,"browser":"chromium","browserFlags":"--with-deps","koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"biryong-cloud-sync-browser-evidence","path":"test-results/biryong-cloud-sync/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "biryong-main-control": {
@@ -562,11 +647,15 @@
       ],
       "checks": [
         {"job":{"env":["CONTROL_SHA: e49419c39d884515f2402a2f3a23fe4c754b8882","WORLD_SMOKE_DISABLE_WEBGPU: '1'","WORLD_SMOKE_BROWSER: chrome","BIRYONG_PERF_MODE: baseline-only","BIRYONG_PERF_TIERS: low"]}},
-        {"run":["set -euo pipefail","test \"$(git -C .qa-control-main rev-parse HEAD)\" = \"$CONTROL_SHA\"","echo \"QA_CANDIDATE_SHA=$(git rev-parse HEAD)\" >> \"$GITHUB_ENV\"","echo \"QA_CANDIDATE_TREE=$(git rev-parse HEAD^{tree})\" >> \"$GITHUB_ENV\"","echo \"QA_CONTROL_TREE=$(git -C .qa-control-main rev-parse HEAD^{tree})\" >> \"$GITHUB_ENV\"","mkdir -p \"$RUNNER_TEMP/biryong-main-control\""]},
-        {"continue-on-error":"true","run":["set -o pipefail","GITHUB_SHA=\"$QA_CANDIDATE_SHA\" \\","BIRYONG_PERF_SOURCE_SHA=\"$CONTROL_SHA\" \\","BIRYONG_PERF_SOURCE_TREE=\"$QA_CONTROL_TREE\" \\","BIRYONG_PERF_WORLD_ROOT=\"$GITHUB_WORKSPACE/.qa-control-main/apps/world\" \\","BIRYONG_PERF_RECEIPT=\"$RUNNER_TEMP/biryong-main-control/main.json\" \\","node apps/world/tests/browser/biryong-performance-smoke.mjs 2>&1 | tee \"$RUNNER_TEMP/biryong-main-control/main.log\""]},
-        {"if":"always() && steps.dependencies.outcome == 'success' && steps.sources.outcome == 'success'","continue-on-error":"true","run":["set -o pipefail","GITHUB_SHA=\"$QA_CANDIDATE_SHA\" \\","BIRYONG_PERF_SOURCE_SHA=\"$QA_CANDIDATE_SHA\" \\","BIRYONG_PERF_SOURCE_TREE=\"$QA_CANDIDATE_TREE\" \\","BIRYONG_PERF_WORLD_ROOT=\"$GITHUB_WORKSPACE/apps/world\" \\","BIRYONG_PERF_RECEIPT=\"$RUNNER_TEMP/biryong-main-control/candidate.json\" \\","node apps/world/tests/browser/biryong-performance-smoke.mjs 2>&1 | tee \"$RUNNER_TEMP/biryong-main-control/candidate.log\""]},
-        {"if":"always()","continue-on-error":"true","env":{"BIRYONG_CONTROL_MAIN_OUTCOME":"${{ steps.main.outcome }}","BIRYONG_CONTROL_CANDIDATE_OUTCOME":"${{ steps.candidate.outcome }}"},"run":["node apps/world/tests/browser/biryong-control-report.mjs \\","  \"$RUNNER_TEMP/biryong-main-control/main.json\" \\","  \"$RUNNER_TEMP/biryong-main-control/candidate.json\" \\","  \"$RUNNER_TEMP/biryong-main-control/comparison.json\" \\","  \"$CONTROL_SHA\" \"$QA_CANDIDATE_SHA\""]},
+        {"id":"sources","shell":"bash","run":["set -euo pipefail","test \"$(git -C .qa-control-main rev-parse HEAD)\" = \"$CONTROL_SHA\"","echo \"QA_CANDIDATE_SHA=$(git rev-parse HEAD)\" >> \"$GITHUB_ENV\"","echo \"QA_CANDIDATE_TREE=$(git rev-parse HEAD^{tree})\" >> \"$GITHUB_ENV\"","echo \"QA_CONTROL_TREE=$(git -C .qa-control-main rev-parse HEAD^{tree})\" >> \"$GITHUB_ENV\"","mkdir -p \"$RUNNER_TEMP/biryong-main-control\""]},
+        {"id":"main","continue-on-error":"true","shell":"bash","run":["set -o pipefail","GITHUB_SHA=\"$QA_CANDIDATE_SHA\" \\","BIRYONG_PERF_SOURCE_SHA=\"$CONTROL_SHA\" \\","BIRYONG_PERF_SOURCE_TREE=\"$QA_CONTROL_TREE\" \\","BIRYONG_PERF_WORLD_ROOT=\"$GITHUB_WORKSPACE/.qa-control-main/apps/world\" \\","BIRYONG_PERF_RECEIPT=\"$RUNNER_TEMP/biryong-main-control/main.json\" \\","node apps/world/tests/browser/biryong-performance-smoke.mjs 2>&1 | tee \"$RUNNER_TEMP/biryong-main-control/main.log\""]},
+        {"id":"candidate","if":"always() && steps.dependencies.outcome == 'success' && steps.sources.outcome == 'success'","continue-on-error":"true","shell":"bash","run":["set -o pipefail","GITHUB_SHA=\"$QA_CANDIDATE_SHA\" \\","BIRYONG_PERF_SOURCE_SHA=\"$QA_CANDIDATE_SHA\" \\","BIRYONG_PERF_SOURCE_TREE=\"$QA_CANDIDATE_TREE\" \\","BIRYONG_PERF_WORLD_ROOT=\"$GITHUB_WORKSPACE/apps/world\" \\","BIRYONG_PERF_RECEIPT=\"$RUNNER_TEMP/biryong-main-control/candidate.json\" \\","node apps/world/tests/browser/biryong-performance-smoke.mjs 2>&1 | tee \"$RUNNER_TEMP/biryong-main-control/candidate.log\""]},
+        {"if":"always()","continue-on-error":"true","env":{"BIRYONG_CONTROL_MAIN_OUTCOME":"${{ steps.main.outcome }}","BIRYONG_CONTROL_CANDIDATE_OUTCOME":"${{ steps.candidate.outcome }}"},"shell":"bash","run":["node apps/world/tests/browser/biryong-control-report.mjs \\","  \"$RUNNER_TEMP/biryong-main-control/main.json\" \\","  \"$RUNNER_TEMP/biryong-main-control/candidate.json\" \\","  \"$RUNNER_TEMP/biryong-main-control/comparison.json\" \\","  \"$CONTROL_SHA\" \"$QA_CANDIDATE_SHA\""]},
         {"if":"always()","run":["node apps/world/tests/browser/biryong-ci-gate.mjs control \"$RUNNER_TEMP/biryong-main-control/comparison.json\""]}
+      ],
+      "manual": true,
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha || github.sha }}","persist-credentials":"false"}},{"uses":"actions/checkout@v4","with":{"ref":"e49419c39d884515f2402a2f3a23fe4c754b8882","path":".qa-control-main","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"biryong-immutable-main-control","path":"${{ runner.temp }}/biryong-main-control/**","if-no-files-found":"warn","retention-days":"7"}}]}
       ]
     },
     "biryong-map-guidance": {
@@ -603,6 +692,9 @@
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["node apps/world/tests/browser/biryong-camera-null-smoke.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","timeout-minutes":"13","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_BIRYONG_QA_OUTPUT":"test-results/biryong-map-guidance","EXPECTED_BIRYONG_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["timeout --signal=TERM --kill-after=10s 740s node apps/world/tests/browser/biryong-map-guidance-smoke.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","timeout-minutes":"5","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_BIRYONG_QA_OUTPUT":"test-results/biryong-map-guidance","EXPECTED_BIRYONG_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["timeout --signal=TERM --kill-after=10s 280s node apps/world/tests/browser/biryong-resume-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"20","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"packages":true,"koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"biryong-map-guidance-browser-evidence","path":"test-results/biryong-map-guidance/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "npc-c04-living": {
@@ -625,6 +717,9 @@
         {"job":{"strategy":["fail-fast: false","matrix:","  viewport: [desktop, portrait, landscape]"]}},
         {"run":["node --test apps/world/tests/npc-c04*.test.mjs apps/world/tests/npc-shared-campus.test.mjs apps/world/tests/npc-campus-life-diversity.test.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","EXPECTED_C04_HEAD":"${{ github.event.pull_request.head.sha }}","C04_VIEWPORT":"${{ matrix.viewport }}","C04_OUTPUT":"test-results/npc-c04/${{ matrix.viewport }}"},"run":["timeout --signal=TERM --kill-after=10s 1120s node apps/world/tests/browser/npc-c04-living-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"25","setup":{"node":"24.19.0","packages":true,"koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"npc-c04-living-${{ matrix.viewport }}","path":"test-results/npc-c04/${{ matrix.viewport }}/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "npc-shop-routing": {
@@ -654,6 +749,9 @@
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["node apps/world/tests/browser/npc-shop-routing-smoke.mjs"]},
         {"if":"${{ !cancelled() && steps.phone_scope.outputs.skip != 'true' }}","run":["node apps/world/tests/browser/shop-furniture-smoke.mjs"]},
         {"if":"${{ !cancelled() && steps.phone_scope.outputs.skip != 'true' }}","timeout-minutes":"10","run":["timeout --signal=TERM --kill-after=10s 570s node apps/world/tests/browser/npc-shop-campus-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"20","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"packages":true,"browser":"chromium","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"npc-shop-routing-${{ github.event.pull_request.head.sha }}","path":["test-results/npc-shop-routing/","test-results/npc-shop-campus/","test-results/shop-furniture/"],"if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "shop-panel-focus": {
@@ -675,9 +773,15 @@
         "apps/world/tests/browser/furniture-preview-ownership.test.mjs",
         ".github/workflows/shop-panel-focus-browser.yml"
       ],
+      "groupPaths": [
+        "apps/world/tests/browser/world-time-request-evidence.mjs"
+      ],
       "checks": [
         {"env":{"SHOP_FOCUS_HEAD_SHA":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/shop-panel-focus-smoke.mjs"]},
         {"env":{"FURNITURE_SHOWROOM_HEAD_SHA":"${{ github.event.pull_request.head.sha }}","WORLD_SMOKE_DISABLE_WEBGPU":"1"},"run":["node --test apps/world/tests/browser/furniture-preview-ownership.test.mjs","node apps/world/tests/browser/furniture-showroom-smoke.mjs","node apps/world/tests/browser/furniture-showroom-lifecycle-smoke.mjs","node apps/world/tests/browser/furniture-showroom-world-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"shop-panel-focus-${{ github.event.pull_request.head.sha }}","path":["test-results/shop-panel-focus","test-results/furniture-showroom"],"if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "asset-runtime": {
@@ -711,6 +815,9 @@
         {"job":{"strategy":["fail-fast: false","matrix:","  lane: [fishing, life]"]}},
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["node --test apps/world/tests/*fishing*.test.mjs apps/world/tests/life-props*.test.mjs apps/world/tests/asset-runtime-browser-workflow.test.mjs","node apps/world/tests/browser/fishing-engine-contract.mjs","node apps/world/tests/browser/life-props-engine.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","EXPECTED_ASSET_RUNTIME_HEAD":"${{ github.event.pull_request.head.sha }}","FISHING_ASSETS_OUTPUT":"test-results/asset-runtime/fishing","LIFE_PROPS_BROWSER_OUTPUT":"test-results/asset-runtime/life"},"run":["if [[ '${{ matrix.lane }}' == 'fishing' ]]; then","  node apps/world/tests/browser/fishing-assets-smoke.mjs","else","  node apps/world/tests/browser/life-props-browser-smoke.mjs","fi"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"packages":true,"browser":"chromium","browserFlags":"--with-deps","koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"asset-runtime-${{ matrix.lane }}-${{ github.event.pull_request.head.sha }}","path":"test-results/asset-runtime/${{ matrix.lane }}/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "character-model": {
@@ -738,6 +845,9 @@
         {"run":["node --test apps/world/tests/browser/character-model-loading-runtime.test.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","CHARACTER_SMOKE_HEAD_SHA":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/character-model-loading-smoke.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1"},"run":["node apps/world/tests/browser/annyongi-capture.mjs","node apps/world/tests/browser/annyongi-flight-pose-capture.mjs","node apps/world/tests/browser/annyongi-campus-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"character-model-browser-${{ github.event.pull_request.head.sha }}","path":["test-results/character-model","test-results/annyongi"],"if-no-files-found":"warn","retention-days":"14"}}]}
       ]
     },
     "collection-book": {
@@ -767,6 +877,9 @@
         {"run":["node --test apps/world/tests/collection-book*.test.mjs apps/world/tests/inventory*.test.mjs apps/world/tests/guestbook-account-panel.test.mjs apps/world/tests/item-icons.test.mjs"]},
         {"env":{"EXPECTED_COLLECTION_BOOK_HEAD":"${{ github.event.pull_request.head.sha }}","COLLECTION_BOOK_OUTPUT":"test-results/collection-book"},"run":["node apps/world/tests/browser/collection-book-smoke.mjs"]},
         {"env":{"EXPECTED_ITEM_ICONS_HEAD":"${{ github.event.pull_request.head.sha }}","ITEM_ICONS_OUTPUT":"test-results/collection-book/item-icons"},"run":["node apps/world/tests/browser/item-icons-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"12","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps","koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"collection-book-${{ github.event.pull_request.head.sha }}","path":"test-results/collection-book/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "combat-input": {
@@ -782,6 +895,9 @@
       "checks": [
         {"run":["node --test apps/world/tests/combat-hud-activation.test.mjs apps/world/tests/combat-input-authority.test.mjs apps/world/tests/input-focus-chat.test.mjs apps/world/tests/player-touch-ownership.test.mjs"]},
         {"timeout-minutes":"10","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","EXPECTED_COMBAT_HEAD":"${{ github.event.pull_request.head.sha }}","COMBAT_QA_OUTPUT":"test-results/combat-input"},"run":["timeout --signal=TERM --kill-after=10s 560s node apps/world/tests/browser/combat-hud-activation-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","packages":true,"koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"combat-input-${{ github.event.pull_request.head.sha }}","path":"test-results/combat-input/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "cooking-candidate": {
@@ -813,8 +929,11 @@
       ],
       "checks": [
         {"if":"steps.phone_scope.outputs.skip != 'true'","env":{"EXPECTED_COOKING_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["mkdir -p test-results/cooking-candidate","git rev-parse HEAD | tee test-results/cooking-candidate/head.txt","test \"$(git rev-parse HEAD)\" = \"$EXPECTED_COOKING_HEAD\""]},
-        {"if":"steps.phone_scope.outputs.skip != 'true'","run":["set -o pipefail","node --check apps/world/tests/browser/cooking-candidate-fixture.mjs","node --check apps/world/tests/browser/cooking-candidate-smoke.mjs","node --test apps/world/tests/cooking-client.test.mjs apps/world/tests/cooking-feature.test.mjs apps/world/tests/cooking-panel.test.mjs apps/world/tests/cooking-runtime-wiring.test.mjs 2>&1 | tee test-results/cooking-candidate/node-tests.log"]},
-        {"if":"steps.phone_scope.outputs.skip != 'true'","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","EXPECTED_COOKING_HEAD":"${{ github.event.pull_request.head.sha }}","COOKING_QA_OUTPUT":"test-results/cooking-candidate"},"run":["set -o pipefail","node apps/world/tests/browser/cooking-candidate-smoke.mjs 2>&1 | tee test-results/cooking-candidate/browser.log"]}
+        {"if":"steps.phone_scope.outputs.skip != 'true'","shell":"bash","run":["set -o pipefail","node --check apps/world/tests/browser/cooking-candidate-fixture.mjs","node --check apps/world/tests/browser/cooking-candidate-smoke.mjs","node --test apps/world/tests/cooking-client.test.mjs apps/world/tests/cooking-feature.test.mjs apps/world/tests/cooking-panel.test.mjs apps/world/tests/cooking-runtime-wiring.test.mjs 2>&1 | tee test-results/cooking-candidate/node-tests.log"]},
+        {"if":"steps.phone_scope.outputs.skip != 'true'","shell":"bash","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","EXPECTED_COOKING_HEAD":"${{ github.event.pull_request.head.sha }}","COOKING_QA_OUTPUT":"test-results/cooking-candidate"},"run":["set -o pipefail","node apps/world/tests/browser/cooking-candidate-smoke.mjs 2>&1 | tee test-results/cooking-candidate/browser.log"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"packages":true,"browser":"chromium","browserFlags":"--with-deps","koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"cooking-candidate-browser-${{ github.event.pull_request.head.sha }}","path":"test-results/cooking-candidate/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "daily-panel-focus": {
@@ -836,6 +955,9 @@
       "checks": [
         {"run":["node --test apps/world/tests/daily-panel-focus*.test.mjs apps/world/tests/attendance.test.mjs apps/world/tests/daily-quiz.test.mjs"]},
         {"env":{"DAILY_PANEL_FOCUS_HEAD":"${{ github.event.pull_request.head.sha }}","DAILY_PANEL_FOCUS_OUTPUT":"test-results/daily-panel-focus"},"run":["timeout --signal=TERM --kill-after=10s 360s node apps/world/tests/browser/daily-panel-focus-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"10","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps","koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"daily-panel-focus-browser-evidence","path":"test-results/daily-panel-focus/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "graphics-integration": {
@@ -870,10 +992,16 @@
         "apps/world/tests/graphics-parallel-smoke-contract.test.mjs",
         ".github/workflows/graphics-integration-browser.yml"
       ],
+      "groupPaths": [
+        "apps/world/tests/browser/settings-navigation.mjs"
+      ],
       "checks": [
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["node --test apps/world/tests/graphics-parallel-smoke-contract.test.mjs apps/world/tests/inkyung-water-path-world.test.mjs apps/world/tests/water-path.test.mjs apps/world/tests/puzzle-core.test.mjs apps/world/tests/puzzle-core-safety.test.mjs apps/world/tests/context-action-observer.test.mjs apps/world/tests/guestbook-account-panel.test.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","EXPECTED_GRAPHICS_HEAD":"${{ github.event.pull_request.head.sha }}","WORLD_GRAPHICS_QA_OUTPUT":"test-results/graphics-parallel"},"run":["node apps/world/tests/browser/graphics-parallel-smoke.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","timeout-minutes":"6","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","EXPECTED_WATER_PATH_HEAD":"${{ github.event.pull_request.head.sha }}","WATER_PATH_QA_OUTPUT":"test-results/inkyung-water-path"},"run":["node apps/world/tests/browser/inkyung-water-path-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"packages":true,"browser":"chromium","browserFlags":"--with-deps","koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"world-water-path-metadata-${{ github.event.pull_request.head.sha }}","path":"test-results/inkyung-water-path/report.json","if-no-files-found":"error","retention-days":"7"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"world-graphics-integration-${{ github.event.pull_request.head.sha }}","path":"test-results/graphics-parallel/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "guestbook-load-retry": {
@@ -893,11 +1021,17 @@
       "checks": [
         {"job":{"uses":"./.github/workflows/reusable-browser-qa.yml","with":["suite: guestbook-load-retry","timeout: 10","playwright-browser: chromium","korean-fonts: true","test-command: node --test apps/world/tests/guestbook*.test.mjs","smoke-command: >-","  GUESTBOOK_RETRY_HEAD=\"$QA_HEAD_SHA\"","  GUESTBOOK_RETRY_OUTPUT=test-results/guestbook-load-retry","  node apps/world/tests/browser/guestbook-load-retry-smoke.mjs","artifact-name: guestbook-load-retry-browser-evidence","artifact-path: test-results/guestbook-load-retry/","artifact-retention-days: 14"]}}
       ],
-      "groupDifference": "The original passes these commands to a reusable workflow; the group runs them as steps.",
       "groupChecks": [
         {"run":["node --test apps/world/tests/guestbook*.test.mjs"]},
         {"env":{"GUESTBOOK_RETRY_HEAD":"${{ github.event.pull_request.head.sha }}","GUESTBOOK_RETRY_OUTPUT":"test-results/guestbook-load-retry"},"run":["node apps/world/tests/browser/guestbook-load-retry-smoke.mjs"]}
-      ]
+      ],
+      "execution": [
+        {"actions":[]}
+      ],
+      "groupExecution": [
+        {"runner":"ubuntu-latest","timeout":"10","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps","koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"guestbook-load-retry-browser-evidence","path":"test-results/guestbook-load-retry/","if-no-files-found":"error","retention-days":"14"}}]}
+      ],
+      "groupDifference": "The original passes these commands to a reusable workflow; the group runs them as steps."
     },
     "hall-library-candidate": {
       "group": "browser",
@@ -917,7 +1051,20 @@
         "apps/world/tests/fixtures/hall-library-candidate-source-manifest.json",
         "apps/world/tests/browser/hall-library-*",
         "apps/world/data/reality/hall-library-integration.provenance.json",
+        "apps/world/src/basic-campus.js",
+        "apps/world/src/campus-render-kit.js",
+        "apps/world/src/campus-material-profile.js",
+        "apps/world/src/facility-mesh-batch.js",
+        "apps/world/src/stair-profile.js",
+        "apps/world/src/library-route-layout.js",
+        "apps/world/src/roadview-details.js",
+        "apps/world/src/roadview-layout.js",
+        "apps/world/data/reality/campus-buildings.json",
+        "apps/world/tests/fixtures/hall-library-current-look.json",
         ".github/workflows/hall-library-candidate-browser.yml"
+      ],
+      "groupPaths": [
+        "apps/world/tests/browser/material-profile-smoke.mjs"
       ],
       "checks": [
         {"run":["git fetch --no-tags origin 1c6f43b36962f65f75cddd55b8661bb3aa4a268d","git fetch --no-tags origin 316c8ff95f7a12618ec8db61342d153f3cbb29ea","git fetch --no-tags origin 68d64e7466a2971256485b74e76c89a31e91547a","git fetch --no-tags origin 2b9a09615f7986e3d5e5b93d731fba21f33afbdd"]},
@@ -928,6 +1075,9 @@
         {"run":["node apps/world/tests/browser/hall-library-integration-null-smoke.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome"},"run":["node apps/world/tests/browser/material-profile-smoke.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_HALL_LIBRARY_QA_OUTPUT":"test-results/hall-library-candidate","EXPECTED_HALL_HEAD":"${{ github.event.pull_request.head.sha }}","WORLD_HALL_LIBRARY_SCOPE_BASE":"${{ github.event.pull_request.base.sha }}","WORLD_HALL_LIBRARY_SCOPE_EXTENSION":"${{ github.event.pull_request.head.ref == 'fix/campus-surroundings-parity-20261004' && 'surroundings' || github.event.pull_request.head.ref == 'graphics/parallel-integration-20261008' && 'graphics' || github.event.pull_request.head.ref == 'feat/60th-five-walkway-20261012' && 'walkway' || github.event.pull_request.head.ref == 'release/2026-10-13-ci-runtime-diagnostics' && 'release-2026-10-13' || '' }}"},"run":["node apps/world/tests/browser/hall-library-hosted-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","fetch-depth":"0","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"hall-library-candidate-browser-evidence","path":"test-results/hall-library-candidate/","if-no-files-found":"error","retention-days":"7"}}]}
       ]
     },
     "player-activity-audio": {
@@ -948,6 +1098,9 @@
       "checks": [
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["node --test apps/world/tests/player-activity-audio*.test.mjs apps/world/tests/world-audio.test.mjs apps/world/tests/room-transition*.test.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","EXPECTED_ACTIVITY_AUDIO_HEAD":"${{ github.event.pull_request.head.sha }}","ACTIVITY_AUDIO_QA_OUTPUT":"test-results/player-activity-audio"},"run":["node apps/world/tests/browser/player-activity-audio-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"12","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"packages":true,"browser":"chromium","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"player-activity-audio-${{ github.event.pull_request.head.sha }}","path":"test-results/player-activity-audio/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "quest-journal-controls": {
@@ -967,6 +1120,9 @@
       ],
       "checks": [
         {"if":"steps.phone_scope.outputs.skip != 'true'","env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","QUEST_CONTROLS_HEAD_SHA":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/quest-journal-controls-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"packages":true,"browser":"chromium","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"quest-journal-controls-${{ github.event.pull_request.head.sha }}","path":"test-results/quest-journal-controls","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     },
     "runtime-diagnostics": {
@@ -989,9 +1145,17 @@
         "apps/world/tests/browser/harness*.mjs",
         ".github/workflows/runtime-diagnostics-browser.yml"
       ],
+      "groupPaths": [
+        "apps/world/tests/browser/settings-navigation.mjs",
+        "apps/world/tests/browser/lobby-layout-smoke.mjs",
+        "apps/world/tests/browser/mobile-hud-smoke.mjs"
+      ],
       "checks": [
         {"run":["node --test apps/world/tests/runtime-diagnostics.test.mjs apps/world/tests/input-focus-*.test.mjs apps/world/tests/hud-*.test.mjs apps/world/tests/graphics-settings-panel.test.mjs apps/world/tests/settings-registry.test.mjs","node apps/world/qa.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1"},"run":["node apps/world/tests/browser/runtime-diagnostics-smoke.mjs","node apps/world/tests/browser/mobile-hud-smoke.mjs","node apps/world/tests/browser/lobby-layout-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"runtime-diagnostics-evidence","path":"test-results/runtime-diagnostics/","if-no-files-found":"warn","retention-days":"7"}}]}
       ]
     },
     "ui-icons-runtime": {
@@ -1009,6 +1173,9 @@
       "checks": [
         {"run":["node --test apps/world/tests/ui-icon-runtime.test.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","UI_ICON_HEAD_SHA":"${{ github.event.pull_request.head.sha }}"},"run":["timeout --signal=TERM --kill-after=10s 1300s node apps/world/tests/browser/ui-icon-runtime-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"25","setup":{"node":"24.19.0","koreanFonts":true,"packages":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"ui-icon-runtime-evidence","path":"test-results/ui-icon-runtime/","if-no-files-found":"warn","retention-days":"7"}}]}
       ]
     },
     "world-boot-recovery": {
@@ -1038,6 +1205,9 @@
         {"run":["mkdir -p test-results/boot-recovery","git rev-parse HEAD > test-results/boot-recovery/head-sha.txt","sha256sum apps/world/campus/index.html apps/world/src/lobby/boot-recovery.js apps/world/src/lobby/lobby-loading.js apps/world/src/main.js apps/world/src/webgpu-device.js apps/world/styles.css > test-results/boot-recovery/source-sha256.txt"]},
         {"run":["node --test apps/world/tests/boot-recovery.test.mjs apps/world/tests/world-boot-diagnostics.test.mjs apps/world/tests/world-loading-render.test.mjs apps/world/tests/graphics-presets.test.mjs","node apps/world/qa.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1"},"run":["node apps/world/tests/browser/mobile-boot-smoke.mjs","node apps/world/tests/browser/loading-render-smoke.mjs","WORLD_SMOKE_DISABLE_WEBGPU=0 node apps/world/tests/browser/unsupported-smoke.mjs","node apps/world/tests/browser/boot-recovery-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","koreanFonts":true,"packages":true,"browser":"chromium","browserFlags":"--with-deps"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"world-boot-recovery-evidence","path":"test-results/boot-recovery/","if-no-files-found":"warn","retention-days":"7"}}]}
       ]
     },
     "world-main2-recovery": {
@@ -1064,6 +1234,9 @@
       "checks": [
         {"if":"steps.phone_scope.outputs.skip != 'true'","run":["node --test apps/world/tests/main2-status-recovery.test.mjs apps/world/tests/next-discovery.test.mjs apps/world/tests/quest-hud.test.mjs apps/world/tests/quest-runtime.test.mjs"]},
         {"if":"steps.phone_scope.outputs.skip != 'true'","env":{"WORLD_SMOKE_EVIDENCE_DIR":"${{ runner.temp }}/main2-recovery-evidence"},"run":["set -euo pipefail","mkdir -p \"$WORLD_SMOKE_EVIDENCE_DIR\"","git rev-parse HEAD > \"$WORLD_SMOKE_EVIDENCE_DIR/tested-head.txt\"","node apps/world/tests/browser/main2-status-recovery-smoke.mjs | tee \"$WORLD_SMOKE_EVIDENCE_DIR/browser.log\"","node apps/world/tests/browser/next-discovery-smoke.mjs | tee \"$WORLD_SMOKE_EVIDENCE_DIR/existing-next-discovery.log\""]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"10","setup":{"node":"24.19.0","conditions":{"if":"steps.phone_scope.outputs.skip != 'true'"},"packages":true,"browser":"chromium","browserFlags":"--with-deps --only-shell"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}","persist-credentials":"false","fetch-depth":"128"}},{"if":"always() && steps.phone_scope.outputs.skip != 'true'","uses":"actions/upload-artifact@v4","with":{"name":"main2-recovery-evidence-${{ github.event.pull_request.head.sha }}","path":"${{ runner.temp }}/main2-recovery-evidence/**","if-no-files-found":"ignore","retention-days":"7"}}]}
       ]
     },
     "world-population-bfcache": {
@@ -1079,11 +1252,15 @@
       ],
       "checks": [
         {"run":["node apps/world/tests/browser/world-population-bfcache-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"10","setup":{"node":"24.19.0","packages":true,"browser":"chromium","browserFlags":"--with-deps --no-shell"},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}"}},{"uses":"actions/upload-artifact@v4","if":"always()","with":{"name":"world-population-bfcache","path":"test-results/world-population-bfcache.json","if-no-files-found":"warn","retention-days":"7"}}]}
       ]
     },
     "world-stability": {
       "group": "browser",
       "workflow": "world-stability-browser.yml",
+      "retired": "2026-12-23 world-browser-qa.yml runs the same checks",
       "name": "World stability browser QA",
       "paths": [
         "apps/world/src/shop/**",
@@ -1105,6 +1282,9 @@
       "checks": [
         {"run":["node --test apps/world/tests/shop-loadout-readback-account.test.mjs apps/world/tests/shop-loadout-retry-isolation.test.mjs apps/world/tests/daily-result-ordering.test.mjs apps/world/tests/player-touch-ownership.test.mjs apps/world/tests/world-stability-browser-contract.test.mjs apps/world/tests/daily-reward-readback.test.mjs apps/world/tests/daily-panel-notice-readback.test.mjs apps/world/tests/world-stability-daily-readback.test.mjs"]},
         {"env":{"WORLD_SMOKE_DISABLE_WEBGPU":"1","WORLD_SMOKE_BROWSER":"chrome","WORLD_STABILITY_OUTPUT":"test-results/world-stability","EXPECTED_STABILITY_HEAD":"${{ github.event.pull_request.head.sha }}"},"run":["node apps/world/tests/browser/world-stability-smoke.mjs"]}
+      ],
+      "execution": [
+        {"runner":"ubuntu-latest","timeout":"15","setup":{"node":"24.19.0","packages":true,"koreanFonts":true},"actions":[{"uses":"actions/checkout@v4","with":{"ref":"${{ github.event.pull_request.head.sha }}"}},{"if":"always()","uses":"actions/upload-artifact@v4","with":{"name":"world-stability-browser-evidence","path":"test-results/world-stability/","if-no-files-found":"error","retention-days":"14"}}]}
       ]
     }
   }

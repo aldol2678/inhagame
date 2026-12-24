@@ -36,3 +36,10 @@ test('mobile single HUD keeps the Mini-map safe zone and bearing below copy', ()
   assert.match(css, /body:has\(> #minimap:not\(\[hidden\]\)\) > \.tracked-quest-hud\s*\{[^}]*right:\s*calc\(max\(12px, env\(safe-area-inset-right\)\) \+ 120px\)/s);
   assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.tracked-quest-hud-open\s*\{[\s\S]*?grid-template-areas:\s*"flag heading"\s*"flag objective"\s*"bearing bearing"/s);
 });
+
+test('campus hides quest guidance but never the two recovery rows', () => {
+  const rule = css.match(/body > #tour,[\s\S]*?\n\}\n[\s\S]*?\n\}\n/)?.[0] ?? '';
+  assert.match(rule, /body > #quest-hud:not\(\[data-recovery\]\),/);
+  assert.match(rule, /#biryong-ui > \.biryong-objective \.biryong-objective-text,/);
+  assert.match(rule, /\n#biryong-ui > \.biryong-objective:not\(:has\(> \.biryong-cloud-status\[data-recovery\]\)\) \{\n  display: none !important;/);
+});

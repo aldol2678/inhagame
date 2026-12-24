@@ -404,7 +404,11 @@ assert.match(campusCss, /\.full-map-objective\[hidden\],\s*\.full-map-destinatio
 const m3MainSource =readFileSync(new URL("./src/main.js", import.meta.url), "utf8");
 assert.match(m3MainSource, /\(!controller\.mounted \|\| controller\.onGroundMount\)/,
   "P1-B Auto Move availability includes the campus bike but not other mounts");
-assert.match(m3MainSource, /createNavigationState\(/, "M3 Guidance State is wired into the World");
+const navigationBootstrapSource = readFileSync(new URL("./src/navigation/world-navigation-bootstrap.js", import.meta.url), "utf8");
+const worldInputOwnersSource = readFileSync(new URL("./src/input/world-input-owners.js", import.meta.url), "utf8");
+assert.match(m3MainSource, /createWorldNavigation\(\{ navigationSpaceId,/, "World invokes the navigation composition");
+assert.match(navigationBootstrapSource, /navigation = createNavigationState\(/, "M3 Guidance State is wired into the World composition");
+assert.match(m3MainSource, /createWorldInputOwners\(inputFocus\)/, "World invokes the shared input owner composition");
 assert.match(m3MainSource, /navigation\?\.update\(\{ position: pos, yaw: orbit\.yaw, spaceId: navigationSpaceId\(\) \}\)/,
   "Guidance updates every campus frame with the current space");
 console.log("M3 route/compass guidance static contracts PASS");
@@ -489,7 +493,10 @@ assert.match(mainSource, /createRoomMapDataSource\(status\.roomId\)/,
   "M2-2 resolves the active interior map without duplicating room coordinates");
 assert.match(mainSource, /get\('start'\) === 'club-room'/,
   "Room-map preview can boot directly into the club room");
-assert.match(mainSource, /rooms\.enter\("ROOM_CLUBHOUSE_01"\)/,
+assert.match(mainSource, /prepareWorldInitialScene\(\{/,
+  "World invokes room-map preview composition");
+const bootBindingsSource = readFileSync(new URL("./src/boot/world-boot-bindings.js", import.meta.url), "utf8");
+assert.match(bootBindingsSource, /d\.rooms\.enter\("ROOM_CLUBHOUSE_01"\)/,
   "Room-map preview enters the existing Room transition instead of teleporting ad hoc");
 assert.match(mainSource, /minimap\?\.setDataSource\([\s\S]*indoor:\s*true/,
   "M2-2 keeps the Mini-map active with a room-local profile");
@@ -498,7 +505,7 @@ assert.match(lobbyShellSource, /get\("lobby"\) === "1"/,
   "lobby shell only activates through the explicit lobby preview query");
 assert.match(lobbyWorldSource, /onActiveChange = null[\s\S]*setInputLocked\(true\)/s,
   "P0.2 delegates lobby input locking to the shared authority when one is injected");
-assert.match(mainSource, /ownerId:\s*"lobby-world"[\s\S]*INPUT_FOCUS_POLICY\.SYSTEM_LOCK/s,
+assert.match(worldInputOwnersSource, /ownerId:\s*"lobby-world"[\s\S]*INPUT_FOCUS_POLICY\.SYSTEM_LOCK/s,
   "P0-D4a binds the lobby scene to a SYSTEM_LOCK owner");
 assert.match(lobbyWorldSource, /character\.update\([\s\S]*moving:\s*false[\s\S]*grounded:\s*true/s,
   "P0.2 reuses the real character in an idle grounded preview pose");
@@ -530,7 +537,7 @@ assert.match(lobbyTransitionSource, /setInputLocked\(true\)/,
   "P0.6 acquires the shared input lock when the transition starts");
 assert.match(lobbyTransitionSource, /setInputLocked\(false\)/,
   "P0.6 releases the shared input lock only from transition completion");
-assert.match(mainSource, /ownerId:\s*"lobby-transition"[\s\S]*INPUT_FOCUS_POLICY\.SYSTEM_LOCK/s,
+assert.match(worldInputOwnersSource, /ownerId:\s*"lobby-transition"[\s\S]*INPUT_FOCUS_POLICY\.SYSTEM_LOCK/s,
   "P0-D4a binds the lobby transition to a SYSTEM_LOCK owner");
 assert.match(lobbyMenuSource, /existingProfileButton\?\.click\?\.\(\)/,
   "P1.1 reuses the existing profile surface");
@@ -651,7 +658,7 @@ assert.match(campusCss, /\.shop-panel \{[^}]*z-index: 70;/s, "the shop modal sta
 assert.match(campusCss, /\.shop-offer-buy \{[^}]*min-height: 44px/s, "shop buttons keep a 44px touch target");
 assert.match(m3MainSource, /createShopRouter\(\{\s*getClient: \(\) => online\?\.supabase \?\? null,/,
   "the shop reuses the online member client");
-assert.match(m3MainSource, /ownerId:\s*"shop"[\s\S]*INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
+assert.match(worldInputOwnersSource, /ownerId:\s*"shop"[\s\S]*INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
   "an open shop suspends world actions through InputFocusManager");
 assert.match(campusCss, /body:has\(#hud-menu:not\(\[hidden\]\)\) > \.mcm26-chip,\s*body:has\(#view-settings:not\(\[hidden\]\)\) > \.mcm26-chip \{ visibility: hidden; pointer-events: none; \}/,
   "the event chip never covers an open HUD menu or View Settings panel");
@@ -699,7 +706,7 @@ console.log("Student Center shop world entry retirement static contracts PASS");
     "World wires the Mobility Book controller");
   assert.match(mobilityMainSource, /controller\.summonHelicopterWithPadFallback\(\)/,
     "Mobility Book helicopter action uses the PAD-aware summon authority");
-  assert.match(mobilityMainSource, /ownerId:\s*"mobility-book"[\s\S]*INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
+  assert.match(worldInputOwnersSource, /ownerId:\s*"mobility-book"[\s\S]*INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
     "Mobility Book suspends world actions through InputFocusManager");
   assert.match(mobilityRegistrySource, /availability:\s*MOBILITY_AVAILABILITY\.EXPERIMENTAL[\s\S]*access:\s*MOBILITY_ACCESS\.TEST_ONLY/s,
     "Current experimental definitions do not masquerade as public/common mounts");
@@ -748,7 +755,7 @@ console.log("Inventory P0 static contracts PASS");
   assert.doesNotMatch(m3MainSource, /createMcm2026MinigameRuntime|createMcm2026EventRuntime/, "the archived MCM event starts no run");
   assert.match(m3MainSource, /const mcmMinigame = Object\.freeze\(\{[^;]*status: \(\) => \(\{ retired: true, active: false/,
     "the archived MCM event exposes no reward path");
-  assert.match(m3MainSource, /ownerId:\s*"wardrobe"[\s\S]*INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
+  assert.match(worldInputOwnersSource, /ownerId:\s*"wardrobe"[\s\S]*INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
     "an open wardrobe suspends world actions through InputFocusManager");
   assert.match(campusCss, /body\[data-lobby-shell="true"\] > #wardrobe-panel,/, "the lobby shell hides the wardrobe");
 }
@@ -820,7 +827,7 @@ assert.match(chatPanelSource, /shouldIgnoreShortcut\(\)/,
 const controllerSource = readFileSync(new URL("./src/player-controller.js", import.meta.url), "utf8");
 assert.doesNotMatch(controllerSource, /profile-panel|view-settings|keyboard-shortcuts-panel/,
   "PlayerController no longer owns panel-specific movement policy");
-assert.match(mainSource, /ownerId:\s*"keyboard-help"[\s\S]*INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
+assert.match(worldInputOwnersSource, /ownerId:\s*"keyboard-help"[\s\S]*INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
   "keyboard reference movement blocking is owned by InputFocusManager");
 const tourSource = readFileSync(new URL("./src/campus-tour.js", import.meta.url), "utf8");
 assert.doesNotMatch(tourSource, /이동해서 방문하세요/, "compact objective omits instructional filler");

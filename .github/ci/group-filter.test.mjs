@@ -22,7 +22,8 @@ test('a suite-only change selects only the suites that declare the path', () => 
 
 test('shared test infrastructure and CI plumbing run the whole group', () => {
   for (const file of ['apps/world/tests/browser/package.json', 'apps/world/tests/browser/package-lock.json',
-    'apps/world/tests/browser/harness.mjs', '.github/workflows/world-places-browser.yml',
+    'apps/world/tests/browser/harness.mjs', 'apps/world/tests/browser/harness-source.mjs',
+    'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs', '.github/workflows/world-places-browser.yml',
     '.github/ci/group-filter.mjs', '.github/ci/phone-surface-scope.mjs',
     '.github/actions/setup-world-browser/action.yml']) {
     const result = select('places', [file]);
@@ -31,6 +32,23 @@ test('shared test infrastructure and CI plumbing run the whole group', () => {
   }
   // A shared file next to a suite file still runs everything.
   assert.deepEqual(chosen(select('places', ['apps/world/src/culture-street-signs.js', 'apps/world/tests/browser/harness.mjs'])), all('places'));
+});
+
+// Every smoke loads the harness, so whatever it imports is just as shared. Product modules
+// under src/ stay with the suites that declare them.
+test('everything the shared harness imports is shared too', () => {
+  const folder = 'apps/world/tests/browser/', seen = new Set(), queue = ['harness.mjs'];
+  while (queue.length) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const text = readFileSync(new URL('../../' + folder + file, import.meta.url), 'utf8');
+    for (const [, path] of text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g))
+      if (path.startsWith('./')) queue.push(path.slice(2));
+      else assert.match(path, /^\.\.\/\.\.\/src\//, file + ' imports ' + path);
+  }
+  assert.ok(seen.size > 1);
+  assert.deepEqual([...seen].filter(file => !SHARED_PATHS.includes(folder + file)), []);
 });
 
 test('main.js runs only the suites whose original workflow declared it', () => {

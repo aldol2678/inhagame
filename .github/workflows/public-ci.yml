@@ -46,6 +46,7 @@ jobs:
           node-version: '24.19.0'
           cache: npm
           cache-dependency-path: |
+            apps/world/typescript/package-lock.json
             apps/world/tests/recast-runtime/package-lock.json
             apps/induckup/package-lock.json
       - run: bash scripts/public-ci.sh
@@ -89,8 +90,9 @@ jobs:
         working-directory: apps/world/tests/browser
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
           npx --no-install playwright install --with-deps chromium
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Verify offline portal layout at mobile and desktop sizes
         env:
           EVIDENCE_DIR: test-results/portal-layout

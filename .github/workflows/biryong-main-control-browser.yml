@@ -16,6 +16,12 @@ on:
       - 'apps/world/tests/browser/harness*.mjs'
       - 'apps/world/tests/browser/package*.json'
       - '.github/workflows/biryong-main-control-browser.yml'
+      - 'apps/world/tests/browser/harness.mjs'
+      - 'apps/world/tests/browser/harness-source.mjs'
+      - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
+      - 'apps/world/src/rooms/furniture-visual-assets.js'
+      - 'apps/world/src/rooms/character-furniture-assets.js'
+      - 'apps/world/tests/browser/biryong-entry-qa-fixture.mjs'
   workflow_dispatch:
 
 concurrency:

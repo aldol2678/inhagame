@@ -138,7 +138,8 @@ try {
       finally { await page.keyboard.up('KeyW'); }
       entry.walkRelease = await readPose(page);
       await approach(page, anchors[1]); await activate(page, mobile); await awaitSeat(page, anchors[1]);
-      await page.keyboard.press('Space');
+      // After a tap the focused context button owns Space, so a phone player jumps with JUMP.
+      if (mobile) await page.locator('#jump').tap({ timeout: TIMEOUT_MS }); else await page.keyboard.press('Space');
       await page.waitForFunction(() => !window.__INHAGAME_P0__.seats.isSeated && !window.__INHAGAME_P0__.controller.grounded);
       entry.jumpRelease = await readPose(page);
       await page.waitForFunction(() => window.__INHAGAME_P0__.controller.grounded);

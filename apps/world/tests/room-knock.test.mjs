@@ -201,6 +201,8 @@ test("main wires the knock flow: no campus → room jump, knock action, owner pr
   assert.match(main, /guideToDorm: \(\) => guideToDorm1\(\)/);
   assert.match(main, /contextActions\.set\("friend-room-knock"/);
   assert.match(main, /createOwnerKnockWatcher\(/);
-  assert.match(main, /announceRoomVisitors\(state\)/);
+  const bindings = readFileSync(new URL("../src/rooms/world-room-session-bindings.js", import.meta.url), "utf8");
+  assert.match(main, /onChange: roomSessionBindings.onSessionChange/);
+  assert.match(bindings, /announceRoomVisitors\(state\)/);
   assert.match(main, /footer: knockPromptRoot/, "the knock prompt is the owner Room HUD footer");
 });

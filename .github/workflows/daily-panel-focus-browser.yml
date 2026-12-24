@@ -12,6 +12,8 @@ on:
       - 'apps/world/tests/browser/daily-panel-focus-*'
       - 'apps/world/tests/browser/package*.json'
       - '.github/workflows/daily-panel-focus-browser.yml'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
 permissions:
   contents: read
 concurrency:
@@ -35,8 +37,9 @@ jobs:
       - name: Install Chromium and Korean glyphs
         run: |
           cd apps/world/tests/browser
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" chromium
           npx --no-install playwright install --with-deps chromium
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify daily panel focus and account contracts
         run: node --test apps/world/tests/daily-panel-focus*.test.mjs apps/world/tests/attendance.test.mjs apps/world/tests/daily-quiz.test.mjs
       - name: Exercise native desktop, portrait and landscape controls with synthetic RPCs

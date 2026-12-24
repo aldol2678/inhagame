@@ -33,9 +33,15 @@ test('main has one shared desk trigger, immediate account/focus invalidation and
   assert.match(main, /if \(shop.shopId === "shop.dorm_furniture"\) refreshDormShopAction\(\)/);
   assert.match(main, /change.reason === "account"\) dormShop.invalidate\(\)/);
   assert.match(main, /dormShop.open && snapshot.topOwners.some/);
-  assert.match(main, /closePanels: \(\) => \{\s+dormShop.cancel\(\)/);
-  assert.match(main, /dormShop.destroy\(\); dorm1Lobby.shopVendor.destroy\(\)/);
-  assert.match(main, /photoMode.update\(\);\s+dormShop.update\(\)/);
+  const bindings = readFileSync(new URL('../src/rooms/world-region-bindings.js', import.meta.url), 'utf8');
+  assert.match(main, /closePanels: regionBindings\.roomClosePanels/);
+  assert.match(bindings, /roomClosePanels\(\) \{\s*d\.dormShop\(\)\.cancel\(\)/);
+  assert.match(main, /window\.addEventListener\("pagehide", regionBindings\.dormShopPageHide\)/);
+  assert.match(main, /dormShopVendor: \(\) => dorm1Lobby\.shopVendor/);
+  assert.match(bindings, /d\.dormShop\(\)\.destroy\(\);\s*d\.dormShopVendor\(\)\.destroy\(\)/);
+  assert.match(main, /worldFrameStages\.handleGuardedFrame\(dt\)/);
+  const frame = readFileSync(new URL("../src/runtime/world-frame-stages.js", import.meta.url), "utf8");
+  assert.match(frame, /d\.photoMode.update\(\);\s+d\.dormShop.update\(\)/);
 });
 
 // Same monitor dimensions as the production desk renderer. Front approach / QA camera rays

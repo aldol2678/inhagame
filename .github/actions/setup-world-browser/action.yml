@@ -40,14 +40,12 @@ runs:
         PLAYWRIGHT_BROWSER: ${{ inputs.playwright-browser }}
         PLAYWRIGHT_INSTALL_ARGS: ${{ inputs.playwright-install-args }}
       run: |
+        if [[ " $PLAYWRIGHT_INSTALL_ARGS " == *' --with-deps '* ]]; then
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh" "$PLAYWRIGHT_BROWSER"
+        fi
         # shellcheck disable=SC2086 -- install args are a caller-supplied flag list
         npx --no-install playwright install $PLAYWRIGHT_INSTALL_ARGS "$PLAYWRIGHT_BROWSER"
     - name: Install Korean glyphs
       if: inputs.korean-fonts == 'true'
       shell: bash
-      env:
-        APT_INDEX_FRESH: ${{ inputs.playwright-browser != '' && contains(inputs.playwright-install-args, '--with-deps') }}
-      run: |
-        # `playwright install --with-deps` already refreshed the apt index.
-        if [[ "$APT_INDEX_FRESH" != "true" ]]; then sudo apt-get update -qq; fi
-        sudo apt-get install -y fonts-noto-cjk
+      run: bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"

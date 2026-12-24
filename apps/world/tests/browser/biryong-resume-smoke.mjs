@@ -1,3 +1,4 @@
+import { enableBiryongEntryForQa } from './biryong-entry-qa-fixture.mjs';
 // Exact-head, offline browser acceptance. Run only on the existing GitHub-hosted
 // Biryong job; never substitute a local browser or relax the harness isolation.
 import assert from 'node:assert/strict';
@@ -17,6 +18,7 @@ const report = { head, status: 'RUNNING', cases: [],
   limits: ['Synthetic local saved records; authenticated lifecycle is covered by Node integration tests',
     'Touch emulation is not physical-device testing', 'Screenshots still require independent visual review'] };
 const key = 'inhagame-world-resume-v1:guest';
+const invalidNextDocument = 'resume-qa-invalid-next-document';
 const seed = { version: 2, regionId: 'BIRYONG_REALM', x: 0, y: 1.15, z: 75,
   yawDeg: 47, cameraYaw: .8, savedAt: 10_000 };
 const flush = () => writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
@@ -35,9 +37,28 @@ function assertRealm(value) {
   assert.equal(value.hiddenStation.visible, false); assert.equal(value.hiddenStation.canStart, false);
 }
 try {
+  const closed = await startSmoke({ viewport: { width: 390, height: 844 }, contextOptions: { isMobile: true, hasTouch: true } });
+  try {
+    const closedPage = await closed.context.newPage(), fatal = closed.watch(closedPage);
+    const wait = (fn, arg = null) => Promise.race([closedPage.waitForFunction(fn,arg,{timeout:TIMEOUT_MS}),fatal]);
+    await closedPage.addInitScript(({key,seed})=>localStorage.setItem(key,JSON.stringify(seed)),{key,seed});
+    await closedPage.goto(`${closed.origin}/campus/?lobby=1&envTime=day&envWeather=clear`,{waitUntil:'domcontentloaded'});
+    await wait(()=>window.__INHAGAME_P0__?.getStatus?.().loading?.finished);
+    assert.equal(await closedPage.evaluate(()=>window.__INHAGAME_P0__.biryongRealm.enter()),false);
+    assert.equal(await closedPage.evaluate(seed=>window.__INHAGAME_P0__.biryongRealm.resume(seed),seed),false);
+    assert.match(await closedPage.locator('#resume-location').innerText(),/비룡권 점검 중/);
+    assert.deepEqual(await closedPage.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),seed);
+    await closedPage.locator('#resume-last-location').tap();
+    await wait(()=>{const d=window.__INHAGAME_P0__;return !d.lobbyWorld.active && !d.lobbyTransition.active && d.controller.inputEnabled;});
+    const fallback=await closedPage.evaluate(snapshot);
+    assert.equal(fallback.region,'CAMPUS');assert.equal(fallback.minimap,'campus');
+    assert.ok(Math.abs(fallback.position.x-MAIN_GATE_SPAWN.x)<.01&&Math.abs(fallback.position.z-MAIN_GATE_SPAWN.z)<.01);
+    assert.deepEqual(closed.problems,[]);report.cases.push({name:'default-closed-fallback',fallback});await flush();
+  } finally { await closed.close(); }
   for (const spec of [{ name: 'desktop', viewport: { width: 1280, height: 720 }, mobile: false },
     { name: 'portrait', viewport: { width: 390, height: 844 }, mobile: true }]) {
     const smoke = await startSmoke({ viewport: spec.viewport, contextOptions: { isMobile: spec.mobile, hasTouch: spec.mobile } });
+      await enableBiryongEntryForQa(smoke);
     try {
       const page = await smoke.context.newPage(), fatal = smoke.watch(page);
       const wait = (fn, arg = null) => Promise.race([page.waitForFunction(fn, arg, { timeout: TIMEOUT_MS }), fatal]);
@@ -45,10 +66,17 @@ try {
         await wait(() => { const s = window.__INHAGAME_P0__?.getStatus?.(); return s?.renderer === 'UNAVAILABLE' || s?.loading?.finished; });
         assert.equal(await page.evaluate(() => window.__INHAGAME_P0__.getStatus().renderer), 'WebGL2');
       };
-      await page.addInitScript(({ key, seed }) => {
+      await page.addInitScript(({ key, seed, invalidNextDocument }) => {
+        // Seed an invalid record only after the old gameplay document is gone: its
+        // periodic frame save may otherwise overwrite the injected record before reload.
+        if (sessionStorage.getItem(invalidNextDocument) === '1') {
+          sessionStorage.removeItem(invalidNextDocument);
+          localStorage.setItem(key, JSON.stringify({ ...seed, x: -24, z: 58 }));
+          return;
+        }
         if (sessionStorage.getItem('resume-qa-seeded')) return;
         localStorage.setItem(key, JSON.stringify(seed)); sessionStorage.setItem('resume-qa-seeded', '1');
-      }, { key, seed });
+      }, { key, seed, invalidNextDocument });
       await page.goto(`${smoke.origin}/campus/?lobby=1&envTime=day&envWeather=clear`, { waitUntil: 'domcontentloaded' });
       await boot();
       assert.equal(await page.locator('#resume-last-location').isVisible(), true);
@@ -74,8 +102,15 @@ try {
       await page.screenshot({ path: path.join(output, `${spec.name}-resumed.png`) });
       report.cases.push({ name: spec.name, arrived, saved, reloaded });
       // Unsafe saved building coordinates must leave the safe Main Gate CTA available.
-      await page.evaluate(({ key, seed }) => localStorage.setItem(key, JSON.stringify({ ...seed, x: -24, z: 58 })), { key, seed });
+      await page.evaluate(flag => sessionStorage.setItem(flag, '1'), invalidNextDocument);
       await page.reload({ waitUntil: 'domcontentloaded' }); await boot();
+      const invalidFixture = await page.evaluate(key => ({
+        raw: JSON.parse(localStorage.getItem(key)),
+        state: window.__INHAGAME_P0__.resumeStore.read().state
+      }), key);
+      assert.equal(invalidFixture.raw?.x, -24);
+      assert.equal(invalidFixture.raw?.z, 58);
+      assert.equal(invalidFixture.state, 'INVALID');
       assert.equal(await page.locator('#resume-last-location').isVisible(), false);
       await page.locator('#main-gate-start').click();
       await wait(() => {

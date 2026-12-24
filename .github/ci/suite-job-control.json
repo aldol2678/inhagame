@@ -1,0 +1,3683 @@
+{
+  "sourceTree": "19acfc0b294627a170083c8938cf87e2758d766b",
+  "workflows": {
+    "asset-runtime-browser.yml": {
+      "browser": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "strategy": [
+          "",
+          "fail-fast: false",
+          "matrix:",
+          "  lane: [fishing, life]"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": [
+              "|",
+              "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps chromium",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          }
+        ]
+      }
+    },
+    "backgate-restoration-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "25",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "backgate-shopfront-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "18",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "biryong-cloud-sync-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": [
+              "|",
+              "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps chromium",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      }
+    },
+    "biryong-main-control-browser.yml": {
+      "compare-low-off": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "env": [
+          "",
+          "CONTROL_SHA: e49419c39d884515f2402a2f3a23fe4c754b8882",
+          "WORLD_SMOKE_DISABLE_WEBGPU: '1'",
+          "WORLD_SMOKE_BROWSER: chrome",
+          "BIRYONG_PERF_MODE: baseline-only",
+          "BIRYONG_PERF_TIERS: low"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha || github.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: e49419c39d884515f2402a2f3a23fe4c754b8882",
+              "path: .qa-control-main",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "id": "dependencies",
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "biryong-map-guidance-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": [
+              "|",
+              "mkdir -p test-results/biryong-map-guidance",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\"",
+              "fc-match 'sans-serif:lang=ko' > test-results/biryong-map-guidance/korean-font.txt"
+            ]
+          }
+        ]
+      }
+    },
+    "campus-terrain-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "campus-visual-parity-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "env": [
+          "",
+          "WORLD_SURROUNDINGS_BASE: ${{ github.event.pull_request.head.ref == 'fix/campus-surroundings-parity-20261004' && '0f875b88cc39a7432253e4cd52b2b489d37a3df2' || '' }}",
+          "WORLD_FOREST_BASE: ${{ startsWith(github.event.pull_request.head.ref, 'codex/heidegger-greenery-slice-') && github.event.pull_request.base.sha || '' }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 2",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 2,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 2,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends",
+              "fc-match 'Noto Sans CJK KR'",
+              "dpkg-query -W fonts-noto-cjk"
+            ]
+          },
+          {
+            "beforeChecks": 2,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "character-model-smoke.yml": {
+      "character-model-browser": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "npm ci --prefix apps/world/tests/browser --ignore-scripts"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "python3 tools/world-assets/build-annyongi.py",
+              "git diff --exit-code -- apps/world/assets/annyongi-flight-v1.glb",
+              "node apps/world/assets/check_characters.mjs",
+              "npm ci --prefix tools/world-assets --ignore-scripts",
+              "npm test --prefix tools/world-assets",
+              "node tools/world-assets/optimize-world-assets.mjs --strict",
+              "node tools/world-assets/validate-annyongi.mjs"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "collection-book-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "12",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps chromium",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          }
+        ]
+      }
+    },
+    "combat-input-browser.yml": {
+      "combat-native-input": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      }
+    },
+    "cooking-candidate-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 1,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          }
+        ]
+      }
+    },
+    "daily-panel-focus-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps chromium",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      }
+    },
+    "full-map-readability-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\"",
+              "mkdir -p test-results/full-map-readability",
+              "fc-match 'sans-serif:lang=ko' > test-results/full-map-readability/korean-font.txt"
+            ]
+          }
+        ]
+      }
+    },
+    "graphics-integration-browser.yml": {
+      "browser": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": [
+              "|",
+              "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps chromium",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          }
+        ]
+      }
+    },
+    "guestbook-load-retry-browser.yml": {
+      "chromium": {
+        "uses": "./.github/workflows/reusable-browser-qa.yml",
+        "inputs": {
+          "test-command": "node --test apps/world/tests/guestbook*.test.mjs",
+          "smoke-command": [
+            ">-",
+            "GUESTBOOK_RETRY_HEAD=\"$QA_HEAD_SHA\"",
+            "GUESTBOOK_RETRY_OUTPUT=test-results/guestbook-load-retry",
+            "node apps/world/tests/browser/guestbook-load-retry-smoke.mjs"
+          ],
+          "timeout": "10",
+          "playwright-browser": "chromium",
+          "korean-fonts": "true"
+        }
+      }
+    },
+    "hall-library-candidate-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "housing-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "30",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "jeongseok-interior-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "life-housing-browser.yml": {
+      "candidate": {
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "strategy": [
+          "",
+          "fail-fast: false",
+          "matrix:",
+          "  smoke:",
+          "    - personal-room-seating",
+          "    - furniture-history",
+          "    - furniture-recommendations",
+          "    - personal-room-environment",
+          "    - room-photo-story",
+          "    - trophy-display",
+          "    - trophy-display-null",
+          "    - shop-furniture",
+          "    - fishing-skill-effects"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "if": "matrix.smoke != 'trophy-display-null'",
+            "run": [
+              "|",
+              "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps chromium",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      }
+    },
+    "life-skill-tree-recovery-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "12",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          }
+        ]
+      }
+    },
+    "mounted-photo-maps-browser.yml": {
+      "mounted-photo-maps": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "strategy": [
+          "",
+          "fail-fast: false",
+          "matrix:",
+          "  viewport: [desktop, portrait, landscape]"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'",
+              "cache: npm",
+              "cache-dependency-path: apps/world/tests/browser/package-lock.json"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "north-landmark-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "npm ci --prefix apps/world/tests/browser --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "north-walkway-browser.yml": {
+      "walkway": {
+        "timeout-minutes": "45",
+        "runs-on": "ubuntu-latest",
+        "env": [
+          "",
+          "WORLD_SMOKE_DISABLE_WEBGPU: '1'"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "npm ci --prefix apps/world/tests/browser --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "cd apps/world/tests/browser && npx playwright install --with-deps chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "npc-c04-living-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "25",
+        "runs-on": "ubuntu-latest",
+        "strategy": [
+          "",
+          "fail-fast: false",
+          "matrix:",
+          "  viewport: [desktop, portrait, landscape]"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "npm ci --prefix apps/world/tests/browser --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      }
+    },
+    "npc-shop-routing-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "env": [
+          "",
+          "WORLD_SMOKE_DISABLE_WEBGPU: '1'",
+          "NPC_SHOP_HEAD_SHA: ${{ github.event.pull_request.head.sha }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": "npm ci --prefix apps/world/tests/browser --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "phone-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "photo-mode-browser.yml": {
+      "chromium-controls": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'",
+              "cache: npm",
+              "cache-dependency-path: apps/world/tests/browser/package-lock.json"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      },
+      "chromium-png": {
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'",
+              "cache: npm",
+              "cache-dependency-path: apps/world/tests/browser/package-lock.json"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      },
+      "chromium-campus": {
+        "timeout-minutes": "30",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'",
+              "cache: npm",
+              "cache-dependency-path: apps/world/tests/browser/package-lock.json"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      },
+      "chromium": {
+        "needs": [
+          "",
+          "- chromium-controls",
+          "- chromium-png",
+          "- chromium-campus"
+        ],
+        "if": "${{ always() }}",
+        "timeout-minutes": "5",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/download-artifact@v4",
+            "if": "${{ always() }}",
+            "with": [
+              "",
+              "pattern: photo-mode-part-*",
+              "path: test-results/photo-mode",
+              "merge-multiple: true"
+            ]
+          }
+        ]
+      },
+      "ipad-webkit-boot": {
+        "timeout-minutes": "12",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'",
+              "cache: npm",
+              "cache-dependency-path: apps/world/tests/browser/package-lock.json"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/cache@v4",
+            "with": [
+              "",
+              "path: ~/.cache/ms-playwright",
+              "key: playwright-webkit-${{ runner.os }}-${{ hashFiles('apps/world/tests/browser/package-lock.json') }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" webkit",
+              "npx playwright install --with-deps webkit"
+            ]
+          }
+        ]
+      }
+    },
+    "player-activity-audio-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "12",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "quest-journal-controls-browser.yml": {
+      "quest-journal-controls-browser": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": "npm ci --prefix apps/world/tests/browser --ignore-scripts"
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "reusable-browser-qa.yml": {
+      "qa": {
+        "timeout-minutes": "${{ inputs.timeout }}",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: ${{ inputs.playwright-browser }}",
+              "playwright-install-args: ${{ inputs.playwright-install-args }}",
+              "korean-fonts: ${{ inputs.korean-fonts }}"
+            ]
+          }
+        ]
+      }
+    },
+    "room-transition-recovery-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "12",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends",
+              "fc-match 'Noto Sans CJK KR'",
+              "dpkg-query -W fonts-noto-cjk"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "runtime-diagnostics-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "npm ci --ignore-scripts --no-audit --no-fund",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "shop-panel-focus-browser.yml": {
+      "shop-panel-focus-browser": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "npm ci --prefix apps/world/tests/browser --ignore-scripts"
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "student-center-campus-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "ui-icons-runtime-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "25",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          }
+        ]
+      }
+    },
+    "wardrobe-inventory-retry-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "cd apps/world/tests/browser",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps chromium",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      }
+    },
+    "world-biryong-browser.yml": {
+      "select": {
+        "timeout-minutes": "5",
+        "runs-on": "ubuntu-latest",
+        "outputs": [
+          "",
+          "biryong_cloud_sync: ${{ steps.filter.outputs.biryong_cloud_sync }}",
+          "biryong_main_control: ${{ steps.filter.outputs.biryong_main_control }}",
+          "biryong_map_guidance: ${{ steps.filter.outputs.biryong_map_guidance }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha || github.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "node --test .github/ci/group-filter.test.mjs"
+          },
+          {
+            "beforeChecks": 0,
+            "id": "filter",
+            "env": [
+              "",
+              "CI_EVENT: ${{ github.event_name }}",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}"
+            ],
+            "run": [
+              "|",
+              "if [[ \"$CI_EVENT\" == \"workflow_dispatch\" ]]; then",
+              "  printf 'biryong_cloud_sync=false\\nbiryong_main_control=true\\nbiryong_map_guidance=false\\nmode=manual\\n' >> \"$GITHUB_OUTPUT\"",
+              "else",
+              "  node .github/ci/group-filter.mjs biryong >> \"$GITHUB_OUTPUT\"",
+              "fi"
+            ]
+          }
+        ]
+      },
+      "biryong-cloud-sync": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.biryong_cloud_sync != 'false' }}",
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: Biryong cloud-save recovery browser QA"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "playwright-browser: chromium",
+              "korean-fonts: 'true'"
+            ]
+          }
+        ]
+      },
+      "biryong-main-control": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.biryong_main_control != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "env": [
+          "",
+          "CONTROL_SHA: e49419c39d884515f2402a2f3a23fe4c754b8882",
+          "WORLD_SMOKE_DISABLE_WEBGPU: '1'",
+          "WORLD_SMOKE_BROWSER: chrome",
+          "BIRYONG_PERF_MODE: baseline-only",
+          "BIRYONG_PERF_TIERS: low"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha || github.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: e49419c39d884515f2402a2f3a23fe4c754b8882",
+              "path: .qa-control-main",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "uses": "./.github/actions/setup-world-browser",
+            "id": "dependencies"
+          }
+        ]
+      },
+      "biryong-map-guidance": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.biryong_map_guidance != 'false' }}",
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: Biryong map and NPC guidance browser QA"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'"
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": [
+              "|",
+              "mkdir -p test-results/biryong-map-guidance",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\"",
+              "fc-match 'sans-serif:lang=ko' > test-results/biryong-map-guidance/korean-font.txt"
+            ]
+          }
+        ]
+      }
+    },
+    "world-boot-recovery-browser.yml": {
+      "chromium": {
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "npm ci --ignore-scripts --no-audit --no-fund",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx playwright install --with-deps chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "world-browser-qa.yml": {
+      "select": {
+        "timeout-minutes": "5",
+        "runs-on": "ubuntu-latest",
+        "outputs": [
+          "",
+          "asset_runtime: ${{ steps.filter.outputs.asset_runtime }}",
+          "character_model: ${{ steps.filter.outputs.character_model }}",
+          "collection_book: ${{ steps.filter.outputs.collection_book }}",
+          "combat_input: ${{ steps.filter.outputs.combat_input }}",
+          "cooking_candidate: ${{ steps.filter.outputs.cooking_candidate }}",
+          "daily_panel_focus: ${{ steps.filter.outputs.daily_panel_focus }}",
+          "graphics_integration: ${{ steps.filter.outputs.graphics_integration }}",
+          "guestbook_load_retry: ${{ steps.filter.outputs.guestbook_load_retry }}",
+          "hall_library_candidate: ${{ steps.filter.outputs.hall_library_candidate }}",
+          "player_activity_audio: ${{ steps.filter.outputs.player_activity_audio }}",
+          "quest_journal_controls: ${{ steps.filter.outputs.quest_journal_controls }}",
+          "runtime_diagnostics: ${{ steps.filter.outputs.runtime_diagnostics }}",
+          "ui_icons_runtime: ${{ steps.filter.outputs.ui_icons_runtime }}",
+          "world_boot_recovery: ${{ steps.filter.outputs.world_boot_recovery }}",
+          "world_main2_recovery: ${{ steps.filter.outputs.world_main2_recovery }}",
+          "world_population_bfcache: ${{ steps.filter.outputs.world_population_bfcache }}",
+          "world_stability: ${{ steps.filter.outputs.world_stability }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "node --test .github/ci/group-filter.test.mjs"
+          },
+          {
+            "beforeChecks": 0,
+            "id": "filter",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}"
+            ],
+            "run": "node .github/ci/group-filter.mjs browser >> \"$GITHUB_OUTPUT\""
+          }
+        ]
+      },
+      "asset-runtime": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.asset_runtime != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "strategy": [
+          "",
+          "fail-fast: false",
+          "matrix:",
+          "  lane: [fishing, life]"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: Asset runtime browser QA"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          }
+        ]
+      },
+      "character-model": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.character_model != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "python3 tools/world-assets/build-annyongi.py",
+              "git diff --exit-code -- apps/world/assets/annyongi-flight-v1.glb",
+              "node apps/world/assets/check_characters.mjs",
+              "npm ci --prefix tools/world-assets --ignore-scripts",
+              "npm test --prefix tools/world-assets",
+              "node tools/world-assets/optimize-world-assets.mjs --strict",
+              "node tools/world-assets/validate-annyongi.mjs"
+            ]
+          }
+        ]
+      },
+      "collection-book": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.collection_book != 'false' }}",
+        "timeout-minutes": "12",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          }
+        ]
+      },
+      "combat-input": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.combat_input != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      },
+      "cooking-candidate": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.cooking_candidate != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: Cooking candidate browser QA"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 1,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          }
+        ]
+      },
+      "daily-panel-focus": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.daily_panel_focus != 'false' }}",
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      },
+      "graphics-integration": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.graphics_integration != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: Graphics integration browser QA"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          }
+        ]
+      },
+      "guestbook-load-retry": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.guestbook_load_retry != 'false' }}",
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      },
+      "hall-library-candidate": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.hall_library_candidate != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "player-activity-audio": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.player_activity_audio != 'false' }}",
+        "timeout-minutes": "12",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: Player activity audio browser QA"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          }
+        ]
+      },
+      "quest-journal-controls": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.quest_journal_controls != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: Quest journal controls browser checks"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          }
+        ]
+      },
+      "runtime-diagnostics": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.runtime_diagnostics != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          }
+        ]
+      },
+      "ui-icons-runtime": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.ui_icons_runtime != 'false' }}",
+        "timeout-minutes": "25",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "world-boot-recovery": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.world_boot_recovery != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          }
+        ]
+      },
+      "world-main2-recovery": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.world_main2_recovery != 'false' }}",
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: World Main 2 recovery"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "playwright-browser: chromium",
+              "playwright-install-args: '--with-deps --only-shell'"
+            ]
+          }
+        ]
+      },
+      "world-population-bfcache": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.world_population_bfcache != 'false' }}",
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium",
+              "playwright-install-args: '--with-deps --no-shell'"
+            ]
+          }
+        ]
+      },
+      "world-stability": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.world_stability != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      }
+    },
+    "world-campus-map-browser.yml": {
+      "select": {
+        "timeout-minutes": "5",
+        "runs-on": "ubuntu-latest",
+        "outputs": [
+          "",
+          "campus_terrain: ${{ steps.filter.outputs.campus_terrain }}",
+          "campus_visual_parity: ${{ steps.filter.outputs.campus_visual_parity }}",
+          "full_map_readability: ${{ steps.filter.outputs.full_map_readability }}",
+          "mounted_photo_maps: ${{ steps.filter.outputs.mounted_photo_maps }}",
+          "student_center_campus: ${{ steps.filter.outputs.student_center_campus }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "node --test .github/ci/group-filter.test.mjs"
+          },
+          {
+            "beforeChecks": 0,
+            "id": "filter",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}"
+            ],
+            "run": "node .github/ci/group-filter.mjs campus-map >> \"$GITHUB_OUTPUT\""
+          }
+        ]
+      },
+      "campus-terrain": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.campus_terrain != 'false' }}",
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "campus-visual-parity": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.campus_visual_parity != 'false' }}",
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "env": [
+          "",
+          "WORLD_SURROUNDINGS_BASE: ${{ github.event.pull_request.head.ref == 'fix/campus-surroundings-parity-20261004' && '0f875b88cc39a7432253e4cd52b2b489d37a3df2' || '' }}",
+          "WORLD_FOREST_BASE: ${{ startsWith(github.event.pull_request.head.ref, 'codex/heidegger-greenery-slice-') && github.event.pull_request.base.sha || '' }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 2",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 2,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends",
+              "fc-match 'Noto Sans CJK KR'",
+              "dpkg-query -W fonts-noto-cjk"
+            ]
+          },
+          {
+            "beforeChecks": 2,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "full-map-readability": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.full_map_readability != 'false' }}",
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\"",
+              "mkdir -p test-results/full-map-readability",
+              "fc-match 'sans-serif:lang=ko' > test-results/full-map-readability/korean-font.txt"
+            ]
+          }
+        ]
+      },
+      "mounted-photo-maps": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.mounted_photo_maps != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "strategy": [
+          "",
+          "fail-fast: false",
+          "matrix:",
+          "  viewport: [desktop, portrait, landscape]"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "student-center-campus": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.student_center_campus != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: Student center integrated campus browser QA"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'"
+          }
+        ]
+      }
+    },
+    "world-housing-browser.yml": {
+      "select": {
+        "timeout-minutes": "5",
+        "runs-on": "ubuntu-latest",
+        "outputs": [
+          "",
+          "housing: ${{ steps.filter.outputs.housing }}",
+          "life_housing: ${{ steps.filter.outputs.life_housing }}",
+          "life_skill_tree_recovery: ${{ steps.filter.outputs.life_skill_tree_recovery }}",
+          "room_transition_recovery: ${{ steps.filter.outputs.room_transition_recovery }}",
+          "wardrobe_inventory_retry: ${{ steps.filter.outputs.wardrobe_inventory_retry }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "node --test .github/ci/group-filter.test.mjs"
+          },
+          {
+            "beforeChecks": 0,
+            "id": "filter",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}"
+            ],
+            "run": "node .github/ci/group-filter.mjs housing >> \"$GITHUB_OUTPUT\""
+          }
+        ]
+      },
+      "housing": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.housing != 'false' }}",
+        "timeout-minutes": "30",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          }
+        ]
+      },
+      "life-housing": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.life_housing != 'false' }}",
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "strategy": [
+          "",
+          "fail-fast: false",
+          "matrix:",
+          "  smoke:",
+          "    - personal-room-seating",
+          "    - furniture-history",
+          "    - furniture-recommendations",
+          "    - personal-room-environment",
+          "    - room-photo-story",
+          "    - trophy-display",
+          "    - trophy-display-null",
+          "    - shop-furniture",
+          "    - fishing-skill-effects"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: ${{ matrix.smoke != 'trophy-display-null' && 'chromium' || '' }}",
+              "korean-fonts: ${{ matrix.smoke != 'trophy-display-null' && 'true' || 'false' }}"
+            ]
+          }
+        ]
+      },
+      "life-skill-tree-recovery": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.life_skill_tree_recovery != 'false' }}",
+        "timeout-minutes": "12",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+          }
+        ]
+      },
+      "room-transition-recovery": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.room_transition_recovery != 'false' }}",
+        "timeout-minutes": "12",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: Room transition recovery browser QA"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends",
+              "fc-match 'Noto Sans CJK KR'",
+              "dpkg-query -W fonts-noto-cjk"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'"
+          }
+        ]
+      },
+      "wardrobe-inventory-retry": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.wardrobe_inventory_retry != 'false' }}",
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium",
+              "korean-fonts: 'true'"
+            ]
+          }
+        ]
+      }
+    },
+    "world-main2-recovery.yml": {
+      "main2-recovery-browser": {
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "node-version: '24.19.0'",
+              "cache: npm",
+              "cache-dependency-path: apps/world/tests/browser/package-lock.json"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": "npm ci --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "working-directory": "apps/world/tests/browser",
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "npx --no-install playwright install --with-deps --only-shell chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "world-npc-shop-browser.yml": {
+      "select": {
+        "timeout-minutes": "5",
+        "runs-on": "ubuntu-latest",
+        "outputs": [
+          "",
+          "npc_c04_living: ${{ steps.filter.outputs.npc_c04_living }}",
+          "npc_shop_routing: ${{ steps.filter.outputs.npc_shop_routing }}",
+          "shop_panel_focus: ${{ steps.filter.outputs.shop_panel_focus }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "node --test .github/ci/group-filter.test.mjs"
+          },
+          {
+            "beforeChecks": 0,
+            "id": "filter",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}"
+            ],
+            "run": "node .github/ci/group-filter.mjs npc-shop >> \"$GITHUB_OUTPUT\""
+          }
+        ]
+      },
+      "npc-c04-living": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.npc_c04_living != 'false' }}",
+        "timeout-minutes": "25",
+        "runs-on": "ubuntu-latest",
+        "strategy": [
+          "",
+          "fail-fast: false",
+          "matrix:",
+          "  viewport: [desktop, portrait, landscape]"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+            ]
+          }
+        ]
+      },
+      "npc-shop-routing": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.npc_shop_routing != 'false' }}",
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "env": [
+          "",
+          "WORLD_SMOKE_DISABLE_WEBGPU: '1'",
+          "NPC_SHOP_HEAD_SHA: ${{ github.event.pull_request.head.sha }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false",
+              "fetch-depth: 128"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "id": "phone_scope",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+              "CI_PR_TITLE: ${{ github.event.pull_request.title }}",
+              "CI_WORKFLOW_NAME: NPC shop routing browser checks"
+            ],
+            "run": "node .github/ci/phone-surface-scope.mjs >> \"$GITHUB_OUTPUT\""
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "if": "steps.phone_scope.outputs.skip != 'true'",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          }
+        ]
+      },
+      "shop-panel-focus": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.shop_panel_focus != 'false' }}",
+        "timeout-minutes": "15",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "world-phone-photo-browser.yml": {
+      "select": {
+        "timeout-minutes": "5",
+        "runs-on": "ubuntu-latest",
+        "outputs": [
+          "",
+          "phone: ${{ steps.filter.outputs.phone }}",
+          "photo_mode: ${{ steps.filter.outputs.photo_mode }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "node --test .github/ci/group-filter.test.mjs"
+          },
+          {
+            "beforeChecks": 0,
+            "id": "filter",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}"
+            ],
+            "run": "node .github/ci/group-filter.mjs phone-photo >> \"$GITHUB_OUTPUT\""
+          }
+        ]
+      },
+      "phone": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.phone != 'false' }}",
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "photo-mode": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.photo_mode != 'false' }}",
+        "timeout-minutes": "${{ matrix.timeout }}",
+        "runs-on": "ubuntu-latest",
+        "strategy": [
+          "",
+          "fail-fast: false",
+          "matrix:",
+          "  include:",
+          "    - shard: controls",
+          "      timeout: 15",
+          "      smoke: photo-mode-smoke.mjs",
+          "      smoke-seconds: 420",
+          "      output-variable: PHOTO_MODE_QA_OUTPUT",
+          "    - shard: png",
+          "      timeout: 10",
+          "      smoke: photo-mode-png-smoke.mjs",
+          "      smoke-seconds: 240",
+          "      output-variable: PHOTO_PNG_QA_OUTPUT",
+          "    - shard: campus",
+          "      timeout: 30",
+          "      smoke: photo-mode-campus-smoke.mjs",
+          "      smoke-seconds: 1560",
+          "      output-variable: PHOTO_MODE_QA_OUTPUT"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "photo-mode-evidence": {
+        "needs": [
+          "",
+          "- select",
+          "- photo-mode"
+        ],
+        "if": "${{ always() && needs.select.outputs.photo_mode != 'false' }}",
+        "timeout-minutes": "5",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/download-artifact@v4",
+            "if": "${{ always() }}",
+            "with": [
+              "",
+              "pattern: photo-mode-part-*",
+              "path: test-results/photo-mode",
+              "merge-multiple: true"
+            ]
+          }
+        ]
+      },
+      "photo-mode-ipad-webkit-boot": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.photo_mode != 'false' }}",
+        "timeout-minutes": "12",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/cache@v4",
+            "with": [
+              "",
+              "path: ~/.cache/ms-playwright",
+              "key: playwright-webkit-${{ runner.os }}-${{ hashFiles('apps/world/tests/browser/package-lock.json') }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: webkit"
+            ]
+          }
+        ]
+      }
+    },
+    "world-places-browser.yml": {
+      "select": {
+        "timeout-minutes": "5",
+        "runs-on": "ubuntu-latest",
+        "outputs": [
+          "",
+          "backgate_shopfront: ${{ steps.filter.outputs.backgate_shopfront }}",
+          "backgate_restoration: ${{ steps.filter.outputs.backgate_restoration }}",
+          "jeongseok_interior: ${{ steps.filter.outputs.jeongseok_interior }}",
+          "north_landmark: ${{ steps.filter.outputs.north_landmark }}",
+          "north_walkway: ${{ steps.filter.outputs.north_walkway }}"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "node --test .github/ci/group-filter.test.mjs"
+          },
+          {
+            "beforeChecks": 0,
+            "id": "filter",
+            "env": [
+              "",
+              "CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+              "CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}"
+            ],
+            "run": "node .github/ci/group-filter.mjs places >> \"$GITHUB_OUTPUT\""
+          }
+        ]
+      },
+      "backgate-shopfront": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.backgate_shopfront != 'false' }}",
+        "timeout-minutes": "18",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "backgate-restoration": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.backgate_restoration != 'false' }}",
+        "timeout-minutes": "25",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 1,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "jeongseok-interior": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.jeongseok_interior != 'false' }}",
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\" --no-install-recommends"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "north-landmark": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.north_landmark != 'false' }}",
+        "timeout-minutes": "20",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser"
+          }
+        ]
+      },
+      "north-walkway": {
+        "needs": "select",
+        "if": "${{ !cancelled() && needs.select.outputs.north_walkway != 'false' }}",
+        "timeout-minutes": "45",
+        "runs-on": "ubuntu-latest",
+        "env": [
+          "",
+          "WORLD_SMOKE_DISABLE_WEBGPU: '1'"
+        ],
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}",
+              "fetch-depth: 0",
+              "persist-credentials: false"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "./.github/actions/setup-world-browser",
+            "with": [
+              "",
+              "playwright-browser: chromium"
+            ]
+          }
+        ]
+      }
+    },
+    "world-population-bfcache.yml": {
+      "bfcache": {
+        "timeout-minutes": "10",
+        "runs-on": "ubuntu-latest",
+        "setup": [
+          {
+            "beforeChecks": 0,
+            "uses": "actions/checkout@v4",
+            "with": [
+              "",
+              "ref: ${{ github.event.pull_request.head.sha }}"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "uses": "actions/setup-node@v4",
+            "with": [
+              "",
+              "node-version: '24.19.0'"
+            ]
+          },
+          {
+            "beforeChecks": 0,
+            "run": "npm ci --prefix apps/world/tests/browser --ignore-scripts --no-audit --no-fund"
+          },
+          {
+            "beforeChecks": 0,
+            "run": [
+              "|",
+              "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" chromium",
+              "cd apps/world/tests/browser && npx --no-install playwright install --with-deps --no-shell chromium"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "reusableInputs": {
+    "test-command": {
+      "type": "string",
+      "required": "false",
+      "default": ""
+    },
+    "smoke-command": {
+      "type": "string",
+      "required": "true"
+    },
+    "timeout": {
+      "type": "number",
+      "required": "true"
+    },
+    "playwright-browser": {
+      "type": "string",
+      "required": "false",
+      "default": "chromium"
+    },
+    "playwright-install-args": {
+      "type": "string",
+      "required": "false",
+      "default": "--with-deps"
+    },
+    "korean-fonts": {
+      "type": "boolean",
+      "required": "false",
+      "default": "false"
+    }
+  },
+  "composite": {
+    "inputs": {
+      "node-version": {
+        "required": "false",
+        "default": "24.19.0"
+      },
+      "playwright-browser": {
+        "required": "false",
+        "default": ""
+      },
+      "playwright-install-args": {
+        "required": "false",
+        "default": "--with-deps"
+      },
+      "korean-fonts": {
+        "required": "false",
+        "default": "false"
+      }
+    },
+    "using": "composite",
+    "steps": [
+      {
+        "beforeChecks": 0,
+        "uses": "actions/setup-node@v4",
+        "with": [
+          "",
+          "node-version: ${{ inputs.node-version }}",
+          "cache: npm",
+          "cache-dependency-path: apps/world/tests/browser/package-lock.json"
+        ]
+      },
+      {
+        "beforeChecks": 0,
+        "shell": "bash",
+        "working-directory": "apps/world/tests/browser",
+        "run": "npm ci --ignore-scripts --no-audit --no-fund"
+      },
+      {
+        "beforeChecks": 0,
+        "if": "inputs.playwright-browser != ''",
+        "shell": "bash",
+        "working-directory": "apps/world/tests/browser",
+        "env": [
+          "",
+          "PLAYWRIGHT_BROWSER: ${{ inputs.playwright-browser }}",
+          "PLAYWRIGHT_INSTALL_ARGS: ${{ inputs.playwright-install-args }}"
+        ],
+        "run": [
+          "|",
+          "if [[ \" $PLAYWRIGHT_INSTALL_ARGS \" == *' --with-deps '* ]]; then",
+          "  bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/prefetch-playwright-deps.sh\" \"$PLAYWRIGHT_BROWSER\"",
+          "fi",
+          "npx --no-install playwright install $PLAYWRIGHT_INSTALL_ARGS \"$PLAYWRIGHT_BROWSER\""
+        ]
+      },
+      {
+        "beforeChecks": 0,
+        "if": "inputs.korean-fonts == 'true'",
+        "shell": "bash",
+        "run": "bash \"$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh\""
+      }
+    ]
+  }
+}

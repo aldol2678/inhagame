@@ -37,9 +37,13 @@ test('initial and account-rebound resume entries both resolve the live Biryong t
   assert.match(scope, /getRegionTransition:\s*\(\) => world\.biryongRealm/);
 });
 test('region transaction suspends frame observers before lobby and gameplay coordinate readers', () => {
-  const frame = source.slice(source.indexOf('app.on("update", (dt) => {'));
-  const guard = frame.indexOf('rooms.status().busy || biryongRealm?.busy');
-  assert.ok(guard >= 0 && guard < frame.indexOf('if (lobbyWorld.active || lobbyTransition.active)'));
+  const frame = readFileSync(new URL('../src/runtime/world-frame-stages.js', import.meta.url), 'utf8');
+  const guard = frame.indexOf('if (d.rooms.status().busy || d.personalRoomInteraction?.opening || d.biryongRealm?.busy) {');
+  const roomSession = frame.indexOf('d.roomSession?.update(dt)');
+  const lobbyReadback = frame.indexOf('if (d.lobbyWorld.active || d.lobbyTransition.active) {');
+  assert.ok(guard >= 0 && guard < roomSession && roomSession < lobbyReadback);
+  assert.match(frame.slice(guard, roomSession), /d\.orbit\.apply\([\s\S]*return true;/);
+  assert.match(source, /if \(worldFrameStages\.handleGuardedFrame\(dt\)\) return;/);
 });
 
 test('a fresh Biryong resume keeps saving without first moving through Campus', () => {
@@ -48,7 +52,9 @@ test('a fresh Biryong resume keeps saving without first moving through Campus', 
 });
 
 test('pagehide cancels pending regional resume including BFCache suspension', () => {
-  assert.match(source, /window\.addEventListener\("pagehide", event => \{\s*biryongRealm\?\.cancelResume\(\);\s*if \(!event\.persisted\)/);
+  const bindings = readFileSync(new URL('../src/rooms/world-region-bindings.js', import.meta.url), 'utf8');
+  assert.match(source, /window\.addEventListener\("pagehide", regionBindings\.biryongPageHide\)/);
+  assert.match(bindings, /biryongPageHide\(event\) \{\s*d\.biryongRealm\(\)\?\.cancelResume\(\);\s*if \(!event\.persisted\)/);
 });
 
 test("photo framing is never persisted in the resume record", () => {

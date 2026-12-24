@@ -5988,10 +5988,14 @@ body[data-photo-mode="active"] > :not(#application):not(.photo-mode):not(script)
 
 /* Players can consult the quest journal and map while exploring. */
 body > #tour,
-body > #quest-hud,
+body > #quest-hud:not([data-recovery]),
 body > #inkyung-living-moment,
-#biryong-ui > .biryong-objective,
+#biryong-ui > .biryong-objective .biryong-objective-text,
 #biryong-ui > .biryong-toast {
+  display: none !important;
+}
+/* Only a failed save or load, and its retry, may bring back the row that holds the retry button. */
+#biryong-ui > .biryong-objective:not(:has(> .biryong-cloud-status[data-recovery])) {
   display: none !important;
 }
 

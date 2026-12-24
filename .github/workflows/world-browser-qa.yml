@@ -158,13 +158,134 @@ on:
       - 'apps/world/tests/*ownership*.test.mjs'
       - 'apps/world/tests/*isolation*.test.mjs'
       - 'apps/world/tests/browser/world-stability-*'
+      - 'apps/world/tests/browser/settings-navigation.mjs'
+      - 'apps/world/tests/browser/lobby-layout-smoke.mjs'
+      - 'apps/world/tests/browser/mobile-hud-smoke.mjs'
+      - 'apps/world/tests/browser/material-profile-smoke.mjs'
       - 'apps/world/tests/browser/package*.json'
       - 'apps/world/tests/browser/harness.mjs'
+      - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
       - '.github/ci/group-filter.mjs'
       - '.github/ci/group-filter.test.mjs'
       - '.github/ci/phone-surface-scope.mjs'
       - '.github/actions/setup-world-browser/**'
       - '.github/workflows/world-browser-qa.yml'
+      - 'apps/world/src/navigation/route-solver.ts'
+      - 'apps/world/src/navigation/route-solver.js'
+      - 'apps/world/src/navigation/navigation-state.ts'
+      - 'apps/world/src/navigation/navigation-state.js'
+      - 'apps/world/src/navigation/player-auto-move.ts'
+      - 'apps/world/src/navigation/player-auto-move.js'
+      - 'apps/world/src/navigation/navigation-hud.ts'
+      - 'apps/world/src/navigation/navigation-hud.js'
+      - 'apps/world/src/navigation/auto-move-hud.ts'
+      - 'apps/world/src/navigation/auto-move-hud.js'
+      - 'apps/world/src/navigation/world-auto-move.ts'
+      - 'apps/world/src/navigation/world-auto-move.js'
+      - 'apps/world/src/navigation/world-map-navigation.ts'
+      - 'apps/world/src/navigation/world-map-navigation.js'
+      - 'apps/world/src/life/world-daily-clients.ts'
+      - 'apps/world/src/life/world-daily-clients.js'
+      - 'apps/world/src/life/world-life-panels.ts'
+      - 'apps/world/src/life/world-life-panels.js'
+      - 'apps/world/src/life/world-fishing-bindings.ts'
+      - 'apps/world/src/life/world-fishing-bindings.js'
+      - 'apps/world/src/rooms/world-room-session-bindings.ts'
+      - 'apps/world/src/rooms/world-room-session-bindings.js'
+      - 'apps/world/src/rooms/world-housing-panels.ts'
+      - 'apps/world/src/rooms/world-housing-panels.js'
+      - 'apps/world/src/rooms/world-region-bindings.ts'
+      - 'apps/world/src/rooms/world-region-bindings.js'
+      - 'apps/world/src/rooms/world-furniture-scene-bindings.ts'
+      - 'apps/world/src/rooms/world-furniture-scene-bindings.js'
+      - 'apps/world/src/runtime/world-frame-stages.ts'
+      - 'apps/world/src/runtime/world-frame-stages.js'
+      - 'apps/world/src/boot/world-startup-modes.ts'
+      - 'apps/world/src/boot/world-startup-modes.js'
+      - 'apps/world/src/boot/world-boot-bindings.ts'
+      - 'apps/world/src/boot/world-boot-bindings.js'
+      - 'apps/world/src/inventory/world-commerce-panel-bindings.ts'
+      - 'apps/world/src/inventory/world-commerce-panel-bindings.js'
+      - 'apps/world/src/social/world-social-panels.ts'
+      - 'apps/world/src/social/world-social-panels.js'
+      - 'apps/world/src/runtime/world-debug-status.ts'
+      - 'apps/world/src/runtime/world-debug-status.js'
+      - 'apps/world/src/runtime/world-frame-readbacks.ts'
+      - 'apps/world/src/runtime/world-frame-readbacks.js'
+      - 'apps/world/src/world-scale.ts'
+      - 'apps/world/src/world-scale.js'
+      - 'apps/world/src/environment/world-environment-scene.ts'
+      - 'apps/world/src/environment/world-environment-scene.js'
+      - 'apps/world/src/photo/world-photo-bindings.ts'
+      - 'apps/world/src/photo/world-photo-bindings.js'
+      - 'apps/world/src/runtime/world-npc-startup.ts'
+      - 'apps/world/src/runtime/world-npc-startup.js'
+      - 'apps/world/src/online/world-online-bindings.ts'
+      - 'apps/world/src/online/world-online-bindings.js'
+      - 'apps/world/src/audio/world-audio-bindings.ts'
+      - 'apps/world/src/audio/world-audio-bindings.js'
+      - 'apps/world/src/quest/world-quest-ui-bindings.ts'
+      - 'apps/world/src/quest/world-quest-ui-bindings.js'
+      - 'apps/world/src/boot/world-asset-canary.ts'
+      - 'apps/world/src/boot/world-asset-canary.js'
+      - 'apps/world/src/input/world-interaction-bindings.ts'
+      - 'apps/world/src/input/world-interaction-bindings.js'
+      - 'apps/world/src/lobby/world-lobby-bindings.ts'
+      - 'apps/world/src/lobby/world-lobby-bindings.js'
+      - 'apps/world/src/progression/world-reward-presentation.ts'
+      - 'apps/world/src/progression/world-reward-presentation.js'
+      - 'apps/world/src/rooms/world-room-functions.ts'
+      - 'apps/world/src/rooms/world-room-functions.js'
+      - 'apps/world/src/runtime/world-campus-ambient.ts'
+      - 'apps/world/src/runtime/world-campus-ambient.js'
+      - 'apps/world/src/runtime/world-frame-orchestrator.ts'
+      - 'apps/world/src/runtime/world-frame-orchestrator.js'
+      - 'apps/world/src/rooms/world-region-scenes.ts'
+      - 'apps/world/src/rooms/world-region-scenes.js'
+      - 'apps/world/src/navigation/world-map-composition.ts'
+      - 'apps/world/src/navigation/world-map-composition.js'
+      - 'apps/world/typescript/tsconfig.json'
+      - 'apps/world/src/rooms/furniture-visual-assets.js'
+      - 'apps/world/src/rooms/character-furniture-assets.js'
+      - '.github/ci/suite-contract.*'
+      - '.github/ci/world-path-contract*'
+      - '.github/ci/sync-world-paths.mjs'
+      - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
+      - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
+      - 'apps/world/src/basic-campus.js'
+      - 'apps/world/src/campus-render-kit.js'
+      - 'apps/world/src/campus-material-profile.js'
+      - 'apps/world/src/facility-mesh-batch.js'
+      - 'apps/world/src/stair-profile.js'
+      - 'apps/world/src/library-route-layout.js'
+      - 'apps/world/src/roadview-details.js'
+      - 'apps/world/src/roadview-layout.js'
+      - 'apps/world/data/reality/campus-buildings.json'
+      - 'apps/world/tests/fixtures/hall-library-current-look.json'
+      - 'apps/world/src/*.js'
+      - 'apps/world/src/activity/*.js'
+      - 'apps/world/src/biryong/biryong-geometry.js'
+      - 'apps/world/src/biryong/biryong-layout.js'
+      - 'apps/world/src/campus-props/**'
+      - 'apps/world/src/editor/main-gate-production.js'
+      - 'apps/world/src/environment/pond-weather-policy.js'
+      - 'apps/world/src/events/zombie-university-2026/event-route.js'
+      - 'apps/world/src/events/zombie-university-2026/minigame-room-layout.js'
+      - 'apps/world/src/guestbook/guestbook-world.js'
+      - 'apps/world/src/jeongseok/**'
+      - 'apps/world/src/mounts/**'
+      - 'apps/world/src/music-editor/**'
+      - 'apps/world/src/preview/**'
+      - 'apps/world/src/rooms/*-layout.js'
+      - 'apps/world/src/rooms/room-registry.js'
+      - 'apps/world/src/shop/dorm-shop-vendor.js'
+      - 'apps/world/src/transit/backgate-transit-*.js'
+      - 'apps/world/editor/music/**'
+      - 'apps/world/data/editor/main-gate.world.json'
+      - 'apps/world/data/reality/*.json'
+      - 'apps/world/data/reality/evidence/roads/*.json'
+      - 'apps/world/tests/browser/biryong-entry-qa-fixture.mjs'
+      - 'apps/world/src/biryong/biryong-entry-policy.js'
 permissions:
   contents: read
 concurrency:
@@ -243,7 +364,7 @@ jobs:
       - name: Install Korean glyphs
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Check asset and lifecycle contracts
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
@@ -335,7 +456,7 @@ jobs:
           playwright-browser: chromium
       - name: Install Korean glyphs
         run: |
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Verify self-only projection and account guards
         run: node --test apps/world/tests/collection-book*.test.mjs apps/world/tests/inventory*.test.mjs apps/world/tests/guestbook-account-panel.test.mjs apps/world/tests/item-icons.test.mjs
       - name: Exercise offline keyboard, touch and stale-response recovery
@@ -371,8 +492,7 @@ jobs:
         uses: ./.github/actions/setup-world-browser
       - name: Ensure readable Korean pixels
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify combat, chat, focus and touch contracts
         run: node --test apps/world/tests/combat-hud-activation.test.mjs apps/world/tests/combat-input-authority.test.mjs apps/world/tests/input-focus-chat.test.mjs apps/world/tests/player-touch-ownership.test.mjs
       - name: Verify exact-head native input and desktop/mobile Campus pixels
@@ -428,7 +548,7 @@ jobs:
       - name: Install Korean glyphs
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Check production cooking regressions and fixture syntax
         if: steps.phone_scope.outputs.skip != 'true'
         shell: bash
@@ -472,7 +592,7 @@ jobs:
           playwright-browser: chromium
       - name: Install Korean glyphs
         run: |
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify daily panel focus and account contracts
         run: node --test apps/world/tests/daily-panel-focus*.test.mjs apps/world/tests/attendance.test.mjs apps/world/tests/daily-quiz.test.mjs
       - name: Exercise native desktop, portrait and landscape controls with synthetic RPCs
@@ -517,7 +637,7 @@ jobs:
       - name: Install Korean glyphs
         if: steps.phone_scope.outputs.skip != 'true'
         run: |
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Verify graphics integration contracts
         if: steps.phone_scope.outputs.skip != 'true'
         run: node --test apps/world/tests/graphics-parallel-smoke-contract.test.mjs apps/world/tests/inkyung-water-path-world.test.mjs apps/world/tests/water-path.test.mjs apps/world/tests/puzzle-core.test.mjs apps/world/tests/puzzle-core-safety.test.mjs apps/world/tests/context-action-observer.test.mjs apps/world/tests/guestbook-account-panel.test.mjs
@@ -569,7 +689,7 @@ jobs:
           playwright-browser: chromium
       - name: Install Korean glyphs
         run: |
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify guestbook read and account contracts
         run: node --test apps/world/tests/guestbook*.test.mjs
       - name: Exercise native keyboard and touch with synthetic reads only
@@ -778,8 +898,7 @@ jobs:
           persist-credentials: false
       - name: Install Korean glyphs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Install pinned Node and browser dependencies
         uses: ./.github/actions/setup-world-browser
       - name: Verify all approved icon sources and mappings
@@ -811,8 +930,7 @@ jobs:
           persist-credentials: false
       - name: Install readable Korean glyphs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh" --no-install-recommends
       - name: Record exact source for browser evidence
         run: |
           mkdir -p test-results/boot-recovery
@@ -927,8 +1045,7 @@ jobs:
         uses: ./.github/actions/setup-world-browser
       - name: Ensure Korean glyphs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y fonts-noto-cjk
+          bash "$GITHUB_WORKSPACE/.github/actions/setup-world-browser/install-fonts-noto-cjk.sh"
       - name: Verify synthetic account and harness contracts
         run: node --test apps/world/tests/shop-loadout-readback-account.test.mjs apps/world/tests/shop-loadout-retry-isolation.test.mjs apps/world/tests/daily-result-ordering.test.mjs apps/world/tests/player-touch-ownership.test.mjs apps/world/tests/world-stability-browser-contract.test.mjs apps/world/tests/daily-reward-readback.test.mjs apps/world/tests/daily-panel-notice-readback.test.mjs apps/world/tests/world-stability-daily-readback.test.mjs
       - name: Run native Chromium pointer and synthetic-account QA

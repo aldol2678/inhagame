@@ -1,3 +1,4 @@
+import { enableBiryongEntryForQa } from './biryong-entry-qa-fixture.mjs';
 // Hosted-only real-browser acceptance. Never launch this script locally.
 // The unchanged shared harness supplies pinned PlayCanvas, disables Supabase,
 // stubs API calls and blocks every other off-origin request. All runtime owners
@@ -29,7 +30,7 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const head = git(['rev-parse', 'HEAD']);
 const sourcePaths = ['apps/world/src', 'apps/world/npc-factory', 'apps/world/campus', 'apps/world/styles.css',
   'apps/world/dev-server.mjs', 'apps/world/tests/browser/harness.mjs', 'apps/world/tests/browser/package.json',
-  'apps/world/tests/browser/package-lock.json', 'apps/world/tests/browser/biryong-map-guidance-smoke.mjs',
+  'apps/world/tests/browser/package-lock.json', 'apps/world/tests/browser/biryong-map-guidance-smoke.mjs', 'apps/world/tests/browser/biryong-entry-qa-fixture.mjs',
   'apps/world/tests/browser/biryong-map-guidance-qa.mjs', 'apps/world/tests/browser/biryong-map-guidance-proximity.mjs',
   'apps/world/tests/biryong-browser-acceptance.test.mjs',
   '.github/workflows/biryong-map-guidance-browser.yml'];
@@ -38,7 +39,7 @@ const report = {
   tree: git(['rev-parse', 'HEAD^{tree}']), githubRunId: process.env.GITHUB_RUN_ID,
   githubRunAttempt: process.env.GITHUB_RUN_ATTEMPT, runnerEnvironment: process.env.RUNNER_ENVIRONMENT,
   scope: 'Actual offline Campus -> BIRYONG_REALM -> Campus, real map/navigation/NPC/dialogue/input owners; no account or Production endpoints',
-  fixtures: ['The existing biryongRealm.enter debug entry starts the disposable region visit',
+  fixtures: ['Loopback-only test intercept enables the disabled policy module; the existing debug entry starts the disposable region visit',
     'Only /api/world-time is overridden with the real contract at class_time, exposing all three public NPCs',
     'After normal arrival, a separate layout probe displays the existing first-tour card for two rendered frames',
     'The station north-wall camera-regression placement, not a walked journey, changes/restores only the local player and camera; NPCs continue normally',
@@ -245,8 +246,19 @@ async function verifyManualInput(page, context, mobile) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       assert.deepEqual((await state(page)).touch, { x: 0, y: 0 }, 'touch end releases joystick owner');
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y - 20, id: 2 }] });
+      // The browser may report the cancellation as sent before the page has received it. Read
+      // the joystick when the event arrives, right after the game's own handlers have run.
+      await page.evaluate(() => {
+        const sent = performance.now(); window.__BIRYONG_TOUCH_CANCEL__ = null;
+        window.addEventListener('pointercancel', () => {
+          window.__BIRYONG_TOUCH_CANCEL__ = { touch: { ...window.__INHAGAME_P0__.controller.touchVector }, afterMs: Math.round(performance.now() - sent) };
+        }, { once: true });
+      });
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
-      assert.deepEqual((await state(page)).touch, { x: 0, y: 0 }, 'touch cancellation releases joystick owner');
+      const cancelled = await (await page.waitForFunction(() => window.__BIRYONG_TOUCH_CANCEL__, null, { timeout: 5000 })).jsonValue();
+      console.log('touch cancellation received', JSON.stringify(cancelled));
+      assert.deepEqual(cancelled.touch, { x: 0, y: 0 }, 'touch cancellation releases joystick owner');
+      assert.deepEqual((await state(page)).touch, { x: 0, y: 0 }, 'joystick stays released');
     } finally { await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }).catch(() => {}); await cdp.detach(); }
   } else {
     await page.locator('#application').focus();
@@ -291,6 +303,7 @@ try {
     };
     try {
       smoke = await startSmoke({ viewport, contextOptions: { isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 } });
+      await enableBiryongEntryForQa(smoke);
       // Valid local offline clock response, not an account or fake NPC system.
       const clockPayload = worldTimePayload(NPC_WORLD_EPOCH_MS + NPC_WORLD_PERIOD_MS + 1000);
       await smoke.context.route(`${smoke.origin}/api/world-time`, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(clockPayload) }));
@@ -485,7 +498,30 @@ try {
             waitedMs: performance.now() - started, lastStatus }));
           }, { npc, timeoutMs: Math.max(1, deadline - Date.now()) });
         };
-        const proof = await approachNpc();
+        // NPCs keep walking on the server clock while a slow runner draws. One that has left
+        // talking range before the button could be pressed is approached again. A press that
+        // happened, or a button that is still offered, is never repeated.
+        const pressTalk = async placed => {
+          for (let attempt = 1; ; attempt++) {
+            let failure = null;
+            if (mobile) await action(contextButton).catch(error => { failure = error; });
+            else await page.locator('#application').focus();
+            const offered = await evaluate(id => {
+              const d = window.__INHAGAME_P0__;
+              return d.biryongVillageNpcs.nearestNpc(2.2)?.id === id;
+            }, npc.id);
+            const walkedAway = !offered;
+            if (!mobile && !walkedAway) { await page.keyboard.press('f'); return placed; }
+            if (mobile && !failure) return placed;
+            npcReceipt.walkedAwayBeforePress = attempt;
+            if (!walkedAway || attempt === 4) throw failure ?? Error(`${npc.name} walked out of talking range ${attempt} times before the key press`);
+            console.log(`${name}: ${npc.name} walked out of talking range before the press, approaching again`);
+            placed = await approachNpc();
+            assert.equal(placed.nearest.id, npc.id); assert.equal(placed.context, 'biryong-npc-talk');
+            assert.ok(placed.contextLabel.includes(npc.name));
+          }
+        };
+        let proof = await approachNpc();
         const npcReceipt = { ...npc, proof, result: 'RUNNING' };
         entry.npcs.push(npcReceipt); await flush();
         assert.equal(proof.actor.name, npc.name); assert.equal(proof.nearest.id, npc.id);
@@ -495,8 +531,7 @@ try {
         npcReceipt.nameplatesBeforeDialogue = await readNpcNameplates(page);
         assertNpcNameplateLayout(npcReceipt.nameplatesBeforeDialogue, `${name} ${npc.name} before dialogue`);
         const contextButton = page.locator('#context-action').and(page.getByRole('button', { name: new RegExp(npc.name) }));
-        if (mobile) await action(contextButton);
-        else { await page.locator('#application').focus(); await page.keyboard.press('f'); }
+        proof = await pressTalk(proof); npcReceipt.proof = proof;
         const panel = page.locator('#biryong-village-dialogue'); await panel.waitFor({ state: 'visible' });
         let open = await state(page);
         assert.equal(open.dialogue.npcId, npc.id); assert.equal(open.dialogue.relationshipStage, 1);
@@ -526,13 +561,12 @@ try {
         // geometry observations remain in the receipt, including station crossing.
         const reuseProximity = reopenContext.playerWalkable && reopenContext.nearest?.id === npc.id &&
           reopenContext.context === 'biryong-npc-talk' && reopenContext.contextLabel?.includes(npc.name);
-        const finalApproachProof = reuseProximity ? reopenContext : await approachNpc();
+        let finalApproachProof = reuseProximity ? reopenContext : await approachNpc();
         assert.equal(finalApproachProof.nearest.id, npc.id);
         assert.equal(finalApproachProof.context, 'biryong-npc-talk'); assert.ok(finalApproachProof.contextLabel.includes(npc.name));
         npcReceipt.escapeState = escapeState; npcReceipt.reopenContext = reopenContext;
         npcReceipt.reusedProximity = reuseProximity; npcReceipt.finalApproachProof = finalApproachProof;
-        if (mobile) await action(contextButton);
-        else { await page.locator('#application').focus(); await page.keyboard.press('f'); }
+        finalApproachProof = await pressTalk(finalApproachProof); npcReceipt.finalApproachProof = finalApproachProof;
         await panel.waitFor({ state: 'visible' }); open = await state(page);
         assert.equal(open.dialogue.npcId, npc.id); assert.equal(open.dialogue.relationshipStage, 1);
         assert.equal(open.dialogue.unlockedFactCount, 0); assert.equal(open.enabled, false); assert.equal(open.focus.owners.npcDialogue, true);
@@ -653,6 +687,7 @@ try {
       entry.result = 'AUTOMATED_PASS_VISUAL_REVIEW_PENDING';
     } catch (error) {
       entry.result = 'FAIL'; entry.error = String(error.stack || error); entry.problems = smoke?.problems ?? [];
+      console.error(`${name} FAIL`, entry.error, JSON.stringify(entry.problems));
       if (page) { entry.failureState = await state(page).catch(() => null); await capture('failure', { settled: false }).catch(() => {}); }
     } finally {
       if (smoke) await smoke.close().catch(error => { entry.result = 'FAIL'; entry.cleanupError = String(error); });

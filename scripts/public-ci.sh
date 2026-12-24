@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-node --test apps/world/tests/*.test.mjs
+(cd apps/world/typescript && npm ci --ignore-scripts --no-audit --no-fund && npm run check)
+WORLD_REQUIRE_QUEST_TYPE_CONTRACT=1 node --test apps/world/tests/*.test.mjs
 # The dedicated PoC acceptance uses real pinned Recast WASM; FakeQuery unit contracts
 # alone cannot prove current campus schedule coverage or safe endpoint reachability.
 (cd apps/world/tests/recast-runtime && npm ci --ignore-scripts && npm test)

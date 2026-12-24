@@ -368,7 +368,7 @@ test('workflow uses a read-only token, exact PR head and failure artifacts', asy
   assert.match(source, /persist-credentials: false/);
   assert.match(source, /EXPECTED_BIRYONG_HEAD: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
   assert.match(source, /timeout --signal=TERM --kill-after=10s/);
-  assert.match(source, /fonts-noto-cjk/);
+  assert.match(source, /bash "\$GITHUB_WORKSPACE\/\.github\/actions\/setup-world-browser\/install-fonts-noto-cjk\.sh"/);
   assert.match(source, /if: always\(\)/);
   assert.match(source, /if-no-files-found: error/);
 });

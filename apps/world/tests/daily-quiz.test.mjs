@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createDailyQuizClient, parseDailyQuiz, DAILY_QUIZ_RPC, DAILY_QUIZ_STATE } from "../src/daily-quiz/daily-quiz-client.js";
 import { createDailyQuizPanel, rewardLines, DAILY_QUIZ_TEXT } from "../src/daily-quiz/daily-quiz-panel.js";
 import { rewardToastMessage } from "../src/events/zombie-university-2026/event-ui.js";
+
+const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
 
 const RUN = "11111111-2222-4333-8444-555555555555";
 const preview = [{ grantType: "CURRENCY", targetId: "currency.induck_coin", amount: 50 }, { grantType: "EXP", targetId: "exp.campus", amount: 25 }];
@@ -236,10 +239,11 @@ test("main.js wiring: HUD menu entry, own input owner, account binding, toast + 
   const html = await readFile(new URL("../campus/index.html", import.meta.url), "utf8");
   assert.match(html, /id="hud-menu"[\s\S]*id="open-daily-quiz"[^>]*>📚 <span>오늘의 퀴즈<\/span><\/button>/);
   assert.match(html, /id="daily-quiz-panel"[^>]*role="dialog"/);
-  assert.match(main, /ownerId: "daily-quiz".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
+  assert.match(inputOwners, /ownerId: "daily-quiz".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
   assert.match(main, /void dailyQuiz\.setAccount\(identity \? online\?\.userId \?\? null : null\)/);
-  const block = main.slice(main.indexOf("const dailyQuiz = createDailyQuizClient"), main.indexOf("\n});", main.indexOf("const dailyQuiz = createDailyQuizClient")));
-  assert.match(block, /mcmEventUi\.showReward\(/);
+  const dailyComposition = await readFile(new URL("../src/life/world-daily-clients.ts", import.meta.url), "utf8");
+  const block = dailyComposition.slice(dailyComposition.indexOf("const dailyQuiz = createDailyQuizClient"), dailyComposition.indexOf("\n  });", dailyComposition.indexOf("const dailyQuiz = createDailyQuizClient")));
+  assert.match(block, /getRewardUi\(\)\.showReward\(/);
   assert.match(block, /progression\.refresh\("reward"\)/);
   assert.match(block, /grantType === "CURRENCY"\)\) void wallet\.refresh\("reward"\)/);
   assert.doesNotMatch(block, /\+ *(25|50)\b|level|balance|Date\.now|new Date/i, "no client coin, EXP, Level or date math");

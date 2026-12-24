@@ -12,6 +12,7 @@ const {SEAT_ANCHORS,SEAT_TOP_Y}=await import('../../src/seat-anchors.js');
 const {MAIN_HALL_WALKWAYS}=await import('../../src/main-hall-walkway-layout.js');
 const {SITE_FEATURES}=await import('../../src/basic-campus.js');
 const {VIEW_DISTANCE_PRESETS}=await import('../../src/view-distance.js');
+const {POND_COLORS}=await import('../../src/pond-surroundings-geometry.js');
 const meshes=root=>root.findComponents('render').flatMap(c=>c.meshInstances);
 const fingerprint=root=>meshes(root).map(m=>createHash('sha256').update(new Uint8Array(m.mesh.vertexBuffer.storage)).digest('hex'));
 function flatTops(root,p,space){
@@ -41,7 +42,7 @@ try{
     const walks=renderer.base.children.filter(e=>e.name.startsWith('main_hall_walkways_'));
     assert.equal(pond.length,8,'eight persistent pond material batches, including the promenade, bank, and new canopy, mount independently of the student renderer');
     assert.equal(new Set(pond.map(e=>e.name)).size,pond.length,'each pond material has exactly one persistent owner');
-    assert.equal(pond.filter(e=>e.name==='pond_surroundings_base_74766f').length,1,'the promenade material is mounted exactly once');
+    assert.equal(pond.filter(e=>e.name===`pond_surroundings_base_${POND_COLORS.path.slice(1)}`).length,1,'the promenade material is mounted exactly once');
     assert.equal(walks.length,1,'both shared approaches must be mounted exactly once');
     const targets=[...pond,...walks],geometry=targets.flatMap(fingerprint);
     for(const seat of SEAT_ANCHORS.filter(s=>s.id.startsWith('SEAT_INKYUNG_TREE_')))
