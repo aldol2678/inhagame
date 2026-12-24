@@ -11,12 +11,12 @@ import { KEEP_CLEAR, plantTables } from './anime-plant-tables.mjs';
 const { pc, app } = await nullApp();
 const load = async names => Object.assign({}, ...await Promise.all(names.map(name => import(`../src/${name}.js`))));
 const {
-  MATCHING_TREE, SITE_FEATURES, BUILDINGS, FACILITIES, CAMPUS_ROADS, BACK_ROADS, BACK_TREES, BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_ROADSIDE_ASSETS, WALKWAY_PROPS, NORTH_LANES, FIVE_FRONT_TREES, GATE_DORM_CORRIDORS,
-  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK, frontSolids, frontWalk, keptSolids,
+  MATCHING_TREE, SITE_FEATURES, BUILDINGS, CAMPUS_ROADS, BACK_ROADS, BACK_TREES, BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_ROADSIDE_ASSETS, WALKWAY_PROPS, NORTH_LANES, FIVE_FRONT_TREES, GATE_DORM_CORRIDORS,
+  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK, frontSolids, frontWalk, keptSolids, gardenSolids, lawSolids, movedSolids, placed,
   KIND, collectGround, layRoads, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps, insideRing, campusLamps, buildingOutlines, PLANT_SHAPES, HEDGE_LENGTH, cloudsOf, packPlants, unpackPlants, POND_RING, realMap, CORE
-} = await load(['matching-tree-layout', 'basic-campus', 'campus-facilities', 'campus-road-layout', 'back-gate-layout', 'back-furniture-layout', 'back-roadside-layout', 'north-campus-layout', 'main-gate-road-layout',
+} = await load(['matching-tree-layout', 'basic-campus', 'campus-road-layout', 'back-gate-layout', 'back-furniture-layout', 'back-roadside-layout', 'north-campus-layout', 'main-gate-road-layout',
   'library-garden-layout', 'north-walkway-layout', 'campus-layout', 'roadview-layout', 'campus-relief', 'main-hall-approach', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
-  'anime-canal/hall-front', 'anime-canal/library-front', 'anime-canal/solids', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list', 'anime-canal/real-map']);
+  'anime-canal/hall-front', 'anime-canal/library-front', 'anime-canal/library-garden', 'anime-canal/law-front', 'anime-canal/placed-houses', 'anime-canal/solids', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list', 'anime-canal/real-map']);
 const OUT = new URL('../src/anime-canal/plant-data.js', import.meta.url);
 
 // ------------------------------------------------------- what the game has --
@@ -73,7 +73,7 @@ function nearby(entries, reach) {
   return (x, z) => cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? [];
 }
 const walls = nearby(buildingOutlines().map(({ ring }) => ({ points: ring })), 4);
-const obstacles = nearby([...keptSolids(OBSTACLES), ...frontSolids()].map(({ id, polygon, minX: a, maxX: b, minZ: c, maxZ: d }) => ({ id, points: polygon ?? [{ x: a, z: c }, { x: b, z: c }, { x: b, z: d }, { x: a, z: d }] })), 2);
+const obstacles = nearby([...keptSolids(OBSTACLES), ...frontSolids(), ...gardenSolids(), ...movedSolids(), ...lawSolids()].map(({ id, polygon, minX: a, maxX: b, minZ: c, maxZ: d }) => ({ id, points: polygon ?? [{ x: a, z: c }, { x: b, z: c }, { x: b, z: d }, { x: a, z: d }] })), 2);
 const routes = nearby(campusNavPolylines().flatMap(({ points }) => points.slice(1).map((p, i) => ({ points: [points[i], p].map(q => Array.isArray(q) ? { x: q[0], z: q[1] } : q) }))), 2);
 const posts = campusLamps().map(lamp => lamp.center ?? lamp.head);
 
@@ -167,7 +167,7 @@ const lineOf = ({ road, from = 0, to = Infinity, line, edge, building }) => {
   return [on(from), on(Math.min(1, to))];
 };
 const ringArea = ring => ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p.x * q.z - q.x * p.z; }, 0) / 2;
-const outlineOf = id => FACILITIES.find(f => f.id === id)?.rings[0] ?? BUILDINGS.find(b => b.id === id).vertices;
+const outlineOf = id => placed(id)?.rings[0] ?? BUILDINGS.find(b => b.id === id).vertices;
 /** Rings counter-clockwise, so plus is inside a lawn and minus is outside a house. */
 const turned = ring => ringArea(ring) > 0 ? ring : [...ring].reverse();
 
@@ -179,7 +179,7 @@ const tables = plantTables({
   walked: points([[WORLD_BOUNDS.minX, WORLD_BOUNDS.minZ], [WORLD_BOUNDS.maxX, WORLD_BOUNDS.minZ], [WORLD_BOUNDS.maxX, WORLD_BOUNDS.maxZ], [WORLD_BOUNDS.minX, WORLD_BOUNDS.maxZ]]),
   greens: real.greens.map(({ ring, dense }) => ({ dense, ring: points(ring) })),
   streets: real.streets.filter(({ kind, walk }) => (kind === 'main' || kind === 'half') && walk > 1).map(({ name, wide, points: line }) => ({ name, line: points(line), out: wide / 2 + .62 })),
-  lawn: id => turned(SITE_FEATURES.find(f => f.id === id)?.vertices ?? FACILITIES.find(f => f.id === id).rings[0]), building: id => turned(outlineOf(id)),
+  lawn: id => turned(SITE_FEATURES.find(f => f.id === id)?.vertices ?? placed(id).rings[0]), building: id => turned(outlineOf(id)),
   shore: {
     matching: [{ ...MATCHING_TREE.center, yaw: Math.atan2(MATCHING_TREE.axis.z, MATCHING_TREE.axis.x) }], seats: pondSeatTrees().map(({ center }) => center), bank: pondBankTrees(), back: BACK_TREES, garden: GARDEN_TREES, fiveFront: FIVE_FRONT_TREES,
     ring: POND_RING, street: [...BACK_FURNITURE, ...BACK_ROADSIDE_ASSETS].filter(({ kind }) => kind === 'tree').map(({ center }) => center),
@@ -197,10 +197,10 @@ for (const [name, mix, grow = 1] of tables.swaps) for (const [i, { x, z, radius 
   planted.add({ exact: true, kind, colour, x, z, size: radius / PLANT_SHAPES[kind].crown.radius * grow, yaw: random() * Math.PI * 2 });
   note(`swap ${name}`, 'ok');
 }
-for (const { mix, places, size, exact = false, tight = false, paved = false } of tables.singles) for (const [i, place] of places.entries()) {
+for (const { mix, places, size, exact = false, tight = false, paved = false, foot } of tables.singles) for (const [i, place] of places.entries()) {
   if (!i) sow(mix, places);
   const options = parse(mix), pick = exact ? { ...options[i % options.length], weight: 1 } : null;
-  const plant = grown(pick ? [pick] : options, size, place.yaw === undefined ? { x: place.x, z: place.z } : place), why = !exact ? trouble(plant, { tight, paved }) : plant.kind === 'hedge' && inTheWay(plant) ? 'road' : null;
+  const plant = grown(pick ? [pick] : options, size, place.yaw === undefined ? { x: place.x, z: place.z } : place), why = !exact ? trouble(plant, { tight, paved, foot }) : plant.kind === 'hedge' && inTheWay(plant) ? 'road' : null;
   if (why) { note(`single ${mix.slice(0, 40)}`, why); continue; }
   planted.add({ ...plant, exact }); note(`single ${mix.slice(0, 40)}`, 'ok');
 }

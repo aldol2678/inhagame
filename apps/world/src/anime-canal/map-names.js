@@ -1,6 +1,6 @@
-import { FACILITIES } from '../campus-facilities.js';
 import { culturePoint, CULTURE_LENGTH } from '../culture-street-layout.js';
 import { atlasWays } from './atlas.js';
+import { placed } from './placed-houses.js';
 
 // What is written on the large map while the look is on: the campus houses and
 // grounds nobody has a marker for, the neighbours, and the streets. The names are
@@ -64,7 +64,7 @@ let names = null;
 export function mapNames() {
   if (names) return names;
   const named = (list, kind) => Object.entries(list).map(([id, rank]) => {
-    const { name, rings: [ring] } = FACILITIES.find(f => f.id === id), [x, z] = BESIDE[id] ?? middleOf(ring);
+    const { name, rings: [ring] } = placed(id), [x, z] = BESIDE[id] ?? middleOf(ring);
     return { text: SHORT[id] ?? name, kind, rank, x, z, turn: 0 };
   });
   const listed = (list, kind) => list.map(([text, x, z, rank]) => ({ text, kind, rank, x, z, turn: 0 }));

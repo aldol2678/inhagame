@@ -5,15 +5,17 @@ import { OBSTACLES } from '../src/campus-layout.js';
 import { JEONGSEOK_CAMPUS_RETURN, JEONGSEOK_ENTRANCE } from '../src/jeongseok/interior-rooms.js';
 import { createMiniMapDataSource } from '../src/minimap/minimap-data.js';
 import { WALK_SHAPE } from '../src/player-dimensions.js';
+import { polygonOverlap } from '../src/polygon-collision.js';
 import { roadviewGroundHeight, setRaisedGround } from '../src/roadview-layout.js';
 import { canOccupy, moveAroundObstacles } from '../src/world-collision.js';
 
-// The terrace before 정석: the one place where people walk on other ground than today while the look is shown.
+// The terrace before 정석, the garden beside it and the stairs of 로스쿨관: where people walk on other ground than today while the look is shown.
 await nullApp();
-const [front, { createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }] = await Promise.all([
-  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps'
+const [front, { createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }] = await Promise.all([
+  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
-const { FLIGHT, FLIGHTS, FRONT_DOOR, FRONT_WAYS, TERRACE, WAY, frontAt, frontGround, frontOf, frontWalk, isOldFront, raisedLevel } = front;
+const { FLIGHT, FLIGHTS, FRONT_DOOR, FRONT_WAYS, PODIUM_END, TERRACE, WAY, frontAt, frontGround, frontOf, frontWalk, isOldFront, raisedLevel } = front;
+const { lawAt, lawWalk, RAMP: LAW_RAMP, STAIRS, STAIRS_FOOT } = law;
 const field = loadLiftField(), foot = WALK_SHAPE.footOffset, solids = createSolids({ getPlayerPosition: () => ({ x: 0, z: -118 }) });
 /** How high somebody stands above the lawns of the canal, in the picture. */
 const drawn = (x, z) => roadviewGroundHeight(x, z) + field.heightAt(x, z);
@@ -31,27 +33,31 @@ function walk(from, to, step = .12) {
 }
 
 test('without the look nothing of the terrace is there', () => {
-  const places = []; for (let u = -26; u < 84; u += 1.7) for (let v = -7; v < 11; v += .9) places.push(frontAt(u, v));
+  const places = []; for (let u = -31; u < 84; u += 1.7) for (let v = -31; v < 11; v += .9) places.push(frontAt(u, v));
+  for (let u = -8; u < 6; u += .5) for (let out = -1; out < 4; out += .5) places.push(lawAt(u, out));
   const today = places.map(({ x, z }) => roadviewGroundHeight(x, z));
   const above = shown(() => places.map(({ x, z }) => roadviewGroundHeight(x, z)));
   assert.ok(above.some((y, i) => Math.abs(y - today[i]) > 1));
   assert.deepEqual(places.map(({ x, z }) => roadviewGroundHeight(x, z)), today);
   setRaisedGround(() => 3); assert.equal(roadviewGroundHeight(0, 0), 3); setRaisedGround(); assert.notEqual(roadviewGroundHeight(0, 0), 3);
-  // Only today's own guards and beds before the house make room for it.
-  const gone = OBSTACLES.filter(isOldFront);
-  assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_')) && keptSolids(OBSTACLES).length === OBSTACLES.length - gone.length);
+  // Only today's own guards and beds before the house make room for it, and 로스쿨관, which moves.
+  const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved);
+  assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_')) && moved.length > 0 && moved.every(({ id }) => id.startsWith('bldg_lawschool_')));
+  assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length);
 });
 
 test('the hills under the terrace are stored as they were planned, and people stand on what is drawn', () => {
   let looked = 0;
-  for (let u = WAY.foot + .5; u < TERRACE.north; u += .45) for (let v = -5; v < 8.5; v += .35) {
+  for (let u = WAY.foot + .5; u < TERRACE.north; u += .45) for (let v = (u < 0 ? PODIUM_END : -5) + .02; v < 8.5; v += .35) {
     const { x, z } = frontAt(u, v), level = raisedLevel(u, v);
-    if (level === null) continue;
+    if (level === null || (u > -.35 && u < 0 && v < 0)) continue;      // nobody stands in the plaster of the house
     looked++;
-    assert.ok(Math.abs(field.heightAt(x, z) - frontGround(x, z)) < .006, `the ground at ${u.toFixed(1)}, ${v.toFixed(1)}`);
-    assert.ok(frontWalk(x, z) > -1e-9 && Math.abs(frontWalk(x, z) + field.heightAt(x, z) - level) < .006, `${frontWalk(x, z)} at ${u.toFixed(1)}, ${v.toFixed(1)}`);
+    // Beside the wall of the house the ground carries its floor too.
+    const near = u < 0 && u > -1.5 && v < 0 ? .025 : .006;
+    assert.ok(Math.abs(field.heightAt(x, z) - frontGround(x, z)) < near, `the ground at ${u.toFixed(1)}, ${v.toFixed(1)}`);
+    assert.ok(frontWalk(x, z) > -1e-9 && Math.abs(frontWalk(x, z) + field.heightAt(x, z) - level) < near, `${frontWalk(x, z)} at ${u.toFixed(1)}, ${v.toFixed(1)}`);
   }
-  assert.ok(looked > 2500);
+  assert.ok(looked > 2700, `${looked}`);
   // The steps that are drawn are the steps one climbs.
   const { position, index } = drawHouse('bldg_jungseok_front').finish(), treads = new Set();
   for (let t = 0; t < index.length; t += 3) {
@@ -85,17 +91,44 @@ test('one walks up both flights, along the promenade and down the stepped way, t
 test('nobody falls off the terrace or climbs it where there are no stairs', () => shown(() => {
   const step = .25;
   let moves = 0;
-  for (let u = -26; u <= 82; u += .5) for (let v = -6; v <= 9; v += step) {
-    const p = frontAt(u, v), at = { ...p, y: roadviewGroundHeight(p.x, p.z) + foot };
+  const stroll = (place, [u0, u1], [v0, v1], far) => { for (let u = u0; u <= u1; u += .5) for (let v = v0; v <= v1; v += far) {
+    const p = place(u, v), at = { ...p, y: roadviewGroundHeight(p.x, p.z) + foot };
     if (!canOccupy(at)) continue;
     for (const [du, dv] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
-      const to = frontAt(u + du, v + dv), end = moveAroundObstacles(at, to.x - p.x, to.z - p.z);
+      const to = place(u + du, v + dv), end = moveAroundObstacles(at, to.x - p.x, to.z - p.z);
       if (Math.hypot(end.x - p.x, end.z - p.z) < step * .9) continue;
       moves++;
       assert.ok(Math.abs(drawn(end.x, end.z) - drawn(p.x, p.z)) < .32, `from ${u}, ${v} by ${du}, ${dv}: ${(drawn(end.x, end.z) - drawn(p.x, p.z)).toFixed(2)}`);
     }
-  }
+  } };
+  stroll(frontAt, [-26, 82], [-6, 9], step);
   assert.ok(moves > 30_000, `${moves}`);
+  stroll(frontAt, [-31, 2], [-31, -6], .5); stroll(frontAt, [36, 60], [-20, -6], .5);
+  stroll(lawAt, [-10, 10], [-1, 6], step);
+  assert.ok(moves > 50_000, `${moves}`);
+}));
+
+test('the garden, the roof of the basement and the road before 로스쿨관 are open to walk', () => shown(() => {
+  // Along the path of slabs from the basement and around the square court; and over the roof above it, from the promenade.
+  const slabs = measured([[-2.2, -20.1], [-8.7, -20.4], [-10.2, -18.6], [-11.3, -17.3], [-12, -14.8], [-14.3, -14.4], [-14.8, -12.4]]).map(([u, v]) => frontAt(u, v)), roof = [[2, 2.1], [-1.4, 2.1], [-1.8, -6], [-1.8, PODIUM_END + .7]].map(([u, v]) => frontAt(u, v));
+  for (const chain of [slabs, roof]) for (let i = 1; i < chain.length; i++) {
+    const end = walk(chain[i - 1], chain[i]);
+    assert.ok(Math.hypot(end.x - chain[i].x, end.z - chain[i].z) < .02 && end.steepest < .1, `${chain === roof ? 'roof' : 'slabs'} ${i}: ends at ${frontOf(end.x, end.z).map(n => n.toFixed(1))}, ${end.steepest.toFixed(2)}`);
+  }
+  // The house stands beyond the road; one walks along both lanes, through where its hall is in the flat game.
+  const [p, q] = LAW_ROAD, long = Math.hypot(q[0] - p[0], q[1] - p[1]), lane = (s, out) => ({ x: p[0] + (q[0] - p[0]) * s / long + (q[1] - p[1]) * out / long, z: p[1] + (q[1] - p[1]) * s / long - (q[0] - p[0]) * out / long });
+  for (const out of [0, -1.5, -3.2]) {
+    const end = walk(lane(1, out), lane(31, out)), to = lane(31, out);
+    assert.ok(Math.hypot(end.x - to.x, end.z - to.z) < .02 && end.steepest < .1, `the lane at ${out}`);
+  }
+  assert.ok(OBSTACLES.some(({ id, polygon }) => id.startsWith('bldg_lawschool_') && polygonOverlap(lane(15, -3.2).x, lane(15, -3.2).z, polygon)));
+  const { rings: [ring] } = placed('bldg_lawschool'), [first] = drawHouse('bldg_lawschool').finish().position;
+  assert.ok(Number.isFinite(first) && ring.every(({ x, z }) => !canOccupy({ x, z, y: foot })));
+  // Up its stairs and up its ramp, to the doors; one stands on what is drawn.
+  const door = lawAt(1.7, .4), stairs = walk(lawAt(1.7, STAIRS_FOOT + 1), door), ramp = (LAW_RAMP.sides[0] + LAW_RAMP.sides[1]) / 2;
+  assert.ok(Math.hypot(stairs.x - door.x, stairs.z - door.z) < .02 && Math.abs(lawWalk(door.x, door.z) - STAIRS.high) < 1e-9 && stairs.steepest < .12, `${stairs.steepest}`);
+  const head = lawAt(STAIRS.from + .6, ramp), up = walk(lawAt(LAW_RAMP.from - .5, ramp), head);
+  assert.ok(Math.hypot(up.x - head.x, up.z - head.z) < .02 && up.steepest < .1, `${up.steepest}`);
 }));
 
 test('the guide leads up the stairs, and around the house instead of through it', () => {

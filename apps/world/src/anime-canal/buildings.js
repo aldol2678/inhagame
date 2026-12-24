@@ -1,12 +1,13 @@
 import * as pc from 'playcanvas';
 import { BUILDING_CHUNKS } from './building-shader.js';
-import { drawHouse, ON_HILLS, PLANNED } from './building-plans.js';
+import { drawHouse, houseOf, ON_HILLS, PLANNED } from './building-plans.js';
 import { stylePixels, STYLES, STYLE_TEXELS } from './building-styles.js';
 import { LIFT_HOUSES } from './lift-data.js';
 import { OLD_SPORTS, sportsSteps } from './houses-sports.js';
 import { neighbourSteps, OLD_QUARTER } from './neighbours.js';
 import { addChunks } from './shader-common.js';
 import { finish } from './steps.js';
+import { streetSteps } from './street-things.js';
 
 function meshOf(device, { count, position, normal, color, cell, span, index }) {
   const mesh = new pc.Mesh(device);
@@ -36,12 +37,13 @@ export function* animeBuildingSteps({ app, hills = true, heightAt = null }) {
     const streams = shell.finish(), { position } = streams;
     // Stairs and terraces on the hills: heights from the ground under every corner, so shade falls where they stand.
     if (follow) for (let i = 0; i < position.length; i += 3) position[i + 1] -= heightAt(position[i], -position[i + 2]);
-    shells.push({ id, shell, streams, level: LIFT_HOUSES[id.replace(/_front$/, '')] ?? 0, follow });
+    shells.push({ id, shell, streams, level: LIFT_HOUSES[houseOf(id)] ?? 0, follow });
     yield;
   }
   const quarter = yield* neighbourSteps(heightAt);
   const sports = yield* sportsSteps(heightAt);
-  for (const { id, shell, level } of [...sports, ...quarter]) { shells.push({ id, shell, streams: shell.finish(), level }); yield; }
+  const street = (yield* streetSteps()).map(one => ({ ...one, level: 0, follow: hills }));             // their heights count from the ground already
+  for (const { id, shell, level, follow } of [...sports, ...quarter, ...street]) { shells.push({ id, shell, streams: shell.finish(), level, follow }); yield; }
   const root = new pc.Entity('AnimeBuildings'), material = new pc.StandardMaterial();
   root.enabled = false;
   app.root.addChild(root);
@@ -77,14 +79,15 @@ export function* animeBuildingSteps({ app, hills = true, heightAt = null }) {
   // The lettering of its tower goes with the tower, which stands elsewhere here.
   // 본관, 정석 and 학생회관 are drawn by code of their own today, with names of their own. The lettering of the
   // third stays. Today's lit windows hang before today's walls. The stairs of the first two lie on the hills here.
-  const stairs = hills ? /^hall_(stone_foundation$|grand_stair_)|^library_(canonical_approaches|gate_route)_/ : /^$/;
+  // The garden beside 정석 has its own plinth and drops; of today's park only the stone with its name stays.
+  const stairs = hills ? /^hall_(stone_foundation$|grand_stair_)|^library_(canonical_approaches|gate_route)_|^lmk_hawaii_park_details_(?!8c8b83|666d69)/ : /^$/;
   const own = /^bldg_(01|jungseok)(_roof|_windows_.*)?$|^hall_(candidate_.*|facade_[0-9a-f]{6})$|^library_(upper_pavilion|(photo|west)_.*)$|^student_connected_|^environment_night_windows_/;
   const parts = PLANNED.map(id => ({ shell: new RegExp(`^${id}_(body|roof)_|^${id}_(tower|clock_core)$`), boxes: `${id}_details_`, permanent: id === 'bldg_hitech' ? null : id }));
   const lettering = 'hitech_vertical_wordmark';
   return {
     /** The bodies of every house, for the shade on the ground. */
     blocks,
-    status: () => ({ houses: meshes.length - quarter.length - sports.length, sports: sports.length, quarter: quarter.length, triangles }),
+    status: () => ({ houses: meshes.length - quarter.length - sports.length - street.length, sports: sports.length, quarter: quarter.length, street: street.length, triangles }),
     /** Whether a part of today's campus is drawn here instead, streamed parts too. */
     replaces: ({ name, parent }) => name.startsWith(lettering) || own.test(name) || OLD_QUARTER.test(name) || OLD_SPORTS.test(name) || stairs.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
     setPolicy({ lite }) {

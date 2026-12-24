@@ -1,11 +1,11 @@
 import { BUILDINGS } from '../basic-campus.js';
-import { FACILITIES } from '../campus-facilities.js';
 import { POND_RING } from '../roadview-layout.js';
 import { ATLAS_DATA, ATLAS_HEIGHTS, ATLAS_WAYS } from './atlas-data.js';
 import { ATLAS_SHEET, thinned, unpackRings } from './atlas-shapes.js';
 import { canalPool } from './campus-map.js';
 import { HALLS_ROAD, HALLS_ROAD_WIDTH, PLANE_WALK, PLANE_WALK_WIDTH } from './campus-ways.js';
 import { neighbourHouses } from './neighbours.js';
+import { PLACED } from './placed-houses.js';
 import { realMap, stretch } from './real-map.js';
 import { finish } from './steps.js';
 
@@ -62,7 +62,7 @@ export function atlasLayers() {
     return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * wide * c - v * deep * s, z + u * wide * s + v * deep * c]);
   }).filter(ring => ring.some(([x, z]) => x > minX && x < maxX && z > minZ && z < maxZ));
   put('house', 'BUILDING', [...neighbourHouses().map(({ ring }) => pairs(ring)), ...boxes]);
-  put('hall', 'BUILDING', [...BUILDINGS.map(({ vertices }) => pairs(vertices)), ...FACILITIES.filter(({ kind, rings }) => kind === 'building' && rings?.length).flatMap(({ rings }) => rings.map(pairs))]);
+  put('hall', 'BUILDING', [...BUILDINGS.map(({ vertices }) => pairs(vertices)), ...PLACED.filter(({ kind, rings }) => kind === 'building' && rings?.length).flatMap(({ rings }) => rings.map(pairs))]);
   return layers = Object.freeze(out);
 }
 

@@ -15,9 +15,10 @@ export const PAINT = Object.freeze({
   quarter: of(KIND.court, '#c5c0b3'),
   lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'),
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'),
-  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'),
+  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
   green: of(KIND.court, '#4f9a72'), mint: of(KIND.court, '#8fcf9f'), rose: of(KIND.court, '#e39a94'), blue: of(KIND.court, '#4a93d8'),
-  edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0')
+  edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0'), rubber: of(KIND.marking, '#47484c'), mat: of(KIND.marking, '#579b74'),
+  dashes: of(KIND.marking, '#d9cfb8'), plinth: of(KIND.plaza, '#e6e0d1')      // today's, to be taken away where the ground is drawn anew
 });
 
 // Each sheet lies four millimetres above the one before; the lift spreads them with the distance.
@@ -164,6 +165,12 @@ export class Sheets {
       const u = k * step, ring = [at(u, -deep / 2), at(u + slant, deep / 2), at(u + slant + step, deep / 2), at(u + step, -deep / 2)];
       this.lay(k % 2 ? PAINT.yellow : PAINT.white, LEVEL.fill, [ring[0], ring[1], ring[2], ring[0], ring[2], ring[3]]);
     }
+  }
+
+  /** A narrow bump of rubber across a lane, black and yellow in turn. */
+  bump(p, q, deep = .24) {
+    const f = along(p, q), count = Math.max(3, Math.round(f.length / .3));
+    for (let k = 0; k < count; k++) this.strip(k % 2 ? PAINT.rubber : PAINT.yellow, [f.at(k * f.length / count), f.at((k + 1) * f.length / count)], -deep / 2, deep / 2, LEVEL.letter);
   }
 
   /** An arrow from p to q. `bend` turns its head to the right (plus) or left; `crossed` strikes it out. */

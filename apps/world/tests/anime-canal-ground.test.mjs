@@ -73,6 +73,8 @@ test('the campus map knows grass, water, paths and lamp light', () => {
   const lamps = campusLamps();
   assert.ok(lamps.length > 60, `${lamps.length}`);
   assert.ok(lamps.every(({ head }) => read(head.x, head.z)[3] > 120), 'light below every lamp');
+  // Where the look lays a wider road than the game, the lamps beside it have stepped back.
+  for (const { id, center, head } of lamps) { const { x, z } = center ?? head; assert.ok(read(x, z)[0] >= 118, `${id} stands on the road, ${read(x, z)[0]}`); }
   for (const id of ['site_481241657', 'site_258995842', 'site_481241692']) {
     const [a, b] = SITE_FEATURES.find(feature => feature.id === id).vertices;
     assert.ok(read((a.x + b.x) / 2, (a.z + b.z) / 2)[0] < 90, `the middle of ${id} is well inside its edge`);

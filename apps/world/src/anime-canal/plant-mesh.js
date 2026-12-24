@@ -86,10 +86,10 @@ export class PlantMesh {
   }
 }
 
-/** One clipped length of hedge, long along x: a box, brushed over with leaves. */
+/** One clipped length of hedge, long along x: a box in the green of its inner leaves, brushed over with bright ones that hide its edges. */
 function hedgeMesh(mesh, leafCards, level) {
-  const half = HEDGE_LENGTH / 2, wide = .21, high = .46, leafy = level === 'distant';
-  const point = (x, y, z, n) => mesh.vertex([x, y, z], n, leafy ? [0, 0, ...SOLID] : [0, 0, 0, 0], [leafy ? PART.card : PART.core, y / high, .5, 0]);
+  const half = HEDGE_LENGTH / 2, wide = .21, high = .46, leafy = level === 'distant', inset = leafy ? 0 : .035;
+  const point = (x, y, z, n) => mesh.vertex([x - Math.sign(x) * inset, y && y - inset, z - Math.sign(z) * inset], n, [0, 0, ...SOLID], [PART.card, y / high * (leafy ? 1 : .45), .5, 0]);
   const face = (corners, n) => { const [a, b, c, d] = corners.map(p => point(...p, n)); mesh.indices.push(a, b, c, a, c, d); };
   for (const side of [-1, 1]) face([[-half, 0, side * wide], [half, 0, side * wide], [half, high, side * wide], [-half, high, side * wide]], [0, .25, side]);
   face([[-half, high, -wide], [half, high, -wide], [half, high, wide], [-half, high, wide]], [0, 1, 0]);

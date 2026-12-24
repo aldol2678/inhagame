@@ -1,6 +1,6 @@
 import { SITE_FEATURES } from '../basic-campus.js';
-import { CAMPUS_NIGHT_LAMPS } from '../environment/night-campus-lamp-layout.js';
 import { GRASS_CARE, KIND } from './ground-kinds.js';
+import { campusLamps } from './lamp-places.js';
 import { finish } from './steps.js';
 
 // Small top-down pictures of the campus, painted from the ground that is drawn.
@@ -36,7 +36,7 @@ export function insideRing(x, z, ring) {
   return inside;
 }
 
-export const campusLamps = () => CAMPUS_NIGHT_LAMPS.filter(({ head }) => head);
+export { campusLamps };
 
 const LAID_ON = new Set([KIND.brick, KIND.paving, KIND.plaza]);
 

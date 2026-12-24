@@ -89,7 +89,11 @@ export const PLANT_SHAPES = Object.freeze({
     pads: [[-1.10, 3.04, -.10, .92, .58], [-.25, 3.24, .30, .92, .64], [1.22, 3.12, .10, .98, .62], [.62, 3.10, -.40, .92, .58], [.14, 3.62, .02, .86, .50]] }),
   // A length of rough boulders, long along x. No plant, but it is set out, culled and lit like one.
   stones: shape({ leaf: 'stone', reach: .5,
-    pads: [[-.80, .08, .03, .24, .14], [-.38, .12, -.09, .30, .19], [.10, .09, .05, .25, .15], [.50, .13, -.06, .32, .20], [.88, .08, .04, .22, .13], [-.60, .05, .30, .16, .09], [-.14, .06, .28, .18, .10], [.34, .05, .32, .17, .09]] })
+    pads: [[-.80, .08, .03, .24, .14], [-.38, .12, -.09, .30, .19], [.10, .09, .05, .25, .15], [.50, .13, -.06, .32, .20], [.88, .08, .04, .22, .13], [-.60, .05, .30, .16, .09], [-.14, .06, .28, .18, .10], [.34, .05, .32, .17, .09]] }),
+  // Cherry tree: a short trunk that forks low, and a crown much wider than it is high.
+  cherry: shape({ leaf: 'broad', card: 1.15,
+    trunk: [[0, 0, 0, .18], [.07, .55, .03, .15], [-.05, 1.2, .02, .11], [.03, 2.1, 0, .05]],
+    pads: [[.05, 2.62, 0, 1.02, .50], ...ring(4, .92, 2.24, .90, .48, .5), ...ring(6, 1.42, 1.72, .68, .40, .1)] })
 });
 export const PLANT_KINDS = Object.freeze(Object.keys(PLANT_SHAPES));
 export const HEDGE_LENGTH = 1.5;

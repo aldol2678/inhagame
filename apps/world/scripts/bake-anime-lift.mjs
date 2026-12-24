@@ -15,7 +15,7 @@ registerHooks({ resolve: (name, context, next) => next(name === 'playcanvas'
   ? new URL('../vendor/playcanvas/2.22.4/playcanvas.min.mjs', import.meta.url).href : name, context) });
 
 const { SITE_FEATURES, BUILDINGS } = await import('../src/basic-campus.js');
-const { FACILITIES } = await import('../src/campus-facilities.js');
+const { PLACED, placed } = await import('../src/anime-canal/placed-houses.js');
 const { CAMPUS_ROADS } = await import('../src/campus-road-layout.js');
 const { BACK_ROADS } = await import('../src/back-gate-layout.js');
 const { STUDENT_BACK_GATE_WALK } = await import('../src/back-approach-layout.js');
@@ -77,11 +77,11 @@ const ROADS = {
 const HOUSES = {
   bldg_01: 2.5, bldg_jungseok: TERRACE.house, bldg_02_south: 5.65, bldg_02_north: 6.6, bldg_04: 5.85, bldg_05: 3.4, bldg_60th: 6.1,
   bldg_06: .75, bldg_09: .75, bldg_07: 3.3, bldg_c: 6.4, bldg_hitech: 7.1, bldg_seoho: 3.5, bldg_nabille: 2.8,
-  bldg_lawschool: .5, bldg_rotc: .1, bldg_continuing: .5, bldg_dream1: 3.6, bldg_hawaii: 2.8,
+  bldg_lawschool: .3, bldg_rotc: .1, bldg_continuing: .5, bldg_dream1: 3.6, bldg_hawaii: 2.8,
   bldg_dream2: 9.5, bldg_dream3: 9.3, bldg_dorm1: -.45, bldg_dorm2: 8.7
 };
 /** These have stairs, banks or walls of their own around them and need level ground there. */
-const LEVEL_AROUND = { bldg_jungseok: 1.6, bldg_06: 1.6, bldg_09: 1.6, bldg_07: 1.8, bldg_dorm1: 1.8 };
+const LEVEL_AROUND = { bldg_jungseok: 1.6, bldg_06: 1.6, bldg_09: 1.6, bldg_07: 1.8, bldg_dorm1: 1.8, bldg_lawschool: 3.4 };
 /** Behind the library the ground lies lower than before it. */
 const GROUND_BEHIND = { bldg_jungseok: .55 };
 const AREAS = { fac_agora_courtyard: .75, fac_south_court: 0, fac_biryong_parking: .25 };
@@ -190,13 +190,13 @@ function holdInside(polygon, height) {
 }
 
 function layLevels() {
-  const houses = [...FACILITIES.filter(f => f.kind === 'building').map(f => ({ id: f.id, polygon: f.rings[0] })), ...BUILDINGS.map(b => ({ id: b.id, polygon: b.vertices }))];
+  const houses = [...PLACED.filter(f => f.kind === 'building').map(f => ({ id: f.id, polygon: f.rings[0] })), ...BUILDINGS.map(b => ({ id: b.id, polygon: b.vertices }))];
   for (const { id, polygon } of houses) {
     if (HOUSES[id] === undefined) throw Error(`No floor for ${id}`);
     if (LEVEL_AROUND[id]) setLevel(polygon, GROUND_BEHIND[id] ?? HOUSES[id], LEVEL_AROUND[id]); else holdInside(polygon, HOUSES[id]);
   }
   setLevel(POND_RING, POND_WATER, 1.5);
-  for (const [id, height] of Object.entries(AREAS)) setLevel(FACILITIES.find(f => f.id === id).rings[0], height, 1);
+  for (const [id, height] of Object.entries(AREAS)) setLevel(placed(id).rings[0], height, 1);
   setLevel(SPORTS_CUT_RING, .9, 1.2);
   for (const [ring, height] of COURTS) setLevel(ring.map(([x, z]) => ({ x, z })), height, .3);
   setLevel(AGORA.ramp, .75, 1.4);

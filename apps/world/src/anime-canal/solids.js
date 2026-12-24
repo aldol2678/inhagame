@@ -3,27 +3,33 @@ import { WALK_SHAPE } from '../player-dimensions.js';
 import { setRaisedGround } from '../roadview-layout.js';
 import { setAddedObstacles } from '../world-collision.js';
 import { carSolids } from './car-list.js';
+import { lawSolids, lawWalk } from './law-front.js';
 import { frontSolids, frontWalk, isOldFront } from './library-front.js';
+import { gardenSolids } from './library-garden.js';
 import { solidParts } from './neighbour-houses.js';
 import { neighbourHouses } from './neighbours.js';
+import { isMoved, movedSolids } from './placed-houses.js';
 import { addedSports } from './sports-ground.js';
 
 // What the look adds to the campus that nobody walks through: the real houses
-// around it, the fences, terraces and small houses of the sports grounds, the walls before 정석, and
-// the parked cars. They are handed to the game's own collision while the look is shown and taken back
-// with it, and so is the height of the one place where people walk on other ground than today: the
-// terrace before 정석. Everything counts in the flat ground plan the game walks on.
+// around it, the fences, terraces and small houses of the sports grounds, the walls before 정석 and
+// its garden, 로스쿨관 at its real place, and the parked cars. They are handed to the game's own collision
+// while the look is shown and taken back with it, and so is the height of the places where people walk
+// on other ground than today: the terrace before 정석 and the stairs of 로스쿨관. Everything counts in the
+// flat ground plan the game walks on.
 
 const frozen = solid => Object.freeze({ ...solid, polygon: Object.freeze(solid.polygon.map(({ x, z }) => Object.freeze({ x, z }))) });
-/** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. The terrace before 정석 needs its hills. */
+/** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. The terrace before 정석 and the garden beside it need their hills. */
 export const builtSolids = ({ hills = true } = {}) => [
   ...neighbourHouses().filter(({ id }) => id.startsWith('real_')).flatMap(house => solidParts(house).map((part, k) => ({ id: `${house.id}_${k}`, ...part }))),
-  ...addedSports(), ...(hills ? frontSolids() : [])
+  ...addedSports(), ...movedSolids(), ...lawSolids(), ...(hills ? [...frontSolids(), ...gardenSolids()] : [])
 ].map(frozen);
 /** All of it. */
 export const addedSolids = options => [...builtSolids(options), ...carSolids().map(frozen)];
-/** Of the game's own obstacles those that still stand while the terrace is there. */
-export const keptSolids = own => own.filter(solid => !isOldFront(solid));
+/** Of the game's own obstacles those that still stand while the look is shown. */
+export const keptSolids = (own, { hills = true } = {}) => own.filter(solid => !isMoved(solid) && !(hills && isOldFront(solid)));
+/** The height people walk at where the look has other ground than the game; null everywhere else. */
+export const raisedWalk = ({ hills = true } = {}) => hills ? (x, z) => frontWalk(x, z) ?? lawWalk(x, z) : lawWalk;
 
 const CELL = 24, AROUND = 8, KEPT = 8;
 const boundsOf = solid => {
@@ -45,7 +51,7 @@ export function createSolids({ hills = true, solids = addedSolids({ hills }), ge
   function near(own, { x, z }, reach = 0) {
     const i = Math.floor(x / CELL), j = Math.floor(z / CELL), wide = AROUND + Math.max(0, Math.ceil((reach + 1 - AROUND) / CELL)) * CELL, key = `${i} ${j} ${wide}`, known = lists.get(key);
     if (known?.own === own) return known.list;
-    if (!owns.has(own)) owns.set(own, bounded(hills ? keptSolids(own) : own));
+    if (!owns.has(own)) owns.set(own, bounded(keptSolids(own, { hills })));
     const minX = i * CELL - wide, maxX = (i + 1) * CELL + wide, minZ = j * CELL - wide, maxZ = (j + 1) * CELL + wide;
     const here = ({ bounds }) => bounds.maxX >= minX && bounds.minX <= maxX && bounds.maxZ >= minZ && bounds.minZ <= maxZ;
     const list = Object.freeze([...owns.get(own).filter(here), ...parts.filter(part => here(part) && !left.has(part.solid))].map(({ solid }) => solid));
@@ -61,7 +67,7 @@ export function createSolids({ hills = true, solids = addedSolids({ hills }), ge
     setActive(active) {
       lists = new Map(); left = active ? new Set(solids.filter(holds)) : new Set();
       setAddedObstacles(active ? near : null);
-      setRaisedGround(active && hills ? frontWalk : null);
+      setRaisedGround(active ? raisedWalk({ hills }) : null);
     },
     follow() {
       for (const solid of left) if (!holds(solid)) { left.delete(solid); lists.clear(); }

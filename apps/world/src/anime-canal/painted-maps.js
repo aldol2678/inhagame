@@ -30,7 +30,7 @@ export function* paintedMapSteps({ app, scene, plants, prisms = [], field = null
   // The terrace before 정석 lies level over hills of its own: they give it no shading.
   if (field) for (let k = 0; k < width * depth; k++) {
     const x = minX + k % width + .5, z = minZ + Math.floor(k / width) + .5;
-    if (Math.abs(x) < 46 && Math.abs(z) < 50 && raisedLevel(...frontOf(x, z)) !== null) reliefData.set([127, 127, 127, 0], k * 4);
+    if (Math.abs(x) < 50 && Math.abs(z) < 50 && raisedLevel(...frontOf(x, z)) !== null) reliefData.set([127, 127, 127, 0], k * 4);
   }
   // From here on there is no pause: the four pictures belong together.
   const plan = dataTexture(device, 'anime-plan', CAMPUS_MAP.columns, CAMPUS_MAP.rows, pc.PIXELFORMAT_RGBA8, planData);

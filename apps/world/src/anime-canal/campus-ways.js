@@ -16,3 +16,7 @@ export const HALLS_ROAD = Object.freeze([[62.9, -115.8], [65.6, -110.6], [70.2, 
 export const HALLS_ROAD_WIDTH = 2.8;
 /** Middle of the lane beside 로스쿨관's car park, from the road on; the house lies on the right. */
 export const LAW_AISLE = Object.freeze([[-26.7, -56.7], [-34.9, -72.9]].map(Object.freeze));
+/** The road from the fork before 로스쿨관 to the main gate, the game's own line; the wood lies on the right. */
+export const GATE_LANE = Object.freeze([[-34.78, -49.3], [-25.83, -54.86], [-19.75, -57.74], [-16.26, -62.95], [-2.99, -84.97]].map(Object.freeze));
+/** The road between 로스쿨관 and the garden of the library, from the fork to the road along the stadium; the garden lies on the right. The game has a thin lane here. */
+export const LAW_ROAD = Object.freeze([[-34.78, -49.3], [-70.42, -28.45]].map(Object.freeze));

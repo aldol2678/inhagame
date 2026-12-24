@@ -8,7 +8,7 @@ import { roadviewGroundHeight } from '../src/roadview-layout.js';
 import { STYLES, stylePixels, STYLE_TEXELS } from '../src/anime-canal/building-styles.js';
 import { insideRing } from '../src/anime-canal/campus-map.js';
 import { HALL_BANK, hallStrip } from '../src/anime-canal/hall-front.js';
-import { addedSolids, keptSolids } from '../src/anime-canal/solids.js';
+import { addedSolids, keptSolids, raisedWalk } from '../src/anime-canal/solids.js';
 import { LIFT_HOUSES } from '../src/anime-canal/lift-data.js';
 import { MAIN_HALL_APPROACH } from '../src/main-hall-approach.js';
 
@@ -74,7 +74,9 @@ test('every wall says which style it wears and how many bays it has', () => {
 test('nothing solid is drawn where people walk today', () => {
   // Up to the head of a person: past the walls they bump into there may only be what stands there today, and the rocks on the bank.
   const key = (x, z) => (Math.round(x * 2) + 2048) * 4096 + Math.round(z * 2) + 2048;
-  const inTheWay = (x, y, z) => { const high = y - roadviewGroundHeight(x, z); return high > .3 && high < 1; };
+  const inTheWay = (x, y, z, ground = roadviewGroundHeight(x, z)) => y - ground > .3 && y - ground < 1;
+  // On the terrace before 정석 and the stairs of 로스쿨관 people stand higher while the look is shown; heights of a house count from its own floor.
+  const raised = raisedWalk(), hills = loadLiftField(), groundAt = (id, x, z) => { const high = raised(x, z); return high === null ? undefined : high + hills.heightAt(x, z) - LIFT_HOUSES[id]; };
   const walls = [...keptSolids(OBSTACLES), ...addedSolids()].map(({ polygon, minX, maxX, minZ, maxZ }) => {
     const ring = polygon ?? [{ x: minX, z: minZ }, { x: maxX, z: minZ }, { x: maxX, z: maxZ }, { x: minX, z: maxZ }], [x0, x1, z0, z1] = ['x', 'z'].flatMap(axis => { const at = ring.map(p => p[axis]); return [Math.min(...at) - .5, Math.max(...at) + .5]; });
     return { ring, near: (x, z) => x > x0 && x < x1 && z > z0 && z < z1 };
@@ -87,7 +89,7 @@ test('nothing solid is drawn where people walk today', () => {
     return free.get(here);
   };
   for (const [id, house] of houses) for (const corners of trianglesOf(house)) for (const [x, y, z] of Math.min(...corners.map(([, y]) => y)) > 2.8 ? [] : pointsOn(corners)) {
-    if (y < .3 || y > 2.8 || x < WORLD_BOUNDS.minX || x > WORLD_BOUNDS.maxX || z < WORLD_BOUNDS.minZ || z > WORLD_BOUNDS.maxZ || !isFree(x, z) || open.has(key(x, z)) || !inTheWay(x, y, z)) continue;
+    if (y < .3 || y > 2.8 || x < WORLD_BOUNDS.minX || x > WORLD_BOUNDS.maxX || z < WORLD_BOUNDS.minZ || z > WORLD_BOUNDS.maxZ || !isFree(x, z) || open.has(key(x, z)) || !inTheWay(x, y, z, groundAt(id, x, z))) continue;
     if (id !== 'bldg_01' || y > .9) open.set(key(x, z), `${id} at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`);
   }
   assert.ok(free.size > 4000 && open.size > 50, `${free.size} places looked at, ${open.size} to compare`);

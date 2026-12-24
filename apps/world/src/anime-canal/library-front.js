@@ -6,8 +6,9 @@ import { wallFrom } from './building-shapes.js';
 // a broad paved terrace some five metres above the road. Two flights of stairs
 // climb it on both sides of a rounded wall. To the north-east it goes on as a
 // promenade until the road has risen to it, to the south-west a stepped way leads
-// down to the lane. The open map has the house about twelve metres off its real
-// place; the terrace is laid out before the house, so it reaches the road sooner.
+// down to the road before 로스쿨관, past the garden (library-garden.js). The open map
+// has the house about twelve metres off its real place; the terrace is laid out
+// before the house, so it reaches the road sooner.
 //
 // `u` runs along the front from its south-western corner, `v` out to the road.
 // Heights count from the lawns beside the canal. One unit is about two metres.
@@ -38,15 +39,20 @@ const between = (stations, at) => {
 };
 
 /** The floor before the doors, its edge, and the level of the house: the ground that carries today's landing. */
-export const TERRACE = Object.freeze({ floor: 2.85, house: 2.85 - LIBRARY_ENTRY_HEIGHT, edge: 4.15, south: -11.5, north: 74 });
+export const TERRACE = Object.freeze({ floor: 2.85, house: 2.85 - LIBRARY_ENTRY_HEIGHT, edge: 4.15, south: -8.1, north: 74 });
+/** The basement of the house stands out into the garden: how far, and where it ends. The terrace goes on over its roof. */
+export const PODIUM = 3.6;
+/** Its front lies square to the wall of the house, which the frame of the terrace does not quite; and its far end. */
+const [side, end] = frontOf(ring[12].x, ring[12].z);
+export const PODIUM_END = end + .02, podiumEdge = v => v * side / end - PODIUM;
 /** The rounded wall in the middle, right before the doors. */
 export const LOOKOUT = Object.freeze({ middle: 21.15, half: 4, bulge: .65 });
 /** Both flights: where they begin and end along the front, at the top and at the foot. */
 export const FLIGHTS = Object.freeze([[[9.15, 17.15], [5.95, 17.15]], [[25.15, 33.25], [25.15, 34.45]]].map(([top, foot]) => Object.freeze({ top: Object.freeze(top), foot: Object.freeze(foot) })));
 export const FLIGHT = Object.freeze({ from: 4.2, to: 8.55, steps: 34, landing: 14, rest: .5 });
-/** The stepped way down to the lane, and the sloping bed between the terrace and the low wall at its road side. */
-export const WAY = Object.freeze({ from: 1.2, to: 3.9, foot: -24, drops: Object.freeze([[-24, .25], [-22.5, .4], [-18.2, .95], [-17, 1.75], [-14.4, 1.85], [-13.6, 2.4], [-12.2, 2.4], [-11.5, 2.85]].map(Object.freeze)) });
-export const BED = Object.freeze({ south: -11.9, north: -4.9, edge: 6.6, high: 2.95, low: 1.95 });
+/** The stepped way down to the road, and the beds between it and the red strip: the upper one falls away from the terrace, below `step` they are level. */
+export const WAY = Object.freeze({ from: .95, to: 3.05, foot: -24, drops: Object.freeze([[-24, .25], [-22.5, .36], [-17.6, .58], [-16.9, .9], [-12.5, .9], [-10.7, 1.87], [-9.9, 1.87], [-8.1, 2.85]].map(Object.freeze)) });
+export const BED = Object.freeze({ south: -15.4, middle: -13.4, step: -9.9, north: -4.9, inner: 4.85, edge: 6.6, high: 2.95, low: 1.9 });
 /** The ramp along the north-eastern side, where people walk up today: its sides, its foot and its head. */
 export const RAMP = Object.freeze({ sides: Object.freeze([40.1, 41.35]), foot: -16.1, head: .7 });
 
@@ -54,29 +60,30 @@ export const RAMP = Object.freeze({ sides: Object.freeze([40.1, 41.35]), foot: -
 export const stripEdge = u => between([[-18.5, 9.4], [-13.1, 8.26], [3.7, 8.85], [48.2, 8.62], [80.5, 8.07]], u);
 export const roadLevel = u => between([[-25, .25], [-18.5, .1], [-13.1, .05], [3.7, 0], [48.2, 1.15], [49.5, 1.2], [80.5, 2.05]], u);
 
-/** The line that parts the terrace from the garden at its south-western end. */
-export const PARAPET = Object.freeze([[-17, 1.2], [-5.1, 1.2], [-3.65, .06], [0, .06]].map(Object.freeze));
+/** The wall between the stepped way and the garden, with two round holes: its line, where its top drops, and both tops. The steps beside it always stay below them. */
+export const PARAPET = Object.freeze([[-12.4, 1], [-PODIUM, .1]].map(Object.freeze));
+export const SCREEN = Object.freeze({ drop: -8.6, high: 3.45, low: 2.62 });
+/** The side of the way towards the garden: along the wall, then level with the lawn. */
+export const wayFrom = u => Math.min(WAY.from, between(PARAPET, u));
 /** Where the terrace ends above the road. */
 export const terraceEdge = u => TERRACE.edge + LOOKOUT.bulge * Math.max(0, 1 - ((u - LOOKOUT.middle) / LOOKOUT.half) ** 2);
 /** The height of the paving, from the foot of the stepped way to the junction. */
 export const pavingLevel = u => u < TERRACE.south ? between(WAY.drops, u) : between([[66, TERRACE.floor], [80, 2.08]], u);
 
-// How far the paving stands above the hills right before the house: as far as people climb there today. It ends in both directions.
-// The hills are made of flat triangles a unit wide, so the lowest steps stand a little above them as well.
-const above = u => u < 0 ? Math.max(LIBRARY_ENTRY_HEIGHT * ease((u + 17) / 11), .16 * ease((u + 24) / 1.5)) : LIBRARY_ENTRY_HEIGHT * (1 - ease((u - 42) / 8));
-const base = u => pavingLevel(u) - above(u);
+// The hills under the paving. Before the doors it stands as far above them as people climb there today. At the south-western end they
+// run on as low as the garden, out of sight, and towards its foot the way lies on them.
+const UNDER = [[WAY.foot, .25], [-22.5, .28], [-18, .42], [-16.2, .8], [-12.6, .82], [-11.2, .62], [-PODIUM, .55]];
+const base = u => u < 8 ? mix(between(UNDER, u), TERRACE.house, ease((u + 1) / 9)) : pavingLevel(u) - LIBRARY_ENTRY_HEIGHT * (1 - ease((u - 42) / 8));
 /** The ground at the foot of the walls. */
 export const wallFoot = u => u < -12 ? base(u) - .12 : between([[-12, base(-12) - .12], [-10.6, .75], [8.5, .7], [13, .45], [LOOKOUT.middle, roadLevel(LOOKOUT.middle) + .1], [30, .72], [33.4, 1.05], [36.6, 2], [74, 2], [80, 2.08]], u);
-const lawn = u => between([[-24, .25], [0, .55]], u);                 // the garden beside it
+/** The lawn of the garden falls gently towards the road before 로스쿨관. */
+export const lawnLevel = u => between([[WAY.foot, .25], [-PODIUM, .55]], u);
 const besideHouse = v => mix(.55, TERRACE.house, ease((v + 17.5) / 15.5));
 
 /** The hills at a point of the frame. */
 function hills(u, v) {
   if (u > 37 && v < 0 && u < 43.4) return mix(besideHouse(v), base(u), ease((v + 2) / 2) * ease((u - 41.4) / 2));
-  if (u < 0) {
-    const inner = between(PARAPET, u), high = base(u), low = lawn(u), wide = 1.2 + (high - low);
-    if (v < inner) return mix(low, high, ease((v - inner + wide) / wide));
-  }
+  if (u < 0 && v < wayFrom(u)) return mix(lawnLevel(u), base(u), ease((v - wayFrom(u) + 3) / 3));
   // Behind the wall they fall well before its edge; past its end they carry the paving themselves.
   const past = ease((u - TERRACE.north) / 1.6), from = mix(2.3, 4.3, past), edge = mix(4.35, 6.2, past), near = base(u), foot = Math.min(near + 1, wallFoot(u));
   if (v <= from) return near;
@@ -85,8 +92,8 @@ function hills(u, v) {
   return mix(foot, roadLevel(u), t * (1.35 - .35 * t));
 }
 function isLaid(u, v) {
-  if (u < -25.6 || u > 83 || v > (u < -18.5 ? 6.4 : 10)) return false;
-  return v >= (u < 0 ? between(PARAPET, u) - 3.4 : u < 37 ? -6 : u < 43.4 ? -17.9 : -1.6);
+  if (u < -31 || u > 83 || v > (u < -18.5 ? 6.4 : 10)) return false;
+  return v >= (u < -25.6 ? -30 : u < 0 ? -23.5 : u < 37 ? -6 : u < 43.4 ? -17.9 : -1.6);
 }
 
 /** The height of the hills at a place of the campus, or null where other things decide. */
@@ -118,24 +125,25 @@ export const flightSides = ({ top, foot }, v) => { const t = Math.min(1, Math.ma
 export const flightFoot = u => roadLevel(u) + .03;
 export const flightLevel = (u, v) => { const { from, to } = FLIGHT, tread = TREADS.find(([, end]) => v < end); return mix(flightFoot(u), TERRACE.floor, v < from ? 1 : v >= to || !tread ? 0 : tread[2]); };
 
+/** Whether one of the beds lies there, and how high its soil. */
+const inBed = (u, v) => u <= BED.north && v <= BED.edge && (u >= TERRACE.south ? v > TERRACE.edge : u >= BED.middle ? v > WAY.to : u >= BED.south && v >= BED.inner);
+export const bedLevel = (u, v) => u < BED.step ? BED.low : mix(BED.high, BED.low, Math.min(1, Math.max(0, (v - TERRACE.edge) / (BED.edge - TERRACE.edge))));
 /** The height of whatever is raised above the hills at a point of the frame, or null. */
 export function raisedLevel(u, v) {
   if (v > TERRACE.edge && v <= FLIGHT.to) for (const flight of FLIGHTS) { const [a, b] = flightSides(flight, v); if (u >= a && u <= b) return flightLevel(u, v); }
-  if (u < TERRACE.south && v >= WAY.from && v <= WAY.to) return u >= WAY.foot ? pavingLevel(u) : null;
-  if (u >= BED.south && u <= BED.north && v > (u < TERRACE.south ? WAY.to : TERRACE.edge) && v <= BED.edge) return bedLevel(v);
-  if (u < TERRACE.south || u > TERRACE.north || v > terraceEdge(u)) return null;
-  if (u < 0) return v >= between(PARAPET, u) ? pavingLevel(u) : null;
-  return v >= (u < RAMP.sides[0] ? -6 : u < 41.5 ? 0 : .28) ? pavingLevel(u) : null;
+  if (inBed(u, v)) return bedLevel(u, v);
+  if (u < TERRACE.south) return u >= WAY.foot && v >= wayFrom(u) && v <= WAY.to ? pavingLevel(u) : null;
+  if (u > TERRACE.north || v > terraceEdge(u)) return null;
+  return v >= (u < podiumEdge(v) ? wayFrom(u) : u < 0 ? PODIUM_END : u < RAMP.sides[0] ? -6 : u < 41.5 ? 0 : .28) ? pavingLevel(u) : null;
 }
-export const bedLevel = v => mix(BED.high, BED.low, (v - TERRACE.edge) / (BED.edge - TERRACE.edge));
 /** The ramp beside the house, as people walk it today, on the hills of the look. */
 export const rampLevel = (u, v) => { const { x, z } = frontAt(u, v); return frontGround(x, z) + LIBRARY_ENTRY_HEIGHT * Math.min(1, Math.max(0, (v - RAMP.foot) / (RAMP.head - RAMP.foot))); };
 
 /** How high people walk here above the flat ground plan of the game while the look is shown; null where the game's own answer holds. */
 export function frontWalk(x, z) {
-  if (x < -46 || x > 30 || z < -50 || z > 48) return null;
+  if (x < -50 || x > 30 || z < -50 || z > 48) return null;
   const [u, v] = frontOf(x, z);
-  if (v < -6 || v > 8.6 || u < WAY.foot || u > TERRACE.north) return null;
+  if (v < (u < 0 ? PODIUM_END : -6) || v > 8.6 || u < WAY.foot || u > TERRACE.north) return null;
   const level = raisedLevel(u, v);
   if (level !== null) return level - frontGround(x, z);
   return v > TERRACE.edge && u > BED.south ? 0 : null;
@@ -144,7 +152,7 @@ export function frontWalk(x, z) {
 /** Where the guide leads people: up both flights, along the promenade and the stepped way, to a place before the doors. */
 export const FRONT_DOOR = Object.freeze([LOOKOUT.middle, -.7]);
 export const FRONT_WAYS = Object.freeze([
-  [[11, 11.75], [11, 2.1]], [[31.3, 11.6], [31.3, 2.1]], [[81.7, 7.5], [79.2, 2.2], [66, 2.2], [31.3, 2.1], [LOOKOUT.middle, 2.1], [11, 2.1], [TERRACE.south, 2.4], [WAY.foot, 2.5], [-25.6, 2.5]], [[LOOKOUT.middle, 2.1], FRONT_DOOR]
+  [[11, 11.75], [11, 2.1]], [[31.3, 11.6], [31.3, 2.1]], [[81.7, 7.5], [79.2, 2.2], [66, 2.2], [31.3, 2.1], [LOOKOUT.middle, 2.1], [11, 2.1], [TERRACE.south, 2.05], [WAY.foot, 2.05], [-25.6, 2.05]], [[LOOKOUT.middle, 2.1], FRONT_DOOR]
 ].map(Object.freeze));
 
 // ------------------------------------------------------ what nobody walks through --
@@ -152,16 +160,17 @@ export const FRONT_WAYS = Object.freeze([
 const RAIL = .5, THIN = .07;
 /** The walls and railings as lines in the frame, each with the height it stands on. */
 export const WALLS = Object.freeze([
-  // Around the bed and the terrace, from the stepped way to the stairs.
-  { id: 'way_road_side', line: [[-17, WAY.to], [BED.south, WAY.to]], level: pavingLevel },
-  { id: 'bed', line: [[BED.south, WAY.to], [BED.south, BED.edge], [BED.north, BED.edge], [BED.north, TERRACE.edge]], level: (u, v) => bedLevel(Math.max(TERRACE.edge, v)) },
+  // Around the beds and the terrace, from the stepped way to the stairs.
+  { id: 'bed', line: [[TERRACE.south, WAY.to], [BED.step, WAY.to], [BED.step, BED.edge], [BED.north, BED.edge], [BED.north, TERRACE.edge]], level: (u, v) => bedLevel(Math.max(BED.step, u), v) },
+  { id: 'low_bed', line: [[BED.step, WAY.to], [BED.middle, WAY.to], [BED.middle, BED.inner], [BED.south, BED.inner], [BED.south, BED.edge], [BED.step, BED.edge]], level: () => BED.low },
   { id: 'west_wall', line: [[BED.north, TERRACE.edge], [FLIGHTS[0].top[0], TERRACE.edge]], level: pavingLevel },
   { id: 'lookout', line: Array.from({ length: 13 }, (_, k) => { const u = LOOKOUT.middle + LOOKOUT.half * (k / 6 - 1); return [u, terraceEdge(u)]; }), level: pavingLevel },
   { id: 'east_wall', line: [[FLIGHTS[1].top[1], TERRACE.edge], [TERRACE.north, TERRACE.edge]], level: pavingLevel },
   // The sides of the stairs.
   ...FLIGHTS.flatMap(({ top, foot }, n) => [0, 1].map(side => ({ id: `stairs_${n}_${side}`, line: [[top[side], TERRACE.edge], [foot[side], FLIGHT.to]], level: flightLevel }))),
-  // Above the garden.
-  { id: 'parapet', line: PARAPET, level: pavingLevel },
+  // Above the garden: the wall with the round holes, the roof of the basement, the promenade.
+  { id: 'screen', line: [PARAPET[0], [SCREEN.drop, between(PARAPET, SCREEN.drop)], PARAPET[1]], level: u => (u > SCREEN.drop ? SCREEN.high : SCREEN.low) - RAIL },
+  { id: 'podium', line: [PARAPET[1], [podiumEdge(PODIUM_END), PODIUM_END], [0, PODIUM_END]], level: () => TERRACE.floor - .1 },
   { id: 'garden_rail', line: [[41.45, -.7], [41.5, .28], [50.4, .28]], level: pavingLevel }
 ].map(Object.freeze));
 /** The covered ways on both sides of the doors: two rows of posts under a beam and a vault of green glass; heights above the floor. */
@@ -173,8 +182,6 @@ export const SHRUBS = Object.freeze([-1, 1].map(side => Object.freeze([[3.62, 4.
 export const BENCH = Object.freeze({ u: 77.7, v: 5, radius: 1.25, high: .24 });
 /** Two beds of clipped hedges on the lawn across the road, with a paved half-moon between them. */
 export const LAWN_BEDS = Object.freeze([Object.freeze({ from: 7.6, to: 17.6 }), Object.freeze({ from: 24.7, to: 36.4 })]);
-/** The basement of the house stands out into the garden, with a terrace on top. */
-export const PODIUM = 1.25;
 
 const thick = ([u0, v0], [u1, v1], half) => { const long = Math.hypot(u1 - u0, v1 - v0), a = (v1 - v0) / long * half, b = (u1 - u0) / long * half; return [[u0 + a, v0 - b], [u1 + a, v1 - b], [u1 - a, v1 + b], [u0 - a, v0 + b]]; };
 const outline = points => points.map(([u, v]) => frontAt(u, v));
@@ -195,8 +202,6 @@ export function frontSolids() {
   const low = (id, points, high) => solids.push({ id: `library_front_${id}`, polygon: outline(points), minY: 0, maxY: high });
   SHRUBS.forEach((ring, k) => low(`shrubs_${k}`, ring, .25));
   low('bench', Array.from({ length: 8 }, (_, k) => [BENCH.u + Math.cos(k * Math.PI / 4) * BENCH.radius, BENCH.v + Math.sin(k * Math.PI / 4) * BENCH.radius]), BENCH.high);
-  const [a, b] = [ring[11], ring[12]].map(({ x, z }) => frontOf(x, z));
-  low('podium', [a, [a[0] - PODIUM, a[1]], [b[0] - PODIUM, b[1]], b], TERRACE.floor - .55 + RAIL);
   return solids;
 }
 /** Today's guards, beds and cheeks stand in the way of the terrace; the ramp keeps its own up to the corner. */

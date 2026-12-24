@@ -2,7 +2,7 @@ import { buildDorm1EntranceDetail } from '../dorm1-detail-geometry.js';
 import { block, inward, joined, partOf, wallFrom, wallsOf } from './building-shapes.js';
 import { FOOT, keep, MINT, PALE, RIM, wallsBy, WHITE } from './house-kit.js';
 
-// 서호관, 나빌레관, 로스쿨관, 학군단, 평생교육관, 제1생활관.
+// 서호관, 나빌레관, 학군단, 평생교육관, 제1생활관.
 
 /** 서호관: pink panels between white uprights, a gabled stair tower with a green glass strip. */
 export function westHall(s, { rings: [ring] }) {
@@ -45,27 +45,6 @@ export function nabille(s, { rings: [ring] }) {
   s.box(W(5), [4.1, 5.7], [-1.4, .12], [0, 6.6], { color: '#37a0d2', lid: { color: WHITE } });
   s.roof([ring], H, { color: PALE, cap: WHITE });
   s.box(W(2), [2, 5], [-3.6, -1.4], [H, H + 1.2], { ...white, lid: { color: '#9fd6b0', style: 'roof' } });
-}
-
-/** 로스쿨관: two white wings under mint green roofs, joined by a taller middle with a large green glass front. */
-export function lawSchool(s, { rings: [ring] }) {
-  const H = 12, tops = [H, H + RIM], white = { color: WHITE }, W = wallsBy(ring);
-  s.plinth([ring], FOOT);
-  s.core(ring, H - .1);
-  const rows = { style: 'law', bay: 1.95, floors: 5 }, curtain = [[.4, {}], [8.4, { style: 'law_glass', bay: 1.8, floors: 4 }], [H, { style: 'law', bay: 1.8, floors: 1 }]];
-  const lobby = [[2.7, { style: 'two_door', bay: 2.4 }], [8.4, { style: 'law_glass', bay: 1.8, floors: 3 }], [H, { style: 'law', bay: 1.8, floors: 1 }]];
-  for (const wall of wallsOf(ring)) {
-    const { index, length } = wall;
-    if ([18, 20].includes(index)) s.front(wall, tops, white, [[.25], [-.25, curtain], [0]]);
-    else if (index === 22) s.front(wall, tops, white, [[0, lobby]]);
-    else s.front(wall, tops, white, length > 3 ? [[.5], [-.5, rows], [0]] : [[0]]);
-  }
-  s.box(W(22), [-.6, 5.5], [.06, 2.3], [2.75, 3.05], { ...white, under: true });
-  s.roof([ring], H, { color: MINT, cap: '#f4f6f5' });
-  const long = W(13);
-  s.box(long, [14.6, 19.3], [-16.6, -10.2], [H, H + 2.1], { ...white, style: 'two_slot', bay: 2.2 });
-  s.box(long, [1.2, 4], [-7.6, -4.6], [H, H + 1.2], white); s.box(long, [1.2, 4], [-25, -22], [H, H + 1.2], white);
-  s.coolers(long, [6, 13], [-3, -.8], H); s.coolers(long, [6, 13], [-25.4, -23.4], H);
 }
 
 /** 학군단: a low white house with a pale flat roof. */

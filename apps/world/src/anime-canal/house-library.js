@@ -1,16 +1,17 @@
 import { LIBRARY_ROOF_PARTS } from '../basic-campus.js';
 import { fillJeongseokEntry } from '../jeongseok-entry-geometry.js';
 import { fillPhotoLibraryRoof } from '../photo-hall-library-geometry.js';
-import { besides, block, inward, partOf, wallFrom } from './building-shapes.js';
+import { block, inward, partOf, wallFrom } from './building-shapes.js';
+import { COPING, hillWalls, spread } from './hill-walls.js';
 import { keep, wallsBy } from './house-kit.js';
 import {
-  BED, bedLevel, BENCH, COLONNADE, FLIGHT, flightFoot, flightLevel, FLIGHTS, flightSides, frontAt, frontGround, LIBRARY_LINE, LOOKOUT, PARAPET, pavingLevel, PODIUM, RAMP, rampLevel, SHRUBS, stripEdge,
+  BED, bedLevel, BENCH, COLONNADE, FLIGHT, flightFoot, flightLevel, FLIGHTS, flightSides, frontAt, LIBRARY_LINE, LOOKOUT, PARAPET, pavingLevel, PODIUM, PODIUM_END, RAMP, rampLevel, SCREEN, SHRUBS, stripEdge,
   TERRACE, terraceEdge, TREADS, WAY
 } from './library-front.js';
 
 // 정석학술정보관 and the terrace it stands on.
 
-const STONE = '#eceae6', BLOCKS = '#dcd6c9', COPING = '#efece4', WHITE = '#f4f4ef', TREAD = '#ece8de', RISE = '#d2ccbf';
+const STONE = '#eceae6', BLOCKS = '#dcd6c9', WHITE = '#f4f4ef', CONCRETE = '#bdb3a3', SMOOTH = '#c9cccb', TREAD = '#ece8de', RISE = '#d2ccbf';
 const BOULDERS = ['#8f8578', '#7f776d', '#9c9184', '#6f6a63'];
 
 /**
@@ -32,9 +33,16 @@ export function library(s, { rings: [ring] }) {
   s.front(W(3), lowTop, slabs, [[.5], [12.9, windows(6)], [13.6], [18.4, [[3, slabs], [5.6, { ...stone, style: 'lib_terrace', bays: 1, floors: 1 }], [7.4, slabs], [12.6, { ...stone, style: 'lib_terrace', bays: 1, floors: 2 }], [LOW, slabs]], .16], [18.9], [-.6, [[FOOT, slabs], [LOW, { ...stone, style: 'lib_small', bays: 1, floors: 4 }]]], [0]]);
   for (const i of [12, 2]) s.front(W(i), lowTop, slabs, [[.5], [-.5, [[FOOT, slabs], [LOW, { ...stone, style: 'lib_window', bay: 2.1, floors: 4 }]]], [0]]);
   for (const i of [9, 5]) s.front(W(i), lowTop, slabs, [[.3], [-.3, windows(1)], [0]]);
-  // The basement stands out into the garden, with doors to it and a terrace on top.
-  const garden = W(11);
-  s.box(garden, [0, garden.length], [0, PODIUM], [DOWN, FLOOR], { ...stone, lid: { color: '#d9d4c7' }, walls: ({ index }) => index === 2 ? null : index ? slabs : [[-.6, slabs], [1.15, { ...lobby, bays: 5 }], [FLOOR, slabs]] });
+  // The basement stands out into the garden: five shop windows between stone piers, before the roof terrace a slab of stone for every
+  // window with green glass in the gaps. The terrace is drawn with the ground.
+  const garden = W(11), base = partOf(garden, 0, garden.length, PODIUM), panel = [FLOOR - .95, FLOOR + .4], foot = -.62;
+  const shops = [[.3, 3.45], [4, 7.4], [8.1, 11.6], [12.3, 15.25], [15.95, 19.25]];
+  s.front(base, [FLOOR - .04, FLOOR - .04, DOWN], slabs, [...shops.flatMap(([a, b]) => [[a], [b, [[foot, slabs], [.72, { ...lobby, bay: .5 }]], -.22]]), [0]]);
+  for (const end of [inward(garden, 0, 0, PODIUM), inward(garden, garden.length, PODIUM, 0)]) s.wall(end, DOWN, FLOOR - .04, slabs);
+  s.box(base, [0, base.length], [-.16, -.1], [FLOOR - .1, FLOOR + .33], { color: '#3d8f74', style: 'pane', lid: { color: '#cfe3da' } });
+  shops.forEach(([a, b], k) => s.box(base, [a - .28, (k < 4 ? b : base.length - .1) + .16], [-.04, .1], panel, { ...slabs, bay: .9, tall: .45, under: true, lid: { color: cap } }));
+  // Pale shades over the five windows behind it.
+  for (let k = 0, deep = (garden.length - 1) / 5; k < 5; k++) s.box(garden, [.5 + deep * k + .2, .5 + deep * (k + 1) - .2], [0, .62], [3.72, 3.82], { color: WHITE, under: true });
   // Terraces between the blocks and the glass.
   const terrace = [[.4, slabs], [4.2, { ...lobby, bay: 1.9 }], [LOW, { ...stone, style: 'lib_terrace', bays: 1, floors: 4 }], [HIGH, { ...lobby, bay: 2 }]];
   s.front(front, highTop, slabs, [[2.7, terrace], [-2.7, [[FLOOR, slabs], [FOOT, { ...lobby, bay: 2 }], [HIGH, { color: '#50625e' }]]], [0, terrace]]);
@@ -91,13 +99,6 @@ export function library(s, { rings: [ring] }) {
   }
 }
 
-/** Points on a line of [u, v] places, no farther than `gap` apart. */
-const spread = (line, gap) => line.flatMap((p, i) => {
-  if (!i) return [p];
-  const from = line[i - 1], parts = Math.max(1, Math.round(Math.hypot(p[0] - from[0], p[1] - from[1]) / gap));
-  return Array.from({ length: parts }, (_, k) => [0, 1].map(n => from[n] + (p[n] - from[n]) * (k + 1) / parts));
-});
-
 /**
  * What stands on the hills before it: the retaining walls of the terrace, the two
  * flights beside the rounded wall, covered ways with green glass vaults, railings,
@@ -105,31 +106,7 @@ const spread = (line, gap) => line.flatMap((p, i) => {
  */
 export function libraryFront(s, { vertices: ring }) {
   const L = LIBRARY_LINE, { floor, edge, north } = TERRACE, { x: ox, z: oz } = L.out, { x: ax, z: az } = L.along;
-  const put = (u, v, y) => { const p = frontAt(u, v); return [p.x, y, p.z]; }, line = (p, q) => wallFrom(frontAt(...p), frontAt(...q));
-  const ground = (u, v) => { const { x, z } = frontAt(u, v); return frontGround(x, z); }, blocks = { color: BLOCKS, style: 'slabs', bay: .85, tall: .34, open: .92 };
-
-  /** An upright slab along [u, v] places; its foot and its top follow two functions. */
-  const slab = (points, half, low, high, look = { color: COPING }) => {
-    const [left, right] = besides(points, half), last = points.length - 1;
-    for (let i = 1; i <= last; i++) {
-      const [a, b] = [points[i - 1], points[i]], y0 = Math.min(low(...a), low(...b)), y = [high(...a), high(...b)], du = b[0] - a[0], dv = b[1] - a[1], long = Math.hypot(du, dv);
-      for (const [side, sign] of [[left, 1], [right, -1]]) { const n = [-dv / long * sign, du / long * sign]; s.face([put(...side[i - 1], y0), put(...side[i], y0), put(...side[i], y[1]), put(...side[i - 1], y[0])], [ax * n[0] + ox * n[1], 0, az * n[0] + oz * n[1]], look); }
-      s.face([put(...left[i - 1], y[0]), put(...left[i], y[1]), put(...right[i], y[1]), put(...right[i - 1], y[0])], [0, 1, 0], look);
-    }
-    for (const [i, k] of [[0, 1], [last, last - 1]]) { const du = points[i][0] - points[k][0], dv = points[i][1] - points[k][1], long = Math.hypot(du, dv), y0 = low(...points[i]); s.face([put(...left[i], y0), put(...right[i], y0), put(...right[i], high(...points[i])), put(...left[i], high(...points[i]))], [(ax * du + ox * dv) / long, 0, (az * du + oz * dv) / long], look); }
-  };
-  /** A white railing: a post at every [u, v], a bar on top and one below it; `foot` tells what it stands on. */
-  const rail = (points, foot, high = .44) => points.forEach((p, i) => {
-    const next = points[i + 1], wall = line(p, next ?? [2 * p[0] - points[i - 1][0], 2 * p[1] - points[i - 1][1]]), y = foot(...p);
-    s.box(wall, [-.025, .025], [-.025, .025], [y - .04, y + high], { color: WHITE });
-    if (!next) return;
-    const rise = foot(...next) - y, a = wall.at(0), b = wall.at(wall.length);
-    for (const [low, top] of [[high - .02, high + .035], [high * .45, high * .45 + .04]]) {
-      for (const side of [1, -1]) s.face([[a.x, y + low, a.z], [b.x, y + rise + low, b.z], [b.x, y + rise + top, b.z], [a.x, y + top, a.z]], [wall.out.x * side, 0, wall.out.z * side], { color: WHITE });
-      const [c, d, e, f] = [wall.at(0, .03), wall.at(wall.length, .03), wall.at(wall.length, -.03), wall.at(0, -.03)];
-      s.face([[c.x, y + top, c.z], [d.x, y + rise + top, d.z], [e.x, y + rise + top, e.z], [f.x, y + top, f.z]], [0, 1, 0], { color: WHITE });
-    }
-  });
+  const { put, line, ground, slab, rail } = hillWalls(s), blocks = { color: BLOCKS, style: 'slabs', bay: .85, tall: .34, open: .92 };
 
   // The two flights, steps of stone between stepped cheeks.
   for (const flight of FLIGHTS) {
@@ -167,17 +144,41 @@ export function libraryFront(s, { vertices: ring }) {
   s.wall(line([north, edge + .04], [north, edge - .28]), 1.6, tops[2] + .12, { color: BLOCKS });
   copes([[east, edge - .11], [66, edge - .11], [north, edge - .11]]); rail(spread([[east + .1, edge - .11], [66, edge - .11], [north, edge - .11]], 1.6), u => pavingLevel(u) + .12);
 
-  // The bed at the south-western end with its lower wall, and the parapet towards the garden.
-  const bed = (u, v) => bedLevel(Math.max(edge, v)) + .1, foot = (u, v) => ground(u, v) - .35;
-  s.wall(line([BED.south, BED.edge + .04], [BED.north, BED.edge + .04]), -.1, bed(0, BED.edge) - .02, blocks);
-  const around = [[BED.north, edge + .1], [BED.north, BED.edge], [BED.south, BED.edge], [BED.south, WAY.to]];
-  slab(spread(around, 1.4), .1, foot, bed);
-  rail(spread([[BED.north, BED.edge], [BED.south, BED.edge], [BED.south, WAY.to + .1]], 1.4), bed, .4);
-  const stations = WAY.drops.map(([u]) => u).filter(u => u > -17 && u < TERRACE.south);
-  slab([[-17, 1.2], ...stations.map(u => [u, 1.2]), [TERRACE.south, 1.2], ...PARAPET.slice(1)], .1, foot, u => pavingLevel(u) + .46, { color: '#efece3' });
-  slab([[-17, WAY.to], ...stations.map(u => [u, WAY.to]), [BED.south, WAY.to]], .1, foot, u => pavingLevel(u) + .1);
-  rail(spread([[-17, WAY.to], [BED.south, WAY.to]], 1.3), u => pavingLevel(u) + .1, .4);
-  for (const v of [WAY.from, WAY.to]) slab(WAY.drops.filter(([u]) => u <= -17).map(([u]) => [u, v]), .1, foot, u => pavingLevel(u) + .05);
+  // The beds at the south-western end behind walls of raw concrete: the upper one slopes from the terrace, the others lie lower.
+  const foot = (u, v) => ground(u, v) - .35, raw = { color: CONCRETE, style: 'slabs', bay: 1.1, tall: .36, open: .94 }, upper = (u, v) => bedLevel(BED.step, v) + .1, low1 = () => BED.low + .1;
+  slab(spread([[BED.north, edge + .1], [BED.north, BED.edge], [BED.step, BED.edge]], 1.6), .1, foot, upper, raw);
+  slab([[BED.step, BED.edge], [BED.step, edge], [BED.step, WAY.to]], .12, foot, upper, raw); slab([[BED.step, WAY.to + .06], [TERRACE.south, WAY.to + .06], [TERRACE.south, edge]], .09, foot, () => floor + .16, raw);
+  slab([[BED.step, BED.edge], [BED.south, BED.edge], [BED.south, BED.inner], [BED.middle, BED.inner], [BED.middle, WAY.to + .06], [BED.step, WAY.to + .06]], .12, foot, low1, raw);
+  rail(spread([[BED.north, BED.edge], [BED.step, BED.edge]], 1.4), upper, .4); rail(spread([[BED.step + .1, BED.edge], [BED.south, BED.edge], [BED.south, BED.inner + .1]], 1.4), low1, .4);
+
+  // The wall between the stepped way and the garden: grey stone with two round holes, its top one step lower at the far end.
+  const screen = line(PARAPET[0], PARAPET[1]), drop = screen.length * (SCREEN.drop - PARAPET[0][0]) / (PARAPET[1][0] - PARAPET[0][0]), half = .1, sides = 14;
+  const plate = { color: SMOOTH, style: 'slabs', open: .96 }, parts = [[0, drop, SCREEN.low, .9, 1.7, .39], [drop, screen.length, SCREEN.high, screen.length - 3.6, 2.75, .36]];
+  for (const [from, to, top, u, y, r] of parts) {
+    const wide = [Math.max(from, u - 1), Math.min(to, u + 1)], tall = [y - .55, Math.min(top, y + .55)], ring = Array.from({ length: sides + 1 }, (_, k) => { const a = k * 2 * Math.PI / sides; return [u + Math.cos(a) * r, y + Math.sin(a) * r]; });
+    const corners = [[wide[1], tall[1]], [wide[0], tall[1]], [wide[0], tall[0]], [wide[1], tall[0]]], near = ([a, b]) => corners.reduce((best, c) => Math.hypot(c[0] - a, c[1] - b) < Math.hypot(best[0] - a, best[1] - b) ? c : best);
+    for (const [wall, turned] of [[wallFrom(screen.at(screen.length, -half), screen.at(0, -half)), true], [wallFrom(screen.at(0, half), screen.at(screen.length, half)), false]]) {
+      const place = ([a, b]) => [turned ? screen.length - a : a, b], cell = 1.1, high = .55;
+      const sheet = points => s.face(points.map(p => { const [a, b] = place(p), q = wall.at(a); return [q.x, b, q.z]; }), [wall.out.x, 0, wall.out.z], { ...plate, cells: points.map(([a, b]) => [a / cell, b / high]), size: [cell, high], many: [9, 7] });
+      sheet([[from, 0], [to, 0], [to, tall[0]], [from, tall[0]]]);
+      if (tall[1] < top) sheet([[from, tall[1]], [to, tall[1]], [to, top], [from, top]]);
+      if (from < wide[0]) sheet([[from, tall[0]], [wide[0], tall[0]], [wide[0], tall[1]], [from, tall[1]]]);
+      if (wide[1] < to) sheet([[wide[1], tall[0]], [to, tall[0]], [to, tall[1]], [wide[1], tall[1]]]);
+      for (let k = 1; k <= sides; k++) {
+        const [p, q] = [ring[k - 1], ring[k]], [a, b] = [near(p), near(q)];
+        sheet([p, q, b]); if (a !== b) sheet([p, b, a]);
+      }
+    }
+    for (let k = 1; k <= sides; k++) {
+      const [p, q] = [ring[k - 1], ring[k]], at = ([a, b], v) => { const c = screen.at(a, v); return [c.x, b, c.z]; }, m = [u - (p[0] + q[0]) / 2, y - (p[1] + q[1]) / 2], long = Math.hypot(...m);
+      s.face([at(p, -half), at(q, -half), at(q, half), at(p, half)], [screen.along.x * m[0] / long, m[1] / long, screen.along.z * m[0] / long], { color: WHITE });
+    }
+    s.box(screen, [from, to], [-half - .03, half + .03], [top, top + .06], { color: WHITE });
+  }
+  for (const [u, low, high, side] of [[0, 0, SCREEN.low, -1], [drop, SCREEN.low, SCREEN.high, -1], [screen.length, 0, SCREEN.high, 1]]) s.wall(side < 0 ? inward(screen, u, -half, half) : inward(screen, u, half, -half), low, high, { color: WHITE });
+  // The steps of the way keep low cheeks at their sides.
+  slab([[-18.9, WAY.from - .08], [-17.4, WAY.from - .08]], .09, foot, () => 1, { color: SMOOTH });
+  for (const v of [WAY.from, WAY.to]) slab(WAY.drops.filter(([u]) => u <= -17.6).map(([u]) => [u, v]), .06, foot, u => pavingLevel(u) + .03, { color: COPING });
 
   // Where the promenade stands above the garden, and the ramp that comes up beside the house under a roof of dark glass.
   const [r0, r1] = RAMP.sides, side = v => rampLevel(r1, v), run = [-16, -13, -10, -7, -4, -1, .2];
@@ -228,10 +229,8 @@ export function libraryFront(s, { vertices: ring }) {
   s.post(L, u, v, [y - .3, y + high - .03], radius, { sides: 12, color: '#d9d2c4', lid: '#6a5746' });
   s.strip(disc(radius + .03), disc(radius * .66), y + high, y + high, () => [0, 1, 0], { color: COPING });
 
-  // The steps of the rear door, and a railing on the terrace of the basement.
+  // The steps of the rear door.
   const rear = wallsBy(ring)(13), wide = [.55, rear.length - .55], yard = .55;
   for (let k = 0; k < 3; k++) s.box(rear, wide, [0, 1.1 + .4 * k], [yard - .4, yard + .3 - .1 * k], { color: k ? TREAD : COPING, open: .95 });
   for (const at of [[0, .55], [rear.length - .55, rear.length]]) s.box(rear, at, [0, 2.3], [yard - .4, yard + .34], { color: BLOCKS, lid: { color: COPING } });
-  const garden = wallsBy(ring)(11), rim = garden.length, corner = p => { const q = garden.at(...p), dx = q.x - ring[11].x, dz = q.z - ring[11].z; return [dx * ax + dz * az, dx * ox + dz * oz]; };
-  rail(spread([[.06, .1], [.06, PODIUM - .08], [rim - .06, PODIUM - .08]].map(corner), 1.7), () => floor);
 }

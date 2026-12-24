@@ -107,6 +107,7 @@ const TABLE = {
 
   // --- 로스쿨관, 평생교육관, 학군단, C호관: white walls
   law: window({ pier: .34, glass: .18, side: .04, sill: .8, head: .46, panes: [2, 1], frame: '#e3eae6', pane: '#35716f' }),
+  law_door: window({ pier: .05, glass: .08, side: 0, sill: .02, head: .06, panes: [2, 1], line: .05, frame: '#dbe6e2', pane: '#1f4e4a', lit: .8, blind: 0 }),
   law_glass: window({ pier: .03, glass: .06, side: 0, sill: 0, head: 0, panes: [2, 2], line: .03, frame: '#cfe0da', pane: '#2b7d72', lit: .5, blind: .05 }),
   ribbon: window({ pier: .12, glass: .22, side: .02, sill: .82, head: .5, panes: [4, 1], line: .04, frame: '#6f7c80', pane: '#30434a' }),
   small: window({ pier: .4, glass: .16, side: .08, sill: .8, head: .5, panes: [2, 1], frame: '#e3e6e4', pane: '#3d565c' }),
