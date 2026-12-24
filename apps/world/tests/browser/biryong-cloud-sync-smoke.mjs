@@ -75,6 +75,8 @@ try {
       item.screenshots.push({ filename, sha256: sha256(bytes), bytes: bytes.length, head, width, height });
     };
     await page.evaluate(() => window.__BIRYONG_CLOUD_SYNC__.showObjective());
+    const guidance = page.locator('.biryong-objective-text');
+    assert.equal(await guidance.isVisible(), false, 'the failed row never brings quest guidance back');
     assert.equal(await retry.isEnabled(), true);
     const bounds = await page.locator('.biryong-objective').evaluate(el => {
       const r = el.getBoundingClientRect(), button = el.querySelector('button').getBoundingClientRect();
@@ -104,6 +106,7 @@ try {
     if (mobile) await retry.tap(); else await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__BIRYONG_CLOUD_SYNC__.snapshot().pending === 1);
     assert.equal(await retry.isDisabled(), true);
+    assert.equal(await retry.isVisible(), true, 'the row stays while the retry runs');
     await page.keyboard.press('Enter');
     assert.equal((await snapshot()).calls.length, 3, 'repeated activation cannot duplicate a merge');
     await screenshot('saving');
@@ -119,6 +122,7 @@ try {
     await page.evaluate(() => window.__BIRYONG_CLOUD_SYNC__.settle(1, 2));
     await page.waitForFunction(() => window.__BIRYONG_CLOUD_SYNC__.snapshot().status.state === 'saved');
     assert.equal(await page.locator('.biryong-cloud-status').isVisible(), false);
+    assert.equal(await page.locator('.biryong-objective').isVisible(), false, 'no guidance card is left after recovery');
     item.afterSaved = (await snapshot()).input;
     // Preserve every post-open transition, including a lost/replaced owner.
     // Filtering by the desired owner here would hide transient arbitration bugs.
@@ -129,7 +133,12 @@ try {
     await screenshot('recovered');
     item.events = (await snapshot()).events;
     assertBiryongInputReceipt(item);
-    await page.evaluate(() => { window.__BIRYONG_CLOUD_SYNC__.progress(); window.__BIRYONG_CLOUD_SYNC__.account(null); });
+    const saves = (await snapshot()).calls.length;
+    await page.evaluate(() => window.__BIRYONG_CLOUD_SYNC__.progress());
+    await page.waitForFunction(count => window.__BIRYONG_CLOUD_SYNC__.snapshot().calls.length > count, saves);
+    assert.equal((await snapshot()).status.state, 'saving');
+    assert.equal(await page.locator('.biryong-objective').isVisible(), false, 'a routine save stays silent');
+    await page.evaluate(() => window.__BIRYONG_CLOUD_SYNC__.account(null));
     assert.equal((await snapshot()).status.state, 'idle');
     assert.equal(await retry.isVisible(), false);
     assert.deepEqual(blocked, []); assert.deepEqual(errors, []);

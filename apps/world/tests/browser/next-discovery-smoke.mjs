@@ -17,19 +17,28 @@ try {
   await page.addScriptTag({ content: source.replace(/export /g, '') + '\nwindow.createNextDiscovery = createNextDiscovery;' });
   await page.evaluate(() => {
     document.getElementById('quest-hud').hidden = false;
-    document.getElementById('quest-hud-objective').textContent = '후문 안내 학생과 대화';
-    document.getElementById('quest-hud-bearing').textContent = '↗ 180m';
+    document.getElementById('quest-hud-objective').textContent = '퀘스트를 불러오지 못했어요';
     document.getElementById('minimap').hidden = false;
     document.getElementById('minimap').removeAttribute('data-minimap-state');
-    window.calls = 0;
+    window.calls = 0; window.retries = 0;
     window.progress = { quest: { enabled: true, signedIn: true, ready: true, stage: 5 },
       main2Quest: { enabled: true, signedIn: true, ready: true, available: true, stage: 0 } };
+    window.unavailable = { ...progress, main2Quest: { enabled: true, signedIn: true, ready: false, available: false, stage: 0, statusState: 'UNAVAILABLE' } };
     window.controller = createNextDiscovery({ root: document.getElementById('next-discovery'),
-      primaryButton: document.getElementById('next-discovery-primary'), onPrimary: () => { window.calls++; return true; } });
+      primaryButton: document.getElementById('next-discovery-primary'), onPrimary: () => { window.calls++; return true; },
+      onRetry: () => { window.retries++; } });
     controller.syncProgress(progress);
   });
+  const action = page.locator('#next-discovery-primary');
+  const ownState = () => page.evaluate(() => { const root = document.getElementById('next-discovery'), button = document.getElementById('next-discovery-primary');
+    return { shown: !root.hidden, enabled: !button.disabled, label: button.getAttribute('aria-label') }; });
   for (const width of [360, 390, 1280]) {
     await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => { delete document.getElementById('quest-hud').dataset.recovery; controller.syncProgress(progress); });
+    assert.equal(await page.locator('#quest-hud').isVisible(), false, 'quest guidance stays off the campus screen');
+    assert.deepEqual(await ownState(), { shown: true, enabled: true, label: '후문 안내 학생까지 길 안내' });
+    await page.evaluate(() => document.getElementById('next-discovery-primary').click());
+    await page.evaluate(() => { document.getElementById('quest-hud').dataset.recovery = 'true'; controller.syncProgress(unavailable); });
     const layout = await page.evaluate(() => {
       const r = document.getElementById('quest-hud').getBoundingClientRect();
       const b = document.getElementById('next-discovery-primary').getBoundingClientRect();
@@ -40,16 +49,16 @@ try {
         buttonWidth: b.width, buttonHeight: b.height };
     });
     assert.ok(layout.inside && layout.onScreen && !layout.overlapsMinimap, JSON.stringify({ width, ...layout }));
-    await page.getByRole('button', { name: '후문 안내 학생까지 길 안내' }).click();
-    assert.equal(await page.locator('#next-discovery-primary').isVisible(), true, 'action remains retryable');
+    await page.getByRole('button', { name: 'Main 2 퀘스트 다시 불러오기' }).click();
+    assert.equal(await action.isVisible(), true, 'action remains retryable');
     console.log('next-discovery layout PASS', JSON.stringify({ width, ...layout }));
   }
-  assert.equal(await page.evaluate(() => window.calls), 3, 'real clicks reached the controller');
+  assert.deepEqual(await page.evaluate(() => [window.calls, window.retries]), [3, 3], 'each action reached its own handler');
   await page.evaluate(() => controller.syncProgress(null));
-  assert.equal(await page.locator('#next-discovery-primary').isVisible(), false, 'logout hides the action');
+  assert.equal(await action.isVisible(), false, 'logout hides the action');
   await page.evaluate(() => controller.syncProgress(progress));
-  assert.equal(await page.locator('#next-discovery-primary').isVisible(), true, 'status restores the action');
+  assert.equal((await ownState()).shown, true, 'status restores the action');
   await page.evaluate(() => controller.syncProgress({ ...progress, main2Quest: { ...progress.main2Quest, stage: 1 } }));
-  assert.equal(await page.locator('#next-discovery-primary').isVisible(), false, 'starting Main 2 removes the handoff action');
+  assert.equal((await ownState()).shown, false, 'starting Main 2 removes the handoff action');
   console.log('next-discovery browser smoke: PASS');
 } finally { await browser.close(); }
