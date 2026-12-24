@@ -19,6 +19,14 @@ export function assertRuntimeChanges(paths) {
   for (const path of paths) if (!ALLOWED_RUNTIME_PATHS.includes(path)) throw Error(`unrelated runtime change: ${path}`);
 }
 
+// Shape, visibility and walking are checked on the current campus for every change.
+// The before/after comparison with the pinned restoration baseline is run by hand.
+export function comparisonVariants(env = {}) {
+  const mode = env.WORLD_BACKGATE_HISTORY || '';
+  if (!['', 'compare'].includes(mode)) throw Error('WORLD_BACKGATE_HISTORY must be empty or compare');
+  return mode === 'compare' ? ['old', 'new'] : ['new'];
+}
+
 // Current road/signal owners are shared controls. Only facade functions and signs
 // come from the pinned old modules. Query aliases preserve relative imports.
 export function comparisonSources(originals) {

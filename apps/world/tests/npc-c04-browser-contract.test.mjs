@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {trianglePenetratesBox} from './browser/npc-c04-geometry.mjs';
-import {C04_VIEWPORTS,assertC04Hosted,assertC04Frame,angleError} from './browser/npc-c04-browser-qa.mjs';
+import {C04_VIEWPORTS,assertC04Hosted,assertC04Frame,angleError, withoutClockTimeouts} from './browser/npc-c04-browser-qa.mjs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 test('C04 hosted gate requires exact PR head and every requested viewport',()=>{
   const env={GITHUB_ACTIONS:'true',RUNNER_ENVIRONMENT:'github-hosted',GITHUB_EVENT_NAME:'pull_request',EXPECTED_C04_HEAD:'a'.repeat(40),C04_VIEWPORT:'desktop',WORLD_SMOKE_DISABLE_WEBGPU:'1',WORLD_SMOKE_BROWSER:'chrome'};
@@ -53,4 +53,14 @@ test('C04 seat triangle SAT distinguishes penetration from surface contact',()=>
   assert.equal(trianglePenetratesBox([[0,0,0],[.1,0,0],[0,.1,0]],[.25,.05,.2]),true);
   assert.equal(trianglePenetratesBox([[0,.05,0],[.1,.05,0],[0,.05,.1]],[.25,.05,.2]),false);
   assert.equal(trianglePenetratesBox([[2,0,0],[3,0,0],[2,1,0]],[.25,.05,.2]),false);
+});
+
+test('C04 sets aside only the world clock\'s own three-second timeout',()=>{
+  const clock='request failed: http://127.0.0.1:42131/api/world-time net::ERR_ABORTED';
+  assert.deepEqual(withoutClockTimeouts([clock],[3004]),[]);
+  assert.deepEqual(withoutClockTimeouts([clock],[1200]),[clock],'an earlier abort is a problem');
+  assert.deepEqual(withoutClockTimeouts([clock,clock],[3004]),[clock],'one problem per timeout');
+  const others=['request failed: http://127.0.0.1:42131/api/world-time net::ERR_FAILED','request failed: http://127.0.0.1:42131/api/rooms net::ERR_ABORTED','HTTP 500: http://127.0.0.1:42131/api/world-time','console.error: x'];
+  assert.deepEqual(withoutClockTimeouts(others,[3004,3004,3004,3004]),others);
+  assert.match(readFileSync(new URL('../npc-factory/npc-world-clock.mjs',import.meta.url),'utf8'),/timeoutMs = 3000 /);
 });

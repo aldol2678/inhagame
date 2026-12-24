@@ -112,6 +112,36 @@ export const PLAYWRIGHT_DEPS_SUITES = Object.freeze([
   'player-activity-audio', 'quest-journal-controls', 'runtime-diagnostics',
   'world-boot-recovery', 'world-main2-recovery', 'world-population-bfcache'
 ]);
+// The recorded look of Main Hall and Jeongseok is the gate for changes that reach them, so
+// everything its pages load must start it: the building page (with the whole campus chunk
+// renderer) and the music editor preview. hall-library-hosted.test.mjs follows the imports
+// of both and fails when a loaded file is missing here.
+export const LANDMARK_LOOK_PATHS = Object.freeze([
+  'apps/world/src/*.js',
+  'apps/world/src/activity/*.js',
+  'apps/world/src/audio/**',
+  'apps/world/src/biryong/biryong-geometry.js',
+  'apps/world/src/biryong/biryong-layout.js',
+  'apps/world/src/campus-props/**',
+  'apps/world/src/editor/main-gate-production.js',
+  'apps/world/src/environment/pond-weather-policy.js',
+  'apps/world/src/events/zombie-university-2026/event-route.js',
+  'apps/world/src/events/zombie-university-2026/minigame-room-layout.js',
+  'apps/world/src/guestbook/guestbook-world.js',
+  'apps/world/src/jeongseok/**',
+  'apps/world/src/mounts/**',
+  'apps/world/src/music-editor/**',
+  'apps/world/src/preview/**',
+  'apps/world/src/rooms/*-layout.js',
+  'apps/world/src/rooms/room-registry.js',
+  'apps/world/src/shop/dorm-shop-vendor.js',
+  'apps/world/src/transit/backgate-transit-*.js',
+  'apps/world/editor/music/**',
+  'apps/world/data/editor/main-gate.world.json',
+  'apps/world/data/reality/*.json',
+  'apps/world/data/reality/evidence/roads/*.json',
+  'apps/world/tests/browser/package*.json'
+]);
 export function inheritedSuitePaths(suite, original) {
   const more = [];
   if (original.includes(MAIN)) more.push(...TYPED_WORLD_PATHS, COMPOSITION_REGISTER_PATH);
@@ -121,6 +151,7 @@ export function inheritedSuitePaths(suite, original) {
   if (original.includes('.github/ci/phone-surface-scope*.mjs')) {
     more.push(...CONTRACT_INFRA_PATHS.slice(0, 2));
   }
+  if (suite === 'hall-library-candidate') more.push(...LANDMARK_LOOK_PATHS);
   if (KOREAN_FONT_SUITES.includes(suite)) more.push(KOREAN_FONT_INSTALLER_PATH);
   if (PLAYWRIGHT_DEPS_SUITES.includes(suite)) more.push(PLAYWRIGHT_DEPS_PATH);
   return [...new Set([...original, ...more])];

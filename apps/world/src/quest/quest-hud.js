@@ -41,6 +41,10 @@ export function createTrackedQuestHud({
     const visible = Boolean(quest?.currentObjective) || recovering;
     root.hidden = !visible;
     openButton.disabled = !quest;
+    // The campus hides quest guidance. Only a load that gave up, and the retry that
+    // follows it, may show this card; a first load or its automatic retries stay silent.
+    if (!recovering) delete root.dataset.recovery;
+    else if (snapshot.main2StatusState === 'UNAVAILABLE') root.dataset.recovery = 'true';
     if (recovering) {
       delete root.dataset.questId;
       root.dataset.state = snapshot.main2StatusState;
