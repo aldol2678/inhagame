@@ -42,6 +42,10 @@ void getAlbedo() {
   vec2 uv = acPlanUv(p);
   vec4 plan = texture2D(uAcPlan, uv);
   vec4 dip = texture2D(uAcRelief, uv);
+  if (fract(vVertexColor.a * 15.9375) > .6) {      // a floor above the hills has a slope of its own
+    vec2 lean = vec2(-vNormalW.x, vNormalW.z) / max(vNormalW.y, .1);
+    dip = vec4((lean / ${n(SLOPE_RANGE)} + 1.0) / 2.007874, .498039, min(length(lean) * 2.0, 1.0));
+  }
   float wash = texture2D(uAcPaint, p * .0178).r;
   float patchTone = texture2D(uAcPaint, acPatch(p)).r;
   vec4 near = texture2D(uAcPaint, p * .27);
@@ -174,7 +178,11 @@ fn getAlbedo() {
   let p = acPlace(vPositionW);
   let uv = acPlanUv(p);
   let plan = textureSample(uAcPlan, uAcPlanSampler, uv);
-  let dip = textureSample(uAcRelief, uAcReliefSampler, uv);
+  var dip = textureSample(uAcRelief, uAcReliefSampler, uv);
+  if (fract(vVertexColor.a * 15.9375) > .6) {
+    let lean = vec2f(-vNormalW.x, vNormalW.z) / max(vNormalW.y, .1);
+    dip = vec4f((lean / ${n(SLOPE_RANGE)} + 1.0) / 2.007874, .498039, min(length(lean) * 2.0, 1.0));
+  }
   let wash = textureSample(uAcPaint, uAcPaintSampler, p * .0178).r;
   let patchTone = textureSample(uAcPaint, uAcPaintSampler, acPatch(p)).r;
   let near = textureSample(uAcPaint, uAcPaintSampler, p * .27);

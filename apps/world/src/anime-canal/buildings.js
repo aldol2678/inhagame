@@ -79,8 +79,8 @@ export function* animeBuildingSteps({ app, hills = true, heightAt = null }) {
   // The lettering of its tower goes with the tower, which stands elsewhere here.
   // 본관, 정석 and 학생회관 are drawn by code of their own today, with names of their own. The lettering of the
   // third stays. Today's lit windows hang before today's walls. The stairs of the first two lie on the hills here.
-  // The garden beside 정석 has its own plinth and drops; of today's park only the stone with its name stays.
-  const stairs = hills ? /^hall_(stone_foundation$|grand_stair_)|^library_(canonical_approaches|gate_route)_|^lmk_hawaii_park_details_(?!8c8b83|666d69)/ : /^$/;
+  // The gardens beside 정석 have plinths, walls and benches of their own; of today's park only the stone with its name stays.
+  const stairs = hills ? /^hall_(stone_foundation$|grand_stair_)|^library_(canonical_approaches|gate_route|garden_base|garden_detail)_|^lmk_hawaii_park_details_(?!8c8b83|666d69)/ : /^$/;
   const own = /^bldg_(01|jungseok)(_roof|_windows_.*)?$|^hall_(candidate_.*|facade_[0-9a-f]{6})$|^library_(upper_pavilion|(photo|west)_.*)$|^student_connected_|^environment_night_windows_/;
   const parts = PLANNED.map(id => ({ shell: new RegExp(`^${id}_(body|roof)_|^${id}_(tower|clock_core)$`), boxes: `${id}_details_`, permanent: id === 'bldg_hitech' ? null : id }));
   const lettering = 'hitech_vertical_wordmark';

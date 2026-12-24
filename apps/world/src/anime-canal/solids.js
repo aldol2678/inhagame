@@ -13,13 +13,14 @@ import { addedSports } from './sports-ground.js';
 
 // What the look adds to the campus that nobody walks through: the real houses
 // around it, the fences, terraces and small houses of the sports grounds, the walls before 정석 and
-// its garden, 로스쿨관 at its real place, and the parked cars. They are handed to the game's own collision
+// its gardens, 로스쿨관 at its real place, and the parked cars. They are handed to the game's own collision
 // while the look is shown and taken back with it, and so is the height of the places where people walk
-// on other ground than today: the terrace before 정석 and the stairs of 로스쿨관. Everything counts in the
+// on other ground than today: the terrace before 정석, the garden
+// with the fountain beside it and the stairs of 로스쿨관. Everything counts in the
 // flat ground plan the game walks on.
 
 const frozen = solid => Object.freeze({ ...solid, polygon: Object.freeze(solid.polygon.map(({ x, z }) => Object.freeze({ x, z }))) });
-/** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. The terrace before 정석 and the garden beside it need their hills. */
+/** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. The terrace before 정석 and the gardens beside it need their hills. */
 export const builtSolids = ({ hills = true } = {}) => [
   ...neighbourHouses().filter(({ id }) => id.startsWith('real_')).flatMap(house => solidParts(house).map((part, k) => ({ id: `${house.id}_${k}`, ...part }))),
   ...addedSports(), ...movedSolids(), ...lawSolids(), ...(hills ? [...frontSolids(), ...gardenSolids()] : [])

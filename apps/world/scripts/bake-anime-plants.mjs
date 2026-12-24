@@ -12,7 +12,7 @@ const { pc, app } = await nullApp();
 const load = async names => Object.assign({}, ...await Promise.all(names.map(name => import(`../src/${name}.js`))));
 const {
   MATCHING_TREE, SITE_FEATURES, BUILDINGS, CAMPUS_ROADS, BACK_ROADS, BACK_TREES, BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_ROADSIDE_ASSETS, WALKWAY_PROPS, NORTH_LANES, FIVE_FRONT_TREES, GATE_DORM_CORRIDORS,
-  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK, frontSolids, frontWalk, keptSolids, gardenSolids, lawSolids, movedSolids, placed,
+  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK, frontSolids, frontWalk, isOldFront, keptSolids, gardenSolids, lawSolids, movedSolids, placed,
   KIND, collectGround, layRoads, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps, insideRing, campusLamps, buildingOutlines, PLANT_SHAPES, HEDGE_LENGTH, cloudsOf, packPlants, unpackPlants, POND_RING, realMap, CORE
 } = await load(['matching-tree-layout', 'basic-campus', 'campus-road-layout', 'back-gate-layout', 'back-furniture-layout', 'back-roadside-layout', 'north-campus-layout', 'main-gate-road-layout',
   'library-garden-layout', 'north-walkway-layout', 'campus-layout', 'roadview-layout', 'campus-relief', 'main-hall-approach', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
@@ -181,7 +181,7 @@ const tables = plantTables({
   streets: real.streets.filter(({ kind, walk }) => (kind === 'main' || kind === 'half') && walk > 1).map(({ name, wide, points: line }) => ({ name, line: points(line), out: wide / 2 + .62 })),
   lawn: id => turned(SITE_FEATURES.find(f => f.id === id)?.vertices ?? placed(id).rings[0]), building: id => turned(outlineOf(id)),
   shore: {
-    matching: [{ ...MATCHING_TREE.center, yaw: Math.atan2(MATCHING_TREE.axis.z, MATCHING_TREE.axis.x) }], seats: pondSeatTrees().map(({ center }) => center), bank: pondBankTrees(), back: BACK_TREES, garden: GARDEN_TREES, fiveFront: FIVE_FRONT_TREES,
+    matching: [{ ...MATCHING_TREE.center, yaw: Math.atan2(MATCHING_TREE.axis.z, MATCHING_TREE.axis.x) }], seats: pondSeatTrees().map(({ center }) => center), bank: pondBankTrees(), back: BACK_TREES, garden: GARDEN_TREES.filter(tree => !isOldFront(tree)), fiveFront: FIVE_FRONT_TREES,
     ring: POND_RING, street: [...BACK_FURNITURE, ...BACK_ROADSIDE_ASSETS].filter(({ kind }) => kind === 'tree').map(({ center }) => center),
     planters: BACK_FURNITURE.filter(({ kind }) => kind === 'planter').map(({ center }) => center), walkway: WALKWAY_PROPS.filter(({ kind }) => kind === 'tree').map(({ position }) => position),
     hedges: BACK_FURNITURE_WALLS.filter(({ kind }) => kind === 'hedge').map(({ center, frame }) => { const a = frame.at(0), b = frame.at(1); return { x: center.x, z: center.z, yaw: Math.atan2(b.z - a.z, b.x - a.x) }; })

@@ -1,6 +1,8 @@
-import { BUILDINGS } from '../basic-campus.js';
 import { LIBRARY_ENTRY_HEIGHT } from '../library-route-layout.js';
-import { wallFrom } from './building-shapes.js';
+import { fountainHills, fountainLevel, fountainSolids, isFountain, isOldGarden } from './fountain-garden.js';
+import { between, ease, frontAt, frontOf, LIBRARY_RING, mix, thick } from './library-frame.js';
+
+export { frontAt, frontOf, frontRing, LIBRARY_LINE } from './library-frame.js';
 
 // The ground before 정석학술정보관 as it really lies, read from aerial photographs:
 // a broad paved terrace some five metres above the road. Two flights of stairs
@@ -17,33 +19,12 @@ import { wallFrom } from './building-shapes.js';
 // (frontLift, baked by scripts/bake-anime-lift.mjs) and how high people walk above
 // them (frontWalk) while the look is shown; the two together are the terrace.
 
-const ring = BUILDINGS.find(({ id }) => id === 'bldg_jungseok').vertices;
-/** The front of the house: `at(u, v)`. */
-export const LIBRARY_LINE = wallFrom(ring[11], ring[4]);
-export const frontAt = (u, v) => LIBRARY_LINE.at(u, v);
-export function frontOf(x, z) {
-  const { along, out } = LIBRARY_LINE, dx = x - ring[11].x, dz = z - ring[11].z;
-  return [dx * along.x + dz * along.z, dx * out.x + dz * out.z];
-}
-/** Rings in the frame of the front as [x, z] pairs. */
-export const frontRing = points => points.map(([u, v]) => { const { x, z } = frontAt(u, v); return [x, z]; });
-
-const mix = (a, b, t) => a + (b - a) * t;
-const ease = t => { const s = Math.min(1, Math.max(0, t)); return s * s * (3 - 2 * s); };
-/** Between stations [place, value], level beyond the first and the last. */
-const between = (stations, at) => {
-  const k = stations.findIndex(([place]) => place >= at);
-  if (k < 1) return stations[k < 0 ? stations.length - 1 : 0][1];
-  const [[a, low], [b, high]] = [stations[k - 1], stations[k]];
-  return mix(low, high, (at - a) / (b - a));
-};
-
 /** The floor before the doors, its edge, and the level of the house: the ground that carries today's landing. */
 export const TERRACE = Object.freeze({ floor: 2.85, house: 2.85 - LIBRARY_ENTRY_HEIGHT, edge: 4.15, south: -8.1, north: 74 });
 /** The basement of the house stands out into the garden: how far, and where it ends. The terrace goes on over its roof. */
 export const PODIUM = 3.6;
 /** Its front lies square to the wall of the house, which the frame of the terrace does not quite; and its far end. */
-const [side, end] = frontOf(ring[12].x, ring[12].z);
+const [side, end] = frontOf(LIBRARY_RING[12].x, LIBRARY_RING[12].z);
 export const PODIUM_END = end + .02, podiumEdge = v => v * side / end - PODIUM;
 /** The rounded wall in the middle, right before the doors. */
 export const LOOKOUT = Object.freeze({ middle: 21.15, half: 4, bulge: .65 });
@@ -73,25 +54,26 @@ export const pavingLevel = u => u < TERRACE.south ? between(WAY.drops, u) : betw
 // The hills under the paving. Before the doors it stands as far above them as people climb there today. At the south-western end they
 // run on as low as the garden, out of sight, and towards its foot the way lies on them.
 const UNDER = [[WAY.foot, .25], [-22.5, .28], [-18, .42], [-16.2, .8], [-12.6, .82], [-11.2, .62], [-PODIUM, .55]];
-const base = u => u < 8 ? mix(between(UNDER, u), TERRACE.house, ease((u + 1) / 9)) : pavingLevel(u) - LIBRARY_ENTRY_HEIGHT * (1 - ease((u - 42) / 8));
+export const promenadeHills = u => u < 8 ? mix(between(UNDER, u), TERRACE.house, ease((u + 1) / 9)) : pavingLevel(u) - LIBRARY_ENTRY_HEIGHT * (1 - ease((u - 42) / 8));
 /** The ground at the foot of the walls. */
-export const wallFoot = u => u < -12 ? base(u) - .12 : between([[-12, base(-12) - .12], [-10.6, .75], [8.5, .7], [13, .45], [LOOKOUT.middle, roadLevel(LOOKOUT.middle) + .1], [30, .72], [33.4, 1.05], [36.6, 2], [74, 2], [80, 2.08]], u);
+export const wallFoot = u => u < -12 ? promenadeHills(u) - .12 : between([[-12, promenadeHills(-12) - .12], [-10.6, .75], [8.5, .7], [13, .45], [LOOKOUT.middle, roadLevel(LOOKOUT.middle) + .1], [30, .72], [33.4, 1.05], [36.6, 2], [74, 2], [80, 2.08]], u);
 /** The lawn of the garden falls gently towards the road before 로스쿨관. */
 export const lawnLevel = u => between([[WAY.foot, .25], [-PODIUM, .55]], u);
 const besideHouse = v => mix(.55, TERRACE.house, ease((v + 17.5) / 15.5));
 
 /** The hills at a point of the frame. */
 function hills(u, v) {
-  if (u > 37 && v < 0 && u < 43.4) return mix(besideHouse(v), base(u), ease((v + 2) / 2) * ease((u - 41.4) / 2));
-  if (u < 0 && v < wayFrom(u)) return mix(lawnLevel(u), base(u), ease((v - wayFrom(u) + 3) / 3));
+  if (u > 37 && v < 0) return mix(besideHouse(v), fountainHills(u, v, promenadeHills(u)), ease((u - 41.4) / 2));         // on to the garden with the fountain
+  if (u < 0 && v < wayFrom(u)) return mix(lawnLevel(u), promenadeHills(u), ease((v - wayFrom(u) + 3) / 3));
   // Behind the wall they fall well before its edge; past its end they carry the paving themselves.
-  const past = ease((u - TERRACE.north) / 1.6), from = mix(2.3, 4.3, past), edge = mix(4.35, 6.2, past), near = base(u), foot = Math.min(near + 1, wallFoot(u));
+  const past = ease((u - TERRACE.north) / 1.6), from = mix(2.3, 4.3, past), edge = mix(4.35, 6.2, past), near = promenadeHills(u), foot = Math.min(near + 1, wallFoot(u));
   if (v <= from) return near;
   if (v <= edge) return mix(near, foot, ease((v - from) / (edge - from)));
   const t = Math.min(1, (v - edge) / (stripEdge(u) - .1 - edge));
   return mix(foot, roadLevel(u), t * (1.35 - .35 * t));
 }
 function isLaid(u, v) {
+  if (isFountain(u, v)) return true;
   if (u < -31 || u > 83 || v > (u < -18.5 ? 6.4 : 10)) return false;
   return v >= (u < -25.6 ? -30 : u < 0 ? -23.5 : u < 37 ? -6 : u < 43.4 ? -17.9 : -1.6);
 }
@@ -141,8 +123,9 @@ export const rampLevel = (u, v) => { const { x, z } = frontAt(u, v); return fron
 
 /** How high people walk here above the flat ground plan of the game while the look is shown; null where the game's own answer holds. */
 export function frontWalk(x, z) {
-  if (x < -50 || x > 30 || z < -50 || z > 48) return null;
-  const [u, v] = frontOf(x, z);
+  if (x < -50 || x > 30 || z < -50 || z > 62) return null;
+  const [u, v] = frontOf(x, z), garden = u > 43 ? fountainLevel(u, v, promenadeHills(u)) : null;
+  if (garden !== null) return garden - frontGround(x, z);
   if (v < (u < 0 ? PODIUM_END : -6) || v > 8.6 || u < WAY.foot || u > TERRACE.north) return null;
   const level = raisedLevel(u, v);
   if (level !== null) return level - frontGround(x, z);
@@ -171,7 +154,7 @@ export const WALLS = Object.freeze([
   // Above the garden: the wall with the round holes, the roof of the basement, the promenade.
   { id: 'screen', line: [PARAPET[0], [SCREEN.drop, between(PARAPET, SCREEN.drop)], PARAPET[1]], level: u => (u > SCREEN.drop ? SCREEN.high : SCREEN.low) - RAIL },
   { id: 'podium', line: [PARAPET[1], [podiumEdge(PODIUM_END), PODIUM_END], [0, PODIUM_END]], level: () => TERRACE.floor - .1 },
-  { id: 'garden_rail', line: [[41.45, -.7], [41.5, .28], [50.4, .28]], level: pavingLevel }
+  { id: 'garden_rail', line: [[41.45, -.7], [41.5, .28], [50.45, .28]], level: pavingLevel }
 ].map(Object.freeze));
 /** The covered ways on both sides of the doors: two rows of posts under a beam and a vault of green glass; heights above the floor. */
 export const COLONNADE = Object.freeze({
@@ -183,9 +166,8 @@ export const BENCH = Object.freeze({ u: 77.7, v: 5, radius: 1.25, high: .24 });
 /** Two beds of clipped hedges on the lawn across the road, with a paved half-moon between them. */
 export const LAWN_BEDS = Object.freeze([Object.freeze({ from: 7.6, to: 17.6 }), Object.freeze({ from: 24.7, to: 36.4 })]);
 
-const thick = ([u0, v0], [u1, v1], half) => { const long = Math.hypot(u1 - u0, v1 - v0), a = (v1 - v0) / long * half, b = (u1 - u0) / long * half; return [[u0 + a, v0 - b], [u1 + a, v1 - b], [u1 - a, v1 + b], [u0 - a, v0 + b]]; };
 const outline = points => points.map(([u, v]) => frontAt(u, v));
-/** Walls, railings and posts as the obstacles the game knows. */
+/** Walls, railings and posts as the obstacles the game knows, with all that stands in the garden with the fountain. */
 export function frontSolids() {
   const solids = [], over = (u, v, level) => { const { x, z } = frontAt(u, v); return level(u, v) - frontGround(x, z); };
   for (const { id, line, level } of WALLS) for (let i = 1, n = 0; i < line.length; i++) {
@@ -202,8 +184,8 @@ export function frontSolids() {
   const low = (id, points, high) => solids.push({ id: `library_front_${id}`, polygon: outline(points), minY: 0, maxY: high });
   SHRUBS.forEach((ring, k) => low(`shrubs_${k}`, ring, .25));
   low('bench', Array.from({ length: 8 }, (_, k) => [BENCH.u + Math.cos(k * Math.PI / 4) * BENCH.radius, BENCH.v + Math.sin(k * Math.PI / 4) * BENCH.radius]), BENCH.high);
-  return solids;
+  return [...solids, ...fountainSolids((u, v) => { const { x, z } = frontAt(u, v); return frontGround(x, z); }, promenadeHills)];
 }
-/** Today's guards, beds and cheeks stand in the way of the terrace; the ramp keeps its own up to the corner. */
+/** Today's guards, beds and cheeks stand in the way of the terrace, and the walls of today's garden in that of the new one; the ramp keeps its own up to the corner. */
 export const isOldFront = ({ id, polygon }) => /^library_(balcony_guard|front_(shoulder|cheek|handrail)|forecourt_bed|upper_walk_[12]_guard)_/.test(id)
-  || (id.startsWith('library_upper_walk_0_guard_') && polygon.some(({ x, z }) => frontOf(x, z)[1] > -.62));
+  || (id.startsWith('library_upper_walk_0_guard_') && polygon.some(({ x, z }) => frontOf(x, z)[1] > -.62)) || isOldGarden({ id });

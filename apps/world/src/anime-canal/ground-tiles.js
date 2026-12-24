@@ -90,11 +90,11 @@ export function collectGround(base) {
 }
 
 const byte = v => Math.round(Math.min(1, Math.max(0, v)) * 255);
-/** Four bytes for one paint: colour as in the table, and the kind, which the shader reads back as a whole number. */
-export function paintBytes({ kind, paint }) {
+/** Four bytes for one paint: colour as in the table, and the kind, which the shader reads back as a whole number; what is left over marks a floor raised above the hills. */
+export function paintBytes({ kind, paint, raised = false }) {
   const rgb = typeof paint === 'string' ? [1, 3, 5].map(i => parseInt(paint.slice(i, i + 2), 16))
     : paint.map(v => byte(v ** (1 / 2.2)));                 // the engine turns colours into linear light; plain numbers must survive that
-  return [...rgb, kind * 16 + 8];
+  return [...rgb, kind * 16 + (raised ? 12 : 8)];
 }
 
 const BATCH = 512, PIECES = 3000;      // triangles taken from today's ground, and pieces joined, per step

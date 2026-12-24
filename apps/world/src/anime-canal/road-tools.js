@@ -15,7 +15,7 @@ export const PAINT = Object.freeze({
   quarter: of(KIND.court, '#c5c0b3'),
   lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'),
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'),
-  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
+  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.paving, '#c6a598'), umber: of(KIND.plaza, '#8f7d6c'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
   green: of(KIND.court, '#4f9a72'), mint: of(KIND.court, '#8fcf9f'), rose: of(KIND.court, '#e39a94'), blue: of(KIND.court, '#4a93d8'),
   edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0'), rubber: of(KIND.marking, '#47484c'), mat: of(KIND.marking, '#579b74'),
   dashes: of(KIND.marking, '#d9cfb8'), plinth: of(KIND.plaza, '#e6e0d1')      // today's, to be taken away where the ground is drawn anew
@@ -23,6 +23,7 @@ export const PAINT = Object.freeze({
 
 // Each sheet lies four millimetres above the one before; the lift spreads them with the distance.
 export const LEVEL = Object.freeze({ road: .032, lot: .034, paving: .036, bed: .038, fill: .040, line: .042, letter: .044 });
+const APART = 4;                       // it does not spread the sheets of a raised floor, so they lie further apart from the start
 
 const point = ([x, z]) => ({ x, z });
 const pair = ({ x, z }) => [x, z];
@@ -85,8 +86,8 @@ export class Sheets {
 
   /** Lays loose triangles, three pairs each. */
   lay({ kind, paint }, y, points) {
-    const row = this.row({ kind, paint });
-    for (const [x, z] of points) this.corners.push(x, this.floor ? ABOVE_LAWNS + this.floor([x, z]) + y : y, z);
+    const raised = !!this.floor, row = this.row({ kind, paint, raised });
+    for (const [x, z] of points) this.corners.push(x, raised ? ABOVE_LAWNS + this.floor([x, z]) + LEVEL.paving + (y - LEVEL.paving) * APART : y, z);
     for (let k = 0; k < points.length; k += 3) this.tags.push(row);
   }
 
@@ -218,10 +219,10 @@ export class Sheets {
     this.word('119', f.at(-(rows * high * .5 + .22)), to, { size: .46, high: .82, gap: .16, width: .13, paint });
   }
 
-  /** The row of a paint in `paints`. */
-  row({ kind, paint }) {
-    const key = `${kind}:${paint}`;
-    if (!this.rows.has(key)) { this.rows.set(key, this.paints.length); this.paints.push({ kind, paint }); }
+  /** The row of a paint in `paints`; what lies on a raised floor has one of its own. */
+  row({ kind, paint, raised = false }) {
+    const key = `${kind}:${paint}${raised ? ':raised' : ''}`;
+    if (!this.rows.has(key)) { this.rows.set(key, this.paints.length); this.paints.push(raised ? { kind, paint, raised } : { kind, paint }); }
     return this.rows.get(key);
   }
 

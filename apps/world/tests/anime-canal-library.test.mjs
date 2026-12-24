@@ -9,10 +9,10 @@ import { polygonOverlap } from '../src/polygon-collision.js';
 import { roadviewGroundHeight, setRaisedGround } from '../src/roadview-layout.js';
 import { canOccupy, moveAroundObstacles } from '../src/world-collision.js';
 
-// The terrace before 정석, the garden beside it and the stairs of 로스쿨관: where people walk on other ground than today while the look is shown.
+// The terrace before 정석, the gardens beside it and the stairs of 로스쿨관: where people walk on other ground than today while the look is shown.
 await nullApp();
-const [front, { createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }] = await Promise.all([
-  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden'
+const [front, { createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }, garden] = await Promise.all([
+  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden', 'fountain-garden'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
 const { FLIGHT, FLIGHTS, FRONT_DOOR, FRONT_WAYS, PODIUM_END, TERRACE, WAY, frontAt, frontGround, frontOf, frontWalk, isOldFront, raisedLevel } = front;
 const { lawAt, lawWalk, RAMP: LAW_RAMP, STAIRS, STAIRS_FOOT } = law;
@@ -104,6 +104,7 @@ test('nobody falls off the terrace or climbs it where there are no stairs', () =
   stroll(frontAt, [-26, 82], [-6, 9], step);
   assert.ok(moves > 30_000, `${moves}`);
   stroll(frontAt, [-31, 2], [-31, -6], .5); stroll(frontAt, [36, 60], [-20, -6], .5);
+  stroll(frontAt, [43, 79], [-30, -.5], .5);
   stroll(lawAt, [-10, 10], [-1, 6], step);
   assert.ok(moves > 50_000, `${moves}`);
 }));
@@ -129,6 +130,30 @@ test('the garden, the roof of the basement and the road before 로스쿨관 are 
   assert.ok(Math.hypot(stairs.x - door.x, stairs.z - door.z) < .02 && Math.abs(lawWalk(door.x, door.z) - STAIRS.high) < 1e-9 && stairs.steepest < .12, `${stairs.steepest}`);
   const head = lawAt(STAIRS.from + .6, ramp), up = walk(lawAt(LAW_RAMP.from - .5, ramp), head);
   assert.ok(Math.hypot(up.x - head.x, up.z - head.z) < .02 && up.steepest < .1, `${up.steepest}`);
+}));
+
+test('the garden with the fountain is reached over its stair, its ramp and from the lower road, and nobody falls into it', () => shown(() => {
+  const { FLOOR, FOUNTAIN_WAYS, fountainHills, fountainLevel, LAMPS, RAMPS, STAIR, stairLevel, TABLES } = garden, { promenadeHills } = front, at = (u, v) => frontAt(u, v);
+  for (const way of FOUNTAIN_WAYS) for (const chain of [way, way.toReversed()]) for (let i = 1; i < chain.length; i++) {
+    const from = at(...chain[i - 1]), to = at(...chain[i]), end = walk(from, to);
+    assert.ok(Math.hypot(end.x - to.x, end.z - to.z) < .02, `${chain[i - 1]} to ${chain[i]} ends at ${frontOf(end.x, end.z).map(n => n.toFixed(1))}`);
+    assert.ok(end.steepest < .22, `a step of ${end.steepest.toFixed(2)} on the way from ${chain[i - 1]} to ${chain[i]}`);
+  }
+  // The floor is level, five metres below the promenade; the hills under it stay out of sight.
+  let looked = 0;
+  for (let u = 58; u < 70; u += .7) for (let v = -20; v < -6; v += .7) {
+    const { x, z } = at(u, v); looked++;
+    assert.ok(Math.abs(drawn(x, z) - FLOOR) < .02 && fountainLevel(u, v, promenadeHills(u)) === FLOOR, `${drawn(x, z)} at ${u}, ${v}`);
+  }
+  assert.ok(looked > 300 && promenadeHills(60) - FLOOR > 1.6 && Math.abs(stairLevel(STAIR.top) - TERRACE.floor) < .01);
+  for (let u = 45; u < 75.3; u += .9) for (let v = -28.2; v < -.2; v += .9) { const { x, z } = at(u, v); assert.ok(Math.abs(field.heightAt(x, z) - frontGround(x, z)) < .006, `the ground at ${u}, ${v}`); assert.ok(Number.isFinite(fountainHills(u, v, promenadeHills(u)))); }
+  // The ramp turns once, half way down.
+  const down = [-.5, -4.5, -8.5].map(v => fountainLevel((RAMPS.middle(v) + RAMPS.outer(v)) / 2, v, promenadeHills(76))), back = [-8.5, -5.8, -2.8].map(v => fountainLevel((RAMPS.inner(v) + RAMPS.middle(v)) / 2, v, promenadeHills(74)));
+  assert.ok([...down, ...back].every((y, i, all) => !i || y < all[i - 1]), `${down} ${back}`);
+  // Today's walls and beds are gone, its benches stand, and what is new can be walked around.
+  assert.ok(OBSTACLES.some(garden.isOldGarden) && !keptSolids(OBSTACLES).some(garden.isOldGarden) && keptSolids(OBSTACLES).filter(({ id }) => id.startsWith('library_garden_bench_')).length === 4);
+  for (const [u, v] of [garden.FOUNTAIN.at, ...TABLES]) { const { x, z } = at(u, v); assert.ok(!canOccupy({ x, z, y: roadviewGroundHeight(x, z) + foot }), `${u}, ${v}`); }
+  for (const [u, v] of LAMPS) assert.ok(Math.abs(fountainLevel(u, v, promenadeHills(u)) - FLOOR) < .1, `a lamp at ${u}, ${v}`);
 }));
 
 test('the guide leads up the stairs, and around the house instead of through it', () => {

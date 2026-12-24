@@ -4,6 +4,7 @@ import { NAV_EDGE_KIND, createNavGraph, largestNavComponent } from '../navigatio
 import { ROUTE_MODE, createRouteSolver } from '../navigation/route-solver.js';
 import { polygonOverlap } from '../polygon-collision.js';
 import { atlasWays } from './atlas.js';
+import { FOUNTAIN_WAYS } from './fountain-garden.js';
 import { FRONT_DOOR, FRONT_WAYS, frontAt } from './library-front.js';
 import { addedSolids, keptSolids } from './solids.js';
 import { finish } from './steps.js';
@@ -114,8 +115,8 @@ export function* guideGraphSteps() {
     }
     if (n % 16 === 15) yield;
   }
-  // Up to the doors of 정석, which today's guide leaves to the people themselves.
-  for (const [n, way] of FRONT_WAYS.entries()) way.map(([u, v]) => nodeAt(frontAt(u, v))).forEach((node, i, chain) => { if (i) lay(chain[i - 1], node, { kind: NAV_EDGE_KIND.PATH, source: 'ANIME_ATLAS', lineId: `terrace_${n}` }); });
+  // Up to the doors of 정석 and through the garden beside it, which today's guide leaves to the people themselves.
+  for (const [n, way] of [...FRONT_WAYS, ...FOUNTAIN_WAYS].entries()) way.map(([u, v]) => nodeAt(frontAt(u, v))).forEach((node, i, chain) => { if (i) lay(chain[i - 1], node, { kind: NAV_EDGE_KIND.PATH, source: 'ANIME_ATLAS', lineId: `terrace_${n}` }); });
   yield;
 
   // Streets of the open map end where the game's own ways begin; close those gaps.

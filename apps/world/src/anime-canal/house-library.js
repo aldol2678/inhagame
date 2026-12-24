@@ -219,7 +219,7 @@ export function libraryFront(s, { vertices: ring }) {
   bank(FLIGHTS[1].foot[1] + .9, 73.6, [[.42, .82, .4], [.98, 1.5, .34]]);
 
   // On the promenade: shelters for bicycles with glass roofs, and a round bench where it meets the road.
-  for (const [u0, u1] of [[43.8, 49.2], [51.2, 57], [62.4, 68.2]]) {
+  for (const [u0, u1] of [[51.1, 57.4], [61.7, 65], [66.4, 72.4]]) {
     const y = u => pavingLevel(u), roof = (u, v, up) => put(u, v, y(u) + 1.28 + (v - .5) * .14 + up);
     for (const [up, normal, look] of [[.05, [0, 1, 0], { color: '#5d8f88' }], [0, [0, -1, 0], { color: '#8fb3ab', open: .7 }]]) s.face([roof(u0, .42, up), roof(u1, .42, up), roof(u1, 1.8, up), roof(u0, 1.8, up)], normal, look);
     for (const [v, sign] of [[1.8, 1], [.42, -1]]) s.face([roof(u0, v, -.03), roof(u1, v, -.03), roof(u1, v, .07), roof(u0, v, .07)], [ox * sign, 0, oz * sign], { color: '#4c565a' });

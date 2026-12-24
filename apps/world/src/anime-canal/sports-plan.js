@@ -100,7 +100,7 @@ function roadside(s) {
   const yellow = { paint: PAINT.yellow, width: .1 };
   s.line([k.at(1.5, 1.85), k.at(1.5, 4.25), k.at(7, 4.25), k.at(7, 1.85), k.at(1.5, 1.85)], yellow);
   for (let u = 1.7; u < 6.6; u += .8) s.line([k.at(u, 1.9), k.at(Math.min(7, u + 1.1), 4.2)], yellow);
-  s.hump(k.at(0, -1.75), k.at(0, 1.75), 1.5);
+  s.hump(k.at(0, -2.95), k.at(0, 1.75), 1.5);
 }
 
 /** The tennis lawn beside the stadium, and the blue hard courts before the law school. */

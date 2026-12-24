@@ -5,6 +5,7 @@ import { campusReliefHeight } from '../src/campus-relief.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
 import { roadviewGroundHeight, setRaisedGround } from '../src/roadview-layout.js';
 import { SPORTS_CUT_RING, SPORTS_FLOOR, SPORTS_SIDE_ENTRIES } from '../src/stadium-stands-layout.js';
+import { FOUNTAIN_WALLS, isFountain, STAIR } from '../src/anime-canal/fountain-garden.js';
 import { strokesOf } from '../src/anime-canal/lettering.js';
 import { FLIGHT, FLIGHTS, flightSides, frontOf, frontWalk, raisedLevel, RAMP, TERRACE } from '../src/anime-canal/library-front.js';
 import { finish } from '../src/anime-canal/steps.js';
@@ -22,6 +23,12 @@ const EDGE = { minX: CAMPUS_FRAME.minX, maxX: CAMPUS_FRAME.minX + CAMPUS_FRAME.w
 const onStairs = (x, z) => { const [u, v] = frontOf(x, z); return v > TERRACE.edge && v <= FLIGHT.to && FLIGHTS.some(flight => { const [a, b] = flightSides(flight, v); return u >= a && u <= b; }); };
 const onRamp = (u, v) => u > RAMP.sides[0] && u < RAMP.sides[1] && v > RAMP.foot && v < RAMP.head;
 const isRaised = (x, z) => { const [u, v] = frontOf(x, z); return raisedLevel(u, v) !== null || onRamp(u, v); };
+/** Below the great stair of the garden with the fountain, and in its walls, nobody sees the ground or stands on it. */
+const inWall = (u, v) => (u > STAIR.sides[0] - .2 && u < STAIR.sides[1] + .2 && v > STAIR.foot - .2 && v < .3) || FOUNTAIN_WALLS.some(({ line, half }) => line.some(([bu, bv], i) => {
+  if (!i) return false;
+  const [au, av] = line[i - 1], du = bu - au, dv = bv - av, t = Math.min(1, Math.max(0, ((u - au) * du + (v - av) * dv) / (du * du + dv * dv)));
+  return Math.hypot(u - au - du * t, v - av - dv * t) < half + .3;
+}));
 const { base } = new CampusChunkRenderer(app, campus, new RenderChunkRegistry()), today = collectGround(base), scene = layRoads(today);
 
 test('every part of the road plan lays or repaints something, and today\'s ground stays below it', () => {
@@ -53,9 +60,12 @@ test('the sheets lie flat on the ground that people walk on', context => {
     const corners = scene.faces.corners.subarray(t * 9, t * 9 + 9), normal = scene.faces.normals.subarray(t * 3, t * 3 + 3);
     // What is laid on the terrace before 정석 lies on the floor people walk on there, in pieces of its own, some of them below the low steps of its way.
     const [mx, my, mz] = [0, 1, 2].map(k => (corners[k] + corners[k + 3] + corners[k + 6]) / 3), raised = isRaised(mx, mz);
-    assert.ok(normal[1] > (raised ? .8 : .9), `sheet ${t} leans: ${normal}`);
+    assert.ok(normal[1] > (raised || isFountain(...frontOf(mx, mz)) ? .8 : .9), `sheet ${t} leans: ${normal}`);
     const [u] = frontOf(mx, mz);
     if (raised && raisedLevel(...frontOf(mx, mz)) === null && Math.min(u - RAMP.sides[0], RAMP.sides[1] - u) < .25) continue;   // the rim of the ramp, too near to the wall of the house for anybody to stand there
+    // The garden with the fountain has a floor, banks and ramps of its own.
+    const [gu, gv] = frontOf(mx, mz);
+    if (gu > 43.4 && ([0, .1].some(d => isFountain(gu, gv - d)) || inWall(gu, gv))) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(inWall(gu, gv) || (above > -.1 && above < highest + .1), `${above} above the garden at ${gu}, ${gv}`); continue; }
     if (raised && !onStairs(mx, mz)) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(above > -.05 && above < highest + .1, `${above} above the terrace at ${frontOf(mx, mz)}`); continue; }
     for (let k = 0; k < 9; k += 3) {
       const [x, y, z] = corners.subarray(k, k + 3), above = y - campusReliefHeight(x, z), deep = y - SPORTS_FLOOR;
@@ -73,7 +83,7 @@ test('no sheet runs through a stair or a terrace', context => {
     const [ax, ay, az, bx, by, bz, cx, cy, cz] = scene.faces.corners.subarray(t * 9, t * 9 + 9), x = (ax + bx + cx) / 3, z = (az + bz + cz) / 3;
     // The plaza goes on below the steps of the dragon's column, the yard below those at the door of 60주년기념관.
     if ([[108.7, -14.8, 5.6], [54, 75, 3]].some(([u, v, r]) => Math.hypot(x - u, z - v) < r)) continue;
-    if (onStairs(x, z)) continue;
+    if (onStairs(x, z) || inWall(...frontOf(x, z))) continue;
     // The outer lane of the track goes on below the steps of the game's entries to the stadium.
     if (SPORTS_SIDE_ENTRIES.some(({ frame, u, width, run }) => { const p = frame.local({ x, z }); return Math.abs(p.u - u) < width / 2 + .5 && p.out < .5 && p.out > -run - .5; })) continue;
     // The greens of the open map go on below the terrace behind 9호관.

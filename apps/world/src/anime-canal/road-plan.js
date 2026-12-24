@@ -4,6 +4,7 @@ import { AGORA, POND_RING } from '../roadview-layout.js';
 import { CAMPUS_FRAME } from './campus-map.js';
 import { GATE_LANE, HALLS_ROAD, HALLS_ROAD_WIDTH, LAW_AISLE, LAW_ROAD, PLANE_WALK, PLANE_WALK_WIDTH } from './campus-ways.js';
 import { HALL_BANK, HALL_PORCH, hallStrip } from './hall-front.js';
+import { fountainGarden, fountainRoads } from './fountain-plan.js';
 import { BED, bedLevel, FLIGHT, FLIGHTS, flightSides, frontAt, frontOf, frontRing, LAWN_BEDS, LOOKOUT, pavingLevel, PODIUM, PODIUM_END, podiumEdge, RAMP, rampLevel, stripEdge, TERRACE, terraceEdge, WAY, wayFrom } from './library-front.js';
 import { BLOCK_PATH, COURT, FANS, FIELD, FOOTWAY, FRAME, ISLAND, MAT, RINGS, SLAB_PATHS, SMALL_LOT, STONES, turn, YARD, YARD_BAYS } from './library-garden.js';
 import { REAL_ZONES } from './real-ground.js';
@@ -154,7 +155,6 @@ function libraryFront(s) {
   lay(PAINT.sandstone, [[a1, to - .1], [b0, to - .1], ...Array.from({ length: 9 }, (_, k) => { const u = b0 - (b0 - a1) * k / 8; return [u, terraceEdge(u) - .3]; })]);
   const [r0, r1] = RAMP.sides;
   s.raised(([x, z]) => rampLevel(...frontOf(x, z)), () => { for (let v = RAMP.foot; v < .2; v += 1.15) { const end = Math.min(.2, v + 1.15); lay(PAINT.slab, [[r0, v], [r1, v], [r1, end], [r0, end]]); } });
-  s.line(frontRing([[44.2, -14.5], [40.9, -16.1], [44.1, -16.2]]), { paint: PAINT.slab, width: 1.25, y: LEVEL.paving });
   // At its northern end the promenade lies on the ground and meets the road.
   const { north, edge } = TERRACE, corner = [[78.75, .28], [79.3, 1.1], [79.5, edge], [79.85, 6.6], [80.45, stripEdge(80.45)]];
   lay(PAINT.sandstone, [[north, .28], corner[0], corner[1], corner[2], [north, edge]]); lay(PAINT.kerb, [[75.76, .28], [76.24, .28], [76.24, edge], [75.76, edge]], LEVEL.bed);
@@ -335,14 +335,14 @@ function eveningLot(s) {
   s.bays([41.8, -101.6], [44.9, -95.7], { deep: 2.4 });
 }
 
-/** West of the library: bays on both sides of the road, and the two small football pitches. */
+/** West of the library: bays under its long side. Who drives towards 로스쿨관 is told twice to go slowly, here and beside the garden (fountain-plan.js). */
 function libraryWest(s) {
   const k = along([-29.81, 42.28], [-70.42, -28.45]);
-  for (const [from, to] of [[4, 11.6], [15, 22.6], [26, 33.6]]) {
+  for (const [from, to] of [[15, 22.6], [26, 33.6]]) {
     s.area(PAINT.lot, rounded([k.at(from - .5, -1.6), k.at(from - .1, -4.4), k.at(to + .1, -4.4), k.at(to + .5, -1.6)], .3));
-    s.bays(k.at(from, -4.35), k.at(to, -4.35), { deep: 2.6, blue: from === 4 ? [0, 1] : [] });
+    s.bays(k.at(from, -4.35), k.at(to, -4.35), { deep: 2.6 });
   }
-  s.limit(20, k.at(9.6, .9), k.at(30, .9)); s.word('천천히', k.at(7.4, .9), k.at(30, .9), { size: .6 });
+  s.limit(20, k.at(4.7, .7), k.at(30, .7), { radius: .8 }); s.word('천천히', k.at(6.4, .7), k.at(30, .7), { size: .6 });
 }
 
 /** Where five roads meet south of 5호관. */
@@ -442,12 +442,12 @@ function collegeFront(s) {
   s.bays(f.at(24.6, 1.7), f.at(39.4, 1.7), row); s.bays(f.at(2, 1.7), f.at(13.9, 1.7), row); s.bays(f.at(40, 5.7), f.at(4.6, 5.7), row);
 }
 
-export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, libraryFront, libraryLawn, libraryGarden, lawRoad, gateRoad, hallFront, hallBack, cafeYard, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk });
+export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, libraryFront, libraryLawn, libraryGarden, fountainGarden, fountainRoads, lawRoad, gateRoad, hallFront, hallBack, cafeYard, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk });
 
-/** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out, `hills: false` the terrace that needs them and its garden. */
+/** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out, `hills: false` the terrace that needs them and the gardens beside it. */
 export function* roadSteps(scene, { real = true, hills = true } = {}) {
   const sheets = new Sheets(scene);
-  for (const zone of Object.values(ROAD_ZONES)) if (hills || ![libraryFront, libraryGarden].includes(zone)) { zone(sheets); yield; }
+  for (const zone of Object.values(ROAD_ZONES)) if (hills || ![libraryFront, libraryGarden, fountainGarden].includes(zone)) { zone(sheets); yield; }
   if (real) for (const zone of Object.values(REAL_ZONES)) { yield* zone(sheets); yield; }
   return yield* sheets.overSteps(scene);
 }
