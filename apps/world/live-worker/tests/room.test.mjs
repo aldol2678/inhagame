@@ -33,6 +33,7 @@ test("a name, user id or session id written into a message changes nothing", () 
   const a = room.join("user-a"), b = room.join("user-b", { displayName: "나래" });
   const sid = b.of("welcome")[0].self.sessionId;
   const fake = { sid: "sid-1", userId: "user-a", displayName: "운영자" };
+  room.place(a);
   room.say(b, { t: "pose", ...fake, p: { ...pose(1), ...fake } });
   room.say(b, { t: "act", ...fake, p: { ...chat(1, "안녕"), ...fake, payload: { text: "안녕", x: 0, y: 1, z: 0, ...fake } } });
   room.say(b, { t: "pres", ...fake, equipment: null });
@@ -50,6 +51,7 @@ test("a name, user id or session id written into a message changes nothing", () 
 test("chat is checked again: length, banned words, rate and repeats, per account across tabs", () => {
   const room = new TestRoom();
   const a = room.join("user-a"), b = room.join("user-b"), b2 = room.join("user-b");
+  room.place(a, b, b2);
   const why = () => [...b.of("deny"), ...b2.of("deny")].map((m) => m.why);
   room.say(b, { t: "act", p: { ...chat(1, "x"), payload: { text: "가".repeat(121), x: 0, y: 0, z: 0 } } });
   assert.equal(a.of("act").length, 0);
@@ -96,9 +98,33 @@ test("chat reaches nearby members only and cannot be sent from somewhere else", 
   assert.equal(near.of("act")[1].p.payload.x, 0);
 });
 
+test("chat needs a known position on both sides, and at most 30 m between them", () => {
+  const room = new TestRoom();
+  const b = room.join("user-b"), silent = room.join("silent"), inside = room.join("inside"), outside = room.join("outside");
+  const heard = () => [silent, inside, outside].map((ws) => ws.of("act").length);
+  // One world unit is 2 m.
+  room.say(inside, { t: "pose", p: pose(1, 15, 0) });
+  room.say(outside, { t: "pose", p: pose(1, 15.1, 0) });
+  // The sender has sent no position: the one written in the message is not believed.
+  room.say(b, { t: "act", p: chat(1, "어디게", 15, 0) });
+  assert.deepEqual(heard(), [0, 0, 0]);
+  assert.equal(b.of("deny")[0].why, "no_position");
+  room.say(b, { t: "pose", p: pose(1, 0, 0) });
+  room.say(b, { t: "act", p: chat(2, "안녕") });
+  assert.deepEqual(heard(), [0, 1, 0]);
+  // A position in the message within the bubble slack does not reach further either.
+  room.say(b, { t: "act", p: chat(3, "여기", 5, 0) });
+  assert.deepEqual(heard(), [0, 2, 0]);
+  room.say(silent, { t: "pose", p: pose(1, 3, 0) });
+  room.clock.t += 5000;
+  room.say(b, { t: "act", p: chat(4, "이제 들려?") });
+  assert.deepEqual(heard(), [1, 3, 0]);
+});
+
 test("a block on either side stops chat and emotes both ways, at join or later", () => {
   const room = new TestRoom();
   const a = room.join("user-a", { blocks: ["user-b"] }), b = room.join("user-b"), c = room.join("user-c");
+  room.place(a, b, c);
   const emote = { v: 1, id: 9, type: "emote", payload: { emote: "wave" } };
   for (const ws of [a, b]) { room.say(ws, { t: "act", p: chat(1, "안녕") }); room.say(ws, { t: "act", p: emote }); }
   assert.equal(a.of("act").length + b.of("act").length, 0);
@@ -126,6 +152,7 @@ test("hibernation keeps members, blocks and positions; a closed socket does not 
   const room = new TestRoom();
   const a = room.join("user-a", { blocks: ["user-c"] }), b = room.join("user-b"), c = room.join("user-c"), d = room.join("user-d");
   room.say(a, { t: "pose", p: pose(1, 7, 0) });
+  room.place(b, c);
   room.core.left(d);
   room.wake();
   room.say(c, { t: "act", p: chat(1, "안녕", 7, 0) });

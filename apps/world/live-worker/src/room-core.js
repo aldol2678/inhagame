@@ -21,10 +21,11 @@ export const MAX_CONNECTION_MS = 30 * 60_000;
 export const STALE_MS = 150_000;
 export const SWEEP_INTERVAL_MS = 10 * 60_000;
 const LAZY_SWEEP_MS = 30_000;
-// The receiving client applies the exact 15 m rule with its own current position. The room only
-// knows the last pose of each member, so it uses a wider circle to avoid dropping a valid message.
+// Chat goes out only between two positions the room itself has received, at most this far apart.
+// Those can be half a second old, so the circle is wider than the 15 m the receiving client shows.
 export const CHAT_DELIVERY_RADIUS_M = 30;
-// A chat position further than this from the sender's visible avatar is replaced by the avatar's.
+// The position written in a chat only places the bubble. Further than this from the sender's
+// visible avatar, the avatar's position is used instead.
 export const CHAT_POSITION_SLACK_M = 12;
 
 const LIMITS = Object.freeze({
@@ -198,10 +199,11 @@ export class ZoneRoomCore {
     const why = chatHasBannedWord(text) ? "moderated" : this.#chatLimit(member.userId, text, now);
     if (why) { this.#send(ws, { t: "deny", id: action.id, why }); return; }
     const { pose } = member;
-    const at = pose && distanceMeters(pose, action.payload) > CHAT_POSITION_SLACK_M ? pose : action.payload;
+    if (!pose) { this.#send(ws, { t: "deny", id: action.id, why: "no_position" }); return; }
+    const at = distanceMeters(pose, action.payload) > CHAT_POSITION_SLACK_M ? pose : action.payload;
     const relayed = { ...action, payload: { text, x: at.x, y: at.y, z: at.z } };
     this.#broadcast(member, { t: "act", sid: member.sid, p: relayed }, (other) =>
-      !this.#blocked(member, other) && (!other.pose || distanceMeters(other.pose, at) <= CHAT_DELIVERY_RADIUS_M));
+      !this.#blocked(member, other) && other.pose && distanceMeters(other.pose, pose) <= CHAT_DELIVERY_RADIUS_M);
   }
 
   #forgetOldChat(now) {

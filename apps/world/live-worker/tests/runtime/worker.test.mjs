@@ -72,6 +72,8 @@ test("the session id is never echoed; members meet, move, chat and leave", async
   const b = await member(sb, zone);
   await a.until((c) => c.of("join").length);
   assert.equal(a.of("join")[0].m.displayName, "나래");
+  a.send({ t: "pose", p: pose(1, 2, 3) });
+  await b.until((c) => c.of("pose").length);
   b.send({ t: "pose", sid: "fake", p: pose(1, 2, 3) });
   b.send({ t: "act", sid: "fake", p: chat(1, "안녕 👋", 2, 3) });
   await a.until((c) => c.of("act").length);
@@ -101,6 +103,8 @@ test("rooms are separate, and joining the next one soon does not ask the login s
 test("blocks read at join hold in both directions", async () => {
   const zone = "AREA_DORM_EAST", sb = login(), sa = login({ blocked: [`user-${users}`] }), sc = login();
   const [a, b, c] = [await member(sa, zone), await member(sb, zone), await member(sc, zone)];
+  for (const x of [a, b, c]) x.send({ t: "pose", p: pose(1) });
+  for (const x of [a, b, c]) await x.until(() => x.of("pose").length === 2);
   a.send({ t: "act", p: chat(1, "하나") });
   b.send({ t: "act", p: chat(1, "둘") });
   await c.until((x) => x.of("act").length === 2);

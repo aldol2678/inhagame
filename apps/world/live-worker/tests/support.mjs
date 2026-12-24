@@ -36,6 +36,8 @@ export class TestRoom {
     this.core.join(ws, { zone: this.zone, userId, displayName, blocks });
     return ws;
   }
+  // Everyone given sends a first position, as a real client does right after joining.
+  place(...sockets) { for (const ws of sockets) this.say(ws, { t: "pose", p: pose(1) }); }
   say(ws, message) { this.core.message(ws, typeof message === "string" ? message : JSON.stringify(message)); }
 }
 
