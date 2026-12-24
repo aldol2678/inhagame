@@ -46,10 +46,10 @@ function squares() {
 }
 
 /** Whether something solid stands at a place: walls and houses of today's campus and of the look, not kerbs. */
-function* solidPlaces() {
+function* solidPlaces(extraSolids=[]) {
   const all = squares();
   let n = 0;
-  for (const { polygon, minY = 0, maxY = 0 } of [...keptSolids(OBSTACLES), ...addedSolids()]) {
+  for (const { polygon, minY = 0, maxY = 0 } of [...keptSolids(OBSTACLES), ...addedSolids(), ...extraSolids]) {
     if (!(polygon?.length > 2) || maxY < 1.2 || minY > .5) continue;
     const xs = polygon.map(p => p.x), zs = polygon.map(p => p.z);
     all.put(polygon, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs));
@@ -80,8 +80,8 @@ function inside(points) {
 }
 
 /** The joined network in the form of nav-graph.js. */
-export function* guideGraphSteps() {
-  const today = campusNavGraphData(), solid = yield* solidPlaces();
+export function* guideGraphSteps({extraSolids=[]}={}) {
+  const today = campusNavGraphData(), solid = yield* solidPlaces(extraSolids);
   yield;
   const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares(), todays = place => { const p = backAt(...place); return nodes.find(node => away(node, p) < MEET); };
   const gaps = NO_WAYS.map(line => line.map(todays));
@@ -179,17 +179,29 @@ export function* guideGraphSteps() {
 }
 
 /** The guide of the campus over the joined network. A place inside one of the added houses is no goal. */
-export function* guideSteps() {
-  const { data, blocked, between } = yield* guideGraphSteps(), graph = createNavGraph(data), guide = createCampusNavigation({ graph });
+export function* guideSteps({extraSolids=[]}={}) {
+  const { data, blocked, between } = yield* guideGraphSteps({extraSolids}), graph = createNavGraph(data), guide = createCampusNavigation({ graph });
+  // Closed exterior footprint: no station-specific POI or route is introduced.
+  const previewBlocked=({x,z})=>extraSolids.some(({polygon})=>polygonOverlap(x,z,polygon,CLEAR));
+  const crossesPreview=(points=[])=>extraSolids.length>0 && points.some((b,i)=>{
+    if(!i)return previewBlocked(b);
+    const a=points[i-1],n=Math.ceil(away(a,b)/.12)||1;
+    for(let k=0;k<=n;k++)if(previewBlocked({x:a.x+(b.x-a.x)*k/n,z:a.z+(b.z-a.z)*k/n}))return true;
+    return false;
+  });
   const { minX, maxX, minZ, maxZ } = WORLD_BOUNDS, door = Object.freeze(frontAt(...FRONT_DOOR));
   // Where the streets would lead far around, the game's guide goes straight over open ground. Not through a wall, though.
   const solver = Object.freeze({
     ...guide.solver,
     solve(from, to) {
       const way = guide.solver.solve(from, to);
-      if (way.mode !== ROUTE_MODE.DIRECT || !between(from, to)) return way;
+      const previewCrossing=crossesPreview(way.points);
+      if (!previewCrossing && (way.mode !== ROUTE_MODE.DIRECT || !between(from, to))) return way;
       const around = createRouteSolver(graph, { directDistance: 0, snapMaxDistance: way.distance * .999 }).solve(from, to);
-      return around.mode === ROUTE_MODE.NETWORK ? around : way;
+      if(around.mode===ROUTE_MODE.NETWORK&&!crossesPreview(around.points))return around;
+      // Never fall back to a straight route through the closed exterior.
+      if(previewCrossing)return Object.freeze({ok:false,reason:'BLOCKED',points:Object.freeze([])});
+      return way;
     }
   });
   return Object.freeze({
@@ -200,10 +212,11 @@ export function* guideSteps() {
       return target?.poiId === 'poi.woonam-aircraft' ? Object.freeze({ ...target, x: AIRCRAFT.x, z: AIRCRAFT.z, approach: AIRCRAFT.view, arrivalRadius: 3 }) : target;
     },
     mapPointTarget(point, space) {
+      if ((space===undefined||space==='campus') && Number.isFinite(point?.x)&&Number.isFinite(point?.z)&&previewBlocked(point)) return Object.freeze({supported:false,reason:'BLOCKED',cancelActiveGoal:true});
       const answer = guide.mapPointTarget(point, space);
       if (answer.reason === 'BLOCKED' && !(point.x > minX && point.x < maxX && point.z > minZ && point.z < maxZ)) return Object.freeze({ supported: false, reason: 'OFF_NETWORK' });
       return answer.supported && blocked(point) ? Object.freeze({ supported: false, reason: 'BLOCKED' }) : answer;
     }
   });
 }
-export const createGuide = () => finish(guideSteps());
+export const createGuide = options => finish(guideSteps(options));

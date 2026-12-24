@@ -2,6 +2,8 @@ import { normalizeMusicState, resolveMusicBinding } from "./music-binding-resolv
 
 const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
 const assetKey = asset => JSON.stringify([asset.id, asset.uri || ""]);
+// A decoded track is 17~23 MB. Keep the one that plays and the most recent other one.
+export const MAX_DECODED_TRACKS = 2;
 
 export function createRuntimeMusicLayer({
   getContext,
@@ -29,6 +31,8 @@ export function createRuntimeMusicLayer({
   let currentResolved = resolveMusicBinding(project, desired);
   const handles = new Map();
   const buffers = new Map();
+  const bufferUse = new Map();
+  let useCounter = 0;
 
   function context() { return getContext?.() ?? null; }
   function output() { return getOutput?.() ?? null; }
@@ -88,7 +92,7 @@ export function createRuntimeMusicLayer({
   async function bufferFor(asset) {
     const ctx = context();
     const key = assetKey(asset);
-    if (buffers.has(key)) return buffers.get(key);
+    if (buffers.has(key)) { bufferUse.set(key, ++useCounter); return buffers.get(key); }
     // Cache the in-flight decode too. Clearing the cache cannot be undone by
     // an older load completing after a project change or disposal.
     const pending = (async () => {
@@ -99,11 +103,38 @@ export function createRuntimeMusicLayer({
       return buffer;
     })();
     buffers.set(key, pending);
+    bufferUse.set(key, ++useCounter);
     try { return await pending; }
     catch (error) {
       if (buffers.get(key) === pending) buffers.delete(key);
       throw error;
     }
+  }
+
+  // Drop the oldest decoded tracks that nothing is playing; the browser keeps the file bytes.
+  function trimBuffers(keepKey) {
+    if (buffers.size <= MAX_DECODED_TRACKS) return;
+    const playing = new Set([...handles.values()].map(handle => handle.assetKey));
+    const idle = [...buffers.keys()].filter(key => key !== keepKey && !playing.has(key))
+      .sort((a, b) => (bufferUse.get(a) ?? 0) - (bufferUse.get(b) ?? 0));
+    while (buffers.size > MAX_DECODED_TRACKS && idle.length) {
+      const key = idle.shift();
+      buffers.delete(key);
+      bufferUse.delete(key);
+    }
+  }
+
+  // Fetch and decode the track another state would play, without switching to it.
+  async function preload(state) {
+    const ctx = context();
+    if (disposed || !project || !ctx || ctx.state !== "running") return false;
+    const resolved = resolveMusicBinding(project, normalizeMusicState(state));
+    if (!resolved.asset) return false;
+    const key = assetKey(resolved.asset);
+    try { await bufferFor(resolved.asset); }
+    catch { return false; }
+    trimBuffers(key);
+    return buffers.has(key);
   }
 
   function startCue(resolved, buffer) {
@@ -186,6 +217,7 @@ export function createRuntimeMusicLayer({
       configureSource(handle, resolved.cue);
       fadeHandle(handle, target, resolved.cue.transition?.fadeInSeconds ?? 0);
     }
+    trimBuffers(handle.assetKey);
     return true;
   }
 
@@ -196,6 +228,7 @@ export function createRuntimeMusicLayer({
     degraded = false;
     lastError = null;
     buffers.clear();
+    bufferUse.clear();
     generation += 1;
     return apply(generation);
   }
@@ -239,6 +272,7 @@ export function createRuntimeMusicLayer({
       fadingSources: [...handles.values()].filter(handle => handle.timer !== null).length,
       degraded,
       lastError,
+      decodedTracks: buffers.size,
       volume
     });
   }
@@ -248,6 +282,7 @@ export function createRuntimeMusicLayer({
     setConfigError,
     setState,
     setVolume,
+    preload,
     refresh: () => apply(++generation),
     status,
     dispose() {

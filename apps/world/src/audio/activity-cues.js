@@ -1,12 +1,24 @@
-// Small procedural prototype cues. No asset loading, extra AudioContext or timers.
-// Every source routes through worldAudio.playCue and its existing master volume.
+// Footsteps, doors and body cues. The recorded sound pack plays when its file is decoded
+// (worldAudio.playSample); otherwise the small procedural cue below sounds as before.
+// Every source routes through worldAudio and its existing master volume. No extra AudioContext or timers.
 export const MAX_ACTIVITY_SOURCES = 3;
-const SURFACES = Object.freeze({
+const SURFACES = ({
   'hard-outdoor': { duration: .12, tone: 185, noise: .26, smoothing: .32, gain: .17 },
   'soft-outdoor': { duration: .17, tone: 110, noise: .7, smoothing: .2, gain: .13 },
   'indoor-hard': { duration: .15, tone: 290, noise: .2, smoothing: .48, gain: .15 },
   'indoor-soft': { duration: .13, tone: 95, noise: .18, smoothing: .08, gain: .12 }
 });
+// Snow has no procedural profile of its own: it falls back to the soft outdoor one.
+SURFACES.snow = SURFACES['soft-outdoor'];
+const SURFACE_SAMPLES = Object.freeze({
+  'hard-outdoor': 'sfx_footstep_hard_outdoor', 'soft-outdoor': 'sfx_footstep_soft_outdoor',
+  'indoor-hard': 'sfx_footstep_indoor_hard', 'indoor-soft': 'sfx_footstep_indoor_soft', snow: 'sfx_footstep_snow'
+});
+const DOOR_SAMPLES = Object.freeze({ wood: 'sfx_door_wood', glass: 'sfx_door_glass', threshold: 'sfx_door_auto' });
+// Recorded only: no procedural cue existed for these, so they stay silent without the file.
+const BODY_SAMPLES = Object.freeze({ jump: 'sfx_jump', land: 'sfx_land', sit: 'sfx_sit' });
+// One file per surface: step through a few playback rates so a walk does not sound stamped.
+const STEP_RATES = Object.freeze([1, 0.94, 1.05, 0.97, 1.08, 0.92]);
 const DOORS = Object.freeze({
   wood: { duration: .28, tone: 155, noise: .25, smoothing: .13, gain: .2 },
   glass: { duration: .24, tone: 460, noise: .2, smoothing: .35, gain: .14 },
@@ -33,7 +45,20 @@ function makeBuffer(context, profile, variant, door) {
 
 export function createActivityCueRenderer({ audio } = {}) {
   const voices = new Set(), buffers = new Map();
-  let disposed = false, sequence = 0;
+  let disposed = false, sequence = 0, sampleSteps = 0, samplesPlayed = 0;
+  function playRecorded(cue, door) {
+    if (!audio?.playSample) return false;
+    const id = door ? DOOR_SAMPLES[cue.family] : cue.kind === 'footstep' ? SURFACE_SAMPLES[cue.surface] : BODY_SAMPLES[cue.kind];
+    if (!id) return false;
+    const step = cue.kind === 'footstep';
+    const run = step && cue.gait === 'RUN';
+    const rate = step ? STEP_RATES[sampleSteps % STEP_RATES.length] * (run ? 1.08 : 1) : 1;
+    let played = false;
+    try { played = audio.playSample(id, { rate, gain: run ? 1.12 : 1 }) === true; }
+    catch { played = false; }
+    if (played) { samplesPlayed++; if (step) sampleSteps++; }
+    return played;
+  }
   function release(voice, stop = false) {
     if (!voices.delete(voice)) return;
     voice.source.onended = null;
@@ -46,6 +71,7 @@ export function createActivityCueRenderer({ audio } = {}) {
     play(cue) {
       if (disposed) return false;
       const door = cue?.kind === 'door';
+      if (playRecorded(cue ?? {}, door)) return true;
       const profile = door ? DOORS[cue.family] : cue?.kind === 'footstep' ? SURFACES[cue.surface] : null;
       if (!profile || !audio?.playCue) return false;
       if (voices.size >= MAX_ACTIVITY_SOURCES) {
@@ -77,8 +103,10 @@ export function createActivityCueRenderer({ audio } = {}) {
       });
       return accepted === true && rendered;
     },
+    // Jump, landing and sitting are recorded only: silent until their file is decoded.
+    playBody(kind) { return !disposed && Object.hasOwn(BODY_SAMPLES, kind) && playRecorded({ kind }, false); },
     stop,
-    status: () => ({ activeSources: voices.size, sourceBudget: MAX_ACTIVITY_SOURCES, cachedBuffers: buffers.size }),
+    status: () => ({ activeSources: voices.size, sourceBudget: MAX_ACTIVITY_SOURCES, cachedBuffers: buffers.size, samplesPlayed }),
     dispose() { if (disposed) return; disposed = true; stop(); buffers.clear(); }
   };
 }

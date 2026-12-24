@@ -25,6 +25,236 @@
           "endSeconds": 35.78195
         }
       }
+    },
+    {
+      "id": "music.campus_day",
+      "type": "audio",
+      "uri": "/assets/audio/v1/bgm_campus_day.mp3",
+      "title": "캠퍼스 낮",
+      "artist": "",
+      "fileName": "bgm_campus_day.mp3",
+      "mimeType": "audio/mpeg",
+      "byteLength": 732578,
+      "durationSeconds": 61.022041,
+      "rights": {
+        "source": "INHA WORLD sound pack v1",
+        "license": "internal",
+        "approved": true
+      },
+      "editor": {
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 60.176576
+        }
+      }
+    },
+    {
+      "id": "music.campus_night",
+      "type": "audio",
+      "uri": "/assets/audio/v1/bgm_campus_night.mp3",
+      "title": "캠퍼스 밤",
+      "artist": "",
+      "fileName": "bgm_campus_night.mp3",
+      "mimeType": "audio/mpeg",
+      "byteLength": 642351,
+      "durationSeconds": 64.20898,
+      "rights": {
+        "source": "INHA WORLD sound pack v1",
+        "license": "internal",
+        "approved": true
+      },
+      "editor": {
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 63.716848
+        }
+      }
+    },
+    {
+      "id": "music.inkyung",
+      "type": "audio",
+      "uri": "/assets/audio/v1/bgm_inkyung.mp3",
+      "title": "인경호",
+      "artist": "",
+      "fileName": "bgm_inkyung.mp3",
+      "mimeType": "audio/mpeg",
+      "byteLength": 660793,
+      "durationSeconds": 55.04,
+      "rights": {
+        "source": "INHA WORLD sound pack v1",
+        "license": "internal",
+        "approved": true
+      },
+      "editor": {
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 54.153107
+        }
+      }
+    },
+    {
+      "id": "music.title",
+      "type": "audio",
+      "uri": "/assets/audio/v1/bgm_title.mp3",
+      "title": "첫 화면",
+      "artist": "",
+      "fileName": "bgm_title.mp3",
+      "mimeType": "audio/mpeg",
+      "byteLength": 607503,
+      "durationSeconds": 50.599184,
+      "rights": {
+        "source": "INHA WORLD sound pack v1",
+        "license": "internal",
+        "approved": true
+      },
+      "editor": {
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 49.892562
+        }
+      }
+    },
+    {
+      "id": "music.jeongseok",
+      "type": "audio",
+      "uri": "/assets/audio/v1/bgm_jeongseok.mp3",
+      "title": "정석학술정보관",
+      "artist": "",
+      "fileName": "bgm_jeongseok.mp3",
+      "mimeType": "audio/mpeg",
+      "byteLength": 490580,
+      "durationSeconds": 49.031837,
+      "rights": {
+        "source": "INHA WORLD sound pack v1",
+        "license": "internal",
+        "approved": true
+      },
+      "editor": {
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 48.259546
+        }
+      }
+    },
+    {
+      "id": "music.back_gate",
+      "type": "audio",
+      "uri": "/assets/audio/v1/bgm_back_gate.mp3",
+      "title": "후문가",
+      "artist": "",
+      "fileName": "bgm_back_gate.mp3",
+      "mimeType": "audio/mpeg",
+      "byteLength": 677093,
+      "durationSeconds": 56.398367,
+      "rights": {
+        "source": "INHA WORLD sound pack v1",
+        "license": "internal",
+        "approved": true
+      },
+      "editor": {
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 55.793968
+        }
+      }
+    },
+    {
+      "id": "music.sports",
+      "type": "audio",
+      "uri": "/assets/audio/v1/bgm_sports.mp3",
+      "title": "운동장",
+      "artist": "",
+      "fileName": "bgm_sports.mp3",
+      "mimeType": "audio/mpeg",
+      "byteLength": 652643,
+      "durationSeconds": 54.360816,
+      "rights": {
+        "source": "INHA WORLD sound pack v1",
+        "license": "internal",
+        "approved": true
+      },
+      "editor": {
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 54.193537
+        }
+      }
+    },
+    {
+      "id": "music.dorm",
+      "type": "audio",
+      "uri": "/assets/audio/v1/bgm_dorm.mp3",
+      "title": "기숙사",
+      "artist": "",
+      "fileName": "bgm_dorm.mp3",
+      "mimeType": "audio/mpeg",
+      "byteLength": 732891,
+      "durationSeconds": 61.048163,
+      "rights": {
+        "source": "INHA WORLD sound pack v1",
+        "license": "internal",
+        "approved": true
+      },
+      "editor": {
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 60.718254
+        }
+      }
+    },
+    {
+      "id": "music.battle",
+      "type": "audio",
+      "uri": "/assets/audio/v1/bgm_battle.mp3",
+      "title": "전투",
+      "artist": "",
+      "fileName": "bgm_battle.mp3",
+      "mimeType": "audio/mpeg",
+      "byteLength": 680542,
+      "durationSeconds": 56.685714,
+      "rights": {
+        "source": "INHA WORLD sound pack v1",
+        "license": "internal",
+        "approved": true
+      },
+      "editor": {
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 56.389456
+        }
+      }
+    },
+    {
+      "id": "music.event",
+      "type": "audio",
+      "uri": "/assets/audio/v1/bgm_event.mp3",
+      "title": "행사",
+      "artist": "",
+      "fileName": "bgm_event.mp3",
+      "mimeType": "audio/mpeg",
+      "byteLength": 673645,
+      "durationSeconds": 56.11102,
+      "rights": {
+        "source": "INHA WORLD sound pack v1",
+        "license": "internal",
+        "approved": true
+      },
+      "editor": {
+        "loop": {
+          "enabled": false,
+          "startSeconds": 0,
+          "endSeconds": 55.924966
+        }
+      }
     }
   ],
   "cues": [
@@ -51,6 +281,226 @@
         "production-pilot"
       ],
       "notes": "First Production Music pilot. Specific semantic Place binding avoids leaking into the wider Inkyung/Student Center PlaceZone."
+    },
+    {
+      "id": "cue.campus_day",
+      "name": "캠퍼스 낮",
+      "assetId": "music.campus_day",
+      "bus": "music",
+      "gain": 0.6,
+      "loop": {
+        "enabled": true,
+        "startSeconds": 0.204966,
+        "endSeconds": 60.176576
+      },
+      "transition": {
+        "fadeInSeconds": 1,
+        "fadeOutSeconds": 1.5
+      },
+      "priority": 0,
+      "tags": [
+        "campus_day",
+        "sound-pack-v1"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "cue.campus_night",
+      "name": "캠퍼스 밤",
+      "assetId": "music.campus_night",
+      "bus": "music",
+      "gain": 0.6,
+      "loop": {
+        "enabled": true,
+        "startSeconds": 0.547664,
+        "endSeconds": 63.716848
+      },
+      "transition": {
+        "fadeInSeconds": 1,
+        "fadeOutSeconds": 1.5
+      },
+      "priority": 0,
+      "tags": [
+        "campus_night",
+        "sound-pack-v1"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "cue.inkyung",
+      "name": "인경호",
+      "assetId": "music.inkyung",
+      "bus": "music",
+      "gain": 0.6,
+      "loop": {
+        "enabled": true,
+        "startSeconds": 0.140408,
+        "endSeconds": 54.153107
+      },
+      "transition": {
+        "fadeInSeconds": 1,
+        "fadeOutSeconds": 1.5
+      },
+      "priority": 0,
+      "tags": [
+        "inkyung",
+        "sound-pack-v1"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "cue.title",
+      "name": "첫 화면",
+      "assetId": "music.title",
+      "bus": "music",
+      "gain": 0.6,
+      "loop": {
+        "enabled": true,
+        "startSeconds": 0.329365,
+        "endSeconds": 49.892562
+      },
+      "transition": {
+        "fadeInSeconds": 1,
+        "fadeOutSeconds": 1.5
+      },
+      "priority": 0,
+      "tags": [
+        "title",
+        "sound-pack-v1"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "cue.jeongseok",
+      "name": "정석학술정보관",
+      "assetId": "music.jeongseok",
+      "bus": "music",
+      "gain": 0.6,
+      "loop": {
+        "enabled": true,
+        "startSeconds": 0.27381,
+        "endSeconds": 48.259546
+      },
+      "transition": {
+        "fadeInSeconds": 1,
+        "fadeOutSeconds": 1.5
+      },
+      "priority": 0,
+      "tags": [
+        "jeongseok",
+        "sound-pack-v1"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "cue.back_gate",
+      "name": "후문가",
+      "assetId": "music.back_gate",
+      "bus": "music",
+      "gain": 0.6,
+      "loop": {
+        "enabled": true,
+        "startSeconds": 0.43,
+        "endSeconds": 55.793968
+      },
+      "transition": {
+        "fadeInSeconds": 1,
+        "fadeOutSeconds": 1.5
+      },
+      "priority": 0,
+      "tags": [
+        "back_gate",
+        "sound-pack-v1"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "cue.sports",
+      "name": "운동장",
+      "assetId": "music.sports",
+      "bus": "music",
+      "gain": 0.6,
+      "loop": {
+        "enabled": true,
+        "startSeconds": 0.863537,
+        "endSeconds": 54.193537
+      },
+      "transition": {
+        "fadeInSeconds": 1,
+        "fadeOutSeconds": 1.5
+      },
+      "priority": 0,
+      "tags": [
+        "sports",
+        "sound-pack-v1"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "cue.dorm",
+      "name": "기숙사",
+      "assetId": "music.dorm",
+      "bus": "music",
+      "gain": 0.6,
+      "loop": {
+        "enabled": true,
+        "startSeconds": 0.713197,
+        "endSeconds": 60.718254
+      },
+      "transition": {
+        "fadeInSeconds": 1,
+        "fadeOutSeconds": 1.5
+      },
+      "priority": 0,
+      "tags": [
+        "dorm",
+        "sound-pack-v1"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "cue.battle",
+      "name": "전투",
+      "assetId": "music.battle",
+      "bus": "music",
+      "gain": 0.6,
+      "loop": {
+        "enabled": true,
+        "startSeconds": 0.7339,
+        "endSeconds": 56.389456
+      },
+      "transition": {
+        "fadeInSeconds": 1,
+        "fadeOutSeconds": 1.5
+      },
+      "priority": 0,
+      "tags": [
+        "battle",
+        "sound-pack-v1"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "cue.event",
+      "name": "행사",
+      "assetId": "music.event",
+      "bus": "music",
+      "gain": 0.6,
+      "loop": {
+        "enabled": true,
+        "startSeconds": 0.844444,
+        "endSeconds": 55.924966
+      },
+      "transition": {
+        "fadeInSeconds": 1,
+        "fadeOutSeconds": 1.5
+      },
+      "priority": 0,
+      "tags": [
+        "event",
+        "sound-pack-v1"
+      ],
+      "notes": ""
     }
   ],
   "bindings": [
@@ -62,11 +512,200 @@
       "enabled": true,
       "priority": 10,
       "fallback": "silence"
+    },
+    {
+      "id": "binding.campus_day.1",
+      "targetType": "scene",
+      "targetId": "SCENE_CAMPUS_DAY",
+      "cueId": "cue.campus_day",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.campus_night.1",
+      "targetType": "scene",
+      "targetId": "SCENE_CAMPUS_NIGHT",
+      "cueId": "cue.campus_night",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.inkyung.1",
+      "targetType": "placeZone",
+      "targetId": "AREA_INKYUNG_STUDENT_CENTER",
+      "cueId": "cue.inkyung",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.title.1",
+      "targetType": "scene",
+      "targetId": "SCENE_TITLE",
+      "cueId": "cue.title",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.1",
+      "targetType": "placeZone",
+      "targetId": "AREA_JUNGSEOK_WOONAM",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.2",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_LOBBY",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.3",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_B1_READING",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.4",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_B1_CREATIVE",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.back_gate.1",
+      "targetType": "placeZone",
+      "targetId": "AREA_BACK_GATE",
+      "cueId": "cue.back_gate",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.back_gate.2",
+      "targetType": "placeZone",
+      "targetId": "AREA_BACK_MARKET_67",
+      "cueId": "cue.back_gate",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.back_gate.3",
+      "targetType": "placeZone",
+      "targetId": "AREA_BACK_MARKET_91",
+      "cueId": "cue.back_gate",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.back_gate.4",
+      "targetType": "placeZone",
+      "targetId": "AREA_BACK_MARKET_NORTH",
+      "cueId": "cue.back_gate",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.back_gate.5",
+      "targetType": "placeZone",
+      "targetId": "AREA_BACK_MARKET_WEST",
+      "cueId": "cue.back_gate",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.back_gate.6",
+      "targetType": "placeZone",
+      "targetId": "AREA_CULTURE_STREET",
+      "cueId": "cue.back_gate",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.sports.1",
+      "targetType": "placeZone",
+      "targetId": "AREA_SPORTS",
+      "cueId": "cue.sports",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.dorm.1",
+      "targetType": "placeZone",
+      "targetId": "AREA_DORM_SOUTH",
+      "cueId": "cue.dorm",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.dorm.2",
+      "targetType": "placeZone",
+      "targetId": "AREA_DORM_EAST",
+      "cueId": "cue.dorm",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.dorm.3",
+      "targetType": "room",
+      "targetId": "ROOM_DORM1_LOBBY",
+      "cueId": "cue.dorm",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.dorm.4",
+      "targetType": "room",
+      "targetId": "ROOM_PERSONAL_BASIC",
+      "cueId": "cue.dorm",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.battle.1",
+      "targetType": "scene",
+      "targetId": "SCENE_BATTLE",
+      "cueId": "cue.battle",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.event.1",
+      "targetType": "scene",
+      "targetId": "SCENE_EVENT",
+      "cueId": "cue.event",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
     }
   ],
   "metadata": {
     "createdBy": "music-editor-p1",
-    "state": "biryong-production-pilot",
+    "state": "sound-pack-v1",
     "runtimeSha256": "f6ee6defc4ce3955d32fc8a3798831d7304fdd2694cbbb3c551980ff315aecc9"
   }
 }

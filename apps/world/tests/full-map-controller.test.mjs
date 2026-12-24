@@ -698,3 +698,12 @@ test("the gym's old and current names select the same current-name destination",
     assert.equal(r.controller.destination, null);
   }
 });
+
+
+test('a preview-specific blocked-map selection cancels existing guidance, ordinary blocked selection does not',()=>{
+  let clears=0,preview=false;
+  const r=rig({navigation:{snapshot:()=>({destination:null}),setPoi:()=>true,resolveMapPoint:()=>({supported:false,reason:'BLOCKED',...(preview?{cancelActiveGoal:true}:{})}),clear(){clears++;},onChange(){}}});
+  r.controller.open();
+  r.controller.selectMapPoint({x:50,z:50});assert.equal(clears,0);
+  preview=true;r.controller.selectMapPoint({x:50,z:50});assert.equal(clears,1);
+});

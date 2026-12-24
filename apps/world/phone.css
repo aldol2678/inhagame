@@ -147,7 +147,7 @@ body[data-phone-open="true"] > :not(#application):not(.smartphone) { visibility:
 .phone-messages-inbox { display:grid; gap:6px; }
 .smartphone .phone-messages-inbox-item { display:grid; grid-template-columns:1fr auto; text-align:left; gap:3px; overflow-wrap:anywhere; width:100%; }
 .phone-messages-inbox-item small { grid-column:1 / -1; font-size:12px; opacity:.85; }
-.phone-messages-count { justify-self:start; box-sizing:border-box; min-width:24px; text-align:center; color:#172d3c; background:#ffe393; border-radius:30px; padding:2px 7px; }
+.phone-messages-count { display:inline-grid; place-items:center; align-self:center; justify-self:start; box-sizing:border-box; min-width:28px; min-height:28px; font-size:13px; line-height:1.2; font-variant-numeric:tabular-nums; text-align:center; color:#172d3c; background:#ffe393; border-radius:30px; padding:2px 7px; }
 .phone-messages-thread { display:grid; gap:8px; max-height:none; }
 .phone-messages-entry { padding:10px; min-width:0; overflow-wrap:anywhere; background:#17374dcc; border-radius:14px; }
 .phone-messages-entry.is-mine { background:#24645dcc; margin-left:14px; }
