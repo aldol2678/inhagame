@@ -456,13 +456,13 @@ test('the current look is fully recorded and cannot be recorded in CI',()=>{
   const closeups=['entry-front','entry-left45','entry-right45','entry-walk','canopy','west'].map(mode=>'desktop-bldg_jungseok-'+mode);
   assert.deepEqual(Object.keys(views).sort(),[...sizes,'desktop-bldg_01-entry',...closeups].sort());
   for(const [key,grid] of Object.entries(views)){
-    assert.equal(grid.length,LOOK_ROWS,key);assert.ok(grid.every(row=>row.length===LOOK_COLUMNS*6),key);
-    assert.ok(new Set(grid.join('').match(/.{6}/g)).size>20,key+' records a building, not a blank frame');
+    assert.equal(grid.length,LOOK_ROWS,key);assert.ok(grid.every(row=>row.length===LOOK_COLUMNS*8),key);
+    assert.ok(new Set(grid.join('').match(/.{8}/g)).size>20,key+' records a building, not a blank frame');
     assert.equal(compareLook(grid,grid).matches,true,key);
   }
   const runner=read('./browser/hall-library-hosted-smoke.mjs');
   assert.match(runner,/assert\.ok\(!\(recordingLook&&\(process\.env\.GITHUB_ACTIONS\|\|comparing\)\)/);
-  assert.match(runner,/a missing Main Hall grand stair/);
+  assert.match(runner,/for\(const name of LOOK_PARTS\[id\]\)/);assert.match(runner,/moved by 0\.5 m/);
 });
 
 test('the look check notices one changed cell and a faint overall tint',()=>{
@@ -474,7 +474,48 @@ test('the look check notices one changed cell and a faint overall tint',()=>{
   assert.equal(cell.matches,false);assert.deepEqual(cell.cells,[{row:2,column:1,delta:9}],'rows run top-down');
   assert.equal(compareLook(base,paint(2,4,2,2,108)).matches,true,'rasterizer margin');
   assert.equal(compareLook(base,paint(0,0,width,height,102)).matches,false,'whole-building tint');
+  const split=data.slice();for(let y=4;y<6;y++)for(const [x,value] of [[2,0],[3,200]])split.fill(value,((height-1-y)*width+x)*4,((height-1-y)*width+x)*4+3);
+  assert.deepEqual(compareLook(base,lookGrid(split,width,height)).cells,[{row:2,column:1,delta:100}],'a pattern with the same mean colour');
   assert.throws(()=>compareLook(base,base.slice(1)),/different sizes/);
   assert.throws(()=>compareLook(['zz'],['zz']),/Invalid look grid/);
   assert.throws(()=>lookGrid(data,width,height+1),/framebuffer/);
+});
+
+test('every file the look check loads starts it, alone, in both dispatchers',async()=>{
+  const {select}=await import('../../../.github/ci/group-filter.mjs');
+  const {matchPath}=await import('../../../.github/ci/phone-surface-scope.mjs');
+  const world=new URL('../',import.meta.url),loaded=new Set();
+  // The building page, its runner, and the editor page the preview check opens.
+  const queue=['tests/browser/hall-library-hosted-harness.html','tests/browser/hall-library-hosted-smoke.mjs','editor/music/index.html'];
+  while(queue.length){
+    const file=queue.pop();
+    if(loaded.has(file)||!existsSync(new URL(file,world))||!/\.\w+$/.test(file))continue;
+    loaded.add(file);
+    if(!/\.(m?js|html)$/.test(file))continue;
+    for(const [,path] of readFileSync(new URL(file,world),'utf8').matchAll(/(?:from\s*|import\s*\(?\s*|new URL\(\s*|src=)["'`]([./][^"'`$]*)["'`]/g)){
+      const target=new URL(path.split('?')[0].replace(/^\//,''),path.startsWith('/')?world:new URL(file,world)).href;
+      if(target.startsWith(world.href)&&!target.includes('/node_modules/'))queue.push(target.slice(world.href.length));
+    }
+  }
+  assert.ok(loaded.size>150,'the imports were followed');
+  for(const file of ['src/player-dimensions.js','src/reality-adapter.js','src/geo-coordinates.js','src/render-chunk-registry.js','data/reality/campus-site.json','src/music-editor/music-editor-app.js'])
+    assert.ok(loaded.has(file),file+' is loaded');
+  const standalone=read('../../../.github/workflows/hall-library-candidate-browser.yml').split('\npermissions:')[0].match(/(?<=^ +- ')[^']+(?=')/gm);
+  for(const file of loaded){
+    const changed='apps/world/'+file;
+    assert.ok(standalone.some(pattern=>matchPath(pattern,changed)),changed+' starts the standalone workflow');
+    assert.equal(select('browser',[changed]).suites['hall-library-candidate'],true,changed+' selects the grouped suite');
+  }
+});
+
+test('a hand-run comparison accepts the intended redesigns and nothing else',()=>{
+  const runner=read('./browser/hall-library-hosted-smoke.mjs');
+  const intended=new Function(runner.match(/const INTENDED_CHANGE=[\s\S]*?const intendedDifference=[^;]*;/)[0]+'return intendedDifference;')();
+  const hall='Main Hall remains exactly equal to pre-exterior main',library='Jeongseok RGB pixels outside entrance/stair ROI remain exact';
+  assert.equal(intended('desktop-bldg_01-reflected',hall),true);assert.equal(intended('desktop-bldg_jungseok-canopy-control',library),true);
+  const west=(outsideExactChanged,significant)=>intended('desktop-bldg_jungseok-west-control',library,{outsideExactChanged,outsidePixelDiagnostics:{significant}});
+  assert.equal(west(1,0),true,'one edge pixel');assert.equal(west(5,0),false,'the west facade was not redesigned');assert.equal(west(1,1),false);
+  assert.equal(intended('desktop-bldg_01-reflected',library),false);assert.equal(intended('portrait-bldg_jungseok-control','another broken rule'),false);
+  assert.match(runner,/assert\.deepEqual\(unexpected,\[\]/);assert.match(runner,/differing\?'EXPECTED_DIFFERENCES':'PASS'/);
+  assert.match(read('../../../.github/workflows/world-history-comparison.yml'),/WORLD_HALL_LIBRARY_SCOPE_BASE: [0-9a-f]{40}\n/);
 });

@@ -277,6 +277,17 @@ try {
     for(const part of parts)part.enabled=visible;
     return parts.length;
   }
+  // Negative control: the same part, still there but moved by a few decimetres.
+  function partShift(name,metres){
+    const parts=selected[state.id].find(entity=>entity.name.startsWith(name));
+    if(!parts.length)fail('Missing landmark part '+name);
+    for(const part of parts)part.translate(metres,0,0);
+    return parts.length;
+  }
+  function renderer(){
+    const gl=app.graphicsDevice.gl,info=gl.getExtension('WEBGL_debug_renderer_info');
+    return {renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'unknown',samples:gl.getParameter(gl.SAMPLES),userAgent:navigator.userAgent};
+  }
   function lifecycle() {
     if (state.presentation !== 'candidate') fail('Lifecycle requires candidate mode');
     const root = selected[state.id], receipt = [];
@@ -340,7 +351,7 @@ try {
     campus.root.destroy();campus=null;world.enabled=true;
     return {fadesAfterDestroy};
   }
-  Object.assign(qa,{comparing,view,stats,framing,pixels,look,partVisibility,diagnosticEvidence,lifecycle,campusLifecycle,campusView,campusVisibility,disposeCampus});
+  Object.assign(qa,{comparing,view,stats,framing,pixels,look,partVisibility,partShift,renderer,diagnosticEvidence,lifecycle,campusLifecycle,campusView,campusVisibility,disposeCampus});
   app.start(); view(); qa.ready = true;
 } catch (error) { qa.error = error.stack || String(error); throw error; }
 </script></body></html>

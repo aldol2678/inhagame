@@ -35,6 +35,17 @@ const historyMode=process.env.WORLD_HALL_LIBRARY_HISTORY||'';
 assert.ok(['','compare'].includes(historyMode),'WORLD_HALL_LIBRARY_HISTORY must be empty or compare');
 const comparing=historyMode==='compare';
 const presentations=comparing?['currentmain','baseline108','previous144','baseline108materials','previous144materials','preexterior','candidate']:['candidate'];
+const LOOK_PARTS={
+  bldg_01:['bldg_01_windows','bldg_01_roof','hall_facade','hall_grand_stair','hall_candidate_entry','hall_stone_foundation'],
+  bldg_jungseok:['bldg_jungseok_windows','bldg_jungseok_roof','library_photo_base','library_canonical_approaches','library_upper_pavilion']
+};
+// What the 2026-11-29 redesigns changed on purpose since PRE_EXTERIOR. A comparison ends
+// with EXPECTED_DIFFERENCES when only these differ and fails on any other difference.
+const INTENDED_CHANGE={bldg_01:'Main Hall remains exactly equal to pre-exterior main',bldg_jungseok:'Jeongseok RGB pixels outside entrance/stair ROI remain exact'};
+// The west facade was not redesigned: there, only up to 4 edge pixels may differ, and only
+// by a shade nobody can see (the comparison's own threshold for a significant change).
+const intendedDifference=(view,rule,exterior)=>rule===INTENDED_CHANGE[/bldg_(01|jungseok)/.exec(view)[0]]&&
+  (!view.includes('-west-')||(exterior.outsideExactChanged<=4&&exterior.outsidePixelDiagnostics.significant===0));
 const lookPath=fileURLToPath(new URL('../fixtures/hall-library-current-look.json',import.meta.url));
 const recordingLook=process.env.WORLD_HALL_LIBRARY_RECORD_LOOK==='1';
 assert.ok(!(recordingLook&&(process.env.GITHUB_ACTIONS||comparing)),'the current look is recorded locally and reviewed as a diff, never in CI');
@@ -291,12 +302,13 @@ try {
     report.screenshots.push(name+'.png');
   };
   // The strict preservation rules still run in a comparison. A rule that today's
-  // redesigned building no longer meets is written down with its reason.
-  const recordHistory=(view,rule)=>{
+  // redesigned building no longer meets is written down with its reason, and only the
+  // intended ones are accepted at the end.
+  const recordHistory=(view,rule,exterior)=>{
     try{rule();report.historyDifferences.push({view,since:PRE_EXTERIOR,preserved:true});}
     catch(error){
       if(error.code!=='ERR_ASSERTION')throw error;
-      report.historyDifferences.push({view,since:PRE_EXTERIOR,preserved:false,rule:error.message.split('\n')[0]});
+      report.historyDifferences.push({view,since:PRE_EXTERIOR,preserved:false,rule:error.message.split('\n')[0],intended:intendedDifference(view,error.message.split('\n')[0],exterior)});
     }
   };
   const recordedLook=comparing||recordingLook?null:JSON.parse(await readFile(lookPath,'utf8')).views;
@@ -308,7 +320,7 @@ try {
     if(recordingLook)return;
     assert.ok(recordedLook[key],key+' has a recorded current look');
     const result=compareLook(recordedLook[key],grid);report.look.views.push({key,...result});
-    if(!result.matches)console.log(`Look changed: ${key} ${JSON.stringify(result)}\n${JSON.stringify({[key]:grid})}`);
+    if(!result.matches)console.log(`Look changed: ${key} ${JSON.stringify(result)}`);
   };
   const checkLookNotices=async(key,what)=>{
     if(comparing)return;
@@ -408,6 +420,8 @@ try {
   await withDeadline('fixture navigation',()=>Promise.race([page.goto(`${smoke.origin}/tests/browser/hall-library-hosted-harness.html${comparing?'?history=compare':''}`,{waitUntil:'domcontentloaded',timeout:20000}),fatal]),22000);
   await withDeadline('fixture readiness',()=>Promise.race([page.waitForFunction(()=>window.__HALL_LIBRARY_HOSTED_QA__?.ready||window.__HALL_LIBRARY_HOSTED_QA__?.error,null,{timeout:20000}),fatal]),22000);
   assert.equal(await evaluate('fixture error',()=>window.__HALL_LIBRARY_HOSTED_QA__.error),undefined);
+  report.look.device=await evaluate('renderer',()=>window.__HALL_LIBRARY_HOSTED_QA__.renderer());
+  await progress(`Renderer: ${JSON.stringify(report.look.device)}`);
   for (const [name,viewport] of [['desktop',{width:1280,height:720}],['portrait',{width:390,height:844}],['landscape',{width:844,height:390}]]) {
     await withDeadline('viewport resize',()=>page.setViewportSize(viewport));
     for (const id of ['bldg_01','bldg_jungseok']) for (const reflected of [true,false]) {
@@ -443,11 +457,16 @@ try {
         await checkLookNotices(`${name}-${id}`,'missing near and detail geometry');
         assert.ok(cell.baseOnly.changed>10,'detail visibility actually changes pixels');
         await view({detail:'all'}); cell.reattached=await capture(); checkPixels(cell.reattached); assert.equal(cell.reattached.hash,cell.candidate.pixels.hash,'tier re-enable restores pixels');
-        if(id==='bldg_01'){
-          const part=visible=>evaluate('grand stair visibility',visible=>window.__HALL_LIBRARY_HOSTED_QA__.partVisibility('hall_grand_stair',visible),visible);
-          assert.ok(await part(false)>0);await capture();await checkLookNotices(`${name}-${id}`,'a missing Main Hall grand stair');
-          await part(true);cell.stairRestored=await capture();assert.equal(cell.stairRestored.hash,cell.candidate.pixels.hash,'the stair restores its pixels');
+        // Every important part, alone, must be enough to fail the look check.
+        const partCall=(method,name,value)=>evaluate(`${method} ${name}`,([method,name,value])=>window.__HALL_LIBRARY_HOSTED_QA__[method](name,value),[method,name,value]);
+        for(const name of LOOK_PARTS[id]){
+          assert.ok(await partCall('partVisibility',name,false)>0);await capture();await checkLookNotices(`desktop-${id}`,'missing '+name);
+          await partCall('partVisibility',name,true);
         }
+        const windows=id+'_windows';
+        await partCall('partShift',windows,.5);await capture();await checkLookNotices(`desktop-${id}`,`${windows} moved by 0.5 m`);await partCall('partShift',windows,-.5);
+        cell.partsRestored=await capture();
+        if(!comparing)assert.equal(compareLook(looks[`desktop-${id}`],await evaluate('look after the part controls',()=>window.__HALL_LIBRARY_HOSTED_QA__.look())).maxCell,0,'the parts restore the look');
       }
       cell.status='PASS'; await flush();
       assert.deepEqual(smoke.problems,[]); assert.deepEqual(report.requests.unexpectedRequests,[]);
@@ -482,7 +501,7 @@ try {
       if(presentation==='candidate'){
         checkJeongseokRegions(pixels,{protectedRegion:mode==='west'?'west-facade':null});
         if(comparing)recordHistory(`desktop-bldg_jungseok-${mode}-${reflected?'reflected':'control'}`,
-          ()=>checkJeongseokExterior(pixels,{requireChanges:mode!=='west',protectedRegion:mode==='west'?'west-facade':null}));
+          ()=>checkJeongseokExterior(pixels,{requireChanges:mode!=='west',protectedRegion:mode==='west'?'west-facade':null}),pixels.exterior);
         if(reflected)await checkLook('desktop-bldg_jungseok-'+mode);
         const stable=await capture();checkPixels(stable);assert.equal(stable.exactChanged,0,'Jeongseok closeup stationary pixels');cell.stable=stable;
       }
@@ -521,11 +540,17 @@ try {
   if(!comparing){
     assert.equal(Object.keys(looks).length,13);
     const changed=report.look.views.filter(v=>!v.control&&!v.matches).map(v=>v.key);
+    // The whole set, so a reviewed change can be recorded from the renderer CI uses.
+    if(changed.length)console.log(`Current look on ${JSON.stringify(report.look.device)}\n${JSON.stringify(looks)}`);
     assert.deepEqual(changed,[],'these views no longer look like the recorded buildings. If the change is intended, record the look again and review the images');
     if(recordingLook)await writeFile(lookPath,JSON.stringify({note:'Recorded with WORLD_HALL_LIBRARY_RECORD_LOOK=1; review the screenshots with every change.',views:looks},null,1)+'\n');
     else assert.deepEqual(Object.keys(recordedLook).sort(),Object.keys(looks).sort(),'every recorded view is still checked');
   }
-  report.status='PASS'; await progress(`12 ${comparing?'comparison':'current'} cells, real campus lifecycle, real preview route, and ${report.screenshots.length} screenshots complete`);
+  const unexpected=report.historyDifferences.filter(d=>!d.preserved&&!d.intended);
+  assert.deepEqual(unexpected,[],'only the intended redesigns may differ from the older version');
+  const differing=report.historyDifferences.filter(d=>!d.preserved).length;
+  if(comparing)console.log(`Compared with ${PRE_EXTERIOR}: ${differing} of ${report.historyDifferences.length} views differ, as expected; ${report.preservation.changedPaths.length} world files changed since ${report.preservation.requestedBase}`);
+  report.status=differing?'EXPECTED_DIFFERENCES':'PASS'; await progress(`12 ${comparing?'comparison':'current'} cells, real campus lifecycle, real preview route, and ${report.screenshots.length} screenshots complete`);
 } catch(error) {
   report.status='FAIL'; report.error=String(error.stack||error); process.exitCode=1;
   console.error(report.error);
@@ -552,5 +577,5 @@ try {
   await flush(); clearTimeout(watchdog);
   // startSmoke can fail after spawning its server but before returning handles.
   // A failed run must still exit after persisting evidence, even with orphan pipes.
-  if (report.status!=='PASS') setTimeout(()=>process.exit(1),1000);
+  if (!['PASS','EXPECTED_DIFFERENCES'].includes(report.status)) setTimeout(()=>process.exit(1),1000);
 }

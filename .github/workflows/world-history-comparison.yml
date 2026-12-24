@@ -63,7 +63,7 @@ jobs:
         env:
           WORLD_HALL_LIBRARY_HISTORY: compare
           WORLD_HALL_LIBRARY_QA_OUTPUT: test-results/history/hall-library
-          WORLD_HALL_LIBRARY_SCOPE_BASE: ${{ github.sha }}
+          WORLD_HALL_LIBRARY_SCOPE_BASE: 2b9a09615f7986e3d5e5b93d731fba21f33afbdd
           EXPECTED_HALL_HEAD: ${{ github.sha }}
         run: node apps/world/tests/browser/hall-library-hosted-smoke.mjs
       - name: North walkway performance, October and now
