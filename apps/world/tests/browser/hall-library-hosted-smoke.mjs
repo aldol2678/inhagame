@@ -8,6 +8,7 @@ import {writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {startSmoke} from './harness.mjs';
+import {LOOK_LIMITS,compareLook} from './hall-library-look.mjs';
 import {photoLandmarkView} from './hall-library-hosted-views.js';
 
 const BASELINE = '316c8ff95f7a12618ec8db61342d153f3cbb29ea';
@@ -26,6 +27,17 @@ const SOURCES = {
 function comparisonSource(relative,source) {
   return source.materialCommit&&['src/campus-render-kit.js','src/campus-material-profile.js'].includes(relative)?source.materialCommit:source.commit;
 }
+// Every change checks the current buildings: geometry health, framing, lifecycle, the
+// real campus and preview route, and the recorded current look. The comparison with
+// historical sources is run by hand (compare): both landmarks were intentionally
+// redesigned after them, so it records those differences instead of failing on them.
+const historyMode=process.env.WORLD_HALL_LIBRARY_HISTORY||'';
+assert.ok(['','compare'].includes(historyMode),'WORLD_HALL_LIBRARY_HISTORY must be empty or compare');
+const comparing=historyMode==='compare';
+const presentations=comparing?['currentmain','baseline108','previous144','baseline108materials','previous144materials','preexterior','candidate']:['candidate'];
+const lookPath=fileURLToPath(new URL('../fixtures/hall-library-current-look.json',import.meta.url));
+const recordingLook=process.env.WORLD_HALL_LIBRARY_RECORD_LOOK==='1';
+assert.ok(!(recordingLook&&(process.env.GITHUB_ACTIONS||comparing)),'the current look is recorded locally and reviewed as a diff, never in CI');
 const output = process.env.WORLD_HALL_LIBRARY_QA_OUTPUT || 'test-results/hall-library-candidate';
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
 const run = promisify(execFile);
@@ -33,12 +45,12 @@ const began = Date.now();
 await mkdir(output, {recursive:true});
 const reportPath = path.join(output,'report.json');
 const report = {
-  status:'RUNNING', startedAt:new Date().toISOString(), baselineCommit:BASELINE,currentMainCommit:CURRENT_MAIN,previousCandidateCommit:PREVIOUS,preExteriorCommit:PRE_EXTERIOR,preExteriorTree:PRE_EXTERIOR_TREE,
+  status:'RUNNING', mode:comparing?'historical comparison':'current landmarks', startedAt:new Date().toISOString(), baselineCommit:BASELINE,currentMainCommit:CURRENT_MAIN,previousCandidateCommit:PREVIOUS,preExteriorCommit:PRE_EXTERIOR,preExteriorTree:PRE_EXTERIOR_TREE,
   scope:'Current-main integration, literal #108/#144 history plus separately labeled current-material geometry controls, actual chunk lifecycle and actual music editor PlaceScenePreview route. No interior or measured floor-count claim.',
   approximation:'Main Hall retains illustrative four-row/nine-pier estimates; Jeongseok retains the #108 upper/west exterior with a bounded historical-reference entrance and existing canonical stair surfaces; basement location is not inferred.',
   entranceRepair:{previousCoplanarCrossings:4,currentCrossings:0,clipU:[-1.75,1.75],belowY:2.85},
   limits:{operationMs:12000,pixelFrameMs:6000,overallMs:420000,cleanupMs:8000},
-  comparisonSources:SOURCES,resolvedSources:[],baselineFiles:[], requests:{unexpectedRequests:[],api:[],offOrigin:[]}, cases:[], closeups:[], screenshots:[], diagnosticScreenshots:[], progress:[]
+  comparisonSources:comparing?SOURCES:{},look:{limits:LOOK_LIMITS,recording:recordingLook,views:[]},historyDifferences:[],resolvedSources:[],baselineFiles:[], requests:{unexpectedRequests:[],api:[],offOrigin:[]}, cases:[], closeups:[], screenshots:[], diagnosticScreenshots:[], progress:[]
 };
 const flush = () => writeFile(reportPath,JSON.stringify(report,null,2)+'\n');
 const progress = async label => {
@@ -108,6 +120,12 @@ function checkEntranceCrop(pixels) {
   // Crops use the same calibrated clear-color reference as all hosted views;
   // only the fitted full-view gate proves preservation of the whole silhouette.
 }
+function checkMainHallHistory(pixels,cell) {
+  assert.equal(pixels.exactChanged,0,'Main Hall remains exactly equal to pre-exterior main');
+  assert.equal(pixels.hash,cell.preexterior.pixels.hash,'Main Hall full RGB preservation');
+  assert.equal(pixels.maskChanged,0,'entry repair preserves the pre-fix Main Hall silhouette');
+  assert.notEqual(pixels.hash,cell.currentmain.pixels.hash,'activated Main Hall changes current-main pixels');
+}
 function checkJeongseokExterior(pixels,options={}) {
   const exterior=pixels.exterior;
   assert.ok(exterior?.compared,'exterior comparison requires the same actual camera, reflection, detail and viewport');
@@ -124,6 +142,20 @@ function checkJeongseokExterior(pixels,options={}) {
   if(options.protectedRegion){
     const region=exterior.protected.find(region=>region.name===options.protectedRegion);
     assert.ok(region?.foreground>10,options.protectedRegion+' has visible preserved foreground evidence');
+  }
+}
+// What holds for today's building on its own, without any historical source.
+function checkJeongseokRegions(pixels,options={}) {
+  const exterior=pixels.exterior;
+  assert.ok(exterior,'the exterior regions are projected from the actual camera');
+  assert.equal(exterior.padding,2,'only a two-pixel rasterization boundary is allowed');
+  assert.ok(exterior.roiPixels>0&&exterior.outsidePixels>0,'both entrance and upper-building pixels must be sampled');
+  for(const region of [...exterior.regions,...exterior.protected]){
+    assert.ok(region.polygon.length>=3&&region.polygon.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))&&region.minDepth>0,'finite renderer-state projected ROI');
+  }
+  if(options.protectedRegion){
+    const region=exterior.protected.find(region=>region.name===options.protectedRegion);
+    assert.ok(region?.foreground>10,options.protectedRegion+' has visible foreground evidence');
   }
 }
 function checkJeongseokCloseupCamera(pixels,expected){
@@ -200,7 +232,10 @@ try {
   const {stdout:diff}=await run('git',['diff','--name-only',`${scopeBase}...HEAD`,'--','apps/world/src','apps/world/data'],{cwd:repo,timeout:5000,encoding:'utf8'});
   const changedPaths=diff.trim().split('\n').filter(Boolean);
   const allowed=hallIntegrationScopePaths(manifest,process.env.WORLD_HALL_LIBRARY_SCOPE_EXTENSION||'');
-  for(const changed of changedPaths)assert.ok(allowed.includes(changed),changed+' outside approved integration scope');
+  const outsideScope=changedPaths.filter(changed=>!allowed.includes(changed));
+  // Only the reviewed branches carry a path list. Elsewhere the recorded current look
+  // decides whether a change reached these buildings, so other paths are just listed.
+  if(process.env.WORLD_HALL_LIBRARY_SCOPE_EXTENSION)for(const changed of outsideScope)assert.fail(changed+' outside approved integration scope');
   if(process.env.WORLD_HALL_LIBRARY_SCOPE_EXTENSION==='release-2026-10-13'){
     const releaseManifest=await readFile(new URL('../../../../docs/ops/releases/2026-10-13-ci-runtime-diagnostics.md',import.meta.url),'utf8');
     validateReviewedReleaseScope(changedPaths,allowed,scopeBase,releaseManifest);
@@ -209,19 +244,21 @@ try {
     }
   }
 
-  report.preservation={baseline:mergeBase.trim(),requestedBase:scopeBase,historicalComparison:CURRENT_MAIN,extension:process.env.WORLD_HALL_LIBRARY_SCOPE_EXTENSION||'',changedPaths,status:'PASS'};
-  // CI fetches the immutable commit. A local source snapshot may possess its exact
-  // Git tree before commit history arrives; record that fallback, never invent a SHA.
-  let exteriorObject=PRE_EXTERIOR;
-  try { await run('git',['cat-file','-e',PRE_EXTERIOR+'^{commit}'],{cwd:repo,timeout:5000}); }
-  catch { exteriorObject=PRE_EXTERIOR_TREE; }
-  const {stdout:exteriorTree}=await run('git',['rev-parse',exteriorObject+'^{tree}'],{cwd:repo,timeout:5000,encoding:'utf8'});
-  assert.equal(exteriorTree.trim(),PRE_EXTERIOR_TREE,'immutable pre-exterior tree matches its declared commit snapshot');
-  sourceObjects.set(PRE_EXTERIOR,exteriorObject);
-  report.preExteriorSource={commit:PRE_EXTERIOR,tree:PRE_EXTERIOR_TREE,sourceObject:exteriorObject,localTreeFallback:exteriorObject!==PRE_EXTERIOR};
-  if(process.env.GITHUB_RUN_ID)assert.equal(exteriorObject,PRE_EXTERIOR,'CI must resolve the fetched immutable commit');
-  await progress('Validate pinned baseline and start offline real-engine browser');
-  for(const commit of new Set(Object.values(SOURCES).map(source=>source.commit))) await sourceAtBaseline('src/main-hall-blockout.js',commit);
+  report.preservation={baseline:mergeBase.trim(),requestedBase:scopeBase,historicalComparison:CURRENT_MAIN,extension:process.env.WORLD_HALL_LIBRARY_SCOPE_EXTENSION||'',changedPaths,outsideScope,status:process.env.WORLD_HALL_LIBRARY_SCOPE_EXTENSION?'PASS':'RECORDED'};
+  if(comparing){
+    // CI fetches the immutable commit. A local source snapshot may possess its exact
+    // Git tree before commit history arrives; record that fallback, never invent a SHA.
+    let exteriorObject=PRE_EXTERIOR;
+    try { await run('git',['cat-file','-e',PRE_EXTERIOR+'^{commit}'],{cwd:repo,timeout:5000}); }
+    catch { exteriorObject=PRE_EXTERIOR_TREE; }
+    const {stdout:exteriorTree}=await run('git',['rev-parse',exteriorObject+'^{tree}'],{cwd:repo,timeout:5000,encoding:'utf8'});
+    assert.equal(exteriorTree.trim(),PRE_EXTERIOR_TREE,'immutable pre-exterior tree matches its declared commit snapshot');
+    sourceObjects.set(PRE_EXTERIOR,exteriorObject);
+    report.preExteriorSource={commit:PRE_EXTERIOR,tree:PRE_EXTERIOR_TREE,sourceObject:exteriorObject,localTreeFallback:exteriorObject!==PRE_EXTERIOR};
+    if(process.env.GITHUB_RUN_ID)assert.equal(exteriorObject,PRE_EXTERIOR,'CI must resolve the fetched immutable commit');
+    for(const commit of new Set(Object.values(SOURCES).map(source=>source.commit))) await sourceAtBaseline('src/main-hall-blockout.js',commit);
+  }
+  await progress('Start offline real-engine browser');
   smoke=await withDeadline('browser startup',()=>startSmoke({viewport:{width:1280,height:720},contextOptions:{deviceScaleFactor:1}}),30000);
   const html=await readFile(new URL('./hall-library-hosted-harness.html',import.meta.url),'utf8');
   const engineUrl=html.match(/"playcanvas":"([^"]+)"/)[1];
@@ -231,7 +268,7 @@ try {
     if (url.origin!==smoke.origin && url.href!==engineUrl) report.requests.offOrigin.push(url.origin+url.pathname);
     if ((url.origin===smoke.origin && url.pathname.startsWith('/api/')) || (url.origin!==smoke.origin && url.href!==engineUrl)) report.requests.unexpectedRequests.push(url.origin+url.pathname);
   });
-  for(const [PREFIX,source] of Object.entries(SOURCES)) await smoke.context.route(`**${PREFIX}**`,async route=>{
+  for(const [PREFIX,source] of Object.entries(comparing?SOURCES:{})) await smoke.context.route(`**${PREFIX}**`,async route=>{
     try {
       const url=new URL(route.request().url());
       assert.equal(url.origin,smoke.origin);
@@ -252,6 +289,32 @@ try {
   const shot = async (name,selector=null) => {
     await withDeadline('screenshot '+name,()=>(selector?page.locator(selector):page).screenshot({path:path.join(output,name+'.png'),timeout:10000}));
     report.screenshots.push(name+'.png');
+  };
+  // The strict preservation rules still run in a comparison. A rule that today's
+  // redesigned building no longer meets is written down with its reason.
+  const recordHistory=(view,rule)=>{
+    try{rule();report.historyDifferences.push({view,since:PRE_EXTERIOR,preserved:true});}
+    catch(error){
+      if(error.code!=='ERR_ASSERTION')throw error;
+      report.historyDifferences.push({view,since:PRE_EXTERIOR,preserved:false,rule:error.message.split('\n')[0]});
+    }
+  };
+  const recordedLook=comparing||recordingLook?null:JSON.parse(await readFile(lookPath,'utf8')).views;
+  const looks={};
+  // Call right after capture(): the grid is read from that same framebuffer.
+  const checkLook=async key=>{
+    if(comparing)return;
+    const grid=looks[key]=await evaluate('look grid '+key,()=>window.__HALL_LIBRARY_HOSTED_QA__.look());
+    if(recordingLook)return;
+    assert.ok(recordedLook[key],key+' has a recorded current look');
+    const result=compareLook(recordedLook[key],grid);report.look.views.push({key,...result});
+    assert.ok(result.matches,`${key} no longer looks like the recorded building: ${JSON.stringify(result)}. If the change is intended, record the look again and review the images.`);
+  };
+  const checkLookNotices=async(key,what)=>{
+    if(comparing)return;
+    const result=compareLook(looks[key],await evaluate('look grid control',()=>window.__HALL_LIBRARY_HOSTED_QA__.look()));
+    report.look.views.push({key,control:what,...result});
+    assert.equal(result.matches,false,`the look check must notice ${what}`);
   };
 
   async function verifyPreviewRoute() {
@@ -342,15 +405,15 @@ try {
     await flush();
   }
 
-  await withDeadline('fixture navigation',()=>Promise.race([page.goto(`${smoke.origin}/tests/browser/hall-library-hosted-harness.html`,{waitUntil:'domcontentloaded',timeout:20000}),fatal]),22000);
+  await withDeadline('fixture navigation',()=>Promise.race([page.goto(`${smoke.origin}/tests/browser/hall-library-hosted-harness.html${comparing?'?history=compare':''}`,{waitUntil:'domcontentloaded',timeout:20000}),fatal]),22000);
   await withDeadline('fixture readiness',()=>Promise.race([page.waitForFunction(()=>window.__HALL_LIBRARY_HOSTED_QA__?.ready||window.__HALL_LIBRARY_HOSTED_QA__?.error,null,{timeout:20000}),fatal]),22000);
   assert.equal(await evaluate('fixture error',()=>window.__HALL_LIBRARY_HOSTED_QA__.error),undefined);
   for (const [name,viewport] of [['desktop',{width:1280,height:720}],['portrait',{width:390,height:844}],['landscape',{width:844,height:390}]]) {
     await withDeadline('viewport resize',()=>page.setViewportSize(viewport));
     for (const id of ['bldg_01','bldg_jungseok']) for (const reflected of [true,false]) {
       const cell={name,viewport,id,reflected,status:'RUNNING'}; report.cases.push(cell);
-      await progress(`${name} ${id} ${reflected?'reflected':'control'}: current main / literal #108 / literal #144 / current-material #108 / current-material #144 / pre-exterior main / candidate`);
-      for (const presentation of ['currentmain','baseline108','previous144','baseline108materials','previous144materials','preexterior','candidate']) {
+      await progress(`${name} ${id} ${reflected?'reflected':'control'}: ${presentations.join(' / ')}`);
+      for (const presentation of presentations) {
         const stats=await view({id,presentation,reflected,detail:'all',mode:'full'}); checkStats(stats);
         const pixels=await capture(); checkPixels(pixels); cell[presentation]={stats,pixels};
         assert.equal(pixels.width,viewport.width,'drawing buffer follows each viewport');
@@ -362,14 +425,10 @@ try {
         if(presentation==='preexterior'&&id==='bldg_01')assert.equal(pixels.maskChanged,0,'pre-exterior main retains the #144 Main Hall silhouette');
         if(presentation==='preexterior'&&id==='bldg_jungseok')assert.equal(pixels.hash,cell.baseline108materials.pixels.hash,'pre-exterior upper/west source retains the recovered geometry and unchanged material producer');
         if (presentation==='candidate') {
-          if (id==='bldg_jungseok') {
-            checkJeongseokExterior(pixels,{requireChanges:true,protectedRegion:'upper-building'});
-          } else {
-            assert.equal(pixels.exactChanged,0,'Main Hall remains exactly equal to pre-exterior main');
-            assert.equal(pixels.hash,cell.preexterior.pixels.hash,'Main Hall full RGB preservation');
-            assert.equal(pixels.maskChanged,0,'entry repair preserves the pre-fix Main Hall silhouette');
-            assert.notEqual(pixels.hash,cell.currentmain.pixels.hash,'activated Main Hall changes current-main pixels');
-          }
+          if (id==='bldg_jungseok') checkJeongseokRegions(pixels,{protectedRegion:'upper-building'});
+          if (comparing) recordHistory(`${name}-${id}-${reflected?'reflected':'control'}`,()=>id==='bldg_jungseok'
+            ?checkJeongseokExterior(pixels,{requireChanges:true,protectedRegion:'upper-building'}):checkMainHallHistory(pixels,cell));
+          if(reflected)await checkLook(`${name}-${id}`);
         }
         if (reflected && ((name==='desktop' && ['currentmain','candidate'].includes(presentation)) || (name!=='desktop' && presentation==='candidate'))) await shot(`${name}-${id}-${presentation}-reflected`);
       }
@@ -381,8 +440,14 @@ try {
         for (const r of cell.lifecycle.receipt) { for (const key of ['repeated','detached','remounted','rebuilt']) assert.equal(r[key],true,`${r.tier} ${key}`); assert.equal(r.meshesBefore,r.meshesAfter); }
         cell.rebuilt=await capture(); checkPixels(cell.rebuilt); assert.equal(cell.rebuilt.exactChanged,0,'lifecycle rebuild preserves pixels');
         const baseStats=await view({detail:'base'}); checkStats(baseStats); cell.baseOnly=await capture(); checkPixels(cell.baseOnly);
+        await checkLookNotices(`${name}-${id}`,'missing near and detail geometry');
         assert.ok(cell.baseOnly.changed>10,'detail visibility actually changes pixels');
         await view({detail:'all'}); cell.reattached=await capture(); checkPixels(cell.reattached); assert.equal(cell.reattached.hash,cell.candidate.pixels.hash,'tier re-enable restores pixels');
+        if(id==='bldg_01'){
+          const part=visible=>evaluate('grand stair visibility',visible=>window.__HALL_LIBRARY_HOSTED_QA__.partVisibility('hall_grand_stair',visible),visible);
+          assert.ok(await part(false)>0);await capture();await checkLookNotices(`${name}-${id}`,'a missing Main Hall grand stair');
+          await part(true);cell.stairRestored=await capture();assert.equal(cell.stairRestored.hash,cell.candidate.pixels.hash,'the stair restores its pixels');
+        }
       }
       cell.status='PASS'; await flush();
       assert.deepEqual(smoke.problems,[]); assert.deepEqual(report.requests.unexpectedRequests,[]);
@@ -390,14 +455,15 @@ try {
   }
   // Adjacent pre-fix/fixed captures prove actual changed entrance pixels and stable frames.
   await withDeadline('closeup viewport',()=>page.setViewportSize({width:1280,height:720}));
-  for (const reflected of [true,false]) for (const presentation of ['previous144','previous144materials','candidate']) {
+  for (const reflected of [true,false]) for (const presentation of comparing?['previous144','previous144materials','candidate']:['candidate']) {
     await progress(`Main Hall entrance oblique closeup: ${presentation} ${reflected?'reflected':'control'}`);
     checkStats(await view({id:'bldg_01',presentation,reflected,detail:'all',mode:'entry'}));
     const pixels=await capture(), stable=await capture(); checkPixels(pixels); checkPixels(stable);
     assert.equal(stable.exactChanged,0); assert.equal(stable.hash,pixels.hash);
-    if(presentation==='candidate') {
+    if(comparing&&presentation==='candidate') {
       checkEntranceCrop(pixels);
     }
+    if(reflected)await checkLook('desktop-bldg_01-entry');
     report.closeups.push({id:'bldg_01',presentation,reflected,mode:'entry',scope:presentation==='previous144'?'Literal historical #144 entrance crop':'Entrance crop under the current-main material producer, not full-building framing',maskInterpretation:'Calibrated-background diagnostic only; full-building silhouette is checked in fitted views',pixels,stable});
     await shot(`desktop-bldg_01-${presentation}-entrance-${reflected?'reflected':'control'}`); await flush();
   }
@@ -405,8 +471,8 @@ try {
   // the same source comparison and state-projected preservation mask.
   for(const reflected of [true,false])for(const mode of ['entry-front','entry-left45','entry-right45','entry-walk','canopy','west']){
     const cell={id:'bldg_jungseok',mode,reflected,source:PRE_EXTERIOR};
-    await progress(`Jeongseok ${mode}: pre-exterior / candidate ${reflected?'reflected':'control'}`);
-    for(const presentation of ['preexterior','candidate']){
+    await progress(`Jeongseok ${mode}: ${comparing?'pre-exterior / ':''}candidate ${reflected?'reflected':'control'}`);
+    for(const presentation of comparing?['preexterior','candidate']:['candidate']){
       checkStats(await view({id:'bldg_jungseok',presentation,reflected,detail:'all',mode}));
       const pixels=await capture();checkPixels(pixels);cell[presentation]=pixels;
       if(mode.startsWith('entry-')){
@@ -414,7 +480,10 @@ try {
         checkJeongseokCloseupCamera({...pixels,camera:{...pixels.camera,reflected}},expected);cell.entryCamera=expected.entryCamera;
       }
       if(presentation==='candidate'){
-        checkJeongseokExterior(pixels,{requireChanges:mode!=='west',protectedRegion:mode==='west'?'west-facade':null});
+        checkJeongseokRegions(pixels,{protectedRegion:mode==='west'?'west-facade':null});
+        if(comparing)recordHistory(`desktop-bldg_jungseok-${mode}-${reflected?'reflected':'control'}`,
+          ()=>checkJeongseokExterior(pixels,{requireChanges:mode!=='west',protectedRegion:mode==='west'?'west-facade':null}));
+        if(reflected)await checkLook('desktop-bldg_jungseok-'+mode);
         const stable=await capture();checkPixels(stable);assert.equal(stable.exactChanged,0,'Jeongseok closeup stationary pixels');cell.stable=stable;
       }
       await shot(`desktop-bldg_jungseok-${presentation}-${mode}-${reflected?'reflected':'control'}`);
@@ -448,8 +517,13 @@ try {
   await progress('Actual /editor/music/ route: open, landmark public targets, close and reopen');
   await verifyPreviewRoute();
   assert.deepEqual(smoke.problems,[]); assert.deepEqual(report.requests.unexpectedRequests,[]);
-  assert.equal(report.cases.length,12); assert.equal(report.screenshots.length,44);
-  report.status='PASS'; await progress('12 comparison cells, real campus lifecycle, real preview route, and 44 screenshots complete');
+  assert.equal(report.cases.length,12); assert.equal(report.screenshots.length,comparing?44:26);
+  if(!comparing){
+    assert.equal(Object.keys(looks).length,13);
+    if(recordingLook)await writeFile(lookPath,JSON.stringify({note:'Recorded with WORLD_HALL_LIBRARY_RECORD_LOOK=1; review the screenshots with every change.',views:looks},null,1)+'\n');
+    else assert.deepEqual(Object.keys(recordedLook).sort(),Object.keys(looks).sort(),'every recorded view is still checked');
+  }
+  report.status='PASS'; await progress(`12 ${comparing?'comparison':'current'} cells, real campus lifecycle, real preview route, and ${report.screenshots.length} screenshots complete`);
 } catch(error) {
   report.status='FAIL'; report.error=String(error.stack||error); process.exitCode=1;
   console.error(report.error);

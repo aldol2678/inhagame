@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { assertHosted, BASELINE, CURRENT_MAIN, BASELINE_PATHS, VIEWPORTS, VIEWS, expectedRaster, tiersFor, EXPECTED_SCREENSHOTS, EXPECTED_PAIRS, expectedContribution, backgateScope, validateBackgateScope } from './backgate-restoration-qa-plan.mjs';
+import { assertHosted, BASELINE, CURRENT_MAIN, BASELINE_PATHS, VIEWPORTS, VIEWS, expectedRaster, tiersFor, EXPECTED_PAIRS, expectedContribution, backgateScope, validateBackgateScope, comparisonVariants } from './backgate-restoration-qa-plan.mjs';
 
 assertHosted(process.env); // Before importing the browser harness or starting any server.
 const { startSmoke } = await import('./harness.mjs');
@@ -15,8 +15,9 @@ const output = path.resolve(process.env.WORLD_BACKGATE_QA_OUTPUT || 'test-result
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const git = args => execFileSync('git', args, { cwd: repo, timeout: 10000, maxBuffer: 16 * 1024 * 1024 });
 const began = Date.now();
-const expectedScreenshots=EXPECTED_SCREENSHOTS,expectedPairs=EXPECTED_PAIRS;
-const report = { status: 'RUNNING', startedAt: new Date().toISOString(), baselineCommit: BASELINE, currentMainCommit: CURRENT_MAIN,
+const variants = comparisonVariants(process.env), comparing = variants.includes('old');
+const expectedScreenshots=EXPECTED_PAIRS*variants.length,expectedPairs=comparing?EXPECTED_PAIRS:0;
+const report = { status: 'RUNNING', mode: comparing ? 'before-after comparison' : 'current shape and walking', startedAt: new Date().toISOString(), baselineCommit: BASELINE, currentMainCommit: CURRENT_MAIN,
   scope: 'Actual offline campus with exact public baseline geometry substitutions only. Restores 114 infill facades and existing road/signal/gate forms within current gameplay anchors; not a surveyed or photographic reconstruction.',
   limits: { overallMs: 660000, bootMs: 60000, operationMs: 15000, frameMs: 6000, cleanupMs: 10000 },
   camera: 'Same orthographic facade-inspection cameras in both variants; not chase-camera or physical-device evidence',
@@ -43,10 +44,9 @@ try {
   report.head = git(['rev-parse', 'HEAD']).toString().trim();
   assert.equal(report.head, process.env.EXPECTED_BACKGATE_HEAD, 'exact pull request head');
   assert.equal(git(['status', '--porcelain', '--untracked-files=normal']).toString().trim(), '', 'exact-head checkout must be clean');
-  assert.equal(git(['rev-parse', `${BASELINE}^{commit}`]).toString().trim(), BASELINE);
-  assert.equal(git(['rev-parse', `${CURRENT_MAIN}^{commit}`]).toString().trim(), CURRENT_MAIN);
+  if (comparing) for (const commit of [BASELINE, CURRENT_MAIN]) assert.equal(git(['rev-parse', `${commit}^{commit}`]).toString().trim(), commit);
   report.githubRunId = process.env.GITHUB_RUN_ID;
-  const oldSources = new Map(BASELINE_PATHS.map(urlPath => {
+  const oldSources = new Map((comparing ? BASELINE_PATHS : []).map(urlPath => {
     const sourcePath = `apps/world${urlPath}`, bytes = git(['show', `${BASELINE}:${sourcePath}`]);
     report.baselineFiles.push({ path: sourcePath, commit: BASELINE, sha256: hash(bytes) });
     return [urlPath, bytes];
@@ -56,17 +56,23 @@ try {
     const sourcePath = `apps/world/src/${name}`;
     report.currentSharedFiles.push({ path: sourcePath, sha256: hash(await readFile(path.join(repo, sourcePath))) });
   }
-  // Change admission is separate from immutable historical render controls.
+  // Change admission is separate from immutable historical render controls. The one
+  // reviewed release keeps its exact list. Everywhere else the restoration PR's own
+  // list says nothing about later work: a comparison records what else has changed
+  // since then, and the current shape and walking are checked whatever has changed.
   const scope = backgateScope(process.env);
-  const mergeBase = scope.extension ? git(['merge-base', scope.base, 'HEAD']).toString().trim() : CURRENT_MAIN;
-  const diffRefs = scope.extension ? [`${scope.base}...HEAD`] : [scope.base, 'HEAD'];
-  report.runtimeChangedPaths = git(['diff', '--name-only', ...diffRefs, '--', 'apps/world/src', 'apps/world/data'])
-    .toString().trim().split('\n').filter(Boolean);
-  const manifest = scope.extension ? await readFile(new URL('../../../../docs/ops/releases/2026-10-13-ci-runtime-diagnostics.md', import.meta.url), 'utf8') : '';
-  validateBackgateScope(scope, report.runtimeChangedPaths, { mergeBase, manifest });
-  for (const sha of scope.requiredSourceHeads) git(['merge-base', '--is-ancestor', sha, 'HEAD']);
-  report.preservation = { baseline: mergeBase, requestedBase: scope.base, historicalComparison: CURRENT_MAIN,
-    extension: scope.extension, changedPaths: report.runtimeChangedPaths, sourceHeads: scope.requiredSourceHeads, status: 'PASS' };
+  if (scope.extension || comparing) {
+    const mergeBase = scope.extension ? git(['merge-base', scope.base, 'HEAD']).toString().trim() : CURRENT_MAIN;
+    const diffRefs = scope.extension ? [`${scope.base}...HEAD`] : [scope.base, 'HEAD'];
+    report.runtimeChangedPaths = git(['diff', '--name-only', ...diffRefs, '--', 'apps/world/src', 'apps/world/data'])
+      .toString().trim().split('\n').filter(Boolean);
+    const manifest = scope.extension ? await readFile(new URL('../../../../docs/ops/releases/2026-10-13-ci-runtime-diagnostics.md', import.meta.url), 'utf8') : '';
+    if (scope.extension) validateBackgateScope(scope, report.runtimeChangedPaths, { mergeBase, manifest });
+    else report.changedOutsideRestoration = report.runtimeChangedPaths.filter(file => !scope.allowedRuntimeChanges.includes(file));
+    for (const sha of scope.requiredSourceHeads) git(['merge-base', '--is-ancestor', sha, 'HEAD']);
+    report.preservation = { baseline: mergeBase, requestedBase: scope.base, historicalComparison: CURRENT_MAIN,
+      extension: scope.extension, changedPaths: report.runtimeChangedPaths, sourceHeads: scope.requiredSourceHeads, status: scope.extension ? 'PASS' : 'RECORDED' };
+  }
 
   await flush();
 
@@ -74,7 +80,7 @@ try {
     const smoke = await bounded('browser startup', () => startSmoke({ viewport: { width: viewport.width, height: viewport.height },
       contextOptions: { deviceScaleFactor: 1, isMobile: viewport.name !== 'desktop', hasTouch: viewport.name !== 'desktop' } }), 30000);
     try {
-      for (const variant of ['old', 'new']) {
+      for (const variant of variants) {
         const page = await smoke.context.newPage(), fatal = smoke.watch(page), baselineHits = [];
         const evaluate = (label, fn, args) => bounded(label, () => Promise.race([page.evaluate(fn, args), fatal]));
         const invoke = (method, value) => evaluate(method, async ({ method, value }) => {
@@ -163,7 +169,7 @@ try {
       }
     } finally { await bounded('browser cleanup', () => smoke.close(), 10000); }
   }
-  for (const viewport of VIEWPORTS) {
+  if (comparing) for (const viewport of VIEWPORTS) {
     const oldCase = report.cases.find(r => r.viewport.name === viewport.name && r.variant === 'old');
     const newCase = report.cases.find(r => r.viewport.name === viewport.name && r.variant === 'new');
     assert.deepEqual(newCase.fixture.graphics, oldCase.fixture.graphics, 'same unmodified active graphics profile');

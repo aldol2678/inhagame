@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, existsSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {jeongseokExteriorRegions,projectedConvexHull,insideProjectedRegion,projectJeongseokExteriorRegions,photoLandmarkView,jeongseokEntryView} from './browser/hall-library-hosted-views.js';
+import {LOOK_COLUMNS,LOOK_ROWS,LOOK_LIMITS,lookGrid,compareLook} from './browser/hall-library-look.mjs';
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 
 test('hosted integration evidence covers real consumers and entrance pixel repair', () => {
@@ -75,7 +76,7 @@ test('workflow checks exact head, offline evidence and a bounded read-only job',
 test('entry crop validates doorway pixels without treating apron color as a full silhouette', () => {
   const runner=read('./browser/hall-library-hosted-smoke.mjs');
   const crop=runner.slice(runner.indexOf('// Adjacent pre-fix/fixed captures'));
-  const body=crop.match(/if\(presentation==='candidate'\) \{([\s\S]*?)\n    \}/)?.[1];
+  const body=crop.match(/if\(comparing&&presentation==='candidate'\) \{([\s\S]*?)\n    \}/)?.[1];
   assert.ok(body,'the real candidate-entry assertion block is exercised');
   const helper=runner.match(/function checkEntranceCrop\(pixels\) \{[\s\S]*?\n\}/)?.[0]??'';
   const validate=runInNewContext(`${helper}\n(pixels)=>{${body}}`,{assert},{timeout:1000});
@@ -233,10 +234,9 @@ test('Jeongseok eye-level entrance camera fits only the reviewed entrance',()=>{
 
 test('Main Hall entire framebuffer gate rejects color-only regressions outside the old silhouette check',()=>{
   const runner=read('./browser/hall-library-hosted-smoke.mjs');
-  const start=runner.indexOf("        if (presentation==='candidate') {");
-  const end=runner.indexOf('        if (reflected &&',start);
-  assert.ok(start>0&&end>start);
-  const gate=runInNewContext(`(pixels,cell)=>{const presentation='candidate',id='bldg_01';${runner.slice(start,end)}}`,{assert},{timeout:1000});
+  const source=runner.match(/function checkMainHallHistory\(pixels,cell\) \{[\s\S]*?\n\}/)?.[0];assert.ok(source);
+  const gate=runInNewContext(`(${source})`,{assert},{timeout:1000});
+  assert.ok(runner.includes('checkMainHallHistory(pixels,cell))'),'the comparison still applies the strict rule');
   const pixels={exactChanged:0,maskChanged:0,hash:12},cell={preexterior:{pixels:{hash:12}},currentmain:{pixels:{hash:8}}};
   assert.doesNotThrow(()=>gate(pixels,cell));
   assert.throws(()=>gate({...pixels,exactChanged:1},cell),/Main Hall remains exactly/);
@@ -320,7 +320,7 @@ test('failed assertions retain captured source pair, camera and depth metadata w
   for(const key of ['nearClip:','farClip:','projectionMatrix:','viewMatrix:','depthBits:','samples:'])assert.ok(harness.includes(key),key);
   assert.match(harness,/previousCaptureState\?\.presentation==='preexterior'&&lastCapture.sameRenderState/);
   assert.match(runner,/catch\(error\) \{[\s\S]*report.status='FAIL'[\s\S]*failure framebuffer diagnostics[\s\S]*report.diagnosticScreenshots.push\(filename\)/);
-  assert.match(runner,/assert.equal\(report.screenshots.length,44\)/,'all exact 44 requested view screenshots remain mandatory');
+  assert.match(runner,/assert.equal\(report.screenshots.length,comparing\?44:26\)/,'all exact 44 comparison or 26 current requested view screenshots remain mandatory');
   assert.match(runner,/assert.equal\(exterior.outsideExactChanged,0/);assert.match(runner,/assert.equal\(exterior.padding,2/);
   assert.match(runner,/catch\(diagnosticError\)\{report.diagnosticError=/,'diagnostic failures cannot replace the original failure');
 });
@@ -376,7 +376,7 @@ test('real rendered entrance camera rejects raised eyes and wrong-side reflectio
   assert.throws(()=>check({camera:{...pixels.camera,position:position.map((n,i)=>i===2?-n:n)}},expected),/exact entrance view/);
  }
  assert.match(runner,/await shot\(`desktop-bldg_jungseok-\$\{presentation\}-\$\{mode\}-\$\{reflected\?'reflected':'control'\}`\)/,'both reflections retain actual image evidence');
- assert.match(runner,/assert.equal\(report.screenshots.length,44\)/);
+ assert.match(runner,/assert.equal\(report.screenshots.length,comparing\?44:26\)/);
 });
 
 test('walkway scope extension is exact, branch-bound, and preserves historical hall gates',()=>{
@@ -437,4 +437,44 @@ test('release branch name cannot bypass exact diff, base, manifest or source anc
  assert.throws(()=>validate(allowed,allowed,'bfa08ad78f92fba51eb1a3978dd97a12182fc82c',manifest),/immutable base/);
  for(const sha of [base,...heads])assert.throws(()=>validate(allowed,allowed,base,manifest.replace(sha,'')),/manifest/);
  assert.ok(runner.includes("['merge-base','--is-ancestor',sha,'HEAD']"));
+});
+
+
+test('automatic runs load no historical source and compare only when asked by hand',()=>{
+  const runner=read('./browser/hall-library-hosted-smoke.mjs'),harness=read('./browser/hall-library-hosted-harness.html');
+  assert.match(runner,/const comparing=historyMode==='compare'/);
+  assert.match(runner,/Object\.entries\(comparing\?SOURCES:\{\}\)/);
+  assert.doesNotMatch(harness,/^import .*__hall_library_/m,'no static historical import');
+  assert.match(harness,/const old=comparing\?await historicalBuilders\(\):null/);
+  for(const file of ['../../../.github/workflows/hall-library-candidate-browser.yml','../../../.github/workflows/world-browser-qa.yml'])
+    assert.doesNotMatch(read(file),/WORLD_HALL_LIBRARY_(HISTORY|RECORD_LOOK)/,file);
+});
+
+test('the current look is fully recorded and cannot be recorded in CI',()=>{
+  const {views}=JSON.parse(read('./fixtures/hall-library-current-look.json'));
+  const sizes=['desktop','portrait','landscape'].flatMap(name=>['bldg_01','bldg_jungseok'].map(id=>`${name}-${id}`));
+  const closeups=['entry-front','entry-left45','entry-right45','entry-walk','canopy','west'].map(mode=>'desktop-bldg_jungseok-'+mode);
+  assert.deepEqual(Object.keys(views).sort(),[...sizes,'desktop-bldg_01-entry',...closeups].sort());
+  for(const [key,grid] of Object.entries(views)){
+    assert.equal(grid.length,LOOK_ROWS,key);assert.ok(grid.every(row=>row.length===LOOK_COLUMNS*6),key);
+    assert.ok(new Set(grid.join('').match(/.{6}/g)).size>20,key+' records a building, not a blank frame');
+    assert.equal(compareLook(grid,grid).matches,true,key);
+  }
+  const runner=read('./browser/hall-library-hosted-smoke.mjs');
+  assert.match(runner,/assert\.ok\(!\(recordingLook&&\(process\.env\.GITHUB_ACTIONS\|\|comparing\)\)/);
+  assert.match(runner,/a missing Main Hall grand stair/);
+});
+
+test('the look check notices one changed cell and a faint overall tint',()=>{
+  assert.deepEqual({...LOOK_LIMITS},{cell:8,mean:1});
+  const width=64,height=36,data=new Uint8Array(width*height*4).fill(100),base=lookGrid(data,width,height);
+  const paint=(x0,y0,w,h,value)=>{const next=data.slice();for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)next[((height-1-y)*width+x)*4]=value;return lookGrid(next,width,height);};
+  assert.equal(base.length,LOOK_ROWS);assert.equal(compareLook(base,base).matches,true);
+  const cell=compareLook(base,paint(2,4,2,2,109));
+  assert.equal(cell.matches,false);assert.deepEqual(cell.cells,[{row:2,column:1,delta:9}],'rows run top-down');
+  assert.equal(compareLook(base,paint(2,4,2,2,108)).matches,true,'rasterizer margin');
+  assert.equal(compareLook(base,paint(0,0,width,height,102)).matches,false,'whole-building tint');
+  assert.throws(()=>compareLook(base,base.slice(1)),/different sizes/);
+  assert.throws(()=>compareLook(['zz'],['zz']),/Invalid look grid/);
+  assert.throws(()=>lookGrid(data,width,height+1),/framebuffer/);
 });

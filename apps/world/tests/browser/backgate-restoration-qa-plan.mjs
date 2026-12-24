@@ -1,9 +1,9 @@
 // Same current-campus renderer, old/new presentation only. No private fixtures.
 import { BACK_ALLEY_BLOCKS } from '../../src/back-alley-layout.js';
 import { MARKET_BUILDINGS, GEONMULJU_BUILDING } from '../../src/back-market-layout.js';
-import { cameraFor, frontOf, expectedRaster, VIEWPORTS } from './backgate-shopfront-qa-plan.mjs';
+import { cameraFor, frontOf, expectedRaster, VIEWPORTS, comparisonVariants } from './backgate-shopfront-qa-plan.mjs';
 import { ROAD_VIEWS } from './backgate-road-qa-plan.mjs';
-export { cameraFor, frontOf, expectedRaster, VIEWPORTS };
+export { cameraFor, frontOf, expectedRaster, VIEWPORTS, comparisonVariants };
 export { roadCameraFor, roadViewCorners } from './backgate-road-qa-plan.mjs';
 export const BASELINE='3b95e37f3dec477ebe7e06456907176bb81a63a2';
 export const CURRENT_MAIN='995364fa5a403fcd290d1bf7357b78f85692c447';

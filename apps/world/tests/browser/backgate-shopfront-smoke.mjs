@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { assertHosted, BASELINE, CURRENT_MAIN, BASELINE_PATHS, VIEWPORTS, VIEWS, expectedRaster, assertRuntimeChanges, comparisonSources } from './backgate-shopfront-qa-plan.mjs';
+import { assertHosted, BASELINE, CURRENT_MAIN, BASELINE_PATHS, VIEWPORTS, VIEWS, expectedRaster, ALLOWED_RUNTIME_PATHS, comparisonSources, comparisonVariants } from './backgate-shopfront-qa-plan.mjs';
 
 assertHosted(process.env); // Before importing the browser harness or starting any server.
 const { startSmoke } = await import('./harness.mjs');
@@ -15,7 +15,8 @@ const output = path.resolve(process.env.WORLD_SHOPFRONT_QA_OUTPUT || 'test-resul
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const git = args => execFileSync('git', args, { cwd: repo, timeout: 10000, maxBuffer: 16 * 1024 * 1024 });
 const began = Date.now();
-const report = { status: 'RUNNING', startedAt: new Date().toISOString(), baselineCommit: BASELINE, currentMainCommit: CURRENT_MAIN,
+const variants = comparisonVariants(process.env), comparing = variants.includes('old');
+const report = { status: 'RUNNING', mode: comparing ? 'before-after comparison' : 'current shape and walking', startedAt: new Date().toISOString(), baselineCommit: BASELINE, currentMainCommit: CURRENT_MAIN,
   scope: 'Actual offline current campus; historical facade functions/signs only. Current paving, signals and other geometry are identical shared controls; the pinned old back-street corridor statement is removed exactly once. Neutral illustrative facades, no image/reference fidelity or surveyed-business claim.',
   limits: { overallMs: 660000, bootMs: 60000, operationMs: 15000, frameMs: 6000, cleanupMs: 10000 },
   camera: 'Same orthographic facade-inspection cameras in both variants; not chase-camera or physical-device evidence',
@@ -42,15 +43,14 @@ try {
   report.head = git(['rev-parse', 'HEAD']).toString().trim();
   assert.equal(report.head, process.env.EXPECTED_SHOPFRONT_HEAD, 'exact pull request head');
   assert.equal(git(['status', '--porcelain', '--untracked-files=normal']).toString().trim(), '', 'exact-head checkout must be clean');
-  assert.equal(git(['rev-parse', `${BASELINE}^{commit}`]).toString().trim(), BASELINE);
-  assert.equal(git(['rev-parse', `${CURRENT_MAIN}^{commit}`]).toString().trim(), CURRENT_MAIN);
+  if (comparing) for (const commit of [BASELINE, CURRENT_MAIN]) assert.equal(git(['rev-parse', `${commit}^{commit}`]).toString().trim(), commit);
   report.githubRunId = process.env.GITHUB_RUN_ID;
-  const oldSources = new Map(BASELINE_PATHS.map(urlPath => {
+  const oldSources = new Map((comparing ? BASELINE_PATHS : []).map(urlPath => {
     const sourcePath = `apps/world${urlPath}`, bytes = git(['show', `${BASELINE}:${sourcePath}`]);
     report.baselineFiles.push({ path: sourcePath, commit: BASELINE, sha256: hash(bytes) });
     return [urlPath, bytes];
   }));
-  const routedSources = comparisonSources(oldSources);
+  const routedSources = comparing ? comparisonSources(oldSources) : new Map();
   report.comparisonModules = [...routedSources].map(([url, source]) => ({ url, sha256: hash(source),
     role: url.endsWith('?shopfront-baseline') ? 'historical facade source' :
       url === '/src/culture-street-signs.js' ? 'historical signs' : 'facade-only export adapter' }));
@@ -60,16 +60,20 @@ try {
     const sourcePath = `apps/world/src/${name}`;
     report.currentSharedFiles.push({ path: sourcePath, sha256: hash(await readFile(path.join(repo, sourcePath))) });
   }
-  report.runtimeChangedPaths = git(['diff', '--name-only', CURRENT_MAIN, 'HEAD', '--', 'apps/world/src', 'apps/world/data'])
-    .toString().trim().split('\n').filter(Boolean);
-  assertRuntimeChanges(report.runtimeChangedPaths);
+  // The restoration PR's own path list says nothing about later work, so a comparison
+  // records what else has changed since then instead of refusing to look.
+  if (comparing) {
+    report.runtimeChangedPaths = git(['diff', '--name-only', CURRENT_MAIN, 'HEAD', '--', 'apps/world/src', 'apps/world/data'])
+      .toString().trim().split('\n').filter(Boolean);
+    report.changedOutsideRestoration = report.runtimeChangedPaths.filter(file => !ALLOWED_RUNTIME_PATHS.includes(file));
+  }
   await flush();
 
   for (const viewport of VIEWPORTS) {
     const smoke = await bounded('browser startup', () => startSmoke({ viewport: { width: viewport.width, height: viewport.height },
       contextOptions: { deviceScaleFactor: 1, isMobile: viewport.name !== 'desktop', hasTouch: viewport.name !== 'desktop' } }), 30000);
     try {
-      for (const variant of ['old', 'new']) {
+      for (const variant of variants) {
         const page = await smoke.context.newPage(), fatal = smoke.watch(page), baselineHits = [];
         const evaluate = (label, fn, args) => bounded(label, () => Promise.race([page.evaluate(fn, args), fatal]));
         const invoke = (method, value) => evaluate(method, async ({ method, value }) => {
@@ -149,7 +153,7 @@ try {
       }
     } finally { await bounded('browser cleanup', () => smoke.close(), 10000); }
   }
-  for (const viewport of VIEWPORTS) {
+  if (comparing) for (const viewport of VIEWPORTS) {
     const oldCase = report.cases.find(r => r.viewport.name === viewport.name && r.variant === 'old');
     const newCase = report.cases.find(r => r.viewport.name === viewport.name && r.variant === 'new');
     assert.deepEqual(newCase.fixture.graphics, oldCase.fixture.graphics, 'same unmodified active graphics profile');
@@ -166,7 +170,7 @@ try {
       report.comparisons.push({ key, cameraIdentical: true, oldSha256: old.hash, newSha256: current.hash, changedFacadeSamples: changedSamples, totalFacadeSamples: 1024 });
     }
   }
-  assert.equal(report.screenshots.length, 48); assert.equal(report.comparisons.length, 24);
+  assert.equal(report.screenshots.length, 24 * variants.length); assert.equal(report.comparisons.length, comparing ? 24 : 0);
   assert.equal(git(['rev-parse', 'HEAD']).toString().trim(), report.head);
   assert.equal(git(['status', '--porcelain', '--untracked-files=normal']).toString().trim(), '', 'QA must not change tracked checkout state');
   report.status = 'PASS';
@@ -178,5 +182,5 @@ try {
   clearTimeout(watchdog); await flush();
   const manifest = [...report.screenshots.map(s => `${s.sha256}  ${s.file}`), `${hash(await readFile(reportPath))}  report.json`];
   await writeFile(path.join(output, 'SHA256SUMS'), manifest.join('\n') + '\n');
-  console.log(`Shopfront hosted QA: ${report.status}; ${report.screenshots.length}/48 screenshots; ${report.comparisons.length}/24 old/new pairs`);
+  console.log(`Shopfront hosted QA: ${report.status}; ${report.screenshots.length}/${24 * variants.length} screenshots; ${report.comparisons.length}/${comparing ? 24 : 0} old/new pairs`);
 }

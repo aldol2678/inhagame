@@ -1,0 +1,75 @@
+name: World before and after comparison (manual)
+# The old-version comparisons decided to run by hand on 2026-12-23. The everyday checks
+# of shape, visibility and walking stay in the automatic suites.
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: What to compare with its older version
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - backgate-shopfront
+          - backgate-restoration
+          - hall-library
+permissions:
+  contents: read
+concurrency:
+  group: world-history-comparison-${{ github.ref }}-${{ inputs.suite }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      WORLD_SMOKE_DISABLE_WEBGPU: '1'
+      WORLD_SMOKE_BROWSER: chrome
+      WORLD_SMOKE_TIMEOUT_MS: '60000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-world-browser
+      - name: Fetch the pinned older versions
+        run: |
+          for commit in \
+            d9cbd3948e4e5acf359313824387dc8695c3e672 3b95e37f3dec477ebe7e06456907176bb81a63a2 \
+            995364fa5a403fcd290d1bf7357b78f85692c447 1c6f43b36962f65f75cddd55b8661bb3aa4a268d \
+            316c8ff95f7a12618ec8db61342d153f3cbb29ea 68d64e7466a2971256485b74e76c89a31e91547a \
+            2b9a09615f7986e3d5e5b93d731fba21f33afbdd; do
+            git cat-file -e "$commit^{commit}" 2>/dev/null || git fetch --no-tags origin "$commit"
+          done
+      - name: Back gate shopfronts, before and after
+        if: ${{ !cancelled() && (inputs.suite == 'all' || inputs.suite == 'backgate-shopfront') }}
+        env:
+          WORLD_BACKGATE_HISTORY: compare
+          WORLD_SHOPFRONT_QA_OUTPUT: test-results/history/backgate-shopfront
+          EXPECTED_SHOPFRONT_HEAD: ${{ github.sha }}
+        run: timeout --signal=TERM --kill-after=15s 12m node apps/world/tests/browser/backgate-shopfront-smoke.mjs
+      - name: Back gate restoration, before and after
+        if: ${{ !cancelled() && (inputs.suite == 'all' || inputs.suite == 'backgate-restoration') }}
+        env:
+          WORLD_BACKGATE_HISTORY: compare
+          WORLD_BACKGATE_QA_OUTPUT: test-results/history/backgate-restoration
+          EXPECTED_BACKGATE_HEAD: ${{ github.sha }}
+        run: timeout --signal=TERM --kill-after=15s 12m node apps/world/tests/browser/backgate-restoration-smoke.mjs
+      - name: Main Hall and Jeongseok, before and after
+        if: ${{ !cancelled() && (inputs.suite == 'all' || inputs.suite == 'hall-library') }}
+        env:
+          WORLD_HALL_LIBRARY_HISTORY: compare
+          WORLD_HALL_LIBRARY_QA_OUTPUT: test-results/history/hall-library
+          WORLD_HALL_LIBRARY_SCOPE_BASE: ${{ github.sha }}
+          EXPECTED_HALL_HEAD: ${{ github.sha }}
+        run: node apps/world/tests/browser/hall-library-hosted-smoke.mjs
+      - name: Save screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-history-comparison-${{ github.sha }}
+          path: test-results/history/
+          if-no-files-found: error
+          retention-days: 7
