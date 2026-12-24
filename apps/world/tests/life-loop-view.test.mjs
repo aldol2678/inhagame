@@ -8,7 +8,7 @@ import { nullApp } from './helpers/anime-canal-app.mjs';
 import { lifeLoopPage } from './helpers/life-loop-page.mjs';
 
 const { pc, app } = await nullApp();
-const [{ blockGeometry, blockEntity, blockMaterial }, { createLifeLoopWorldView, modelShares }, { createCraftedPreview }, { createHarvestTool, gatherPose }] = await Promise.all([
+const [{ blockGeometry, blockEntity, blockMaterial }, { createLifeLoopWorldView, modelShares }, { createCraftedPreview, createPreviewStage }, { createHarvestTool, gatherPose }] = await Promise.all([
   import('../src/life-loop/block-mesh.js'), import('../src/life-loop/life-loop-world-view.js'), import('../src/life-loop/crafted-preview.js'), import('../src/life-loop/harvest-tool.js')
 ]);
 const project = (stage, received = {}, finishedAt = null) => ({ stage, received, contributed: 0, finishedAt });
@@ -161,6 +161,33 @@ test('the preview falls back to an icon and never stays open behind a closed wor
   let ready; const slow = createCraftedPreview({ doc: page.doc, load: () => new Promise(resolve => { ready = resolve; }) }), opening = slow.open(LIFE_ITEM.CUSHION);
   slow.close(); ready(stage);
   assert.deepEqual([await opening, slow.live, shown.at(-1)], [false, false, 'gone'], 'closed before it was ready');
+});
+
+test('the turning picture draws itself and leaves the engine to the World', async t => {
+  // Code that builds something between two frames, such as the character of a newcomer, takes the engine's current app.
+  // Only yes or no is compared here: a message with two whole apps in it would use up all memory.
+  const isWorlds = () => pc.Application.getApplication() === app, asked = new Map(), drawn = [];
+  let id = 0;
+  const before = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
+  globalThis.requestAnimationFrame = callback => { asked.set(++id, callback); return id; };
+  globalThis.cancelAnimationFrame = given => asked.delete(given);
+  t.after(() => { [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = before; });
+  const worldFrame = () => { app.autoRender = false; app.tick(16); asked.delete(app.frameRequestId); app.autoRender = true; };
+  const frame = at => { const [[given, callback]] = asked; asked.delete(given); callback(at); };
+
+  const stage = await createPreviewStage(lifeLoopPage().doc.createElement('canvas'), () => false, async canvas => {
+    const device = new pc.NullGraphicsDevice(canvas), draw = device.frameEnd;
+    device.frameEnd = function () { drawn.push(1); return draw.call(this); };
+    return device;
+  });
+  stage.show(LIFE_ITEM.CUSHION);
+  assert.equal(isWorlds(), false, 'making an app takes the engine over, until the next frame of the World');
+  worldFrame();
+  assert.equal(isWorlds(), true);
+  for (const at of [20, 40, 60]) { frame(at); assert.equal(isWorlds(), true, 'its own frames leave it alone'); }
+  assert.equal(drawn.length, 3);
+  stage.dispose();
+  assert.deepEqual([asked.size, isWorlds()], [0, true], 'nothing is left of it');
 });
 
 test('a block entity owns its mesh and shares its material', () => {

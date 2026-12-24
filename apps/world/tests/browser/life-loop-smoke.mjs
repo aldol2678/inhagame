@@ -49,7 +49,7 @@ try {
   });
   const fibres = async () => (await info()).bag["material.plant_fiber"] ?? 0;
   /** Walking needs no sharp picture; every photograph is taken at full size. */
-  const sharp = on => page.evaluate(async on => { const { app } = window.__INHAGAME_P0__, device = app.graphicsDevice, { frames } = window.__WALK__; window.__RATIO__ ??= device.maxPixelRatio; device.maxPixelRatio = on ? window.__RATIO__ : .3; app.resizeCanvas(); while (window.__WALK__.frames < frames + 3) await new Promise(done => setTimeout(done, 30)); }, on);
+  const sharp = on => page.evaluate(async on => { if (window.__SHARP__ === on) return; window.__SHARP__ = on; const { app } = window.__INHAGAME_P0__, device = app.graphicsDevice, { frames } = window.__WALK__; window.__RATIO__ ??= device.maxPixelRatio; device.maxPixelRatio = on ? window.__RATIO__ : .3; app.resizeCanvas(); while (window.__WALK__.frames < frames + 3) await new Promise(done => setTimeout(done, 30)); }, on);
   async function photo(title) {
     await sharp(true);
     const file = `${String(result.steps.length + 1).padStart(2, "0")}-${title}.png`;
@@ -91,7 +91,7 @@ try {
   }
   async function gather(wanted, title = null) {
     await offered("섬유 채집");
-    if (title) await photo(`${title}-near`);
+    if (title) await photo(`${title}-near`); // sharp from here on, so that the next one is taken while holding
     await hold(true); await holding(.25);
     if (title) await photo(`${title}-hold`);
     await until("one more fibre", wanted => window.__INHAGAME_LIFE_LOOP__.store.state.bag["material.plant_fiber"] === wanted, wanted);
@@ -136,7 +136,10 @@ try {
     await walkTo(40, -81.6, .6); await walkTo(31.2, -80.8, .3); await gather(6);
     await walkTo(33.2, -79, .5); await look(0);
     await offered("작업대"); await photo("workbench");
-    await press(); await until("the workbench opens", () => window.__INHAGAME_LIFE_LOOP__.panel.view === "workbench"); await page.waitForTimeout(1200); await photo("weave");
+    await press(); await until("the workbench opens", () => window.__INHAGAME_LIFE_LOOP__.panel.view === "workbench");
+    await until("the turning picture is there", () => document.querySelector(".life-preview").dataset.state === "model"); await page.waitForTimeout(1200); await photo("weave");
+    // Its little app must leave the engine to the World: what arrives between two frames is built in the current app.
+    assert.ok(await page.evaluate(async () => { const pc = await import("playcanvas"); await new Promise(done => setTimeout(done, 60)); return pc.Application.getApplication() === window.__INHAGAME_P0__.app; }), "the World stays the engine's current app");
     await screens("workbench", ["#life-loop-panel .life-confirm", "#life-loop-panel .profile-close"], []);
     for (const fabric of [1, 2, 3]) { await confirm(); await until(`fabric ${fabric}`, fabric => window.__INHAGAME_LIFE_LOOP__.store.state.bag["material.woven_fabric"] === fabric, fabric); }
     await page.locator(".life-recipe").nth(2)[mobile ? "tap" : "click"](); await page.waitForTimeout(700); await photo("cushion");

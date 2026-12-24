@@ -1,8 +1,9 @@
 // Puts the life loop into the running World: gather, work, craft, place, and build together as a rehearsal.
 //
 // main.js imports this file only for the trial (?life=loop on a preview host); without that nothing of it
-// is fetched. All of it happens on this device. No request leaves the page, and the coins, the inventory,
-// the rewards and the saved room of an account are neither read nor written.
+// is fetched. All of it happens on this device. No request leaves the page. The coins, the inventory and
+// the rewards of an account are neither read nor written; of its room it only looks at the furniture the
+// World shows there already, so that nothing is put on top of it.
 import { requestSound } from "../audio/sound-pack.js";
 import { INPUT_FOCUS_POLICY } from "../input/input-focus-manager.js";
 import { createInputFocusOwner } from "../input/input-focus-owner.js";

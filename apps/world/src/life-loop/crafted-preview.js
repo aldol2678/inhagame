@@ -9,8 +9,11 @@ import { madeItem } from "./life-loop-shapes.js";
 const WIDTH = 256, HEIGHT = 192, TURN = 32;
 const VIEW = Object.freeze({ [LIFE_ITEM.CUSHION]: { height: .34, middle: .07 } }), SMALL = Object.freeze({ height: .2, middle: .06 });
 
-async function createStage(canvas, reducedMotion) {
-  const device = await pc.createGraphicsDevice(canvas, { deviceTypes: [pc.DEVICETYPE_WEBGL2], antialias: true, alpha: false }), options = new pc.AppOptions();
+const webgl2 = canvas => pc.createGraphicsDevice(canvas, { deviceTypes: [pc.DEVICETYPE_WEBGL2], antialias: true, alpha: false });
+
+/** The little scene. Only its test names a device of its own, one that draws nothing. */
+export async function createPreviewStage(canvas, reducedMotion, createDevice = webgl2) {
+  const device = await createDevice(canvas), options = new pc.AppOptions();
   options.graphicsDevice = device;
   options.componentSystems = [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem];
   options.resourceHandlers = [];
@@ -24,14 +27,19 @@ async function createStage(canvas, reducedMotion) {
     sun.addComponent("light", { type: "directional", color: new pc.Color(1, .97, .9), intensity: 1 });
     sun.setEulerAngles(45, 35, 0);
     app.root.addChild(camera); app.root.addChild(sun); app.root.addChild(table);
-    app.autoRender = false;
-    let angle = 25, held = false;
-    app.on("update", dt => {
-      if (!held && !reducedMotion()) angle += Math.min(dt, .1) * TURN;
+    let angle = 25, held = false, last = performance.now(), request = 0;
+    // Not app.start(): on every tick an app makes itself the engine's current one. Whatever the World builds
+    // between two of its own frames, somebody's character for one, would then end up in this little scene.
+    const draw = at => {
+      request = requestAnimationFrame(draw);
+      if (device.contextLost) return;
+      const dt = Math.max(0, Math.min(.1, (at - last) / 1000));
+      last = at;
+      if (!held && !reducedMotion()) angle += dt * TURN;
       table.setLocalEulerAngles(0, angle, 0);
-      app.renderNextFrame = true;
-    });
-    app.start();
+      app.update(dt); app.render();
+    };
+    request = requestAnimationFrame(draw);
     return {
       show(itemId) {
         for (const child of [...table.children]) child.destroy();
@@ -42,12 +50,12 @@ async function createStage(canvas, reducedMotion) {
       },
       turn(degrees) { angle += degrees; },
       hold(value) { held = value; },
-      dispose() { app.destroy(); }
+      dispose() { cancelAnimationFrame(request); app.destroy(); }
     };
   } catch (error) { app.destroy(); throw error; }
 }
 
-export function createCraftedPreview({ doc = document, reducedMotion = () => false, load = createStage }) {
+export function createCraftedPreview({ doc = document, reducedMotion = () => false, load = createPreviewStage }) {
   const element = doc.createElement("div"), icon = doc.createElement("span");
   element.className = "life-preview"; icon.className = "life-preview-icon"; element.append(icon);
   element.setAttribute("role", "img");

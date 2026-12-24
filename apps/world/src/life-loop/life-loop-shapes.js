@@ -15,7 +15,7 @@ export function fiberTuft(seed) {
   const next = sequence(seed), parts = [];
   for (let i = 0; i < 13; i++) {
     const yaw = i * 137.5, lean = 6 + next() * 20, height = .3 + next() * .22;
-    parts.push({ at: [Math.sin(yaw) * .07, 0, Math.cos(yaw) * .07], size: [.045, height, .02], taper: .2, yaw, pitch: lean, color: pick(next, BLADES) });
+    parts.push({ at: [Math.sin(i * 2.4) * .07, 0, Math.cos(i * 2.4) * .07], size: [.045, height, .02], taper: .2, yaw, pitch: lean, color: pick(next, BLADES) });
   }
   for (let i = 0; i < 6; i++) {
     const yaw = 40 + i * 60 + next() * 20, lean = 5 + next() * 9, height = .46 + next() * .14, r = Math.sin(lean * Math.PI / 180) * height, a = yaw * Math.PI / 180;
