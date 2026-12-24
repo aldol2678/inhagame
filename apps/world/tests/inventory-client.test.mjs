@@ -5,6 +5,8 @@ import {
   INVENTORY_RPC, INVENTORY_STATE, createInventoryClient, parseInventoryItem, parseInventorySnapshot
 } from "../src/inventory/inventory-client.js";
 
+const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
+
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const row = (itemId, extra = {}) => ({
@@ -177,7 +179,7 @@ test("main.js wiring: member client, identity, open, shop purchase, archived MCM
     "archived MCM exposes no launch or new reward path");
   assert.doesNotMatch(main, /createMcm2026MinigameRuntime\(/);
   assert.match(main, /addEventListener\("pageshow"[\s\S]*?void inventory\.refresh\("resume"\)/);
-  assert.match(main, /ownerId: "inventory".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
+  assert.match(inputOwners, /ownerId: "inventory".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s,
     "an open inventory suspends world actions through InputFocusManager");
   assert.doesNotMatch(main, /setInterval\([^)]*inventory/);
   // The reward result is not read for ownership anywhere in the inventory wiring.

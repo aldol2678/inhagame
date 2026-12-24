@@ -137,7 +137,8 @@ test('daily browser fixture: unrelated quiz REFUSED notice survives completed re
 test('daily composition extraction rejects missing or duplicate production boundaries', async () => {
   assert.ok(existsSync(helperUrl), 'daily browser fixture must exist');
   const { extractDailyComposition } = await import(helperUrl);
-  assert.match(extractDailyComposition(main), /onRecoveryReadback/);
+  assert.match(extractDailyComposition(main), /createWorldDailyClients/);
+  assert.match(read('../src/life/world-daily-clients.js'), /onRecoveryReadback/);
   assert.throws(() => extractDailyComposition(''), /composition/);
   assert.throws(() => extractDailyComposition(main + main), /composition/);
 });

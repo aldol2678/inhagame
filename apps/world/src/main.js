@@ -122,6 +122,7 @@ import { createPersonalRoomSession } from "./rooms/room-session.js";
 import { createRoomHud } from "./rooms/room-hud.js";
 import { DORM_1_CAMPUS_RETURN } from "./dorm1-layout.js";
 import { RoomKnockClient, createOwnerKnockWatcher, diffRoomVisitors } from "./rooms/room-knock.js";
+import { createWorldRoomSessionBindings } from "./rooms/world-room-session-bindings.js";
 import { createKnockPrompt } from "./rooms/knock-prompt.js";
 import { createFurnitureClient } from "./rooms/furniture-client.js";
 import { createFurnitureEditor } from "./rooms/furniture-editor.js";
@@ -153,10 +154,11 @@ import { createMiniMapRenderer } from "./minimap/minimap-renderer.js";
 import { createMiniMapController } from "./minimap/minimap-controller.js";
 import { createFullMapController } from "./minimap/full-map-controller.js";
 import { createRoomMapDataSource, setPersonalRoomMapFurniture } from "./minimap/room-map-data.js";
-import { CAMPUS_NAV_SPACE, createCampusNavigation } from "./navigation/campus-navigation.js";
-import { createNavigationState } from "./navigation/navigation-state.js";
-import { createNavigationHud } from "./navigation/navigation-hud.js";
-import { AUTO_MOVE_CANCEL_REASON, bindAutoMoveManualCancellation, createPlayerAutoMove } from "./navigation/player-auto-move.js";
+import { CAMPUS_NAV_SPACE } from "./navigation/campus-navigation.js";
+import { createWorldNavigation } from "./navigation/world-navigation-bootstrap.js";
+import { createWorldAutoMove } from "./navigation/world-auto-move.js";
+import { createWorldNavigationControls, createFullMapNavigationAdapter, createFullMapAutoMoveControls } from "./navigation/world-map-navigation.js";
+import { AUTO_MOVE_CANCEL_REASON } from "./navigation/player-auto-move.js";
 import { QUEST_ID } from "../npc-factory/quest-contract.mjs";
 import { createQuestRuntime } from "./quest/quest-runtime.js";
 import { createQuestJournal } from "./quest/quest-journal.js";
@@ -183,6 +185,9 @@ import { createCollectionBookClient } from "./collection/collection-book-client.
 import { createInventoryAcquisitionClient } from "./inventory/inventory-acquisition-client.js";
 import { createInventoryPanel } from "./inventory/inventory-panel.js";
 import { createDailyQuizClient } from "./daily-quiz/daily-quiz-client.js";
+import { createWorldDailyClients } from "./life/world-daily-clients.js";
+import { createWorldLifePanelBindings } from "./life/world-life-panels.js";
+import { createWorldFishingBindings } from "./life/world-fishing-bindings.js";
 import { createDailyQuizPanel } from "./daily-quiz/daily-quiz-panel.js";
 import { createAttendanceClient } from "./attendance/attendance-client.js";
 import { createAttendancePanel } from "./attendance/attendance-panel.js";
@@ -208,7 +213,6 @@ import { createBiryongRealmWorldAdapter } from "./biryong/biryong-realm-world-ad
 import { createBiryongRealmTransition } from "./biryong/biryong-realm-transition.js";
 import { createBiryongStationTransitInteraction } from "./biryong/biryong-station-transit-interaction.js";
 import { createBiryongMapDataSource } from "./biryong/biryong-map-data.js";
-import { createBiryongNavigation } from "./biryong/biryong-navigation.js";
 import { getBiryongRealmPlaceZone, BIRYONG_REALM_PLACE_ZONES } from "./biryong/biryong-village-layout.js";
 import { createBiryongVillageNpcRuntime } from "./biryong/biryong-village-npc-runtime.js";
 import { createBiryongVillageDialogueRuntime } from "./biryong/biryong-village-dialogue-runtime.js";
@@ -219,7 +223,7 @@ import { bindInputFocusRuntime } from "./input/input-focus-runtime.js";
 import { bindPointerLockRuntime } from "./input/pointer-lock-runtime.js";
 import { bindPointerLockHint } from "./input/pointer-lock-hint.js";
 import { bindCameraInputSettings } from "./input/camera-input-settings.js";
-import { createInputFocusOwner } from "./input/input-focus-owner.js";
+import { createWorldInputOwners, createCommissionTrialInput, createWaterPathInput, createJeongseokRecoveryInput } from "./input/world-input-owners.js";
 import { createHudContext } from "./hud/hud-context.js";
 import { HUD_MODE } from "./hud/hud-context.js";
 import { bindHudPresentation } from "./hud/hud-presentation.js";
@@ -622,117 +626,20 @@ app.on("update", dt => {
 // InputFocus remains the single input authority. HUD Context observes its resolved snapshot only
 // to expose presentation state for current/future Explore, Combat, Life and Pet layouts.
 inputFocus.subscribe(snapshot => hudContext.syncInputFocus(snapshot), { emitCurrent: true });
-const hudMenuInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "hud-menu", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const keyboardHelpInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "keyboard-help", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const fullMapInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "full-map", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const shopInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "shop", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const dormShopDialogueInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "dorm-shop-dialogue", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const backgateTransitInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "backgate-transit", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const biryongRegionTransitionInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "biryong-region-transition", policy: INPUT_FOCUS_POLICY.SYSTEM_LOCK
-});
-const furnitureInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "room-furniture", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const cookingInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "room-cooking", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const trophyDisplayInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "room-trophy-display", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const inventoryInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "inventory", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const mobilityBookInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "mobility-book", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const wardrobeInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "wardrobe", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const dailyQuizInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "daily-quiz", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const attendanceInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "attendance", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const lifeSkillBookInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "life-skill-book", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
+const {
+  hudMenuInput, keyboardHelpInput, fullMapInput, shopInput,
+  dormShopDialogueInput, backgateTransitInput, biryongRegionTransitionInput, furnitureInput,
+  cookingInput, trophyDisplayInput, inventoryInput, mobilityBookInput,
+  wardrobeInput, dailyQuizInput, attendanceInput, lifeSkillBookInput,
+  fishingInput, questJournalInput, inkyungDailyInput, npcDialogueInput,
+  mcmDialogueInput, biryongScriptedInput, lobbyWorldInput, lobbyTransitionInput,
+  profileInput, viewSettingsInput, friendPanelInput, nearbyPanelInput,
+  playerCardInput, guestbookInput, roomTransitionInput, backGateArrivalInput,
+  mcmEventInfoInput
+} = createWorldInputOwners(inputFocus);
 // Declared early so every panel's close-others list can reference it before it is created below.
 let lifeSkillBookPanel = null;
-const fishingInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "fishing", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
 let fishingPanel = null;
-const questJournalInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "quest-journal", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const inkyungDailyInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "inkyung-daily-dialogue", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const npcDialogueInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "npc-dialogue", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const mcmDialogueInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "mcm-dialogue", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const biryongScriptedInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "biryong-scripted", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const lobbyWorldInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "lobby-world", policy: INPUT_FOCUS_POLICY.SYSTEM_LOCK
-});
-const lobbyTransitionInput = createInputFocusOwner({
-  manager: inputFocus,
-  ownerId: "lobby-transition",
-  // Entry is still a SYSTEM_LOCK, but it outranks the lobby's own lock and keeps
-  // desktop Pointer Lock alive while the fade/camera blend runs.
-  policy: Object.freeze({
-    ...INPUT_FOCUS_POLICY.SYSTEM_LOCK,
-    priority: INPUT_FOCUS_POLICY.SYSTEM_LOCK.priority + 10,
-    cursor: "HIDDEN",
-    pointerLockDesired: true
-  })
-});
-const profileInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "profile", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const viewSettingsInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "view-settings", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const friendPanelInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "friend-panel", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const nearbyPanelInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "nearby-panel", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const playerCardInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "player-card", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const guestbookInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "guestbook", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
-const roomTransitionInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "room-transition", policy: INPUT_FOCUS_POLICY.SYSTEM_LOCK
-});
-const backGateArrivalInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "back-gate-arrival", policy: INPUT_FOCUS_POLICY.SYSTEM_LOCK
-});
-const mcmEventInfoInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "mcm-event-info", policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
 // Input contract: E = emotion, F = interaction, M = transport. Each key and its mobile button
 // are two entrances to one slot, so PC and mobile always run the same gameplay action.
 let inkyungLivingMoment = createInkyungLivingMoment({
@@ -887,7 +794,7 @@ const npcQuestStatus = () => npcTest?.getQuestStatus?.() ?? npcTest?.getStatus?.
 const questRuntime = createQuestRuntime();
 let questJournal = null;
 let commissionTrials = null, commissionTrialOpening = false;
-const commissionTrialInput = createInputFocusOwner({ manager: inputFocus, ownerId: "commission-trial", policy: INPUT_FOCUS_POLICY.BLOCKING_UI });
+const commissionTrialInput = createCommissionTrialInput(inputFocus);
 let questHud = null;
 let nextDiscovery = null;
 // 비룡탑 · 울림돌 · BR01 (created once the audio layer exists; read lazily by earlier hooks).
@@ -991,7 +898,6 @@ let biryongVillageDialogue = null;
 let keyboardHelp = null;
 // Declared before input handlers so an early F/M event during boot can safely observe null.
 let playerAutoMove = null;
-let unbindAutoMoveManual = null;
 // Inside a Personal Room the expression goes to the room channel; the campus session is paused there.
 const emotes = new EmoteController({ clock: { now: () => Date.now() },
   send: (id) => roomSession?.active ? roomSession.reportEmote(id) : online?.reportEmote(id) === true });
@@ -1214,37 +1120,11 @@ wallet.onChange(() => {
 });
 // Inventory P0: read-only owned items on the same member client (never a new client, never inferred).
 const inventory = createInventoryClient({ getClient: () => online?.supabase ?? null });
-// P1e: Campus Daily Quiz on the same member client. The server owns the day (Asia/Seoul), the run, the
-// answers and the reward; a PASSED answer's reward is shown through the existing reward toast lane and
-// the authorities it touched are re-read (never computed here). LEVEL UP follows the toast.
-const dailyQuiz = createDailyQuizClient({
-  getClient: () => online?.supabase ?? null,
-  onRecoveryReadback: () => {
-    void progression.refresh("daily-reward-recovery");
-    void wallet.refresh("daily-reward-recovery");
-  },
-  onReward: reward => {
-    mcmEventUi.showReward({ status: reward.replayed ? "ALREADY_CLAIMED" : "CLAIMED", replayed: reward.replayed,
-      rewardResult: { status: reward.status, entries: reward.entries } });
-    void progression.refresh("reward");
-    if (reward.entries.some(entry => entry.grantType === "CURRENCY")) void wallet.refresh("reward");
-    if (reward.entries.some(entry => entry.grantType === "ITEM")) void inventory.refresh("reward");
-  }
-});// P1f: 캠퍼스 출석부 on the same member client. Only the explicit panel button claims; a claim that
-// paid shows its server rewards through the existing toast lane (daily first, then the monthly
-// milestone), then only the Wallet is re-read (coin only: no EXP, no items).
-const attendance = createAttendanceClient({
-  getClient: () => online?.supabase ?? null,
-  onRecoveryReadback: () => { void wallet.refresh("daily-reward-recovery"); },
-  onRewards: (rewards) => {
-    const [daily, ...milestones] = rewards;
-    if (daily) mcmEventUi.showReward({ status: "CLAIMED", replayed: false, rewardResult: { status: daily.status, entries: daily.entries } });
-    for (const milestone of milestones) {
-      const lines = milestone.entries.map(rewardLine).filter(Boolean);
-      if (lines.length) mcmEventUi.say(["누적 출석 보상", ...lines].join("\n"), 4500);
-    }
-    void wallet.refresh("reward");
-  }
+// Daily quiz and attendance use the same current member client; server-only rewards.
+const { dailyQuiz, attendance } = createWorldDailyClients({
+  clientAccess: { getClient: () => online?.supabase ?? null },
+  createDailyQuizClient, createAttendanceClient, progression, wallet, inventory,
+  getRewardUi: () => mcmEventUi, rewardLine
 });
 
 // Wardrobe P0: the server appearance loadout on the same member client (never a new client, never inferred).
@@ -1633,32 +1513,22 @@ const mobilityBook = createMobilityBook({
   }
 });
 mobilityBookButton?.addEventListener("click", () => mobilityBook.setOpen(true));
+const lifePanelBindings = createWorldLifePanelBindings({
+  document, lobbyDailyLoop: () => lobbyDailyLoop, dailyQuizInput, attendanceInput, lifeSkillBookInput,
+  questJournal: () => questJournal, attendancePanel: () => attendancePanel,
+  dailyQuizPanel: () => dailyQuizPanel, lifeSkillBookPanel: () => lifeSkillBookPanel,
+  fishingPanel: () => fishingPanel, shopPanel: () => shopPanel,
+  inventoryPanel: () => inventoryPanel, mobilityBook: () => mobilityBook,
+  wardrobePanel: () => wardrobePanel, emoteMenu: () => emoteMenu,
+  chatPanel: () => chatPanel, playerCard: () => playerCard,
+  guestbookPanel: () => guestbookPanel, smartphone: () => smartphone
+});
 // Daily Quiz panel (☰ → 📚 오늘의 퀴즈): its own modal, same input gate and one-modal-at-a-time rule.
 const dailyQuizButton = document.getElementById("open-daily-quiz");
 const dailyQuizPanel = createDailyQuizPanel({
   panel: document.getElementById("daily-quiz-panel"),
   quiz: dailyQuiz,
-  onOpenChange: (open) => {
-    dailyQuizButton?.setAttribute("aria-expanded", String(open));
-    lobbyDailyLoop.setPanelOpen("quiz", open);
-    if (open) {
-      // Phone owns the blocking focus while its existing quiz panel is hosted inside it.
-      if (document.getElementById("daily-quiz-panel")?.dataset.phoneHosted !== "true") dailyQuizInput.acquire();
-      questJournal?.setOpen(false);
-      attendancePanel.setOpen(false); lifeSkillBookPanel?.setOpen(false); fishingPanel?.setOpen(false);
-      shopPanel.setOpen(false);
-      inventoryPanel.setOpen(false);
-      mobilityBook.setOpen(false);
-      wardrobePanel.setOpen(false);
-      emoteMenu.setOpen(false);
-      chatPanel.setOpen(false, { focus: false });
-      playerCard.close();
-      void guestbookPanel.setOpen(false);
-      return;
-    }
-    dailyQuizInput.release();
-    smartphone?.dailyPanelClosed("daily-quiz");
-  }
+  onOpenChange: (open) => lifePanelBindings.quiz(dailyQuizButton, open)
 });
 dailyQuizButton?.addEventListener("click", () => dailyQuizPanel.setOpen(true));
 // Attendance panel (☰ → 📅 출석부): its own modal, same input gate and one-modal-at-a-time rule.
@@ -1666,27 +1536,7 @@ const attendanceButton = document.getElementById("open-attendance");
 const attendancePanel = createAttendancePanel({
   panel: document.getElementById("attendance-panel"),
   attendance,
-  onOpenChange: (open) => {
-    attendanceButton?.setAttribute("aria-expanded", String(open));
-    lobbyDailyLoop.setPanelOpen("attendance", open);
-    if (open) {
-      if (document.getElementById("attendance-panel")?.dataset.phoneHosted !== "true") attendanceInput.acquire();
-      lifeSkillBookPanel?.setOpen(false); fishingPanel?.setOpen(false);
-      questJournal?.setOpen(false);
-      dailyQuizPanel.setOpen(false);
-      shopPanel.setOpen(false);
-      inventoryPanel.setOpen(false);
-      mobilityBook.setOpen(false);
-      wardrobePanel.setOpen(false);
-      emoteMenu.setOpen(false);
-      chatPanel.setOpen(false, { focus: false });
-      playerCard.close();
-      void guestbookPanel.setOpen(false);
-      return;
-    }
-    attendanceInput.release();
-    smartphone?.dailyPanelClosed("attendance");
-  }
+  onOpenChange: (open) => lifePanelBindings.attendance(attendanceButton, open)
 });
 attendanceButton?.addEventListener("click", () => attendancePanel.setOpen(true));
 // Life Skill Book P0 (☰ → 📘 생활 스킬): server-owned self views and actions. The menu entry is shown only
@@ -1696,26 +1546,7 @@ const lifeSkillBookButton = document.getElementById("open-life-skills");
 lifeSkillBookPanel = createLifeSkillBookPanel({
   panel: document.getElementById("life-skill-book-panel"),
   book: lifeSkillBook,
-  onOpenChange: (open) => {
-    lifeSkillBookButton?.setAttribute("aria-expanded", String(open));
-    if (open) {
-      lifeSkillBookInput.acquire();
-      fishingPanel?.setOpen(false);
-      attendancePanel.setOpen(false);
-      questJournal?.setOpen(false);
-      dailyQuizPanel.setOpen(false);
-      shopPanel.setOpen(false);
-      inventoryPanel.setOpen(false);
-      mobilityBook.setOpen(false);
-      wardrobePanel.setOpen(false);
-      emoteMenu.setOpen(false);
-      chatPanel.setOpen(false, { focus: false });
-      playerCard.close();
-      void guestbookPanel.setOpen(false);
-      return;
-    }
-    lifeSkillBookInput.release();
-  }
+  onOpenChange: (open) => lifePanelBindings.lifeSkillBook(lifeSkillBookButton, open)
 });
 lifeSkillBook.onChange(() => {
   if (lifeSkillBookButton) lifeSkillBookButton.hidden = !lifeSkillBook.hasVisibleSkills;
@@ -1740,58 +1571,25 @@ const fishing = createFishingClient({
 const fishingVisuals = createFishingRenderer({
   pc, app, parent: campusRoot, player, character, camera, fishing, assetShadow: assetOptimizationShadow
 });
-let fishingPageHidden = false;
-const updateFishingVisuals = () => {
-  const equipmentFrame = character.getEquipmentAnchor("ACCESSORY")?.parent;
-  fishingVisuals.setSuppressed(fishingPageHidden || document.hidden || !equipmentFrame?.enabled ||
-    !equipmentFrame?.parent?.enabled || rooms.insideRoom || rooms.status().busy || biryongRealm?.inCampus === false ||
-    biryongRealm?.busy || lobbyWorld.active || lobbyTransition.active || cinematic.active || controller.mounted || seats.isSeated);
-  fishingVisuals.update();
-};
-app.on("update", updateFishingVisuals);
-window.addEventListener("pagehide", event => {
-  fishingPageHidden = true;
-  fishingVisuals.setSuppressed(true);
-  if (!event.persisted) { app.off("update", updateFishingVisuals); fishingVisuals.destroy(); }
+const fishingBindings = createWorldFishingBindings({
+  app, window, document, player, character, fishingVisuals, fishingInput, lifeSkillBook, inventory,
+  rooms: () => rooms, biryongRealm: () => biryongRealm,
+  lobbyWorld, lobbyTransition, cinematic, controller, seats,
+  lifeSkillBookPanel: () => lifeSkillBookPanel, attendancePanel: () => attendancePanel,
+  questJournal: () => questJournal, dailyQuizPanel: () => dailyQuizPanel,
+  shopPanel: () => shopPanel, inventoryPanel: () => inventoryPanel, mobilityBook: () => mobilityBook,
+  wardrobePanel: () => wardrobePanel, emoteMenu: () => emoteMenu, chatPanel: () => chatPanel,
+  playerCard: () => playerCard, guestbookPanel: () => guestbookPanel
 });
-window.addEventListener("pageshow", event => {
-  if (event.persisted) { fishingPageHidden = false; updateFishingVisuals(); }
-});
-player.once("destroy", () => { app.off("update", updateFishingVisuals); fishingVisuals.destroy(); });
 fishingPanel = createFishingPanel({
   panel: document.getElementById("fishing-panel"),
   fishing,
-  onOpenChange: (open) => {
-    fishingVisuals.setOpen(open);
-    if (open) {
-      fishingInput.acquire();
-      lifeSkillBookPanel?.setOpen(false);
-      attendancePanel.setOpen(false);
-      questJournal?.setOpen(false);
-      dailyQuizPanel.setOpen(false);
-      shopPanel.setOpen(false);
-      inventoryPanel.setOpen(false);
-      mobilityBook.setOpen(false);
-      wardrobePanel.setOpen(false);
-      emoteMenu.setOpen(false);
-      chatPanel.setOpen(false, { focus: false });
-      playerCard.close();
-      void guestbookPanel.setOpen(false);
-      return;
-    }
-    fishingInput.release();
-  },
-  // A settled catch changed Fishing XP and the carp stack: re-read the owning views.
-  onSettled: () => {
-    void lifeSkillBook.refresh("fishing");
-    void inventory.refresh("fishing");
-  }
+  onOpenChange: fishingBindings.onOpenChange,
+  onSettled: fishingBindings.onSettled
 });
 // PA-G2B-R1 · Inkyung promenade water-path puzzle (T0, local only): the F slot opens the merged panel as a
 // BLOCKING_UI session; every end path (success, cancel, Esc, error, interruption, pagehide) releases input.
-const waterPathInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: INKYUNG_WATER_PATH_OWNER_ID, policy: INPUT_FOCUS_POLICY.BLOCKING_UI
-});
+const waterPathInput = createWaterPathInput(inputFocus, INKYUNG_WATER_PATH_OWNER_ID);
 // worldAudio is created later in this module; the lazy hop keeps the cue silent until it exists and is unlocked.
 const waterPathSfx = createWaterPathSfx({ audio: { playCue: render => worldAudio?.playCue(render) ?? false } });
 const inkyungWaterPath = createInkyungWaterPathInteraction({
@@ -2047,9 +1845,7 @@ const jeongseokPolicy = createJeongseokEntryPolicy({ mode: jeongseokEntryMode })
 const jeongseokScenes = createJeongseokInteriorScenes(app, { getGraphicsTier: () => graphics.tier,
   isGateOpen: () => jeongseokPolicy.allowsStay() });
 let roomWorldAdapter = null;
-const jeongseokRecoveryInput = createInputFocusOwner({
-  manager: inputFocus, ownerId: "jeongseok-recovery", policy: INPUT_FOCUS_POLICY.SYSTEM_LOCK
-});
+const jeongseokRecoveryInput = createJeongseokRecoveryInput(inputFocus);
 let jeongseokInterior = null;
 const roomScenes = new Map([
   ["ROOM_CLUBHOUSE_01", clubRoom],
@@ -2494,28 +2290,12 @@ const ownerKnocks = createOwnerKnockWatcher({
   onKnock: (knock) => knockPrompt.push(knock),
   onPolled: (knocks) => knockPrompt.retain(knocks.map(knock => knock.knockId))
 });
-const syncOwnerKnocks = (state) => {
-  const home = state.active && state.role === "owner";
-  if (home && !ownerKnocks.running) ownerKnocks.start();
-  else if (!home && ownerKnocks.running) { ownerKnocks.stop(); knockPrompt.clear(); }
-  if (home) knockPrompt.prune();
-};
-let lastRoomVisitors = null;
-const announceRoomVisitors = (state) => {
-  const ready = state.active && state.phase === "READY";
-  // The first READY snapshot of a stay is the baseline: only later arrivals and departures are news.
-  if (!ready || lastRoomVisitors?.roomId !== state.roomId) {
-    lastRoomVisitors = ready ? state : (state.active ? lastRoomVisitors : null);
-    return;
-  }
-  const { joined, left } = diffRoomVisitors(lastRoomVisitors, state);
-  lastRoomVisitors = state;
-  if (joined.length) showWorldStatus(`${joined.join(", ")}님이 놀러 왔어요 👋`);
-  else if (left.length) showWorldStatus(`${left.join(", ")}님이 돌아갔어요`);
-};
-const roomLocationLabel = (state) => state.role === "owner"
-  ? `🏠 제1생활관 · 내 방 · ${state.count}명`
-  : `🏠 제1생활관 · ${state.ownerDisplayName ?? "친구"}의 방 · ${state.count}명`;
+const roomSessionBindings = createWorldRoomSessionBindings({
+  rooms: () => rooms, roomSession: () => roomSession,
+  roomFurniture: () => roomFurniture, cookingFeature: () => cookingFeature,
+  roomHud, ownerKnocks, knockPrompt, zoneEl, diffRoomVisitors, showWorldStatus,
+  announceFurnitureCompatibility
+});
 roomSession = createPersonalRoomSession({
   player, controller,
   isSeated: () => seats.isSeated && seats.seated?.roomId === personalSeatRoomId(),
@@ -2527,20 +2307,8 @@ roomSession = createPersonalRoomSession({
   getClient: () => online?.supabase ?? null,
   getIdentity: () => online?.userId ? { userId: online.userId, displayName: online.identity?.displayName ?? null } : null,
   getEquipment: () => publicEquipmentFor(loadout, online?.userId ?? null),
-  onAccessLost: ({ role, reason }) => {
-    if (rooms.currentSpace !== "ROOM_PERSONAL_BASIC") return;
-    rooms.exit({ force: true });
-    showWorldStatus(role === "owner" || reason === "IDENTITY" || reason === "SIGNED_OUT"
-      ? "개인방 연결이 끊겨 생활관 로비로 돌아왔어요."
-      : reason === "ROOM_PRIVATE" ? "친구가 방을 비공개로 바꿔 생활관 로비로 돌아왔어요."
-        : "방 방문 권한이 바뀌어 생활관 로비로 돌아왔어요.");
-  },
-  onChange: (state) => {
-    roomHud.update(state);
-    announceRoomVisitors(state);
-    syncOwnerKnocks(state);
-    if (state.active && rooms.currentSpace === "ROOM_PERSONAL_BASIC") zoneEl.textContent = roomLocationLabel(state);
-  }
+  onAccessLost: roomSessionBindings.onAccessLost,
+  onChange: roomSessionBindings.onSessionChange
 });
 friendRoomVisit = createFriendRoomVisitController({
   client: friendRoomVisitClient,
@@ -2720,20 +2488,7 @@ window.addEventListener("beforeunload", event => {
 });
 
 // The room scene is shared; the session (who is here, which channel) follows the room metadata.
-rooms.onChange((status) => {
-  const meta = status.roomId === "ROOM_PERSONAL_BASIC" ? status.metadata : null;
-  if (!meta?.personalRoomId || !meta?.ownerUserId) { cookingFeature.reset(); roomSession.stop(); roomFurniture.reset(); return; }
-  announceFurnitureCompatibility();
-  cookingFeature.update();
-  void roomFurniture.bind(meta.personalRoomId.toLowerCase());
-  const current = roomSession.status();
-  if (current.active && current.roomId === meta.personalRoomId.toLowerCase()) return;
-  void roomSession.enter({
-    roomId: meta.personalRoomId, ownerUserId: meta.ownerUserId,
-    role: meta.visitRole === "visitor" ? "visitor" : "owner",
-    ownerDisplayName: meta.ownerDisplayName ?? null
-  });
-});
+rooms.onChange(roomSessionBindings.onRoomChange);
 // The archived challenge relied on the five retired NPCs. No new run is exposed.
 const mcmMinigame = Object.freeze({
   update() {}, contextAction: () => null,
@@ -2857,131 +2612,30 @@ window.addEventListener('pagehide', event => {
 
 // M3 navigation (graph → solver → guidance) is its own best-effort layer, independent of the
 // quest/tour objective. Indoors it pauses; the campus destination survives room switches.
-let navigation = null;
-let campusNavigation = null;
-let biryongNavigation = null;
-let navigationHud = null;
 const navigationSpaceId = () => lobbyWorld.active || lobbyTransition.active ? "lobby"
   : biryongRealm?.inBiryong ? WORLD_REGION_ID.BIRYONG_REALM
     : rooms?.insideRoom ? (rooms.status().roomId ?? "room") : CAMPUS_NAV_SPACE;
-const navigationProviderFor = spaceId => spaceId === CAMPUS_NAV_SPACE ? campusNavigation
-  : spaceId === WORLD_REGION_ID.BIRYONG_REALM ? biryongNavigation : null;
-try {
-  campusNavigation = createCampusNavigation();
-  try { biryongNavigation = createBiryongNavigation(); }
-  catch (error) { console.warn("Biryong guidance unavailable; Campus navigation retained:", error); }
-  navigation = createNavigationState({
-    solver: {
-      solve: (from, to) => navigationProviderFor(navigationSpaceId())?.solver.solve(from, to)
-        ?? { ok: false, reason: "SPACE_UNAVAILABLE", points: [] },
-      segmentSafe: (from, to) => navigationProviderFor(navigationSpaceId())?.segmentSafe?.(from, to) ?? true
-    },
-    guidanceSpaceId: CAMPUS_NAV_SPACE
-  });
-  navigationHud = createNavigationHud({
-    root: document.getElementById("nav-guidance"),
-    arrow: document.getElementById("nav-guidance-arrow"),
-    title: document.getElementById("nav-guidance-title"),
-    detail: document.getElementById("nav-guidance-detail"),
-    cancelButton: document.getElementById("nav-guidance-cancel"),
-    announcer: document.getElementById("nav-guidance-announcer"),
-    onCancel: () => navigation?.clearDestination("cancel")
-  });
-} catch (error) {
-  console.warn("INHAGAME Campus navigation unavailable; maps continue without routes:", error);
-  navigation = null;
-  navigationHud = null;
-}
+const { navigation, campusNavigation, biryongNavigation, navigationHud, navigationProviderFor } =
+  createWorldNavigation({ navigationSpaceId, getElement: id => document.getElementById(id) });
 
-const autoMoveHud = document.getElementById("auto-move-hud");
-const autoMoveHudTitle = document.getElementById("auto-move-title");
-const autoMoveHudDetail = document.getElementById("auto-move-detail");
-const autoMoveCancel = document.getElementById("auto-move-cancel");
-const autoMoveResume = document.getElementById("auto-move-resume");
 const canUseAutoMove = () => (!controller.mounted || controller.onGroundMount) && !seats.isSeated && !rooms?.insideRoom &&
   (biryongRealm?.inCampus ?? true) && !follow.active && !lobbyWorld.active && !lobbyTransition.active;
-const renderPlayerAutoMoveHud = () => {
-  if (!autoMoveHud) return false;
-  const state = playerAutoMove?.snapshot?.() ?? null;
-  const active = state?.active === true;
-  const paused = state?.status === "PAUSED";
-  const visible = active || paused;
-  autoMoveHud.hidden = !visible;
-  autoMoveHud.dataset.status = state?.status ?? "IDLE";
-  if (visible) {
-    if (autoMoveHudTitle) autoMoveHudTitle.textContent = `${state.destinationTitle} 자동이동`;
-    if (autoMoveHudDetail) autoMoveHudDetail.textContent = paused ? "일시정지됨 · 현재 위치에서 재개"
-      : state.status === "MOVING" ? (controller.onGroundMount ? "탈것으로 자동이동 중" : "자동으로 걷는 중") : "경로 준비 중";
-    if (autoMoveCancel) autoMoveCancel.hidden = !active;
-    if (autoMoveResume) autoMoveResume.hidden = !paused;
-  }
-  return visible;
-};
-const resumePlayerAutoMove = () => {
-  if (!playerAutoMove?.paused || !navigation) return false;
-  if (!canUseAutoMove()) {
-    showWorldStatus(controller.mounted && !controller.onGroundMount
-      ? "비행 탈것 자동이동은 아직 지원하지 않아요"
-      : "지금은 자동이동을 재개할 수 없어요");
-    return false;
-  }
-  const snapshot = navigation.getSnapshot();
-  const target = snapshot?.destination;
-  if (!target) return false;
-  navigation.setDestination(target, { position: player.getLocalPosition(), spaceId: navigationSpaceId() });
-  const resumed = playerAutoMove.resume(navigation.getSnapshot());
-  if (!resumed) showWorldStatus("자동이동 경로를 다시 준비하지 못했어요");
-  return resumed;
-};
-if (navigation) {
-  playerAutoMove = createPlayerAutoMove({
-    setAssist: intent => controller.setAssistedMovement(intent),
-    clearAssist: () => controller.clearAssistedMovement(),
-    requestReroute: target => {
-      if (!navigation || !target) return false;
-      navigation.setDestination(target, { position: player.getLocalPosition(), spaceId: navigationSpaceId() });
-      return true;
-    }
-  });
-  playerAutoMove.onChange((state, event) => {
-    renderPlayerAutoMoveHud();
-    npcTest?.observeAutoMove?.(state, event);
-    if (event === "reroute") showWorldStatus("길이 막혀 경로를 다시 찾고 있어요");
-    else if (event === "pause") showWorldStatus("자동이동을 일시정지했어요");
-    else if (event === "resume") showWorldStatus("현재 위치에서 자동이동을 재개했어요");
-    else if (event === "cancel" && state.cancelReason === AUTO_MOVE_CANCEL_REASON.STUCK) {
-      showWorldStatus("길이 막혀 자동이동을 멈췄어요");
-    }
-  });
-  navigation.onChange(snapshot => {
-    playerAutoMove?.syncNavigation(snapshot);
-    if (snapshot.destination?.mapSourceId === CAMPUS_NAV_SPACE) npcTest?.observeNavigation?.(snapshot);
-    renderPlayerAutoMoveHud();
-  });
-  unbindAutoMoveManual = bindAutoMoveManualCancellation({
-    autoMove: playerAutoMove,
-    windowTarget: window,
-    joystick: document.getElementById("joystick"),
-    jumpButton: document.getElementById("jump"),
-    descendButton: document.getElementById("descend"),
-    shouldIgnoreEscape: () => worldActionsSuspended()
-  });
-  autoMoveCancel?.addEventListener("click", () => playerAutoMove?.pause(AUTO_MOVE_CANCEL_REASON.USER_CANCEL));
-  autoMoveResume?.addEventListener("click", () => resumePlayerAutoMove());
-  window.addEventListener("pagehide", event => { if (!event.persisted) unbindAutoMoveManual?.(); });
-}
-const renderNavigationHud = () => {
-  try {
-    navigationHud?.render(navigation?.getSnapshot() ?? null, {
-      visible: !lobbyWorld.active && !lobbyTransition.active && fullMap?.openState !== true
-    });
-  } catch (error) { console.warn("Navigation HUD render failed:", error); }
-};
-const setNavigationTarget = target => {
-  if (!navigation || !target) return false;
-  const snapshot = navigation.setDestination(target, { position: player.getLocalPosition(), spaceId: navigationSpaceId() });
-  return target.mapSourceId !== WORLD_REGION_ID.BIRYONG_REALM || snapshot.status === "GUIDING";
-};
+playerAutoMove = createWorldAutoMove({
+  navigation, navigationSpaceId, campusSpaceId: CAMPUS_NAV_SPACE,
+  getPosition: () => player.getLocalPosition(),
+  getElement: id => document.getElementById(id), windowTarget: window,
+  canUseAutoMove, isMounted: () => Boolean(controller.mounted), onGroundMount: () => controller.onGroundMount,
+  setAssist: intent => controller.setAssistedMovement(intent),
+  clearAssist: () => controller.clearAssistedMovement(),
+  observeAutoMove: (state, event) => npcTest?.observeAutoMove?.(state, event),
+  observeNavigation: snapshot => npcTest?.observeNavigation?.(snapshot),
+  showWorldStatus, shouldIgnoreEscape: () => worldActionsSuspended()
+});
+const { renderNavigationHud, setNavigationTarget } = createWorldNavigationControls({
+  navigation, navigationHud, navigationSpaceId, biryongRegionId: WORLD_REGION_ID.BIRYONG_REALM,
+  getPosition: () => player.getLocalPosition(),
+  isHudVisible: () => !lobbyWorld.active && !lobbyTransition.active && fullMap?.openState !== true
+});
 // Housing H3: a friend visit from the campus routes to 제1생활관 and starts auto-move when allowed.
 // Discovery shortcuts guide to the building, never remotely purchase another NPC's stock.
 const guideToDorm1 = () => {
@@ -3040,18 +2694,10 @@ backGateArrival = createBackGateArrivalEvent({
 });
 window.addEventListener("pagehide", event => { if (!event.persisted) backGateArrival?.destroy(); });
 
-const fullMapNavigation = navigation && campusNavigation ? {
-  snapshot: () => navigation.getSnapshot(),
-  canNavigate: mapSourceId => mapSourceId === navigationSpaceId() && Boolean(navigationProviderFor(mapSourceId)),
-  setPoi: (poi, mapSourceId) => mapSourceId === navigationSpaceId() &&
-    setNavigationTarget(navigationProviderFor(mapSourceId)?.poiTarget(poi, mapSourceId)),
-  setTarget: target => target?.mapSourceId === navigationSpaceId() && setNavigationTarget(target),
-  resolveMapPoint: (point, mapSourceId) => mapSourceId === navigationSpaceId()
-    ? navigationProviderFor(mapSourceId)?.mapPointTarget(point, mapSourceId) ?? { supported: false, reason: "INDOOR" }
-    : { supported: false, reason: "INVALID" },
-  clear: () => navigation.clearDestination("cancel"),
-  onChange: listener => navigation.onChange(listener)
-} : null;
+const fullMapNavigation = createFullMapNavigationAdapter({
+  navigation, hasCampusNavigation: Boolean(campusNavigation), navigationSpaceId,
+  navigationProviderFor, setNavigationTarget
+});
 
 // Mini-map / Full Map are best-effort HUD layers. Map failures must never block the 3D World.
 let minimap = null;
@@ -3153,29 +2799,10 @@ try {
     destinationButton: document.getElementById("full-map-set-destination"),
     clearDestinationButton: document.getElementById("full-map-clear-destination"),
     autoMoveButton: document.getElementById("full-map-auto-move"),
-    canAutoMove: () => canUseAutoMove(),
-    onAutoMove: snapshot => {
-      const state = playerAutoMove?.snapshot?.();
-      const samePausedDestination = playerAutoMove?.paused && state?.destinationId === snapshot?.destination?.id;
-      const started = samePausedDestination ? playerAutoMove.resume(snapshot) : playerAutoMove?.start(snapshot) === true;
-      if (!started) showWorldStatus("자동이동 경로를 준비하지 못했어요");
-      if (started) smartphone?.navigationStarted(snapshot?.destination);
-      return started;
-    },
-    isAutoMoveActive: selected => {
-      const state = playerAutoMove?.snapshot?.();
-      if (!state?.active) return false;
-      const id = selected?.mapPoint ? selected.target?.id
-        : selected?.poiId ? `poi:${selected.poiId}` : null;
-      return state.destinationId === id;
-    },
-    isAutoMovePaused: selected => {
-      const state = playerAutoMove?.snapshot?.();
-      if (!playerAutoMove?.paused) return false;
-      const id = selected?.mapPoint ? selected.target?.id
-        : selected?.poiId ? `poi:${selected.poiId}` : null;
-      return state?.destinationId === id;
-    },
+    ...createFullMapAutoMoveControls({
+      getAutoMove: () => playerAutoMove, canUseAutoMove, showWorldStatus,
+      navigationStarted: destination => smartphone?.navigationStarted(destination)
+    }),
     zoomInButton: document.getElementById("full-map-zoom-in"),
     zoomOutButton: document.getElementById("full-map-zoom-out"),
     locateButton: document.getElementById("full-map-locate"),

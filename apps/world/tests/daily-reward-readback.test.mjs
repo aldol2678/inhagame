@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
+import { createWorldDailyClients } from "../src/life/world-daily-clients.js";
+import { rewardLine } from "../src/events/zombie-university-2026/event-ui.js";
 import { createAttendanceClient, ATTENDANCE_RPC } from "../src/attendance/attendance-client.js";
 import { createDailyQuizClient, DAILY_QUIZ_RPC } from "../src/daily-quiz/daily-quiz-client.js";
 import { createWalletClient, WALLET_RPC, INDUCK_COIN } from "../src/wallet/wallet-client.js";
@@ -62,15 +62,13 @@ function harness(kind, { failure = "transport", recoveryFailures = [], holdMutat
   const wallet = createWalletClient({ getClient: () => ({ rpc }), ...timerOptions });
   const progression = createProgressionClient({ getClient: () => ({ rpc }), ...timerOptions });
   progression.onChange(change => { const message = levelUpMessage(change); if (message) levels.push(message); });
-  // Execute the actual production composition, rather than restating its callbacks in the test.
-  const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-  const start = main.indexOf("const dailyQuiz = createDailyQuizClient({");
-  const end = main.indexOf("// Wardrobe P0:", start);
-  const context = { createDailyQuizClient, createAttendanceClient, online: { supabase: { rpc } }, wallet, progression,
+  // Exercise the real extracted production composition, not a copied callback.
+  const clients = createWorldDailyClients({ createDailyQuizClient, createAttendanceClient,
+    clientAccess: { getClient: () => ({ rpc }) }, wallet, progression,
     inventory: { refresh() { throw new Error("Daily recovery must not invent an inventory reward"); } },
-    mcmEventUi: { showReward: value => toasts.push(value), say: value => toasts.push(value) } };
-  vm.runInNewContext(main.slice(start, end).replace("const dailyQuiz =", "globalThis.dailyQuiz =").replace("const attendance =", "globalThis.attendance ="), context);
-  const daily = kind === "attendance" ? context.attendance : context.dailyQuiz;
+    getRewardUi: () => ({ showReward: value => toasts.push(value), say: value => toasts.push(value) }),
+    rewardLine });
+  const daily = kind === "attendance" ? clients.attendance : clients.dailyQuiz;
   const bind = async id => { account = id; await Promise.all([wallet.setAccount(id), progression.setAccount(id), daily.setAccount(id)]); };
   const mutate = () => kind === "attendance" ? daily.claim() : daily.answer(0);
   const runTimer = async () => { const entry = timers.entries().next().value; assert.ok(entry, "expected bounded readback retry"); timers.delete(entry[0]); entry[1].fn(); await flush(); return entry[1].ms; };

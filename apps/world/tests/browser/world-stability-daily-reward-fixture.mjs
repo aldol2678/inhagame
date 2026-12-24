@@ -1,4 +1,5 @@
 // Actual production panels/read-models and main composition; synthetic server only.
+import { createWorldDailyClients } from '../../src/life/world-daily-clients.js';
 import { createAttendanceClient, ATTENDANCE_RPC } from '../../src/attendance/attendance-client.js';
 import { createDailyQuizClient, DAILY_QUIZ_RPC } from '../../src/daily-quiz/daily-quiz-client.js';
 import { createAttendancePanel } from '../../src/attendance/attendance-panel.js';
@@ -14,7 +15,7 @@ export function isClientBlockedError(error) {
 }
 
 export function extractDailyComposition(source) {
-  const startMarker = 'const dailyQuiz = createDailyQuizClient({', endMarker = '// Wardrobe P0:';
+  const startMarker = 'const { dailyQuiz, attendance } = createWorldDailyClients({', endMarker = '// Wardrobe P0:';
   const start = source.indexOf(startMarker), end = source.indexOf(endMarker, start);
   if (start < 0 || end < start || source.indexOf(startMarker, start + 1) >= 0) throw new Error('Ambiguous or missing daily main composition');
   return source.slice(start, end);
@@ -91,8 +92,8 @@ export function createDailyRewardFixture({ root, mainComposition, kind, scenario
     hud.render(change.state, change.snapshot); const message = levelUpMessage(change); if (message) levelToasts.push(message);
   });
   // This is the exact source slice read from the checked-out main.js by the Node runner.
-  const composed = new Function('createDailyQuizClient', 'createAttendanceClient', 'online', 'wallet', 'progression', 'inventory', 'mcmEventUi', 'rewardLine',
-    `${mainComposition}; return { dailyQuiz, attendance };`)(createDailyQuizClient, createAttendanceClient, { supabase: { rpc } }, wallet, progression,
+  const composed = new Function('createWorldDailyClients', 'createDailyQuizClient', 'createAttendanceClient', 'online', 'wallet', 'progression', 'inventory', 'mcmEventUi', 'rewardLine',
+    `${mainComposition}; return { dailyQuiz, attendance };`)(createWorldDailyClients, createDailyQuizClient, createAttendanceClient, { supabase: { rpc } }, wallet, progression,
     { refresh() { throw new Error('Daily recovery must not read inventory'); } }, { showReward: value => toasts.push(value), say: value => toasts.push(value) }, () => null);
   const daily = kind === 'attendance' ? composed.attendance : composed.dailyQuiz;
   daily.onChange(change => changes.push({ client: 'daily', state: change.state, reason: change.reason, account: change.accountId }));

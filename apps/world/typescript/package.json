@@ -1,0 +1,1 @@
+{"name":"inha-world-typescript","private":true,"type":"module","scripts":{"check":"node emit.mjs --check","emit":"node emit.mjs --write","check:types":"tsc -p tsconfig.json --noEmit"},"devDependencies":{"typescript":"5.9.3"}}

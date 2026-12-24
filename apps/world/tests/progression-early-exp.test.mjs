@@ -44,7 +44,8 @@ test("LEVEL UP stays server-derived: 150 → 300 EXP is Lv.2 → Lv.3 only becau
 
 test("daily quiz reward refreshes progression once and only touches applicable inventories", () => {
   const main = read("../src/main.js");
-  const part = main.slice(main.indexOf("const dailyQuiz = createDailyQuizClient("), main.indexOf("const attendance ="));
+  const composition = read("../src/life/world-daily-clients.ts");
+  const part = composition.slice(composition.indexOf("const dailyQuiz = createDailyQuizClient("), composition.indexOf("const attendance ="));
   assert.equal(part.match(/progression\.refresh\("reward"\)/g)?.length, 1);
   assert.match(part, /entry\.grantType === "CURRENCY"\)\) void wallet\.refresh\("reward"\)/);
   assert.match(part, /entry\.grantType === "ITEM"\)\) void inventory\.refresh\("reward"\)/);

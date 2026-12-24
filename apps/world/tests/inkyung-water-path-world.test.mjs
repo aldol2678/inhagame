@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -16,6 +17,8 @@ import {
   waterPathBlockReason,WATER_PATH_BLOCK,INKYUNG_WATER_PATH_PRIORITY,INKYUNG_WATER_PATH_RADIUS,
   INKYUNG_WATER_PATH_OWNER_ID,INKYUNG_WATER_PATH_ACTION_ID,INKYUNG_WATER_PATH_SEED
 } from '../src/minigames/world/inkyung-water-path-interaction.js';
+
+const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
 
 // ---- Minimal DOM: just enough tree, bubbling, focus and query for the panel and adapter. ----
 class FakeNode {
@@ -445,7 +448,7 @@ test('adapter and view carry no account, economy, storage or network surface',as
   assert.match(main,/addEventListener\("pagehide", \(\) => inkyungWaterPath\.handlePageHide\(\)\)/);
   assert.match(main,/addEventListener\("pageshow", event => \{ inkyungWaterPath\.handlePageShow\(\{ persisted: event\.persisted \}\)/);
   assert.match(main,/"inkyung-fishing", "inkyung-water-path", "biryong"/,'cleared while combat owns the slot');
-  assert.match(main,/ownerId: INKYUNG_WATER_PATH_OWNER_ID, policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/);
+  assert.match(inputOwners,/ownerId: INKYUNG_WATER_PATH_OWNER_ID, policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/);
 });
 
 // ---- Visual layer ----

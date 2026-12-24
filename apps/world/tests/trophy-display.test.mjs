@@ -5,6 +5,8 @@ import { createTrophyDisplay, ownedDisplayItems, TROPHY_DISPLAY_NOTICE, TROPHY_V
 import { createTrophyDisplayPanel } from "../src/rooms/trophy-display-panel.js";
 import { trophyDisplayVisual } from "../src/rooms/trophy-display-visual.js";
 import { createFakeDocument } from "./support/fake-dom.mjs";
+const inputOwners = readFileSync(new URL("../src/input/world-input-owners.js", import.meta.url), "utf8");
+
 const BADGE="badge.main_gate", WRISTBAND="memorabilia.mcm_2026_wristband";
 const shelf={id:"shelf",itemId:"furniture.dorm_trophy_shelf",x:0,z:0,yaw:0,surface:"floor"};
 const row=itemId=>({itemId,quantity:1,catalogStatus:"ACTIVE"});
@@ -95,7 +97,7 @@ test("empty shelves do not imply an earned cup; badge and memorabilia render dis
 test("main wires the shared F provider, modal owner and lifecycle cleanup without a new keyboard handler",()=>{
   const main=readFileSync(new URL("../src/main.js",import.meta.url),"utf8");
   assert.match(main,/contextActions.set\("room-furniture", roomFurnitureFunctions.contextAction\(\)\)/);
-  assert.match(main,/ownerId: "room-trophy-display"/);assert.match(main,/trophyDisplayPanel.close\(\{ restoreFocus: false \}\); trophyDisplay.reset\(\)/);
+  assert.match(inputOwners,/ownerId: "room-trophy-display"/);assert.match(main,/trophyDisplayPanel.close\(\{ restoreFocus: false \}\); trophyDisplay.reset\(\)/);
   const model=readFileSync(new URL("../src/rooms/trophy-display.js",import.meta.url),"utf8");
   assert.doesNotMatch(model,/localStorage|sessionStorage|\.rpc\(|collectionBook/);
 });
