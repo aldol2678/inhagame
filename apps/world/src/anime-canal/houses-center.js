@@ -1,6 +1,7 @@
 import { HALL_FRONT } from '../basic-campus.js';
 import { HALL_FOUNDATION_HEIGHT, hallPoint } from '../main-hall-approach.js';
 import { block, inward, partOf, wallFrom } from './building-shapes.js';
+import { BRIDGE, PILLARS, REAR } from './hall-back.js';
 import { bankHeight, flightHeight, HALL_BANK, HALL_PORCH, porchHeight } from './hall-front.js';
 import { RIM, wallsBy } from './house-kit.js';
 import { LIFT_HOUSES } from './lift-data.js';
@@ -14,8 +15,8 @@ import { LIFT_HOUSES } from './lift-data.js';
  */
 export function mainHall(s, { rings: [ring] }) {
   const stone = { color: '#dedad1' }, slabs = { ...stone, style: 'slabs', bay: 1.25, tall: .62 }, pale = '#eceae4', white = '#f0f1ef';
-  const W = wallsBy(ring), front = W(5), L = front.length, WING = 9.9, MAIN = 10.45, TOWER = 11.9, BACK = 7.2, deep = 1.15;
-  s.core(ring, 7, { color: '#8a8a84', in: 1.7 });
+  const W = wallsBy(ring), front = W(5), L = front.length, WING = 9.9, MAIN = 10.45, TOWER = 11.9, deep = 1.15;
+  const CORE = { color: '#8a8a84', in: 1.7 }; s.core(ring.filter((_, i) => i < 14 || i > 17), 7, CORE);
 
   // The columns under their broad stone band, and the windows deep behind them.
   const wall = partOf(front, 0, L, -deep), door = L / 2, high = 9.15;
@@ -58,25 +59,27 @@ export function mainHall(s, { rings: [ring] }) {
   // The long roof between them, and the ribbon windows of the rear.
   const mainTop = [MAIN, MAIN + RIM], ribbon = [[.4, {}], [MAIN - .5, { style: 'hall_ribbon', bay: 3.1, floors: 5 }], [MAIN, {}]];
   for (const i of [12, 18]) s.front(W(i), mainTop, stone, [[0]]);
-  for (const i of [13, 17]) s.front(W(i), mainTop, stone, [[.3], [-.3, ribbon], [0]]);
-  s.wall(joinBack(W), BACK, MAIN + RIM, slabs);
+  s.front(W(13), mainTop, stone, [[.3], [-.3, ribbon], [0]]);
   s.roof([[at(0, -.6), at(L, -.6), ring[13], at(21.4, -9.7), at(9.5, -9.6), ring[18]]], MAIN, { color: white, cap: pale });
   s.box(front, [.5, L - .5], [-3.1, -2.9], [MAIN, MAIN + .3], { color: pale });
   s.box(front, [10, 20.9], [-9.5, -6.8], [MAIN, MAIN + 1.7], { ...slabs, walls: ({ index }) => index === 3 ? { style: 'two_slot', bay: 2.6 } : {}, lid: { color: white } });
   s.coolers(front, [10.4, 20.6], [-6.6, -4], MAIN); s.coolers(front, [10.4, 20.6], [-9.2, -7.4], MAIN + 1.7);
 
-  // The great hall behind, with a porch of four columns under its wide roof.
-  const back = W(15), porch = 1.9, hallTop = [BACK, BACK + RIM];
-  for (const i of [14, 16]) {
-    const side = W(i), glazed = [[.5, stone], [3.4, { ...stone, style: 'hall_strip', bay: 1.5, floors: 1 }], [BACK, slabs]];
-    s.front(side, hallTop, slabs, i === 14 ? [[1.2], [6.6, glazed, -.2], [-porch], [0, null]] : [[porch, null], [side.length - 6.6], [-1.2, glazed, -.2], [0]]);
-  }
-  s.front(partOf(back, 0, back.length, -porch), hallTop, slabs, [[1.4], [-1.4, [[3.2, { ...stone, style: 'hall_door', bay: 1.5, floors: 1 }], [5.4, { ...stone, style: 'hall_strip', bay: 1.5, floors: 1 }], [BACK, slabs]]], [0]]);
-  for (let k = 0; k < 4; k++) { const u = .5 + (back.length - 1) * k / 3; s.box(back, [u - .4, u + .4], [-.85, -.05], [0, BACK - .5], { ...slabs, bay: .8, lid: false }); }
-  s.box(back, [-.3, back.length + .3], [-porch, .8], [BACK - .5, BACK + RIM], { ...slabs, under: true, lid: { color: white } });
-  s.level([block(back, [0, back.length], [-porch, 0])], .06, { color: '#cfcac0', open: .7 });
-  s.roof([[W(14).at(0), W(14).at(W(14).length - porch), W(16).at(porch), W(16).at(W(16).length)]], BACK, { color: white, cap: pale });
-  s.coolers(back, [1, 6], [-4.6, -2.6], BACK);
+  // The great hall behind it, on lower ground, wider and deeper than in the open map: a band of dark green glass along both
+  // sides, and before its doors a wide roof on four pillars. The bridge of hall-back.js leads there; below it people walk through.
+  const rear = (u, b) => front.at(u + L / 2, -b), above = y => y - LIFT_HOUSES.bldg_01 - HALL_FOUNDATION_HEIGHT, [west, east] = REAR.sides, end = REAR.front, root = 9.56, foot = above(1.9);
+  const BACK = above(REAR.ledge), HIGH = above(REAR.roof), band = [[above(5.05), slabs], [above(6.6), { ...stone, style: 'hall_strip', bay: 1.5, floors: 1 }], [BACK, slabs]], hallTop = [BACK, BACK + RIM, foot], [low, high2] = REAR.porch.map(above);
+  s.front(partOf(W(17), W(17).length - (15.25 + west)), mainTop, stone, [[-.3, ribbon], [0]]);
+  s.wall(wallFrom(rear(east, root), rear(west, root)), BACK, MAIN + RIM, slabs);
+  s.front(wallFrom(rear(east, root), rear(east, end)), hallTop, slabs, [[1.6], [-1.5, band, -.18], [0]]); s.front(wallFrom(rear(west, end), rear(west, root)), hallTop, slabs, [[1.5], [-1.6, band, -.18], [0]]);
+  s.front(wallFrom(rear(east, end), rear(west, end)), hallTop, slabs, [[1.3], [-1.3, [[above(2.3), slabs], [above(4.4), { color: '#a39c8f', style: 'hall_door', bay: 1.5, floors: 1, open: .5 }], [above(BRIDGE.deck), slabs], [above(7.4), { ...stone, style: 'hall_strip', bay: 1.5, floors: 1, open: .75 }], [BACK, slabs]]], [0]]);
+  for (const u of PILLARS.at) s.body([[u - PILLARS.half, PILLARS.b - PILLARS.half], [u + PILLARS.half, PILLARS.b - PILLARS.half], [u + PILLARS.half, PILLARS.b + PILLARS.half], [u - PILLARS.half, PILLARS.b + PILLARS.half]].map(p => rear(...p)), foot, low, { ...slabs, bay: .72, lid: false });
+  const hall = [rear(west, root), rear(east, root), rear(east, end), rear(west, end)]; s.core(hall, BACK - .1, CORE); s.roof([hall], BACK, { color: white, cap: pale });
+  const [m0, m1] = REAR.raised, middle = [rear(m0, root), rear(m1, root), rear(m1, end + .2), rear(m0, end + .2)]; s.around(middle, BACK, HIGH + RIM, { color: white }); s.roof([middle], HIGH, { color: white, cap: pale });
+  const [p0, p1] = REAR.cover, wide = [[p0, end - .02], [p1, end - .02], [p1, REAR.edge], [p0, REAR.edge]].map(p => rear(...p));
+  s.around(wide, low, high2, slabs); s.level([wide], low, { up: false, color: '#c9c3b6', open: .6 }); s.roof([wide], high2 - .4, { color: '#d9d5ca', rim: .4, wide: .5, cap: pale, shade: 0 });
+  s.coolers(front, [p1 + L / 2 - 3, p1 + L / 2 - .8], [-REAR.edge + .75, -end - .25], high2 - .4, { high: .62 }); s.coolers(front, [p0 + L / 2 + .8, p0 + L / 2 + 3], [-REAR.edge + .75, -end - .25], high2 - .4, { high: .62 });
+  s.box(front, REAR.box.us.map(u => u + L / 2), REAR.box.bs.map(b => -b).reverse(), [BACK, above(REAR.box.top)], { color: white });
 
   // Three flags over the middle.
   for (const [k, color] of [[-1, '#2f6db3'], [0, '#f5f5f1'], [1, '#d6453a']]) flag(s, front, door + k * 1.15, -1.4, MAIN + .2, 3.4 + (k ? 0 : .35), color, !k);
@@ -155,7 +158,6 @@ export function mainHallFront(s, { vertices: ring }) {
   const top = LIFT_HOUSES.bldg_01 + HALL_FOUNDATION_HEIGHT;
   s.around(ring, top - 2.6, top + .02, { color: stone, open: .85 });
 }
-const joinBack = W => wallFrom(W(14).at(0), W(16).at(W(16).length));
 
 function flag(s, wall, u, v, y, high, color, national) {
   s.post(wall, u, v, [y, y + high], .045, { color: '#e3e6e6', sides: 5 });

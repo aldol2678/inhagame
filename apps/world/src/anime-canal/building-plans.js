@@ -7,6 +7,7 @@ import { fountainGarden } from './house-fountain.js';
 import { libraryGarden } from './house-garden.js';
 import { lawSchool } from './house-law.js';
 import { library, libraryFront } from './house-library.js';
+import { hallTerraces } from './house-terraces.js';
 import { studentCenter } from './house-student.js';
 import { hall2North, hall2South, hall4, hall5, hall60 } from './houses-north.js';
 import { continuing, dorm1, nabille, rotc, westHall } from './houses-west.js';
@@ -14,7 +15,7 @@ import { placed } from './placed-houses.js';
 
 /** How every house of the campus looks, by its number in the campus data. */
 const PLANS = Object.freeze({
-  bldg_01: mainHall, bldg_01_front: mainHallFront, bldg_jungseok: library, bldg_jungseok_front: libraryFront, bldg_jungseok_garden: libraryGarden, bldg_jungseok_fountain: fountainGarden,
+  bldg_01: mainHall, bldg_01_front: mainHallFront, bldg_01_back: hallTerraces, bldg_jungseok: library, bldg_jungseok_front: libraryFront, bldg_jungseok_garden: libraryGarden, bldg_jungseok_fountain: fountainGarden,
   bldg_02_south: hall2South, bldg_02_north: hall2North, bldg_04: hall4, bldg_05: hall5, bldg_60th: hall60,
   bldg_06: hall6, bldg_07: studentCenter, bldg_09: hall9, bldg_hitech: hitech, bldg_dream1: dream1, bldg_hawaii: gym, bldg_c: hallC,
   bldg_dream2: dream2, bldg_dream3: dream3, bldg_dorm2: dorm2,
@@ -22,9 +23,9 @@ const PLANS = Object.freeze({
 });
 export const PLANNED = Object.freeze(Object.keys(PLANS));
 /** Stairs and terraces drawn for the hills, and only with them: on flat ground 본관 and 정석 keep today's stairs. */
-export const ON_HILLS = Object.freeze(['bldg_01_front', 'bldg_jungseok_front', 'bldg_jungseok_garden', 'bldg_jungseok_fountain']);
+export const ON_HILLS = Object.freeze(['bldg_01_front', 'bldg_01_back', 'bldg_jungseok_front', 'bldg_jungseok_garden', 'bldg_jungseok_fountain']);
 /** The house such a part belongs to. */
-export const houseOf = id => id.replace(/_(front|garden|fountain)$/, '');
+export const houseOf = id => id.replace(/_(front|back|garden|fountain)$/, '');
 
 /** The shell of one house. 본관 stands on a stone foundation, the others on the ground; the plans of ON_HILLS give heights above the lawns of the canal. */
 export function drawHouse(id) {

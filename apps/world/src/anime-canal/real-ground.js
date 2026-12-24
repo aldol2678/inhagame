@@ -121,7 +121,7 @@ const beside = (points, out) => points.map((p, i) => {
 /** Rounded kerbs where two streets meet, and zebra crossings where big ones do. */
 function corners(s, meeting) {
   for (const { at: [x, z], arms } of meeting) {
-    if (!(x > FRAME[0] + 4 && x < FRAME[2] - 4 && z > FRAME[1] + 4 && z < FRAME[3] - 4) || arms.every(({ street }) => !street.open.length)) continue;
+    if (!(x > FRAME[0] + 4 && x < FRAME[2] - 4 && z > FRAME[1] + 4 && z < FRAME[3] - 4) || !arms.some(({ street }) => opensAt(street, [x, z]))) continue;
     const up = within([x, z], CORE) ? ABOVE_LAWN : 0;
     arms.forEach((a, i) => {
       const b = arms[(i + 1) % arms.length], bend = ((b.turn - a.turn) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
@@ -147,6 +147,11 @@ function corners(s, meeting) {
     });
   }
 }
+/** Whether the look lays a street up to one of its corners. */
+const opensAt = ({ points, open }, [x, z]) => {
+  const stations = open.length ? stationsOf(points) : [];
+  return points.some((p, i) => p[0] === x && p[1] === z && open.some(([from, to]) => stations[i] > from - 2 && stations[i] < to + 2));
+};
 /** Whether the look lays a street at a place on it. */
 function onOpen({ points, open }, [x, z]) {
   const stations = stationsOf(points);

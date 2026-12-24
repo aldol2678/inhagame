@@ -1,6 +1,6 @@
 import { LIBRARY_ENTRY_HEIGHT } from '../library-route-layout.js';
 import { fountainHills, fountainLevel, fountainSolids, isFountain, isOldGarden } from './fountain-garden.js';
-import { between, ease, frontAt, frontOf, LIBRARY_RING, mix, thick } from './library-frame.js';
+import { between, ease, facetted, frontAt, frontOf, LIBRARY_RING, mix, thick } from './library-frame.js';
 
 export { frontAt, frontOf, frontRing, LIBRARY_LINE } from './library-frame.js';
 
@@ -84,18 +84,8 @@ export function frontLift(x, z) {
   return isLaid(u, v) ? hills(u, v) : null;
 }
 
-const known = new Map();                 // the corners of the ground, by place
-function corner(x, z) {
-  const key = x * 4096 + z;
-  let height = known.get(key);
-  if (height === undefined) { const [u, v] = frontOf(x, z); height = hills(u, v); known.set(key, height); }
-  return height;
-}
-/** The hills as they are drawn: flat triangles between points one unit apart, every square cut from its low corner to its high one. */
-export function frontGround(x, z) {
-  const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j, low = corner(i, j), high = corner(i + 1, j + 1), side = a > b ? corner(i + 1, j) : corner(i, j + 1);
-  return low + Math.max(a, b) * (side - low) + Math.min(a, b) * (high - side);
-}
+/** The hills as they are drawn. */
+export const frontGround = facetted((x, z) => hills(...frontOf(x, z)));
 
 /** The steps of a flight from the top down: where each begins and ends, and which part of the height is left. */
 export const TREADS = Object.freeze((() => {

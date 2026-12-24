@@ -46,9 +46,9 @@ const FIELDS = {
 };
 const fields = new Map(Object.entries(FIELDS).flatMap(([name, paints]) => paints.map(paint => [paint, name])));
 /** What a sheet of the ground is on the map; kerbs and painted lines take after what lies beside them. */
-function classOf({ kind: own, paint }) {
+function classOf({ kind: own, paint, raised }) {
   if (fields.has(paint)) return codeOf(fields.get(paint));
-  if (CITY.has(paint)) return 0;
+  if (CITY.has(paint) && !raised) return 0;
   switch (own) {
     case KIND.grass: case KIND.soil: return codeOf('green');
     case KIND.asphalt: return codeOf('asphalt');

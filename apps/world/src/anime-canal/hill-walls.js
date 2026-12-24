@@ -1,9 +1,10 @@
 import { besides, wallFrom } from './building-shapes.js';
-import { frontGround, LIBRARY_LINE } from './library-front.js';
+import { LIBRARY_LINE } from './library-front.js';
+import { hillGround } from './raised-ground.js';
 
 // Walls, railings and other upright things before a house, given in the frame of
-// its front: `u` along it, `v` out to the road. Around 정석학술정보관 they stand on the
-// hills, heights counted from the lawns of the canal.
+// its front: `u` along it, `v` out to the road. Around 정석학술정보관 and behind 본관
+// they stand on the hills, heights counted from the lawns of the canal.
 
 export const COPING = '#efece4', RAILING = '#f4f4ef';
 
@@ -14,7 +15,7 @@ export const spread = (line, gap) => line.flatMap((p, i) => {
   return Array.from({ length: parts }, (_, k) => [0, 1].map(n => from[n] + (p[n] - from[n]) * (k + 1) / parts));
 });
 
-export function hillWalls(s, L = LIBRARY_LINE, ground = (u, v) => { const { x, z } = L.at(u, v); return frontGround(x, z); }) {
+export function hillWalls(s, L = LIBRARY_LINE, ground = (u, v) => { const { x, z } = L.at(u, v); return hillGround(x, z); }) {
   const { x: ox, z: oz } = L.out, { x: ax, z: az } = L.along;
   const put = (u, v, y) => { const p = L.at(u, v); return [p.x, y, p.z]; }, line = (p, q) => wallFrom(L.at(...p), L.at(...q));
 

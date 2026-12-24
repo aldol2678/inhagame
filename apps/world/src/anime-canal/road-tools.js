@@ -13,12 +13,12 @@ const of = (kind, paint) => Object.freeze({ kind, paint });
 export const PAINT = Object.freeze({
   wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'), mud: of(KIND.soil, '#6f7350'), sand: of(KIND.soil, '#cfb182'), litter: of(KIND.soil, '#b79a60'),
   quarter: of(KIND.court, '#c5c0b3'),
-  lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'),
+  lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'), cycle: of(KIND.asphalt, '#cf7b70'),     // the last one: red strips for bicycles
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'),
-  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.paving, '#c6a598'), umber: of(KIND.plaza, '#8f7d6c'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
+  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.plaza, '#c6a598'), umber: of(KIND.plaza, '#8f7d6c'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
   green: of(KIND.court, '#4f9a72'), mint: of(KIND.court, '#8fcf9f'), rose: of(KIND.court, '#e39a94'), blue: of(KIND.court, '#4a93d8'),
   edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0'), rubber: of(KIND.marking, '#47484c'), mat: of(KIND.marking, '#579b74'),
-  dashes: of(KIND.marking, '#d9cfb8'), plinth: of(KIND.plaza, '#e6e0d1')      // today's, to be taken away where the ground is drawn anew
+  dashes: of(KIND.marking, '#d9cfb8'), plinth: of(KIND.plaza, '#e6e0d1'), pavement: of(KIND.plaza, '#dad4c5'), patch: of(KIND.asphalt, '#878a8c')      // today's, to be taken away where the ground is drawn anew
 });
 
 // Each sheet lies four millimetres above the one before; the lift spreads them with the distance.
@@ -131,7 +131,7 @@ export class Sheets {
     for (let k = 0; k <= count; k++) {
       this.line([foot(k), tip(k)], { paint });
       const next = k + Math.sign(lean);
-      if (lean && next >= -1 && next <= count + 1) {
+      if (lean && next >= 0 && next <= count) {
         const reach = pitch * deep / long;      // the bays are rectangles, so their fronts stand like the teeth of a saw
         this.line([tip(k), f.at(first + k * pitch + lean + Math.sign(lean) * reach * deep / long, deep - reach * Math.abs(lean) / long)], { paint });
       }
@@ -144,6 +144,9 @@ export class Sheets {
       for (const stroke of CHAIR) this.line(stroke.map(([u, v]) => pitch > deep ? at(.5 + (v - .5) * wide * 1.6, .5 - (u - .45) * high) : at(.5 + (u - .45) * wide * 1.3, .5 + (v - .5) * high)), { width: .1, y: LEVEL.letter });
     }
   }
+
+  /** A place where a car stands without lines around it: the two corners behind it, then the two before it. */
+  park(ring) { this.stalls.push({ ring, blue: false }); }
 
   /** Stone stairs from the middle of the top step p down to q, drawn as slabs with their edges. */
   steps(p, q, wide, { step = .62 } = {}) {

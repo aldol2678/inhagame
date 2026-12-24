@@ -1,36 +1,39 @@
+import { PLAYER_ORIGIN_Y, WALK_SHAPE } from '../player-dimensions.js';
 import { polygonOverlap } from '../polygon-collision.js';
-import { WALK_SHAPE } from '../player-dimensions.js';
 import { setRaisedGround } from '../roadview-layout.js';
 import { setAddedObstacles } from '../world-collision.js';
+import { aircraftSolids, isOldAircraft } from './aircraft.js';
 import { carSolids } from './car-list.js';
+import { backSolids, rearSolids } from './hall-back.js';
 import { lawSolids, lawWalk } from './law-front.js';
-import { frontSolids, frontWalk, isOldFront } from './library-front.js';
+import { frontSolids, isOldFront } from './library-front.js';
 import { gardenSolids } from './library-garden.js';
 import { solidParts } from './neighbour-houses.js';
 import { neighbourHouses } from './neighbours.js';
 import { isMoved, movedSolids } from './placed-houses.js';
+import { hillGround, hillWalk } from './raised-ground.js';
 import { addedSports } from './sports-ground.js';
 
 // What the look adds to the campus that nobody walks through: the real houses
-// around it, the fences, terraces and small houses of the sports grounds, the walls before 정석 and
-// its gardens, 로스쿨관 at its real place, and the parked cars. They are handed to the game's own collision
+// around it, the fences, terraces and small houses of the sports grounds, the walls before 정석, in
+// its gardens and behind 본관, 로스쿨관 and 우남호 at their real places, and the parked cars. They are handed to the game's own collision
 // while the look is shown and taken back with it, and so is the height of the places where people walk
-// on other ground than today: the terrace before 정석, the garden
-// with the fountain beside it and the stairs of 로스쿨관. Everything counts in the
+// on other ground than today: the terraces before 정석 and behind 본관 with the bridge there, the garden
+// with the fountain and the stairs of 로스쿨관. Everything counts in the
 // flat ground plan the game walks on.
 
 const frozen = solid => Object.freeze({ ...solid, polygon: Object.freeze(solid.polygon.map(({ x, z }) => Object.freeze({ x, z }))) });
-/** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. The terrace before 정석 and the gardens beside it need their hills. */
+/** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. Terraces and gardens need their hills. */
 export const builtSolids = ({ hills = true } = {}) => [
   ...neighbourHouses().filter(({ id }) => id.startsWith('real_')).flatMap(house => solidParts(house).map((part, k) => ({ id: `${house.id}_${k}`, ...part }))),
-  ...addedSports(), ...movedSolids(), ...lawSolids(), ...(hills ? [...frontSolids(), ...gardenSolids()] : [])
+  ...addedSports(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...(hills ? [...frontSolids(), ...gardenSolids(), ...backSolids()] : [])
 ].map(frozen);
 /** All of it. */
 export const addedSolids = options => [...builtSolids(options), ...carSolids().map(frozen)];
 /** Of the game's own obstacles those that still stand while the look is shown. */
-export const keptSolids = (own, { hills = true } = {}) => own.filter(solid => !isMoved(solid) && !(hills && isOldFront(solid)));
-/** The height people walk at where the look has other ground than the game; null everywhere else. */
-export const raisedWalk = ({ hills = true } = {}) => hills ? (x, z) => frontWalk(x, z) ?? lawWalk(x, z) : lawWalk;
+export const keptSolids = (own, { hills = true } = {}) => own.filter(solid => !isMoved(solid) && !isOldAircraft(solid) && !(hills && isOldFront(solid)));
+/** The height people walk at where the look has other ground than the game; null everywhere else. `feet()` tells how high whoever asks stands above the lawns of the canal: that decides on or below the bridge. */
+export const raisedWalk = ({ hills = true, feet } = {}) => hills ? (x, z) => hillWalk(x, z, feet) ?? lawWalk(x, z) : lawWalk;
 
 const CELL = 24, AROUND = 8, KEPT = 8;
 const boundsOf = solid => {
@@ -63,12 +66,13 @@ export function createSolids({ hills = true, solids = addedSolids({ hills }), ge
   }
   /** Whoever stands in a house when it appears walks out of it first; until then it is open. */
   const holds = solid => { const { x, z } = getPlayerPosition(); return polygonOverlap(x, z, solid.polygon, WALK_SHAPE.radius); };
+  const feet = () => { const { x, y, z } = getPlayerPosition(); return y - PLAYER_ORIGIN_Y + hillGround(x, z); };
   return {
     solids,
     setActive(active) {
       lists = new Map(); left = active ? new Set(solids.filter(holds)) : new Set();
       setAddedObstacles(active ? near : null);
-      setRaisedGround(active ? raisedWalk({ hills }) : null);
+      setRaisedGround(active ? raisedWalk({ hills, feet }) : null);
     },
     follow() {
       for (const solid of left) if (!holds(solid)) { left.delete(solid); lists.clear(); }

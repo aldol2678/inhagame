@@ -27,3 +27,12 @@ export const between = (stations, at) => {
 };
 /** The four corners of a wall `half` to both sides of a line. */
 export const thick = ([u0, v0], [u1, v1], half) => { const long = Math.hypot(u1 - u0, v1 - v0), a = (v1 - v0) / long * half, b = (u1 - u0) / long * half; return [[u0 + a, v0 - b], [u1 + a, v1 - b], [u1 - a, v1 + b], [u0 - a, v0 + b]]; };
+
+/** Hills as they are drawn: flat triangles between points one unit apart, every square cut from its low corner to its high one. */
+export function facetted(heightAt) {
+  const known = new Map(), corner = (x, z) => { const key = x * 4096 + z; let height = known.get(key); if (height === undefined) known.set(key, height = heightAt(x, z)); return height; };
+  return (x, z) => {
+    const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j, low = corner(i, j), high = corner(i + 1, j + 1), side = a > b ? corner(i + 1, j) : corner(i, j + 1);
+    return low + Math.max(a, b) * (side - low) + Math.min(a, b) * (high - side);
+  };
+}

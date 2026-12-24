@@ -52,7 +52,7 @@ test('the streets hang together: from any of them one can drive to the others', 
 test('no house of the map stands on a street, on one of the game or in the way of anybody', () => {
   // The café beside 5호관, the annex behind 60주년기념관 and the low block in the yard of 2호관 are missing in the game.
   const routes = campusNavPolylines(), onCampus = map.houses.filter(({ ring }) => ring.some(p => within(p, CORE)));
-  assert.deepEqual(onCampus.map(({ ring }) => ring[0].map(Math.round)), [[30, 55], [75, 89], [110, 65]]);
+  assert.deepEqual(onCampus.map(({ ring }) => ring[0].map(Math.round)), [[32, 55], [75, 89], [110, 65]]);
   for (const { ring, look } of map.houses) {
     assert.ok(ring.length > 2 && areaOf(ring) > 1, `${look} at ${ring[0]}: ${areaOf(ring)}`);
     for (const { points, wide, name } of map.streets) for (let i = 1; i < points.length; i++) assert.ok(gapTo(ring, points[i - 1], points[i]) > wide / 2 + .1, `${look} at ${ring[0]} on ${name}`);

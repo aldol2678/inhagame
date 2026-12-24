@@ -56,7 +56,7 @@ export function library(s, { rings: [ring] }) {
   const left = -6.6, right = 25.7, upper = [[HIGH - .9, { ...lobby, bay: 2.6 }], [HIGH, slabs]];
   for (const [a, b] of [[at(left, -18.5), at(left, -1.7)], [at(left, -1.7), at(-3, -1.65)], [at(19.4, 0), at(right, 0)], [at(right, 0), at(right, -18.6)]]) s.front(wallFrom(a, b), [HIGH, HIGH + .55, LOW], slabs, [[.6], [-.6, upper], [0]]);
   s.roof([[ring[10], ring[11], ring[12], at(left, -18.5), at(left, -1.7), ring[9]]], LOW, { ...flat, rim: .55 });
-  s.roof([[ring[5], at(right, 0), at(right, -18.6), ring[3], ring[4]].reverse()], LOW, { ...flat, color: '#e2e1db', rim: .55 });
+  s.roof([[ring[5], ring[6], at(right, 0), at(right, -18.6), ring[3], ring[4]].reverse()], LOW, { ...flat, color: '#e2e1db', rim: .55 });
   s.roof([[ring[7], ring[8], ring[9], at(left, -1.7), at(left, -18.5), ring[0], ring[1], ring[2], at(right, 0), ring[6]]], HIGH, { ...flat, rim: .55 });
   s.box(garden, [6, 9.4], [-4, -1.4], [LOW, LOW + .9], stone); s.box(garden, [12, 16], [-3.6, -1.6], [LOW, LOW + .5], stone);
   s.box(W(3), [4, 7.4], [-2.9, -1.2], [LOW, LOW + .9], stone); s.coolers(W(3), [9, 16], [-2.4, -.8], LOW);

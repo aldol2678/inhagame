@@ -116,11 +116,12 @@ void getAlbedo() {
   vec3 deep = ${glColor(C.hedgeDeep)} * .72, mid = ${glColor(C.hedgeDeep)}, sunny = ${glColor(C.hedgeSun)};
   if (vAcTint.x > 2.5) {          // leaves between the flowers
     mid = mid * vec3(.78, .95, .95); sunny = mix(sunny, mid, .45);
-  } else if (vAcTint.x < 1.5) {   // the plant's own colour; the shade of green leaves leans to teal, of autumn leaves to brown
+  } else if (vAcTint.x < 1.5) {   // the plant's own colour; the shade of green leaves leans to teal, of yellow ones to olive, of red ones to brown
     sunny = vAcTint.yzw;
-    float green = smoothstep(-.10, .30, (sunny.g - sunny.r) / max(max(sunny.g, sunny.r), .001));
-    mid = sunny * mix(vec3(.60, .46, .50), vec3(.30, .48, .82), green);
-    deep = mix(${glColor(C.pineDeep)}, sunny * vec3(.27, .18, .30), mix(.74, .24, green));
+    float hue = (sunny.g - sunny.r) / max(max(sunny.g, sunny.r), .001);
+    float green = smoothstep(-.10, .30, hue), yellow = smoothstep(-.56, -.36, hue);
+    mid = sunny * mix(mix(vec3(.60, .46, .50), vec3(.64, .56, .40), yellow), vec3(.30, .48, .82), green);
+    deep = mix(${glColor(C.pineDeep)}, sunny * mix(vec3(.27, .18, .30), vec3(.30, .25, .24), yellow), mix(.74, .24, green));
   }
   vec3 color = mix(deep, mid, smoothstep(.30, .52, tone));
   color = mix(color, sunny, smoothstep(.56, .82, tone));
@@ -365,9 +366,10 @@ fn getAlbedo() {
     mid = mid * vec3f(.78, .95, .95); sunny = mix(sunny, mid, .45);
   } else if (vAcTint.x < 1.5) {
     sunny = vAcTint.yzw;
-    let green = smoothstep(-.10, .30, (sunny.g - sunny.r) / max(max(sunny.g, sunny.r), .001));
-    mid = sunny * mix(vec3f(.60, .46, .50), vec3f(.30, .48, .82), green);
-    deep = mix(${wgColor(C.pineDeep)}, sunny * vec3f(.27, .18, .30), mix(.74, .24, green));
+    let hue = (sunny.g - sunny.r) / max(max(sunny.g, sunny.r), .001);
+    let green = smoothstep(-.10, .30, hue); let yellow = smoothstep(-.56, -.36, hue);
+    mid = sunny * mix(mix(vec3f(.60, .46, .50), vec3f(.64, .56, .40), yellow), vec3f(.30, .48, .82), green);
+    deep = mix(${wgColor(C.pineDeep)}, sunny * mix(vec3f(.27, .18, .30), vec3f(.30, .25, .24), yellow), mix(.74, .24, green));
   }
   var color = mix(deep, mid, smoothstep(.30, .52, tone));
   color = mix(color, sunny, smoothstep(.56, .82, tone));

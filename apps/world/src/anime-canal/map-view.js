@@ -1,4 +1,5 @@
 import { FULL_MAP_VIEW, projectFullMapPoint } from '../minimap/full-map-controller.js';
+import { AIRCRAFT } from './aircraft.js';
 import { atlasAround, atlasGeometry, atlasLayers, atlasSteps, atlasStyle } from './atlas.js';
 import { ATLAS_BOUNDS } from './atlas-shapes.js';
 import { guideSteps } from './guide.js';
@@ -47,6 +48,13 @@ export function mapStyles(layers = atlasLayers()) {
   return [...rules.values()].join('\n') + NAMES;
 }
 
+/** The markers of the game, with that of 우남호 where the look shows it. */
+function movedPois(source) {
+  const move = poi => poi?.poiId === 'poi.woonam-aircraft' ? Object.freeze({ ...poi, x: AIRCRAFT.x, z: AIRCRAFT.z }) : poi, own = source.poiRegistry();
+  const registry = Object.freeze({ ...own, get: (...asked) => move(own.get(...asked)), list: options => own.list(options).map(move) });
+  return { poiRegistry: () => registry, refreshState: context => source.refreshState(context).map(move) };
+}
+
 /** Everything the maps need, made while the world runs. `screenMaps` is the game's: { get(), set({ minimap, source, guide }) }. */
 export function* mapViewSteps({ screenMaps, getPlayerPosition, documentLike = globalThis.document }) {
   yield* atlasSteps();
@@ -72,8 +80,9 @@ function createMapView({ screenMaps, getPlayerPosition, documentLike, guide, nam
     today = screenMaps.get();
     const { minimap, source } = today;
     if (!source) { today = null; return; }
-    large = Object.freeze({ ...source, bounds: ATLAS_BOUNDS, geometry: atlasGeometry });
-    small = Object.freeze({ ...source, bounds: ATLAS_BOUNDS, geometry() { const { x, z } = getPlayerPosition(); middle = { x, z }; return atlasAround(middle, REACH); } });
+    const pois = movedPois(source);
+    large = Object.freeze({ ...source, ...pois, bounds: ATLAS_BOUNDS, geometry: atlasGeometry });
+    small = Object.freeze({ ...source, ...pois, bounds: ATLAS_BOUNDS, geometry() { const { x, z } = getPlayerPosition(); middle = { x, z }; return atlasAround(middle, REACH); } });
     // The game hands one drawing to both maps; the small one gets its own.
     const handed = minimap && Object.create(minimap, { setDataSource: { value: (next, options) => minimap.setDataSource(next === large ? small : next, options) } });
     writing = { sheet: element('style', '', documentLike.head), rows: [] };

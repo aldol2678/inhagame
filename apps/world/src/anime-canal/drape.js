@@ -1,16 +1,17 @@
 import { RELIEF_SPACING } from '../campus-relief-grid.js';
 import { campusReliefHeight, forEachReliefTriangle } from '../campus-relief.js';
-import { frontGround } from './library-front.js';
 import { cutTriangles } from './lift-cut.js';
 import { LIFT_GRID } from './lift-shader.js';
+import { hillGround } from './raised-ground.js';
 
 // Some lawns have gentle humps that people walk over. What is laid on such a lawn
 // is cut along the creases of the hump and follows it, so nothing sinks into the
 // grass and nobody wades through the paving.
 //
-// The terrace before 정석 is a floor of its own above the hills. Its sheets give
-// their height above the lawns of the canal; the hills under them are taken off
-// again, and since the picture adds the same hills the floor comes out flat.
+// The terraces before 정석 and behind 본관 are floors of their own above the hills.
+// Their sheets give their height above the lawns of the canal; the hills under them
+// are taken off again, and since the picture adds the same hills the floor comes
+// out flat.
 
 /** Added to the height of a sheet that counts from the lawns of the canal. */
 export const ABOVE_LAWNS = 64;
@@ -53,6 +54,6 @@ function drapePart(corners, tags, raised) {
     const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], long = Math.hypot(...n) * Math.sign(n[1]);
     if (long) n.forEach((value, k) => { normals[t * 3 + k] = value / long; }); else normals[t * 3 + 1] = 1;
   }
-  if (raised) for (let k = 0; k < laid.length; k += 3) laid[k + 1] -= ABOVE_LAWNS + frontGround(laid[k], laid[k + 2]);
+  if (raised) for (let k = 0; k < laid.length; k += 3) laid[k + 1] -= ABOVE_LAWNS + hillGround(laid[k], laid[k + 2]);
   return { corners: laid, tags: rows, normals };
 }

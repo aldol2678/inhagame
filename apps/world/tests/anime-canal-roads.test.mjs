@@ -7,7 +7,9 @@ import { roadviewGroundHeight, setRaisedGround } from '../src/roadview-layout.js
 import { SPORTS_CUT_RING, SPORTS_FLOOR, SPORTS_SIDE_ENTRIES } from '../src/stadium-stands-layout.js';
 import { FOUNTAIN_WALLS, isFountain, STAIR } from '../src/anime-canal/fountain-garden.js';
 import { strokesOf } from '../src/anime-canal/lettering.js';
-import { FLIGHT, FLIGHTS, flightSides, frontOf, frontWalk, raisedLevel, RAMP, TERRACE } from '../src/anime-canal/library-front.js';
+import { FLIGHT, FLIGHTS, flightSides, frontOf, raisedLevel, RAMP, TERRACE } from '../src/anime-canal/library-front.js';
+import { backLevel, backOf, BRIDGE, CLIMB, EAST, PATH, STAIRS, WEST } from '../src/anime-canal/hall-back.js';
+import { hillWalk } from '../src/anime-canal/raised-ground.js';
 import { finish } from '../src/anime-canal/steps.js';
 
 // The sheets the anime look lays over today's ground: roads, lots, beds, paint and letters.
@@ -29,7 +31,15 @@ const inWall = (u, v) => (u > STAIR.sides[0] - .2 && u < STAIR.sides[1] + .2 && 
   const [au, av] = line[i - 1], du = bu - au, dv = bv - av, t = Math.min(1, Math.max(0, ((u - au) * du + (v - av) * dv) / (du * du + dv * dv)));
   return Math.hypot(u - au - du * t, v - av - dv * t) < half + .3;
 }));
+/** Behind 본관 the sheets of the terraces lie on their floor; those of the road go on below the lowest steps and up to the pier of the bridge. */
+const behindHall = (x, z) => { const [u, b] = backOf(x, z); return u > -36 && u < 30 && b > 9 && b < BRIDGE.out + .5 ? [u, b] : null; };
+const onBackSteps = (u, b, rim = .3) => (b > CLIMB.top - rim && b < CLIMB.foot + rim && STAIRS.some(([u0, u1]) => u > u0 - rim && u < u1 + rim)) || (b > PATH.foot - rim && b < PATH.head + rim && u > PATH.sides[0] - rim && u < PATH.sides[1] + rim) || (b > BRIDGE.pier - rim && u > BRIDGE.sides[0] - rim && u < BRIDGE.sides[1] + rim);
+/** The floors of the terraces reach half a step below the walls of the great hall. */
+const belowHall = (u, b) => (u > WEST.end - .05 && u < WEST.end + .55 && b < 21.05) || (u > EAST.end - .55 && u < EAST.end + .05 && b < CLIMB.top + .05);
+const walked = (x, z) => hillWalk(x, z, () => 0);
 const { base } = new CampusChunkRenderer(app, campus, new RenderChunkRegistry()), today = collectGround(base), scene = layRoads(today);
+/** The highest sheet at a place: a road may go on below the edge of a terrace, where nobody sees it. */
+const { top } = finish(surfaceSteps(scene)), highestAt = (x, z) => top[Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step) * CAMPUS_MAP.columns + Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step)];
 
 test('every part of the road plan lays or repaints something, and today\'s ground stays below it', () => {
   for (const [name, zone] of Object.entries(ROAD_ZONES)) {
@@ -42,9 +52,10 @@ test('every part of the road plan lays or repaints something, and today\'s groun
   assert.equal(scene.pieces, today.pieces);
   // Paint is taken away in places; what was covered still is, except where stairs of the look stand in a hole.
   const { kind: before } = finish(surfaceSteps(today)), { kind: after } = finish(surfaceSteps(scene)), sheets = new Sheets(today), bare = [];
-  ROAD_ZONES.hallFront(sheets);
+  ROAD_ZONES.hallFront(sheets); ROAD_ZONES.hallBack(sheets);
   const stairs = sheets.holes.filter(hole => !('will' in hole)).map(({ ring }) => ring.map(([x, z]) => ({ x, z })));
-  assert.equal(stairs.length, 3);
+  // The two flights and the porch before 본관; behind it four pits, the stair of the path, and the bridge with its ramp.
+  assert.equal(stairs.length, 3 + 7);
   before.forEach((kind, k) => {
     if (kind === 255 || after[k] !== 255) return;
     const x = CAMPUS_FRAME.minX + (k % CAMPUS_MAP.columns + .5) * CAMPUS_MAP.step, z = CAMPUS_FRAME.minZ + (Math.floor(k / CAMPUS_MAP.columns) + .5) * CAMPUS_MAP.step;
@@ -54,7 +65,7 @@ test('every part of the road plan lays or repaints something, and today\'s groun
 });
 
 test('the sheets lie flat on the ground that people walk on', context => {
-  setRaisedGround(frontWalk); context.after(() => setRaisedGround());
+  setRaisedGround(walked); context.after(() => setRaisedGround());
   const highest = Math.max(...Object.values(LEVEL)), ring = SPORTS_CUT_RING;
   for (let t = scene.faces.laid; t < scene.faces.count; t++) {
     const corners = scene.faces.corners.subarray(t * 9, t * 9 + 9), normal = scene.faces.normals.subarray(t * 3, t * 3 + 3);
@@ -66,6 +77,9 @@ test('the sheets lie flat on the ground that people walk on', context => {
     // The garden with the fountain has a floor, banks and ramps of its own.
     const [gu, gv] = frontOf(mx, mz);
     if (gu > 43.4 && ([0, .1].some(d => isFountain(gu, gv - d)) || inWall(gu, gv))) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(inWall(gu, gv) || (above > -.1 && above < highest + .1), `${above} above the garden at ${gu}, ${gv}`); continue; }
+    const back = behindHall(mx, mz);
+    if (back && belowHall(...back)) continue;
+    if (back && (onBackSteps(...back) || backLevel(...back) !== null)) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(onBackSteps(...back) || (above > -.05 && above < highest + .1) || highestAt(mx, mz) - roadviewGroundHeight(mx, mz) > -.05, `${above} above the terrace behind 본관 at ${back}`); continue; }
     if (raised && !onStairs(mx, mz)) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(above > -.05 && above < highest + .1, `${above} above the terrace at ${frontOf(mx, mz)}`); continue; }
     for (let k = 0; k < 9; k += 3) {
       const [x, y, z] = corners.subarray(k, k + 3), above = y - campusReliefHeight(x, z), deep = y - SPORTS_FLOOR;
@@ -78,12 +92,13 @@ test('the sheets lie flat on the ground that people walk on', context => {
 });
 
 test('no sheet runs through a stair or a terrace', context => {
-  setRaisedGround(frontWalk); context.after(() => setRaisedGround());
+  setRaisedGround(walked); context.after(() => setRaisedGround());
   for (let t = scene.faces.laid; t < scene.faces.count; t++) {
     const [ax, ay, az, bx, by, bz, cx, cy, cz] = scene.faces.corners.subarray(t * 9, t * 9 + 9), x = (ax + bx + cx) / 3, z = (az + bz + cz) / 3;
     // The plaza goes on below the steps of the dragon's column, the yard below those at the door of 60주년기념관.
     if ([[108.7, -14.8, 5.6], [54, 75, 3]].some(([u, v, r]) => Math.hypot(x - u, z - v) < r)) continue;
-    if (onStairs(x, z) || inWall(...frontOf(x, z))) continue;
+    const back = behindHall(x, z);
+    if (onStairs(x, z) || inWall(...frontOf(x, z)) || (back && (onBackSteps(...back) || (backLevel(...back) !== null && highestAt(x, z) - roadviewGroundHeight(x, z) > -.05)))) continue;
     // The outer lane of the track goes on below the steps of the game's entries to the stadium.
     if (SPORTS_SIDE_ENTRIES.some(({ frame, u, width, run }) => { const p = frame.local({ x, z }); return Math.abs(p.u - u) < width / 2 + .5 && p.out < .5 && p.out > -run - .5; })) continue;
     // The greens of the open map go on below the terrace behind 9호관.

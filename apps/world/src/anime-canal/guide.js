@@ -3,15 +3,18 @@ import { campusNavGraphData, createCampusNavigation } from '../navigation/campus
 import { NAV_EDGE_KIND, createNavGraph, largestNavComponent } from '../navigation/nav-graph.js';
 import { ROUTE_MODE, createRouteSolver } from '../navigation/route-solver.js';
 import { polygonOverlap } from '../polygon-collision.js';
+import { AIRCRAFT } from './aircraft.js';
 import { atlasWays } from './atlas.js';
 import { FOUNTAIN_WAYS } from './fountain-garden.js';
+import { BACK_WAYS, NO_WAYS, ROAD_MOVES, backAt } from './hall-back.js';
 import { FRONT_DOOR, FRONT_WAYS, frontAt } from './library-front.js';
 import { addedSolids, keptSolids } from './solids.js';
 import { finish } from './steps.js';
 
 // Where the guide of the map may lead while the look is on: every path it knows
 // today, joined with the real streets around the campus. The game's own network is
-// taken as it is; nothing in it is moved or left out.
+// taken as it is, but for two roads behind 본관: one runs a few metres farther from
+// the house here, the other is a path through a grove.
 
 const CELL = 16, MEET = .6;            // squares of the ground, and how near two lines lie that are meant to touch
 const RIM = 1, CLEAR = .3;             // how far a street keeps from the edge of the world, and a walker from a wall
@@ -80,7 +83,9 @@ function inside(points) {
 export function* guideGraphSteps() {
   const today = campusNavGraphData(), solid = yield* solidPlaces();
   yield;
-  const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares();
+  const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares(), todays = place => { const p = backAt(...place); return nodes.find(node => away(node, p) < MEET); };
+  const gaps = NO_WAYS.map(line => line.map(todays));
+  for (const [node, to] of ROAD_MOVES.map(([from, to]) => [todays(from), backAt(...to)])) Object.assign(node, to);
   for (const node of nodes) at.put(node, node.x, node.x, node.z, node.z);
   const nodeAt = p => {
     let best = null, least = MEET;
@@ -90,7 +95,7 @@ export function* guideGraphSteps() {
   };
   const addLine = (a, b, more) => { const line = { a, b, cuts: [], ...more }; lines.push(line); all.put(line, Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.z, b.z), Math.max(a.z, b.z)); return line; };
   const byId = new Map(nodes.map(node => [node.id, node]));
-  for (const { a, b, ...edge } of today.edges) addLine(byId.get(a), byId.get(b), { edge });
+  for (const { a, b, ...edge } of today.edges) if (!gaps.some(ends => ends.includes(byId.get(a)) && ends.includes(byId.get(b)))) addLine(byId.get(a), byId.get(b), { edge });
 
   // A street shares a node with every line it crosses or touches.
   const ends = [];
@@ -115,8 +120,9 @@ export function* guideGraphSteps() {
     }
     if (n % 16 === 15) yield;
   }
-  // Up to the doors of 정석 and through the garden beside it, which today's guide leaves to the people themselves.
-  for (const [n, way] of [...FRONT_WAYS, ...FOUNTAIN_WAYS].entries()) way.map(([u, v]) => nodeAt(frontAt(u, v))).forEach((node, i, chain) => { if (i) lay(chain[i - 1], node, { kind: NAV_EDGE_KIND.PATH, source: 'ANIME_ATLAS', lineId: `terrace_${n}` }); });
+  // Up to the doors of 정석, through the garden beside it and over the terraces behind 본관, which today's guide leaves to the people themselves.
+  const ways = [...[...FRONT_WAYS, ...FOUNTAIN_WAYS].map(way => way.map(place => frontAt(...place))), ...BACK_WAYS.map(way => way.map(place => backAt(...place)))];
+  for (const [n, way] of ways.entries()) way.map(nodeAt).forEach((node, i, chain) => { if (i) lay(chain[i - 1], node, { kind: NAV_EDGE_KIND.PATH, source: 'ANIME_ATLAS', lineId: `terrace_${n}` }); });
   yield;
 
   // Streets of the open map end where the game's own ways begin; close those gaps.
@@ -190,7 +196,8 @@ export function* guideSteps() {
     ...guide, solver,
     poiTarget(poi, space) {
       const target = guide.poiTarget(poi, space);
-      return target?.poiId === 'poi.jungseok' ? Object.freeze({ ...target, approach: door, arrivalRadius: 2 }) : target;
+      if (target?.poiId === 'poi.jungseok') return Object.freeze({ ...target, approach: door, arrivalRadius: 2 });
+      return target?.poiId === 'poi.woonam-aircraft' ? Object.freeze({ ...target, x: AIRCRAFT.x, z: AIRCRAFT.z, approach: AIRCRAFT.view, arrivalRadius: 3 }) : target;
     },
     mapPointTarget(point, space) {
       const answer = guide.mapPointTarget(point, space);

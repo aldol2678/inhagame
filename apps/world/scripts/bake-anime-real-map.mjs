@@ -19,10 +19,10 @@ const load = async names => Object.assign({}, ...await Promise.all(names.map(nam
 const {
   geoToWorld, BUILDINGS, FACILITIES, OBSTACLES, WORLD_BOUNDS, campusNavPolylines, CAMPUS_ROADS, SITE_FEATURES, CAMPUS_PATH_WIDTHS, BACK_ROADS, BACK_APPROACH_ROADS, SHUTTLE_ROUTE,
   MARKET_BUILDINGS, CULTURE_BUILDINGS, BACK_ALLEY_BLOCKS, INTERIOR_BUILDINGS, INTERIOR_PATHS, BACK_WEST_BUILDINGS, BACKGATE_TRANSIT_CONNECTOR, CAMPUS_HELICOPTER_PAD, POND_RING, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps,
-  CampusChunkRenderer, RenderChunkRegistry, KIND, collectGround, layRoads
+  CampusChunkRenderer, RenderChunkRegistry, KIND, collectGround, layRoads, rightWay
 } = await load(['geo-coordinates', 'basic-campus', 'campus-facilities', 'campus-layout', 'navigation/campus-navigation', 'campus-road-layout', 'back-gate-layout', 'back-approach-layout', 'mobility/transit-runtime',
   'back-market-layout', 'culture-street-layout', 'back-alley-layout', 'market-interior-layout', 'market-interior-plan', 'back-west-layout', 'transit/backgate-transit-layout', 'mounts/campus-helicopter-world', 'roadview-layout', 'anime-canal/campus-map',
-  'campus-chunk-renderer', 'render-chunk-registry', 'anime-canal/ground-tiles', 'anime-canal/road-plan']);
+  'campus-chunk-renderer', 'render-chunk-registry', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/hall-back']);
 const OUT = new URL('../src/anime-canal/real-map-data.js', import.meta.url);
 const source = JSON.parse(readFileSync(new URL('../data/reality/evidence/surroundings/source.json', import.meta.url), 'utf8'));
 
@@ -55,9 +55,12 @@ const gameWidths = new Map([...CAMPUS_ROADS.map(({ osmWayId, width }) => [`w${os
 // Roads of the campus that the game does not have, by way: as wide as their neighbours.
 const CAMPUS_WAYS = { w481241675: 3.5, w937727088: 3.5, w481241697: 3.4, w481241715: 3.4, w481241714: 3.2, w481241706: 3.2, w481241712: 3.2, w481241716: 3.2, w481241717: 3.2, w471332807: 2.6 };
 
+// A road and a path up to 2호관 are one path through a grove in the photographs (hall-back.js).
+const REPLACED = new Set(['w481241665', 'w1098496332']);
+
 function streetOf({ osm, class: kind, part, name = '', oneway, tunnel, line }) {
   // Pavements belong to their street here, and the road under 5호관 is a passage through the house.
-  if (part === 'sidewalk' || (tunnel && osm !== 'w481241662')) return null;
+  if (part === 'sidewalk' || (tunnel && osm !== 'w481241662') || REPLACED.has(osm)) return null;
   const [look, wide, walk] = kind !== 'footway' && NAMED[name] || CLASSED[kind];
   let row = { name, look, wide, walk };
   if (part === 'link') row = { name, look: 'lane', wide: 3.5, walk: 0 };
@@ -100,7 +103,7 @@ function known(points, reach) {
   for (let i = 1; i < points.length; i++) { const long = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]), n = Math.max(1, Math.round(long / 2)); for (let k = 0; k <= n; k++) { all++; const p = mix(points[i - 1], points[i], k / n); if (own.some(line => toLine(p, line) < reach)) hit++; } }
   return hit / all > .85;
 }
-const joined = joinStreets(source.streets.map(streetOf).filter(Boolean)).flatMap(s => clipLine(s.points, RING).map(points => ({ ...s, points: points.map(p => p.map(round)) }))).filter(({ points }) => lengthOf(points) > 1.5);
+const joined = joinStreets(source.streets.map(streetOf).filter(Boolean)).flatMap(s => clipLine(s.points, RING).map(points => ({ ...s, points: rightWay(points).map(p => p.map(round)) }))).filter(({ points }) => lengthOf(points) > 1.5);
 // Points where streets meet stay in both lines; the others go where the line is straight without them.
 const meets = new Map();
 for (const { points } of joined) for (const key of new Set(points.map(String))) meets.set(key, (meets.get(key) ?? 0) + 1);

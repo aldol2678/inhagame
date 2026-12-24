@@ -26,7 +26,9 @@ const { cageRing, CAGES, TENNIS_LEVEL } = await import('../src/anime-canal/sport
 const { POND_RING, AGORA } = await import('../src/roadview-layout.js');
 const { hallApproachHeight, hallPoint } = await import('../src/main-hall-approach.js');
 const { HALL_BANK, HALL_PORCH, bankHeight, flightHeight, porchHeight } = await import('../src/anime-canal/hall-front.js');
-const { frontLift, TERRACE } = await import('../src/anime-canal/library-front.js');
+const { TERRACE } = await import('../src/anime-canal/library-front.js');
+const { backAt } = await import('../src/anime-canal/hall-back.js');
+const { hillLift } = await import('../src/anime-canal/raised-ground.js');
 const { wideHeight } = await import('../src/anime-canal/land-heights.js');
 const { LIFT_GRID } = await import('../src/anime-canal/lift-shader.js');
 const { createLiftField, packLift, unpackLift } = await import('../src/anime-canal/lift-field.js');
@@ -49,16 +51,16 @@ const ROADS = {
   site_481241657: [-.4, -.3, 0, .3], site_258995842: [-.4, -.4, 0, .3],        // both canal roads
   site_481241659: [0, 1, 1.35], site_481241690: [0, 0], site_481241689: [-.45, -.5],
   site_481241692: [[0, 1.2], [.15, 1.75], [.22, 2.2], [.285, 3.15], [.32, HALL_ROAD], [.7, HALL_ROAD], [.8, 2.8], [.88, 2.4], [1, 2]],     // front of 본관
-  site_481241696: [3.25, 2.8, 2.75, 3.1, 3.7],                              // rear of 본관 → 학생회관
+  site_481241696: [[0, 2.2], [.22, 2.25], [.482, 2.65], [.555, 2.72], [.787, 3.1], [1, 3.7]],                                                 // rear of 본관 → 학생회관
   road_481241685: [2.05, 1.2, 1.15, 0, .05, .1],                              // front of 정석
   road_481241683: [.3, .2, .1, 0, -.45, -.65, -.75],
   road_1098491075: [.1, .3], road_1098491076: [.1, .1, .1, .1],
   // North side: the lower road past the stadium and the upper one before 5호관
-  road_481241662: [1.55, 1.45, 1.55, 1.65, 1.6, 1.6, 2, 2.05, 2.05, 2.1, 3.1],
+  road_481241662: [1.55, 1.45, 1.55, 1.65, 1.6, 1.6, 2, 2.05, 2.05, 2.1, 2.2],
   road_481241675: [2.8, 2.8, 2.8, 2.9, 3.2, 2.8, 2], road_481241676: [2.9, 1.6],
   road_481241681: [1.6, 1.2, .9, .2], road_1098491074: [.05, .2, .3],
   // 2호관 stands more than two floors above the pond; the way to the back gate climbs on
-  road_481241665: [5.3, 2.1], road_216916384: [4.9, 4.95, 5.45, 5.3],
+  road_481241665: [[0, 5.3], [.72, 2.15], [1, 2.1]], road_216916384: [4.9, 4.95, 5.35, 5.3],
   road_481241664: [2.8, 3.2, 4.95],
   back_216916385: [4.9, 7.85], back_216916383: [8.25, 8.05, 7.85, 8, 7.2], back_216916382: [7, 7.2, 7.6, 7.75, 7.85],
   back_1223158575: [8.4, 8.45, 8.3, 8.25, 8, 7.85, 7.8], student_walk: [4.2, 4.5, 4.9, 5.1, 5.85, 6.55, 7.25, 7.6, 8.05],
@@ -90,7 +92,8 @@ const COURTS = [[TENNIS_LEVEL, .5], [cageRing(CAGES[0]), .9], [cageRing(CAGES[1]
 const POOL_DEPTH = .6, POND_WATER = 2.1;
 /** Loose ground, held near each point only: [x, z, height]. */
 const OPEN_REACH = 3, OPEN = [
-  [94, -14, 1.4], [89, -9, 1.45], [97, -9, 1.5],                               // 우남호 stands in a hollow between three roads
+  [backAt(31, 4), 1.7], [backAt(31, 14), 1.45], [backAt(37, 2), 1.6], [backAt(38, 16), 1.4],      // 우남호 stands in a hollow between three roads
+  [backAt(-42.5, 7), 2.25],                                                    // a low mound west of 본관
   [108.7, -14.8, 2.7], [104, -20, 2.5], [113, -16, 2.8],                       // 비룡탑
   // The lawns stay low until the bank under 본관's road.
   ...[-34, -26, -18].map(u => [hallPoint(u, 20.5), .3]), ...[14, 22, 30, 38].map(u => [hallPoint(u, 20.5), .45 + (u - 14) * .02])
@@ -208,8 +211,8 @@ function layLevels() {
   setLevel([{ x: -14, z: -108 }, { x: 0, z: -116 }, { x: 8, z: -101 }, { x: -5, z: -93 }], GATE, 1);
 
   layHallFront();
-  // 정석: the hills of library-front.js, which carry its terrace.
-  eachPoint((k, x, z) => { const height = frontLift(x, z); if (height !== null) { heights[k] = height; weight[k] = 1; level[k] = 1; } });
+  // Before 정석 and behind 본관: the hills that carry their terraces.
+  eachPoint((k, x, z) => { const height = hillLift(x, z); if (height !== null) { heights[k] = height; weight[k] = 1; level[k] = 1; } });
   setLevel(SITE_FEATURES.find(f => f.kind === 'reflecting_pool').vertices.slice(0, 4), -POOL_DEPTH, .75);
 }
 
@@ -224,7 +227,7 @@ function layHallFront() {
     heights[k] = heightAt(u, out, x, z); weight[k] = 1; level[k] = 1;
   });
   const { crown, toe, flights: [west, east] } = HALL_BANK, { half } = HALL_PORCH, reach = 6.6;
-  lay(-29.5, -half, 1.4, reach, road); lay(half, 46, 1.4, reach, road); lay(-22, 18.5, reach, crown - .3, road);
+  lay(-29.5, -half, 1.4, reach, road); lay(half, 24, 1.4, reach, road); lay(24, 46, 4.9, reach, road); lay(-22, 18.5, reach, crown - .3, road);
   lay(west[0] - 2.8, east[1] + 2.8, crown - .8, toe + 1.2, (u, out) => (u > west[1] + 1 && u < east[0] - 1 ? bankHeight : flightHeight)(out));
   lay(-half, half, -.01, reach, (u, out, x, z) => porchHeight(out) - hallApproachHeight(x, z));
 }
