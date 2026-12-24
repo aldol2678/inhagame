@@ -111,6 +111,7 @@ on:
       - '.github/ci/world-path-contract*'
       - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
       - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
+      - 'apps/world/tests/browser/biryong-entry-qa-fixture.mjs'
 permissions:
   contents: read
 concurrency:

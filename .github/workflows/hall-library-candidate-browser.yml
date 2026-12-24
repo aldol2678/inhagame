@@ -55,6 +55,7 @@ on:
       - 'apps/world/data/reality/*.json'
       - 'apps/world/data/reality/evidence/roads/*.json'
       - 'apps/world/tests/browser/package*.json'
+      - 'apps/world/src/biryong/biryong-entry-policy.js'
 permissions:
   contents: read
 concurrency:

@@ -106,6 +106,7 @@ on:
       - '.github/ci/suite-contract.*'
       - '.github/ci/world-path-contract*'
       - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
+      - 'apps/world/tests/browser/biryong-entry-qa-fixture.mjs'
 permissions:
   contents: read
 concurrency:

@@ -21,6 +21,7 @@ on:
       - 'apps/world/tests/browser/housing-sofa-cancellation-policy.mjs'
       - 'apps/world/src/rooms/furniture-visual-assets.js'
       - 'apps/world/src/rooms/character-furniture-assets.js'
+      - 'apps/world/tests/browser/biryong-entry-qa-fixture.mjs'
   workflow_dispatch:
 
 concurrency:

@@ -1,3 +1,4 @@
+import { enableBiryongEntryForQa } from './biryong-entry-qa-fixture.mjs';
 // Exact-head, offline browser acceptance. Run only on the existing GitHub-hosted
 // Biryong job; never substitute a local browser or relax the harness isolation.
 import assert from 'node:assert/strict';
@@ -36,9 +37,28 @@ function assertRealm(value) {
   assert.equal(value.hiddenStation.visible, false); assert.equal(value.hiddenStation.canStart, false);
 }
 try {
+  const closed = await startSmoke({ viewport: { width: 390, height: 844 }, contextOptions: { isMobile: true, hasTouch: true } });
+  try {
+    const closedPage = await closed.context.newPage(), fatal = closed.watch(closedPage);
+    const wait = (fn, arg = null) => Promise.race([closedPage.waitForFunction(fn,arg,{timeout:TIMEOUT_MS}),fatal]);
+    await closedPage.addInitScript(({key,seed})=>localStorage.setItem(key,JSON.stringify(seed)),{key,seed});
+    await closedPage.goto(`${closed.origin}/campus/?lobby=1&envTime=day&envWeather=clear`,{waitUntil:'domcontentloaded'});
+    await wait(()=>window.__INHAGAME_P0__?.getStatus?.().loading?.finished);
+    assert.equal(await closedPage.evaluate(()=>window.__INHAGAME_P0__.biryongRealm.enter()),false);
+    assert.equal(await closedPage.evaluate(seed=>window.__INHAGAME_P0__.biryongRealm.resume(seed),seed),false);
+    assert.match(await closedPage.locator('#resume-location').innerText(),/비룡권 점검 중/);
+    assert.deepEqual(await closedPage.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),seed);
+    await closedPage.locator('#resume-last-location').tap();
+    await wait(()=>{const d=window.__INHAGAME_P0__;return !d.lobbyWorld.active && !d.lobbyTransition.active && d.controller.inputEnabled;});
+    const fallback=await closedPage.evaluate(snapshot);
+    assert.equal(fallback.region,'CAMPUS');assert.equal(fallback.minimap,'campus');
+    assert.ok(Math.abs(fallback.position.x-MAIN_GATE_SPAWN.x)<.01&&Math.abs(fallback.position.z-MAIN_GATE_SPAWN.z)<.01);
+    assert.deepEqual(closed.problems,[]);report.cases.push({name:'default-closed-fallback',fallback});await flush();
+  } finally { await closed.close(); }
   for (const spec of [{ name: 'desktop', viewport: { width: 1280, height: 720 }, mobile: false },
     { name: 'portrait', viewport: { width: 390, height: 844 }, mobile: true }]) {
     const smoke = await startSmoke({ viewport: spec.viewport, contextOptions: { isMobile: spec.mobile, hasTouch: spec.mobile } });
+      await enableBiryongEntryForQa(smoke);
     try {
       const page = await smoke.context.newPage(), fatal = smoke.watch(page);
       const wait = (fn, arg = null) => Promise.race([page.waitForFunction(fn, arg, { timeout: TIMEOUT_MS }), fatal]);

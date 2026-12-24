@@ -1,3 +1,4 @@
+import { enableBiryongEntryForQa } from './biryong-entry-qa-fixture.mjs';
 // Offline actual campus boot, movement and navigation. No live backend.
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -11,6 +12,7 @@ for(const [name,viewport,mobile] of [['desktop',{width:1280,height:720},false],[
  if(only&&name!==only)continue;
  const result={name,viewport,mobile,status:'RUNNING',steps:[]};report.push(result);
  const smoke=await startSmoke({worldRoot,viewport,contextOptions:{deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile}});
+      await enableBiryongEntryForQa(smoke);
  try{
   const page=await smoke.context.newPage(),fatal=smoke.watch(page);
   await page.goto(smoke.origin+'/campus/?lobby=1&envTime=day&envWeather=clear',{waitUntil:'domcontentloaded',timeout:TIMEOUT_MS});
