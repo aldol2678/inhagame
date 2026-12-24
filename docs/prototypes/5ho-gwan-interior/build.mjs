@@ -77,6 +77,22 @@ const targets = [
     name: '5ho-gwan-4f-world-v02', shell: 'shell-world.html', main: 'floor-4f-v02.js', modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v02.js'], title: '5호관 4층: 5남',
     intro: '5남 4층 피난계획도로 만든 미리보기입니다. v02에서 잘못된 승강기를 없애고, 서쪽 끝 배치와 복도 폭을 3층 도면의 같은 자리에 맞췄습니다. 4층 사진은 없어서 벽과 문, 난간 모양은 1·2층을 따른 모식입니다.',
   },
+  {
+    name: '5ho-gwan-1f-world-v03', shell: 'shell-world.html', main: 'floor-1f-v03.js', modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v02.js'], title: '5호관 1층: 5남 · 5동 · 5북',
+    intro: '1층 피난계획도 세 장과 현장 사진 52~64, 70~73번을 맞춰 만든 미리보기입니다. v03에서 5동 남쪽 방의 칸막이와 문 자리를 도면에 맞추고, 화학 전공 유리벽 끝의 문을 넣었습니다. 5서 1층은 도면이 없어 막아 두었습니다. 방 안쪽은 미확인이고, 높이와 단 수는 모식입니다.',
+  },
+  {
+    name: '5ho-gwan-2f-world-v03', shell: 'shell-world.html', main: 'floor-2f-v03.js', modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js'], title: '5호관 2층: 5서 · 5남 · 사범대 연결통로',
+    intro: '2층 피난계획도 두 장과 현장 사진 74~84번을 맞춰 만든 미리보기입니다. v03에서 도면에 있던 두 짝 문 세 곳을 넣고, 5동 201호 묶음과 205A를 도면대로 나눴습니다. 5동과 5북은 앞부분까지만 만들었습니다. 방 안쪽은 미확인이고, 높이와 단 수는 모식입니다.',
+  },
+  {
+    name: '5ho-gwan-3f-world-v03', shell: 'shell-world.html', main: 'floor-3f-v03.js', modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js'], title: '5호관 3층: 5남 · 5서',
+    intro: '5남 3층 피난계획도와 공사도면, 5서 3층 평면도(2005년)로 만든 미리보기입니다. v03에서 5서 3층을 북쪽 끝까지 넓혔습니다. 5서는 2005년 도면이라 지금과 다를 수 있습니다. 3층 사진은 없어서 벽과 문, 난간 모양은 1·2층을 따른 모식입니다.',
+  },
+  {
+    name: '5ho-gwan-4f-world-v03', shell: 'shell-world.html', main: 'floor-4f-v03.js', modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js'], title: '5호관 4층: 5남',
+    intro: '5남 4층 피난계획도로 만든 미리보기입니다. v03에서 5서 복도 입구의 방화문과 서쪽 계단 앞 문을 넣었습니다. 4층 사진은 없어서 벽과 문, 난간 모양은 1·2층을 따른 모식입니다.',
+  },
 ];
 for (const t of targets) {
   const game = fill(src(t.main).replace('%%MODULES%%', () => t.modules.map(src).join('\n\n'))) + '\n';
