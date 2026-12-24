@@ -1,7 +1,7 @@
 // 미리보기 월드 검사 (B1 · 5남 1층): 실제 페이지에서 충돌·높이·동선·시야를 검사하고 시점별 화면을 저장한다.
-//   node tests/world.browser.cjs <dist 폴더> <화면 폴더> [배율=1] [b1|1f]   (둘로 나눠 동시에 돌리면 빠르다)
+//   node tests/world.browser.cjs <dist 폴더> <화면 폴더> [배율=1] [b1|1f] [v01|v02: B1만]   (둘로 나눠 동시에 돌리면 빠르다)
 const path = require('path'); const fs = require('fs'); const { chromium } = require('playwright');
-const [, , dist, out, scale, only] = process.argv; fs.mkdirSync(out, { recursive: true });
+const [, , dist, out, scale, only, ver = 'v01'] = process.argv, B1 = `5ho-gwan-b1-world-${ver}.html`; fs.mkdirSync(out, { recursive: true });
 const results = []; const check = (n, ok, d) => results.push([ok, `${ok ? 'PASS' : 'FAIL'}  ${n}${d === undefined || d === '' ? '' : ' — ' + d}`]);
 const ORIGINAL = /사용금지|전공박람회|오픈런|openlearn|포카리|POCARI|하나은행|ITTC/; // 사진 속 상표·공지 문구가 섞이지 않았는지
 // 시작점에서 실제 이동 함수로 갈 수 있는 칸을 모두 훑는다 (0.2m 간격, 높이 포함)
@@ -62,11 +62,15 @@ async function phone(browser, tag, name) {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
   const R = 0.165, H = 5 * R, F1 = 19 * R, L = 31 * R;
   const b1 = async () => {
-    const w = await world(browser, 'B1', '5ho-gwan-b1-world-v01.html', [[0, F1, 12]],
+    const w = await world(browser, 'B1', B1, [[0, F1, 12]],
       [['계단참', -1, 1, 0.4, 2, L], ['중간층 홀 서쪽', -7, -5, 0.5, 2.4, H], ['중간층 홀 동쪽', 5, 7, 0.5, 2.4, H], ['B1 바닥', -1, 1, 8, 9, 0], ['B1 복도 서쪽 끝', -28.6, -28, 9, 11, 0], ['서쪽 사물함 앞', -3, -2.8, 4.6, 5.6, 0], ['소강당 125호 문 앞', -3.4, -2.9, -2.2, -1, 2 * H], ['통로 동쪽 끝', 9.5, 10.3, -2.5, -0.5, H]],
       [['125·025호', -20, 20, -30, -3.1, -9, 9], ['125호 문 너머', -20, -3.6, -4, -0.1, -9, 4], ['013·015·모형시험수조', -40, 20, 11.7, 20, -9, 2], ['028호', -7.2, -3.6, 2.6, 8.4, -9, 0.6], ['029호', 3.6, 20, 2.6, 13, -9, 0.6], ['2층 계단', 3.6, 7.2, 2.8, 7, L - 0.1, 99], ['2층 계단(서)', -7.2, -3.6, 2.8, 7, L - 0.1, 99], ['월드 밖', -99, -28.8, -99, 99, -99, 99]]);
     // 실제 키 입력: 로비 → 옆 계단 → 홀 (화면을 줄여 소프트웨어 렌더의 느린 프레임 영향을 줄인다)
-    await w.page.setViewportSize({ width: 400, height: 250 }); await w.page.evaluate((y) => Object.assign(__world.state, { x: 5.4, y, z: 7.6, yaw: 0, pitch: -0.2 }), F1); await w.page.keyboard.down('KeyW'); await w.page.waitForFunction(() => __world.state.z < 1.6, null, { timeout: 15000 }).catch(() => {}); await w.page.keyboard.up('KeyW'); const y = await w.page.evaluate(() => __world.state.y); w.T('키보드로 1층에서 중간층 홀까지 내려감', Math.abs(y - H) < 0.01, y.toFixed(3)); w.done();
+    await w.page.setViewportSize({ width: 400, height: 250 }); await w.page.evaluate((y) => Object.assign(__world.state, { x: 5.4, y, z: 7.6, yaw: 0, pitch: -0.2 }), F1); await w.page.keyboard.down('KeyW'); await w.page.waitForFunction(() => __world.state.z < 1.6, null, { timeout: 15000 }).catch(() => {}); await w.page.keyboard.up('KeyW'); const y = await w.page.evaluate(() => __world.state.y); w.T('키보드로 1층에서 중간층 홀까지 내려감', Math.abs(y - H) < 0.01, y.toFixed(3));
+    if (ver !== 'v01') { // v02: 025호 문패
+      const i = await w.page.evaluate(() => __world.infos.filter((q) => /025|125/.test(q.title)).map((q) => [q.title, q.grade, q.body])), d = i.find((q) => q[0] === '5남-025'); w.T('[v02] 025호 문패가 사진 근거로 확정됨', !!d && d[1] === 'A'); w.T('[v02] 소강당 번호가 겹치는 점을 미확인으로 적음', i.some((q) => /125/.test(q[0]) && /미확인/.test(q[2]) && /025/.test(q[2]))); w.T('[v02] "확정하지 못한 문" 안내가 남지 않음', !(await w.page.evaluate(() => JSON.stringify(__world.infos))).includes('번호를 확정하지 못한 쌍여닫이문'));
+    }
+    w.done();
   };
   const at = async () => {
     const low = -11 * R, w = await world(browser, '1F', '5ho-gwan-1f-atrium-v01.html', [[50, 0, 1.5], [10, 0, 2.6]],
@@ -74,6 +78,6 @@ async function phone(browser, tag, name) {
       [['안전망·흰 평판 위', 0.1, 19.8, -1.55, 1.55, -9, 9], ['난간을 넘어 아래층', 48.4, 51.6, -26, -3.4, -0.5, 9], ['156호 쪽 방', 40, 45.95, -30, 5, -9, 9], ['163~167호', -5, 25, -9, -4.05, -9, 9], ['구역 사이 빈 곳', 20, 45, -99, 99, -9, 9]]);
     await w.page.setViewportSize({ width: 400, height: 250 }); await w.page.evaluate(() => Object.assign(__world.state, { x: 50, y: 0, z: 1, yaw: 0, pitch: 0 })); await w.page.keyboard.down('KeyW'); await w.page.waitForFunction(() => __world.state.z < -5, null, { timeout: 15000 }).catch(() => {}); await w.page.keyboard.up('KeyW'); const y = await w.page.evaluate(() => __world.state.y); w.T('키보드로 나무 계단을 내려감', Math.abs(y - low) < 0.01, y.toFixed(3)); w.done();
   };
-  const jobs = []; if (only !== '1f') jobs.push(b1(), phone(browser, 'B1', '5ho-gwan-b1-world-v01.html')); if (only !== 'b1') jobs.push(at(), phone(browser, '1F', '5ho-gwan-1f-atrium-v01.html')); await Promise.all(jobs);
+  const jobs = []; if (only !== '1f') jobs.push(b1(), phone(browser, 'B1', B1)); if (only !== 'b1') jobs.push(at(), phone(browser, '1F', '5ho-gwan-1f-atrium-v01.html')); await Promise.all(jobs);
   await browser.close(); results.sort((a, b) => a[1].slice(6).localeCompare(b[1].slice(6))); for (const r of results) console.log(r[1]); const f = results.filter((r) => !r[0]).length; console.log(`\n=== 월드 검사: ${results.length - f} PASS, ${f} FAIL ===`); process.exit(f ? 1 : 0);
 })();

@@ -1,8 +1,8 @@
 // 층 전체 월드 검사 (1~4층). 실제 페이지에서 동선·막힘·안내·새는 틈을 훑고 시점별 화면을 저장한다.
-//   node tests/floors.browser.cjs <dist 폴더> <화면 폴더> <1f|2f|3f|4f> [배율=1] [walk|leak]   (층마다, 또 walk/leak을 따로 동시에 돌리면 빠르다)
+//   node tests/floors.browser.cjs <dist 폴더> <화면 폴더> <1f|2f|3f|4f> [배율=1] [walk|leak|all] [v01|v02]   (층마다, 또 walk/leak을 따로 동시에 돌리면 빠르다)
 const path = require('path'); const fs = require('fs'); const { chromium } = require('playwright');
-const [, , dist, out, F, scale, part] = process.argv; fs.mkdirSync(out, { recursive: true });
-const name = `5ho-gwan-${F}-world-v01.html`, results = [], T = (n, ok, d) => results.push(`${ok ? 'PASS' : 'FAIL'}  [${F}] ${n}${d === undefined || d === '' ? '' : ' — ' + d}`);
+const [, , dist, out, F, scale, part, ver = 'v01'] = process.argv; fs.mkdirSync(out, { recursive: true });
+const name = `5ho-gwan-${F}-world-${ver}.html`, results = [], T = (n, ok, d) => results.push(`${ok ? 'PASS' : 'FAIL'}  [${F}] ${n}${d === undefined || d === '' ? '' : ' — ' + d}`);
 const ORIGINAL = /사용금지|전공박람회|오픈런|openlearn|포카리|POCARI|하나은행|ITTC|AMANO|항상연주회|화우미전|INHA UNIV/i;
 const HALF = 12 * 0.165;
 // 층마다 꼭 갈 수 있어야 하는 곳 [이름, x, z, y]
@@ -12,6 +12,10 @@ const MUST = {
   '3f': [['342호 앞', -1, -2.6, 0], ['X자 계단 참', 51, -10, -HALF], ['승강기 홀 쪽 계단 참', 4, -22.3, -HALF], ['가운데 북쪽 복도', 75, -14, 0], ['354호 앞', 119, -14, 0], ['중앙 계단참', 102, -19, HALF], ['동쪽 홀', 142, -23, 0], ['5동 앞부분', 139.3, -40, 0], ['5서 앞부분', 4, -39, 0]],
   '4f': [['437호 앞', -1, -1, 0], ['X자 계단 참', 51, -10, -HALF], ['승강기 홀 쪽 계단 참', 4, -22.3, -HALF], ['가운데 북쪽 복도', 75, -14, 0], ['454호 앞', 119, -14, 0], ['중앙 계단참', 102, -19, HALF], ['동쪽 홀', 144, -18, 0], ['5동 앞부분', 139.3, -42, 0], ['5서 앞부분', 4, -47, 0]],
 }[F];
+if (ver === 'v02') { // 서쪽 끝 배치가 바뀐 자리
+  const swap = { '승강기 홀': ['화장실 앞 홀', -1.8, -24, 0], '승강기 홀 쪽 계단 참': ['화장실 앞 홀 쪽 계단 참', 3.6, -22.6, -HALF], '342호 앞': ['342호 앞', -1, -3.4, 0] };
+  MUST.forEach((m, i) => { if (swap[m[0]]) MUST[i] = swap[m[0]]; }); MUST.push(...(F === '1f' ? [['147호 자리 화장실 문 앞', -1, -17.4, 0]] : [['서쪽 화장실 문 앞', -3, -28, 0], ['방화문 안쪽 화장실 문 앞', -3, -21.1, 0], ['화장실 앞에서 계단 앞으로', -1.1, -17.5, 0], ['5서로 꺾이는 곳', 3.8, -29.5, 0]]));
+}
 const flood = (S) => {
   const w = window.__world, seen = new Map(), key = (p) => `${Math.round(p.x / S)},${Math.round(p.z / S)},${Math.round(p.y / 0.4)}`, q = [], bad = [], v = w.WORLD.views[0];
   const p0 = { x: Math.round(v[1] / S) * S, y: v[2], z: Math.round(v[3] / S) * S }; q.push(p0); seen.set(key(p0), p0);
@@ -48,6 +52,17 @@ async function walk(browser) {
   await page.evaluate((k) => Object.assign(__world.state, { x: k.from[0], y: k.from[1], z: k.from[2], yaw: k.from[3], pitch: 0 }), K); await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); await page.waitForFunction((t) => t < 0 ? __world.state.x > -t : __world.state.x < t, F === '1f' ? 44.2 : -58.8, { timeout: 20000 }).catch(() => {}); await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft'); const s = await page.evaluate(() => [__world.state.x, __world.state.y]); T(K.n, Math.abs(s[1]) < 0.02 && (F === '1f' ? s[0] < 44.2 : s[0] > 58.8), s.map((q) => q.toFixed(2)).join(', '));
   T('콘솔 오류 0', err.length === 0, err[0]); T('외부 요청 0', net.length === 0, net[0]);
 }
+// v02에서 고친 것: 서쪽 승강기가 화장실 문이 되었는지, 복도 유효 폭이 도면과 맞는지 (몸통 충돌로 잰다)
+async function fixes(browser) {
+  const { page } = await open(browser), o = await page.evaluate(() => {
+    const w = __world, R = 0.28, gap = (ax, at, mid) => { const hit = (s) => ax === 'z' ? w.hitAt(at, s, 0) : w.hitAt(s, at, 0); if (hit(mid)) return -1; let a = mid, b = mid; while (!hit(a - 0.005) && mid - a < 9) a -= 0.005; while (!hit(b + 0.005) && b - mid < 9) b += 0.005; return b - a + 2 * R; };
+    return { nam: [12, 20, 33].map((x) => gap('z', x, -10.8)), seo: w.WORLD.name.includes('1층') ? [] : [gap('x', -31.5, 3.82), gap('x', -33.5, 3.82)], hall: w.WORLD.name.includes('1층') ? null : gap('x', -24.35, -1.8), infos: w.infos.map((i) => [i.title, i.grade, (i.x0 + i.x1) / 2, (i.z0 + i.z1) / 2]), text: JSON.stringify([w.WORLD, w.areas]) };
+  }), lift = o.infos.filter((i) => /승강기/.test(i[0])), wc = o.infos.filter((i) => /화장실/.test(i[0]) && i[2] < 10), near = (v, t) => v.every((q) => Math.abs(q - t) < 0.03);
+  T('[v02] 승강기는 5북 1층 한 대뿐', F === '1f' ? lift.length === 1 && lift[0][2] > 130 && lift[0][3] < -110 : lift.length === 0, lift.map((i) => i[2].toFixed(1)).join()); T('[v02] 지도·장소·시점 이름에 잘못된 승강기 없음', !/승강기/.test(o.text.replace(/5북 1층 — 승강기 앞|5북 승강기 앞 \(사진 62\)/g, '')));
+  const want = { '1f': [[-1, -17.9, 'A']], '2f': [[-3.5, -28.05, 'A'], [-3.5, -21.13, 'A']], '3f': [[-3.5, -28.05, 'B'], [-3.5, -21.13, 'B']], '4f': [[-3.5, -28.05, 'C'], [-3.5, -21.13, 'C']] }[F];
+  T('[v02] 화장실 문이 도면 자리에 있고 근거 등급이 맞음', wc.length === want.length && want.every((q) => wc.some((i) => Math.hypot(i[2] - q[0], i[3] - q[1]) < 0.3 && i[1] === q[2])), wc.map((i) => `${i[0]}(${i[1]})`).join(', '));
+  T('[v02] 5남 서쪽 복도 유효 폭 3.3m', near(o.nam, 3.3), o.nam.map((v) => v.toFixed(2)).join(' · ')); if (F !== '1f') { T('[v02] 5서 복도 유효 폭 3.26m', near(o.seo, 3.26), o.seo.map((v) => v.toFixed(2)).join(' · ')); T('[v02] 화장실 앞 홀 폭 3.4m', near([o.hall], 3.4), o.hall.toFixed(2)); }
+}
 async function phone(browser) {
   const { page, err } = await open(browser, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); T('휴대폰 가로: 시작 버튼이 화면 안', await page.evaluate(() => { const b = document.getElementById('startBtn').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })); await page.tap('#startBtn');
   const m = await page.evaluate(async () => { const j = document.getElementById('joy'), b = j.getBoundingClientRect(), c = __world.state, a = { ...c }, e = (t, y) => j.dispatchEvent(new PointerEvent(t, { pointerId: 5, clientX: b.left + 65, clientY: b.top + y, bubbles: true })); j.setPointerCapture = () => {}; e('pointerdown', 10); const t = performance.now(); while (Math.hypot(c.x - a.x, c.z - a.z) < 0.5 && performance.now() - t < 6000) await new Promise((r) => setTimeout(r, 50)); e('pointerup', 10); return Math.hypot(c.x - a.x, c.z - a.z); }); T('휴대폰(에뮬레이션): 조이스틱 이동', m > 0.3, m.toFixed(2) + 'm'); await page.screenshot({ path: path.join(out, `${F}-phone.png`) }); T('휴대폰(에뮬레이션) 오류 0', err.length === 0, err[0]);
@@ -66,6 +81,6 @@ async function leak(browser) {
 }
 (async () => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
-  if (part !== 'leak') { await walk(browser); await phone(browser); } if (part !== 'walk') await leak(browser);
+  if (part !== 'leak') { await walk(browser); if (ver !== 'v01') await fixes(browser); await phone(browser); } if (part !== 'walk') await leak(browser);
   await browser.close(); for (const r of results) console.log(r); const f = results.filter((r) => r.startsWith('FAIL')).length; console.log(`=== ${F}: ${results.length - f} PASS, ${f} FAIL ===`); process.exit(f ? 1 : 0);
 })();
