@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {C04_VIEWPORTS,assertC04Hosted,assertC04Frame} from './npc-c04-browser-qa.mjs';
+import {C04_VIEWPORTS,assertC04Hosted,assertC04Frame,withoutClockTimeouts} from './npc-c04-browser-qa.mjs';
 import {worldTimePayload,NPC_WORLD_EPOCH_MS as E,NPC_WORLD_PERIOD_MS as P} from '../../npc-factory/npc-world-time-contract.mjs';
 import {createNpcNavigator} from '../../npc-factory/dev-navigation.mjs';
 import {createPurposefulRoster} from '../../npc-factory/purposeful-roster.mjs';
@@ -26,15 +26,29 @@ const watchdog=setTimeout(()=>{report.result='FAIL';report.error='C04 overall 18
 const read=async file=>JSON.parse(await readFile(new URL('../../npc-factory/data/'+file,import.meta.url),'utf8'));
 const {batch}=mergeCampusPopulation(await read('repaired/INKYUNG-20-A-R1.json'),await read('fixtures/public-roster.json'),await read('expansion/CAMPUS-28-P2A.json'));
 const navigator=createNpcNavigator(batch),roster=bindSharedSchedule(createPurposefulRoster(batch,navigator),navigator,()=>E+2*P);
-function arrival(id){let lo=0,hi=899;for(let i=0;i<30;i++){const mid=(lo+hi)/2;if(roster.get(id).controller.sample(E+2*P+mid*1000).phase==='MOVING')lo=mid;else hi=mid}assert.ok(hi>25);return hi}
+function arrival(id){let lo=0,hi=899;for(let i=0;i<30;i++){const mid=(lo+hi)/2;if(roster.get(id).controller.sample(E+2*P+mid*1000).phase==='MOVING')lo=mid;else hi=mid}return hi}
 const ids=['INKYUNG-NPC-009','INKYUNG-NPC-010'];
 const arrivalById=Object.fromEntries(ids.map(id=>[id,arrival(id)]));report.lunchArrivalSeconds=arrivalById;
+// A still 'approach' frame needs a walk that outlasts slow hosted rendering. A shorter real
+// walk (the Student Center dwell spot is now beside 010's bench) is traced frame by frame instead.
+const LONG_WALK_SECONDS=25,longWalk=id=>arrivalById[id]>LONG_WALK_SECONDS;
+assert.ok(ids.some(longWalk),'at least one NPC still walks far enough for a still approach frame');
+assert.ok(ids.every(id=>arrivalById[id]>1),'every NPC really walks to its lunch place');
 let smoke,page;let serverTime=E+2*P+799000,cycle=0;
 try {
   const {startSmoke}=await import('./harness.mjs');
   smoke=await startSmoke({viewport:{width:config.width,height:config.height},contextOptions:{isMobile:config.mobile,hasTouch:config.mobile,deviceScaleFactor:1}});
   page=await smoke.context.newPage();const fatal=smoke.watch(page);
   page.setDefaultTimeout(90000);
+  // Measured in the page: a frame that blocks it for seconds delays the request itself, so
+  // from outside the clock's timeout looks like an abort after 1 ms.
+  await page.addInitScript(()=>{
+    window.__C04_CLOCK_ABORTS__=[];const send=window.fetch;
+    window.fetch=function(input,options){
+      if(input==='/api/world-time'&&options?.signal){const start=performance.now();options.signal.addEventListener('abort',()=>window.__C04_CLOCK_ABORTS__.push(Math.round(performance.now()-start)));}
+      return send.apply(this,arguments);
+    };
+  });
   await page.route('**/api/world-time',route=>route.fulfill({status:200,contentType:'application/json',headers:{'cache-control':'no-store'},body:JSON.stringify(worldTimePayload(serverTime))}));
   await page.goto(smoke.origin+'/campus/?npcSync=ng2&envTime=day&envWeather=clear',{waitUntil:'domcontentloaded',timeout:120000});
   await Promise.race([page.waitForFunction(()=>{const n=window.__INHAGAME_P0__?.getStatus?.().npcTest;return n?.shared_schedule?.state==='SYNCED'&&n?.purposeful_count===46&&n.purposeful['INKYUNG-NPC-009']?.activity==='PHOTO'&&n.purposeful['INKYUNG-NPC-010']?.activity==='RESTING'},null,{timeout:120000}),fatal]);
@@ -60,6 +74,9 @@ try {
     },id);
     await Promise.race([page.waitForFunction(()=>window.__C04_QA_FRAMES__-window.__C04_CAPTURE_START__>=3,null,{timeout:30000}),fatal]);
     if(phase==='ACTING'&&id.endsWith('009'))await page.waitForFunction(()=>window.__INHAGAME_P0__.app.root.findByName('NPC_TEST_HUMAN_INKYUNG-NPC-009')?.findByName('NPC_Activity_compact_camera')?.enabled===true,null,{timeout:15000});
+    // Close up, the generated model replaces the distant one and blends into its photo pose. For that
+    // one blend the lens points elsewhere, so review it once the generated photo pose is held.
+    if(phase==='ACTING'&&id.endsWith('009'))await page.waitForFunction(()=>{const layer=window.__INHAGAME_P0__.app.root.findByName('REFRESH_INKYUNG-NPC-009')?.anim?.baseLayer;return layer?.activeState==='Campus_Photo'&&!layer.transitioning},null,{timeout:15000});
     const frame=await page.evaluate(async id=>{
       const [{SEAT_ANCHORS,SEAT_TOP_Y},{roadviewGroundHeight},{INKYUNG_PHOTO_POINT},{NPC_ACTIVITY_PROPS},{NPC_SEAT_ANCHOR_MODEL_Y}]=await Promise.all([import('/src/seat-anchors.js'),import('/src/roadview-layout.js'),import('/src/photo/inkyung-photo-point.js'),import('/src/life-props.js'),import('/npc-factory/npc-dimensions.mjs')]);
       const {trianglePenetratesBox}=await import('/tests/browser/npc-c04-geometry.mjs');
@@ -113,9 +130,33 @@ try {
     return frame;
   }
   for(const id of ids)await capture(id,'ACTING','lunch');
-  for(const id of ids){await syncTo(2,arrivalById[id]-20);const a=await capture(id,'MOVING','approach');await page.waitForTimeout(250);const b=await page.evaluate(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return {state:n.purposeful[id],time:n.shared_schedule.frameServerNowMs}},id);const dt=(b.time-a.clock.frameServerNowMs)/1000;assert.ok(dt>=0&&Math.hypot(b.state.position.x-a.actor.position.x,b.state.position.z-a.actor.position.z)<=2*dt+.05,'approach is continuous');await page.waitForFunction(id=>window.__INHAGAME_P0__.getStatus().npcTest.purposeful[id]?.phase==='ACTING',id,{timeout:45000});await capture(id,'ACTING','arrived');}
+  async function traceShortWalk(id){
+    // Begin before lunch so the whole walk, from its first step to the seat, is rendered live.
+    await syncTo(1,896);
+    await page.evaluate(id=>{const app=window.__INHAGAME_P0__.app;window.__C04_TRACE__=[];
+      window.__C04_TRACER__=()=>{const n=window.__INHAGAME_P0__.getStatus().npcTest,s=n.purposeful[id],v=app.root.findByName('NPC_TEST_HUMAN_'+id),p=v.getLocalPosition();
+        window.__C04_TRACE__.push({time:n.shared_schedule.frameServerNowMs,phase:s.phase,activity:s.activity,x:s.position.x,z:s.position.z,renderX:p.x,renderZ:p.z,visible:s.visible&&v.enabled});};
+      app.on('postrender',window.__C04_TRACER__);},id);
+    try{await Promise.race([page.waitForFunction(()=>{const t=window.__C04_TRACE__,i=t.findIndex(x=>x.phase==='MOVING');return i>=0&&t.slice(i).some(x=>x.phase==='ACTING')},null,{timeout:45000}),fatal]);}
+    finally{await page.evaluate(()=>window.__INHAGAME_P0__.app.off('postrender',window.__C04_TRACER__));}
+    const trace=await page.evaluate(()=>window.__C04_TRACE__),moving=trace.filter(x=>x.phase==='MOVING');
+    (report.shortWalks??=[]).push({id,seconds:arrivalById[id],trace});await flush();
+    assert.ok(moving.length>=3,'at least three real frames of the walk');
+    assert.ok(moving.every(x=>x.visible&&Math.hypot(x.renderX-x.x,x.renderZ-x.z)<.02),'moving renderer follows actual shared position');
+    assert.ok(Math.hypot(moving.at(-1).x-moving[0].x,moving.at(-1).z-moving[0].z)>.5,'the walk really covers ground');
+    for(let i=1;i<trace.length;i++){const a=trace[i-1],b=trace[i],dt=(b.time-a.time)/1000;
+      assert.ok(dt>=0&&Math.hypot(b.x-a.x,b.z-a.z)<=2*dt+.05,'approach is continuous');}
+  }
+  for(const id of ids){
+    if(!longWalk(id)){await traceShortWalk(id);await capture(id,'ACTING','arrived');continue;}
+    await syncTo(2,arrivalById[id]-20);const a=await capture(id,'MOVING','approach');await page.waitForTimeout(250);const b=await page.evaluate(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return {state:n.purposeful[id],time:n.shared_schedule.frameServerNowMs}},id);const dt=(b.time-a.clock.frameServerNowMs)/1000;assert.ok(dt>=0&&Math.hypot(b.state.position.x-a.actor.position.x,b.state.position.z-a.actor.position.z)<=2*dt+.05,'approach is continuous');await page.waitForFunction(id=>window.__INHAGAME_P0__.getStatus().npcTest.purposeful[id]?.phase==='ACTING',id,{timeout:45000});await capture(id,'ACTING','arrived');}
   for(const id of ids){await syncTo(2,880);await capture(id,'ACTING','before-departure');await page.waitForFunction(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return n.period==='evening'&&n.purposeful[id]?.phase==='MOVING'},id,{timeout:45000});const a=await capture(id,'MOVING','departure');await page.waitForTimeout(250);const b=await page.evaluate(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return {state:n.purposeful[id],time:n.shared_schedule.frameServerNowMs}},id);const dt=(b.time-a.clock.frameServerNowMs)/1000;assert.ok(dt>=0&&Math.hypot(b.state.position.x-a.actor.position.x,b.state.position.z-a.actor.position.z)<=2*dt+.05,'departure is continuous');}
-  assert.deepEqual(smoke.problems,[]);report.result='PASS';report.problems=smoke.problems;await flush();
+  report.clockAbortedAfterMs=await page.evaluate(()=>window.__C04_CLOCK_ABORTS__);
+  if(report.clockAbortedAfterMs.length){
+    console.log('World clock requests aborted after (ms)',JSON.stringify(report.clockAbortedAfterMs));
+    await page.waitForFunction(()=>window.__INHAGAME_P0__.getStatus().npcTest.shared_schedule.state==='SYNCED',null,{timeout:15000});
+  }
+  assert.deepEqual(withoutClockTimeouts(smoke.problems,report.clockAbortedAfterMs),[]);report.result='PASS';report.problems=smoke.problems;await flush();
   const hashes=[];for(const scene of report.scenes){const bytes=await readFile(path.join(output,scene.screenshot));hashes.push(createHash('sha256').update(bytes).digest('hex')+'  '+scene.screenshot)}await writeFile(path.join(output,'SHA256SUMS'),hashes.join('\n')+'\n');
   console.log('C04 actual-browser PASS',JSON.stringify({head,viewport:name,scenes:report.scenes.length}));
 }catch(error){report.result='FAIL';report.error=String(error.stack||error);report.problems=smoke?.problems??[];await flush();throw error}finally{clearTimeout(watchdog);await page?.close();await smoke?.close()}

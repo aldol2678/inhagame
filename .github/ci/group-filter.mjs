@@ -101,6 +101,7 @@ export const BASE_GROUPS = Object.freeze({
         'apps/world/src/render-chunk-registry.js',
         'apps/world/tests/*north-walkway*',
         'apps/world/tests/browser/north-walkway-*',
+        'apps/world/tests/fixtures/north-walkway-october.json',
         'apps/world/tests/browser/north-landmark-null-smoke.mjs'
       ]
     })
@@ -636,6 +637,16 @@ export const BASE_GROUPS = Object.freeze({
         'apps/world/tests/fixtures/hall-library-candidate-source-manifest.json',
         'apps/world/tests/browser/hall-library-*',
         'apps/world/data/reality/hall-library-integration.provenance.json',
+        'apps/world/src/basic-campus.js',
+        'apps/world/src/campus-render-kit.js',
+        'apps/world/src/campus-material-profile.js',
+        'apps/world/src/facility-mesh-batch.js',
+        'apps/world/src/stair-profile.js',
+        'apps/world/src/library-route-layout.js',
+        'apps/world/src/roadview-details.js',
+        'apps/world/src/roadview-layout.js',
+        'apps/world/data/reality/campus-buildings.json',
+        'apps/world/tests/fixtures/hall-library-current-look.json',
         'apps/world/tests/browser/material-profile-smoke.mjs'
       ],
       'player-activity-audio': [

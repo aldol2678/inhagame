@@ -152,14 +152,25 @@ try {
       await page.waitForFunction(()=>Boolean(window.__INVENTORY_GUIDE__));
       await page.locator('#opener').click();
       const cards=()=>page.locator('#inventory .inventory-item');
+      // The dorm furniture shop is a live vendor; the Student Center shop is retired.
+      const sofa=()=>page.locator('#inventory .inventory-item[data-item-id="furniture.dorm_single_sofa"]');
       const cap=()=>page.locator('#inventory .inventory-item[data-item-id="head.induck_cap"]');
+      // Its fixture still answers with a purchasable cap: guidance must never advertise it.
+      const retiredStaysUnadvertised=async()=>{
+        assert.equal(await cap().locator('[data-availability="UNKNOWN"]').count(),1,'retired shop offer is not advertised');
+        assert.equal(await cap().locator('.item-acquisition-guide-location').count(),0,'retired shop has no map location');
+        assert.doesNotMatch(await cap().locator('.item-acquisition-guide').textContent(),/학생회관/);
+      };
       const search=()=>page.locator('#inventory .inventory-query-input');
       const sort=()=>page.locator('#inventory .inventory-query-select');
       const snap=()=>page.evaluate(()=>window.__INVENTORY_GUIDE__.snapshot());
-      await cap().locator('[data-availability="AVAILABLE"]').waitFor();
+      await sofa().locator('[data-availability="AVAILABLE"]').waitFor();
+      await page.waitForFunction(()=>window.__INVENTORY_GUIDE__.snapshot().context.shopSnapshots.some(row=>row.state==='READY'&&row.snapshot.shopId==='shop.student_center'));
+      await retiredStaysUnadvertised();
       assert.equal(await cards().count(),5);
       assert.equal(await cap().locator('.inventory-item-source').textContent(),'획득 · 상점');
-      assert.match(await cap().locator('.item-acquisition-guide-label').textContent(),/학생회관/);
+      assert.equal(await sofa().locator('.inventory-item-source').textContent(),'획득 · 상점');
+      assert.match(await sofa().locator('.item-acquisition-guide-label').textContent(),/생활관 · 가구/);
       assert.equal(await page.locator('[data-item-id="memorabilia.campus_mug"] [data-availability="HIDDEN"]').count(),1);
       assert.equal(await page.locator('[data-item-id="memorabilia.campus_mug"] .item-acquisition-guide-location').count(),0);
       const initialOwned=(await snap()).owned;
@@ -195,23 +206,23 @@ try {
       assert.ok(item.layout.top>=-1&&item.layout.bottom<=801,'inventory fits height');assert.equal(item.layout.overflow,false);
       // Explicit location click opens the existing full-map controller, no destination,
       // movement or purchase command. Closing restores a usable opener.
-      await cap().locator('.item-acquisition-guide-location').click();
+      await sofa().locator('.item-acquisition-guide-location').click();
       assert.equal((await snap()).open,false);assert.equal((await snap()).mapOpen,true);assert.equal((await snap()).mapDestination,null);
-      assert.equal(await page.locator('#map-infoTitle').textContent(),'학생회관');
+      assert.equal(await page.locator('#map-infoTitle').textContent(),'제1생활관');
       await page.locator('#map-closeButton').click();
       assert.equal((await snap()).mapOpen,false);
       assert.equal(await page.locator('#opener').evaluate(el=>el===document.activeElement),true);
-      await page.locator('#opener').click();await cap().locator('[data-availability="AVAILABLE"]').waitFor();
+      await page.locator('#opener').click();await sofa().locator('[data-availability="AVAILABLE"]').waitFor();
       await page.evaluate(()=>window.__INVENTORY_GUIDE__.setSpace('room'));
       assert.equal(await page.locator('#inventory .item-acquisition-guide-location').count(),0);
       await page.evaluate(()=>window.__INVENTORY_GUIDE__.setSpace('campus'));
       // Refresh failures remove prior vendor proof, while ownership stays intact.
       await page.evaluate(async()=>{window.__INVENTORY_GUIDE__.setMode('error');await window.__INVENTORY_GUIDE__.acquisition.refresh();});
-      assert.equal(await cap().locator('[data-availability="UNKNOWN"]').count(),1);
-      assert.equal(await cap().locator('.item-acquisition-guide-location').count(),0);
+      assert.equal(await sofa().locator('[data-availability="UNKNOWN"]').count(),1);
+      assert.equal(await sofa().locator('.item-acquisition-guide-location').count(),0);
       await page.evaluate(async()=>{window.__INVENTORY_GUIDE__.setMode('ready');window.__INVENTORY_GUIDE__.setAvailability(false);await window.__INVENTORY_GUIDE__.acquisition.refresh();});
-      assert.equal(await cap().locator('[data-availability="UNAVAILABLE"]').count(),1);
-      assert.match(await cap().locator('.item-acquisition-guide-detail').textContent(),/레벨/);
+      assert.equal(await sofa().locator('[data-availability="UNAVAILABLE"]').count(),1);
+      assert.match(await sofa().locator('.item-acquisition-guide-detail').textContent(),/레벨/);
       // A→B→A starts two generations; stale A response cannot resurrect availability.
       await page.evaluate(()=>{window.__INVENTORY_GUIDE__.setMode('hold');void window.__INVENTORY_GUIDE__.acquisition.refresh();});
       const oldEnd=(await snap()).pending;
@@ -220,9 +231,10 @@ try {
       const newEnd=(await snap()).pending;assert.ok(newEnd>oldEnd);
       assert.equal(await search().inputValue(),'');assert.equal(await sort().inputValue(),'server');
       await page.evaluate(end=>window.__INVENTORY_GUIDE__.settleRange(0,end,true),oldEnd);
-      assert.equal(await cap().locator('[data-availability="UNKNOWN"]').count(),1);
+      assert.equal(await sofa().locator('[data-availability="UNKNOWN"]').count(),1);
       await page.evaluate(({oldEnd,newEnd})=>window.__INVENTORY_GUIDE__.settleRange(oldEnd,newEnd,false),{oldEnd,newEnd});
-      await cap().locator('[data-availability="UNAVAILABLE"]').waitFor();
+      await sofa().locator('[data-availability="UNAVAILABLE"]').waitFor();
+      await retiredStaysUnadvertised();
       await page.keyboard.press('Escape');assert.equal((await snap()).open,false);
       assert.equal(await page.locator('#opener').evaluate(el=>el===document.activeElement),true);
       assert.deepEqual((await snap()).writes,[]);assert.deepEqual(blocked,[]);assert.deepEqual(errors,[]);

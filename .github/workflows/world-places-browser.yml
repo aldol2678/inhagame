@@ -141,6 +141,7 @@ on:
       - '.github/ci/sync-world-paths.mjs'
       - '.github/actions/setup-world-browser/install-fonts-noto-cjk.sh'
       - '.github/actions/setup-world-browser/prefetch-playwright-deps.sh'
+      - 'apps/world/tests/fixtures/north-walkway-october.json'
 permissions:
   contents: read
 concurrency:

@@ -2,21 +2,28 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Main Hall and Jeongseok hosted exterior QA</title>
 <script type="importmap">{"imports":{"playcanvas":"https://cdn.jsdelivr.net/npm/playcanvas@2.22.4/build/playcanvas.mjs"}}</script>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#c9d6e3;font:12px system-ui;color:#233038}body{display:grid;grid-template-rows:auto minmax(0,1fr)}aside{padding:8px 12px;background:#fffffff2}h1{font-size:14px;line-height:1.2;white-space:pre;margin:0 0 3px}p{margin:2px 0}canvas{display:block;width:100%;height:100%;min-height:0}</style></head>
+<style>/* Fixed caption rows: a text-sized one changes the 3D canvas height with the machine's font. */html,body{margin:0;height:100%;overflow:hidden;background:#c9d6e3;font:12px system-ui;color:#233038}body{display:grid;grid-template-rows:85px minmax(0,1fr)}@media(max-width:500px){body{grid-template-rows:148px minmax(0,1fr)}}aside{overflow:hidden;box-sizing:border-box;padding:8px 12px;background:#fffffff2}h1{font-size:14px;line-height:1.2;white-space:pre;margin:0 0 3px}p{margin:2px 0}canvas{display:block;width:100%;height:100%;min-height:0}</style></head>
 <body><aside><h1 id="label">Hosted exterior comparison</h1><p>Illustrative exterior only. No interior inferred. Four window rows are NOT a measured floor count.</p><p>Canonical footprint, height and collision authority retained. Jeongseok changes only bounded entrance and canonical stair surfaces.</p></aside><canvas id="stage"></canvas>
 <script type="module">
 import * as pc from 'playcanvas';
 import {selectCampusLandmark} from '/src/campus-landmark-candidate-selector.js';
-import {buildMainHallBlockout as buildBaseline} from '/__hall_library_baseline__/src/main-hall-blockout.js';
 import {photoLandmarkView,waitForDiagnosticFrame,landmarkDiagnosticCaption,projectJeongseokExteriorRegions,insideProjectedRegion} from './hall-library-hosted-views.js';
-import {buildMainHallBlockout as buildCurrentMain} from '/__hall_library_current_main__/src/main-hall-blockout.js';
-import {selectCampusLandmark as selectPrevious} from '/__hall_library_previous__/src/campus-landmark-candidate-selector.js';
-import {buildMainHallBlockout as buildBaselineMaterials} from '/__hall_library_baseline_current_materials__/src/main-hall-blockout.js';
-import {selectCampusLandmark as selectPreviousMaterials} from '/__hall_library_previous_current_materials__/src/campus-landmark-candidate-selector.js';
-import {selectCampusLandmark as selectPreExterior} from '/__hall_library_pre_exterior__/src/campus-landmark-candidate-selector.js';
 import {CampusChunkRenderer} from '/src/campus-chunk-renderer.js';
 import {RenderChunkRegistry} from '/src/render-chunk-registry.js';
 import {HALL_FRONT} from '/src/basic-campus.js';
+import {lookGrid} from './hall-library-look.mjs';
+
+// Historical sources are loaded only for the hand-run comparison.
+const comparing=new URLSearchParams(location.search).get('history')==='compare';
+async function historicalBuilders(){
+  const hall=async name=>(await import(`/__hall_library_${name}__/src/main-hall-blockout.js`)).buildMainHallBlockout;
+  const selector=async name=>(await import(`/__hall_library_${name}__/src/campus-landmark-candidate-selector.js`)).selectCampusLandmark;
+  return {
+    buildBaseline:await hall('baseline'),buildCurrentMain:await hall('current_main'),selectPrevious:await selector('previous'),
+    buildBaselineMaterials:await hall('baseline_current_materials'),selectPreviousMaterials:await selector('previous_current_materials'),
+    selectPreExterior:await selector('pre_exterior')
+  };
+}
 
 function emptyOutsidePixelDiagnostic(){
   return {total:0,significant:0,bounds:null,maxL1Delta:0,maxChannelDelta:0,sampleLimit:256,samples:[],truncated:false,coordinateOrigin:'top-left',pixelCoordinates:'integer pixel index; sample center is x+0.5,y+0.5'};
@@ -76,29 +83,32 @@ try {
   const world = new pc.Entity('HostedLandmarkQA'); app.root.addChild(world);
   const ids = ['bldg_01', 'bldg_jungseok'], tiers = ['BASE', 'NEAR', 'DETAIL'];
   const originals = {}, previousCandidate = {}, currentMain = {}, baselineMaterials = {}, previousMaterials = {}, preExterior = {}, selected = {}, fitPoints = {};
-  const presentations={baseline108:originals,previous144:previousCandidate,currentmain:currentMain,baseline108materials:baselineMaterials,previous144materials:previousMaterials,preexterior:preExterior,candidate:selected};
+  const presentations=comparing?{baseline108:originals,previous144:previousCandidate,currentmain:currentMain,baseline108materials:baselineMaterials,previous144materials:previousMaterials,preexterior:preExterior,candidate:selected}:{candidate:selected};
+  const old=comparing?await historicalBuilders():null;
   const meshes = root => root.findComponents('render').flatMap(r => r.meshInstances);
   const corners = root => meshes(root).flatMap(m => {
     const min = m.aabb.getMin(), max = m.aabb.getMax();
     return [min.x,max.x].flatMap(x => [min.y,max.y].flatMap(y => [min.z,max.z].map(z => [x,y,z])));
   });
   for (const id of ids) {
-    originals[id] = new pc.Entity(id+'_baseline_108'); world.addChild(originals[id]);
     selected[id] = new pc.Entity(id+'_selected'); world.addChild(selected[id]);
-    previousCandidate[id] = new pc.Entity(id+'_previous144'); world.addChild(previousCandidate[id]);
-    currentMain[id] = new pc.Entity(id+'_currentmain'); world.addChild(currentMain[id]);
-    baselineMaterials[id] = new pc.Entity(id+'_baseline108_current_materials'); world.addChild(baselineMaterials[id]);
-    previousMaterials[id] = new pc.Entity(id+'_previous144_current_materials'); world.addChild(previousMaterials[id]);
-    preExterior[id] = new pc.Entity(id+'_pre_exterior'); world.addChild(preExterior[id]);
-    for (const tier of tiers) {
-      const root = new pc.Entity(id+'_baseline_'+tier); originals[id].addChild(root);
-      buildBaseline(root, [id], tier);
-      const mainRoot = new pc.Entity(id+'_main_'+tier); currentMain[id].addChild(mainRoot); buildCurrentMain(mainRoot,[id],tier);
-      selectPrevious(previousCandidate[id],id,tier,{mode:'candidate'});
-      selectCampusLandmark(selected[id], id, tier, {mode:'candidate'});
-      const materialRoot=new pc.Entity(id+'_baseline_materials_'+tier);baselineMaterials[id].addChild(materialRoot);buildBaselineMaterials(materialRoot,[id],tier);
-      selectPreviousMaterials(previousMaterials[id],id,tier,{mode:'candidate'});
-      selectPreExterior(preExterior[id],id,tier,{mode:'candidate'});
+    for (const tier of tiers) selectCampusLandmark(selected[id], id, tier, {mode:'candidate'});
+    if(old){
+      originals[id] = new pc.Entity(id+'_baseline_108'); world.addChild(originals[id]);
+      previousCandidate[id] = new pc.Entity(id+'_previous144'); world.addChild(previousCandidate[id]);
+      currentMain[id] = new pc.Entity(id+'_currentmain'); world.addChild(currentMain[id]);
+      baselineMaterials[id] = new pc.Entity(id+'_baseline108_current_materials'); world.addChild(baselineMaterials[id]);
+      previousMaterials[id] = new pc.Entity(id+'_previous144_current_materials'); world.addChild(previousMaterials[id]);
+      preExterior[id] = new pc.Entity(id+'_pre_exterior'); world.addChild(preExterior[id]);
+      for (const tier of tiers) {
+        const root = new pc.Entity(id+'_baseline_'+tier); originals[id].addChild(root);
+        old.buildBaseline(root, [id], tier);
+        const mainRoot = new pc.Entity(id+'_main_'+tier); currentMain[id].addChild(mainRoot); old.buildCurrentMain(mainRoot,[id],tier);
+        old.selectPrevious(previousCandidate[id],id,tier,{mode:'candidate'});
+        const materialRoot=new pc.Entity(id+'_baseline_materials_'+tier);baselineMaterials[id].addChild(materialRoot);old.buildBaselineMaterials(materialRoot,[id],tier);
+        old.selectPreviousMaterials(previousMaterials[id],id,tier,{mode:'candidate'});
+        old.selectPreExterior(preExterior[id],id,tier,{mode:'candidate'});
+      }
     }
     fitPoints[id] = Object.values(presentations).flatMap(collection=>corners(collection[id]));
   }
@@ -258,6 +268,26 @@ try {
       app.once('postrender',finish); app.renderNextFrame = true;
     });
   }
+  // The most recent framebuffer as a coarse colour grid, for the recorded current look.
+  function look(){return lookGrid(lastCapture.after,lastCapture.width,lastCapture.height);}
+  // Negative control: the same view with one named part missing.
+  function partVisibility(name,visible){
+    const parts=selected[state.id].find(entity=>entity.name.startsWith(name));
+    if(!parts.length)fail('Missing landmark part '+name);
+    for(const part of parts)part.enabled=visible;
+    return parts.length;
+  }
+  // Negative control: the same part, still there but moved by a few decimetres.
+  function partShift(name,metres){
+    const parts=selected[state.id].find(entity=>entity.name.startsWith(name));
+    if(!parts.length)fail('Missing landmark part '+name);
+    for(const part of parts)part.translate(metres,0,0);
+    return parts.length;
+  }
+  function renderer(){
+    const gl=app.graphicsDevice.gl,info=gl.getExtension('WEBGL_debug_renderer_info');
+    return {renderer:info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'unknown',samples:gl.getParameter(gl.SAMPLES),userAgent:navigator.userAgent};
+  }
   function lifecycle() {
     if (state.presentation !== 'candidate') fail('Lifecycle requires candidate mode');
     const root = selected[state.id], receipt = [];
@@ -321,7 +351,7 @@ try {
     campus.root.destroy();campus=null;world.enabled=true;
     return {fadesAfterDestroy};
   }
-  Object.assign(qa,{view,stats,framing,pixels,diagnosticEvidence,lifecycle,campusLifecycle,campusView,campusVisibility,disposeCampus});
+  Object.assign(qa,{comparing,view,stats,framing,pixels,look,partVisibility,partShift,renderer,diagnosticEvidence,lifecycle,campusLifecycle,campusView,campusVisibility,disposeCampus});
   app.start(); view(); qa.ready = true;
 } catch (error) { qa.error = error.stack || String(error); throw error; }
 </script></body></html>

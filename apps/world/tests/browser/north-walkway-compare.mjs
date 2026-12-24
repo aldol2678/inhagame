@@ -31,8 +31,16 @@ const views=after.views.map(a=>{
  if(a.heapBytes>b.heapBytes*budgets.heapRatio)holds.push('heap');
  return {viewport:a.viewport,id:a.id,before:b,after:a,delta,holds};
 });
+// Accumulated scene cost since the original October baseline. Draw calls and triangles
+// barely depend on the machine, so the recorded counts stay comparable. Reported, never a gate.
+const october=JSON.parse(await readFile(new URL('../fixtures/north-walkway-october.json',import.meta.url),'utf8'));
+const sinceOctober=views.map(v=>{
+ const [drawCalls,triangles]=october.views[`${v.viewport}/${v.id}`];
+ return {viewport:v.viewport,id:v.id,drawCalls:[drawCalls,v.after.drawCalls],triangles:[triangles,v.after.triangles]};
+});
 const report={baselineHead:before.head,candidateHead:after.head,measurement:after.measurement,budgets,
- status:views.some(v=>v.holds.length)?'HOLD':'PASS_SURROGATE_ONLY',physicalMobile:'NOT_MEASURED',views};
+ status:views.some(v=>v.holds.length)?'HOLD':'PASS_SURROGATE_ONLY',physicalMobile:'NOT_MEASURED',views,
+ octoberBaseline:october.head,sinceOctober};
 await writeFile(output,JSON.stringify(report,null,2)+'\n');
 console.log(report.status);
 for(const v of views){
@@ -40,4 +48,6 @@ for(const v of views){
  console.log(`${v.viewport} ${v.id}: rAF P95 ${v.before.p95Ms.toFixed(1)} -> ${v.after.p95Ms.toFixed(1)}; completed-frame P95 ${v.before.completedFrameP95Ms.toFixed(3)} -> ${v.after.completedFrameP95Ms.toFixed(3)}; limit ${limit.toFixed(3)}; margin ${(limit-v.after.completedFrameP95Ms).toFixed(3)}; draws ${v.delta.drawCalls>=0?'+':''}${v.delta.drawCalls}; ${v.holds.join(',')||'within budget'}`);
  if(v.holds.length)console.log('failed-frame-distribution',JSON.stringify({viewport:v.viewport,id:v.id,before:v.before.rawCompletedFrameMs,after:v.after.rawCompletedFrameMs}));
 }
+console.log(`Accumulated since ${october.head.slice(0,8)} (report only)`);
+for(const v of sinceOctober)console.log(`${v.viewport} ${v.id}: draws ${v.drawCalls.join(' -> ')}; triangles ${v.triangles.map(Math.round).join(' -> ')}`);
 if(report.status==='HOLD')process.exitCode=1;

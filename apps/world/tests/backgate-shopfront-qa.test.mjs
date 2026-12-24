@@ -145,3 +145,27 @@ test('read-only pull-request workflow pins head and preserves full baseline hist
   assert.match(source, /persist-credentials: false/); assert.match(source, /backgate-shopfront-null-smoke\.mjs/);
   assert.match(source, /timeout --signal=TERM --kill-after=15s 12m/); assert.match(source, /actions\/upload-artifact@v4/);
 });
+
+test('automatic runs check the current facades; the older version is compared only by hand', async () => {
+  assert.deepEqual(plan.comparisonVariants({}), ['new']);
+  assert.deepEqual(plan.comparisonVariants({ WORLD_BACKGATE_HISTORY: 'compare' }), ['old', 'new']);
+  assert.throws(() => plan.comparisonVariants({ WORLD_BACKGATE_HISTORY: 'yes' }), /empty or compare/);
+  const read = name => readFileSync(new URL(name, import.meta.url), 'utf8'), flows = '../../../.github/workflows/';
+  for (const file of ['backgate-shopfront-browser.yml', 'backgate-restoration-browser.yml', 'hall-library-candidate-browser.yml',
+    'world-places-browser.yml', 'world-browser-qa.yml']) assert.doesNotMatch(read(flows + file), /WORLD_BACKGATE_HISTORY|WORLD_HALL_LIBRARY_HISTORY/, file);
+  const manual = read(flows + 'world-history-comparison.yml');
+  assert.match(manual, /^on:\n  workflow_dispatch:\n/m);
+  assert.doesNotMatch(manual, /pull_request|schedule:|push:|contents: write|secrets\./);
+  assert.equal(manual.match(/WORLD_BACKGATE_HISTORY: compare/g).length, 2);
+  assert.equal(manual.match(/WORLD_HALL_LIBRARY_HISTORY: compare/g).length, 1);
+  const { BASELINE, CURRENT_MAIN } = await import('./browser/backgate-restoration-qa-plan.mjs');
+  const hall = read('./browser/hall-library-hosted-smoke.mjs');
+  const { OCTOBER_BASELINE } = await import('./browser/north-walkway-baseline.mjs');
+  const pinned = ['BASELINE', 'CURRENT_MAIN', 'PREVIOUS', 'PRE_EXTERIOR'].map(name => hall.match(new RegExp(`const ${name} = '([0-9a-f]{40})'`))[1]);
+  for (const commit of [plan.BASELINE, plan.CURRENT_MAIN, BASELINE, CURRENT_MAIN, OCTOBER_BASELINE, ...pinned]) assert.ok(manual.includes(commit), commit);
+  for (const smoke of ['backgate-shopfront-smoke.mjs', 'backgate-restoration-smoke.mjs']) {
+    const source = read('./browser/' + smoke);
+    assert.match(source, /for \(const variant of variants\)/, smoke);
+    assert.match(source, /assert\.equal\(walking\.passed, true\); assert\.equal\(walking\.cases\.length, 8\)/, smoke);
+  }
+});

@@ -10,6 +10,7 @@ const {CampusChunkRenderer}=await import('../../src/campus-chunk-renderer.js');
 const {RenderChunkRegistry}=await import('../../src/render-chunk-registry.js');
 const {PlaceScenePreview}=await import('../../src/preview/place-scene-preview.js');
 const {studentConnectedFrame}=await import('../../src/student-center-frame.js');
+const {STUDENT_FRONT_COLORS}=await import('../../src/student-center-palette.js');
 const canvas={id:'student-center-current-campus-null',width:512,height:512};
 const app=new pc.AppBase(canvas),options=new pc.AppOptions();
 options.graphicsDevice=new pc.NullGraphicsDevice(canvas);options.componentSystems=[pc.RenderComponentSystem,pc.CameraComponentSystem,pc.LightComponentSystem];app.init(options);
@@ -24,8 +25,8 @@ try{
  assert.ok(chunk);assert.ok(!renderer.base.findByName('bldg_07_body_0'));
  const base=renderer.base.findByName('bldg_07_connected_BASE');assert.ok(base);assert.equal(base.worldScaleSign,-1);
  const baseMaterials=new Set(meshes(base).map(m=>m.material));
- assert.ok([...baseMaterials].some(m=>m.name==='campus-material-glass:#355d62'),'student glass uses current-main semantic optics');
- assert.ok([...baseMaterials].some(m=>m.name==='campus-material-brick:#ae8c79'),'student wall uses current-main semantic optics');
+ assert.ok([...baseMaterials].some(m=>m.name===`campus-material-glass:${STUDENT_FRONT_COLORS.glass}`),'student glass uses current-main semantic optics');
+ assert.ok([...baseMaterials].some(m=>m.name===`campus-material-brick:${STUDENT_FRONT_COLORS.wall}`),'student wall uses current-main semantic optics');
  for(let cycle=0;cycle<3;cycle++){
   const handle=renderer.create(chunk);renderer.setState(handle,'ACTIVE');renderer.update(1);
   const near=handle.near.findByName('bldg_07_connected_NEAR'),detail=handle.detail.findByName('bldg_07_connected_DETAIL');

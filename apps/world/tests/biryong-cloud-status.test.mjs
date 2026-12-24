@@ -26,5 +26,20 @@ test('Biryong status announces pending, saving and persistent failure, and only 
   ui.setStatus({ state: 'saved' }); assert.equal(ui.element.hidden, true);
   assert.equal(documentLike.activeElement, null, 'successful retry leaves no focus on a hidden control');
   ui.setStatus({ state: 'failed' }); ui.setStatus({ state: 'idle' });
+  assert.equal(ui.element.dataset.recovery, undefined);
   assert.equal(ui.element.hidden, true); retry.click(); assert.equal(retries, 1);
+});
+
+test('only a failed save and the retry started from it may show the campus recovery row', () => {
+  let retries = 0;
+  const ui = createBiryongCloudStatus({ documentLike: createFakeDocument(), onRetry: () => retries++ });
+  const shown = state => { ui.setStatus({ state }); return ui.element.dataset.recovery === 'true'; };
+  for (const state of ['pending', 'saving', 'saved', 'idle']) assert.equal(shown(state), false, state);
+  assert.equal(shown('failed'), true);
+  ui.element.children[1].click(); assert.equal(retries, 1);
+  assert.equal(shown('pending'), true); assert.equal(shown('saving'), true, 'the row stays while the retry runs');
+  assert.equal(shown('failed'), true, 'a retry that fails again stays retryable');
+  ui.element.children[1].click();
+  assert.equal(shown('saved'), false);
+  assert.equal(shown('saving'), false, 'the next routine save is silent again');
 });
