@@ -56,9 +56,9 @@ function movedPois(source) {
 }
 
 /** Everything the maps need, made while the world runs. `screenMaps` is the game's: { get(), set({ minimap, source, guide }) }. */
-export function* mapViewSteps({ screenMaps, getPlayerPosition, documentLike = globalThis.document }) {
+export function* mapViewSteps({ screenMaps, getPlayerPosition, extraGuideSolids = [], documentLike = globalThis.document }) {
   yield* atlasSteps();
-  const guide = yield* guideSteps();
+  const guide = yield* guideSteps({extraSolids:extraGuideSolids});
   yield;
   const names = mapNames(), styles = mapStyles();
   yield;

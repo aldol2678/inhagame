@@ -418,10 +418,11 @@ export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, g
 
 const ON_HILLS = new Set([libraryFront, libraryGarden, fountainGarden, hallBack]);
 /** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out, `hills: false` the terraces that need them and the gardens beside them. */
-export function* roadSteps(scene, { real = true, hills = true, westSosung = true } = {}) {
+export function* roadSteps(scene, { real = true, hills = true, westSosung = true, stationPaving = null } = {}) {
   const sheets = new Sheets(scene);
   for (const zone of Object.values(ROAD_ZONES)) if (hills || !ON_HILLS.has(zone)) { zone(sheets); yield; }
   if (real) for (const zone of Object.values(REAL_ZONES)) { yield* zone(sheets, {westSosung}); yield; }
+  if (stationPaving) sheets.area(PAINT.cobble, stationPaving, .026);
   return yield* sheets.overSteps(scene);
 }
 export const layRoads = (scene, options) => finish(roadSteps(scene, options));

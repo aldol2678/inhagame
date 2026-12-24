@@ -183,19 +183,23 @@ test('the look comes in one part per frame, and can be stopped at any moment wit
   await enter(6);
   assert.ok(parts() > 2 && !look.status().running && oldTree.render.layers.length === 0, 'half of it is there');
   look.setEnabled(false);
+  assert.equal(look.status().station.active, false, 'station exterior follows the old-look restore');
   assert.deepEqual([parts(), look.status().running, oldTree.render.layers.length > 0], [0, false, true], 'today again, at once');
   look.setEnabled(true);
   await enter(20);
   assert.equal(look.status().running, true);
+  assert.deepEqual(look.status().station, {active:true,triangles:698,drawCalls:10,closed:true,navigation:false,provisional:true});
   assert.equal(oldTree.render.layers.length, 0);
   // Into a room, which the game puts where the campus was, and out again.
   const all = parts();
   indoors = true; campus.enabled = false;
   await frame();
   assert.deepEqual([own().filter(({ enabled }) => enabled).length, look.status().running], [0, true], 'nothing of the campus stands in a room');
+  assert.equal(look.status().station.active,false);
   indoors = false; campus.enabled = true;
   await frame();
   assert.equal(parts(), all, 'and all of it is back at once');
+  assert.equal(look.status().station.active,true);
   look.destroy();
   assert.deepEqual(count(), before);
   assert.ok(oldTree.render.layers.length > 0);
@@ -215,7 +219,7 @@ test('whatever goes wrong, the whole look is given up, today\'s campus is there 
   // While its parts are coming: the last one, which hands the game other maps, cannot.
   const maps = { get: () => ({ minimap: null, fullMap: null, source: createMiniMapDataSource(), guide: {} }), set: fails(() => {}) }, documentLike = globalThis.document;
   t.after(() => { globalThis.document = documentLike; });
-  globalThis.document = { head: { appendChild() {} }, createElement: () => ({ remove() {} }), getElementById: () => null };
+  globalThis.document = { head: { appendChild() {} }, createElement: tag => tag === "canvas" ? documentLike.createElement(tag) : ({ remove() {} }), getElementById: () => null };
   const first = await parts12({ screenMaps: maps });
   for (let i = 0; i < 11; i++) await frame();
   assert.ok(parts() > 8 && first.status().entered === 11 && !oldTree.render.layers.length);

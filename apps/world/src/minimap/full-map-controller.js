@@ -398,6 +398,7 @@ export function createFullMapController({
     if (!navigation?.resolveMapPoint || !point) return null;
     let resolved;
     try { resolved = navigation.resolveMapPoint(point, mapSourceId); } catch { resolved = { supported: false, reason: "INVALID" }; }
+    if (resolved?.supported === false && resolved?.reason === "BLOCKED" && resolved?.cancelActiveGoal === true) navigation.clear?.();
     return selectPoi(Object.freeze({
       poiId: "map.point",
       mapPoint: true,
