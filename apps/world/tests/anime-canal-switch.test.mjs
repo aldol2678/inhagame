@@ -58,7 +58,7 @@ test('every file of the look is published as it is here, under the address of it
   assert.deepEqual(Object.keys(files).filter(path => path.includes('anime-canal')).sort(), all.sort());
   for (const path of all) assert.equal(files[path], createHash('sha256').update(readFileSync(new URL(`../${path}`, import.meta.url))).digest('hex'), path);
   // A browser keeps a module for four hours. Neither the look nor what it changed in the game may meet an older copy.
-  const changed = ['world-collision', 'player-controller', 'roadview-layout', 'navigation/world-navigation-bootstrap'].map(name => `src/${name}.js`);
+  const changed = [...['world-collision', 'player-controller', 'roadview-layout', 'lobby/world-resume', 'navigation/world-navigation-bootstrap', 'walk-ways'].map(name => `src/${name}.js`), ...['dev-runtime', 'npc-shared-schedule', 'npc-shared-meetings'].map(name => `npc-factory/${name}.mjs`)];
   assert.deepEqual([...modules, ...changed].filter(path => !versionedModules.includes(path)), []);
 });
 
