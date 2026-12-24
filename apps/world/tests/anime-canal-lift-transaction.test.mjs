@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { nullApp } from './helpers/anime-canal-app.mjs';
+const { pc, app } = await nullApp();
+const { installLift, installedLift, NO_FOG } = await import('../src/anime-canal/lift-shader.js');
+
+test('failed lift setup is atomic; retired compiled programs stay neutral until app destruction', () => {
+  const device = app.graphicsDevice, page = Object.assign(new pc.EventHandler(), { scene: { fog: { type: pc.FOG_NONE, start: 5, end: 80 } } });
+  const chunks = pc.ShaderChunks.get(device, pc.SHADERLANGUAGE_GLSL), original = chunks.get('transformVS');
+  const amount = device.scope.resolve('uAcLift'), height = device.scope.resolve('uAcHeight');
+  const oldAmount = [7, 8, 9, 10], oldHeight = Object.freeze({ unrelated: true });
+  amount.setValue(oldAmount);height.setValue(oldHeight);
+  let unrelated = 0;page.on('prerender', () => unrelated++);
+  chunks.set('transformVS', 'unknown transform');
+  assert.equal(installLift(device, page), null);
+  page.fire('prerender');
+  assert.deepEqual(page.scene.fog, { type: pc.FOG_NONE, start: 5, end: 80 });
+  assert.equal(amount.value, oldAmount);assert.equal(height.value, oldHeight);
+  chunks.set('transformVS', original);
+  const originalSet = height.setValue.bind(height);
+  let thrown = false, disposed = 0;
+  height.setValue = next => {
+    originalSet(next);
+    if (!thrown) {
+      thrown = true;
+      const destroy = next.destroy.bind(next);
+      next.destroy = () => { disposed++; destroy(); };
+      throw Error('partial scope binding');
+    }
+  };
+  assert.throws(() => installLift(device, page), /partial scope binding/);
+  height.setValue = originalSet;
+  assert.equal(disposed, 1);
+  assert.equal(height.value, oldHeight);assert.equal(amount.value, oldAmount);
+  assert.equal(chunks.get('transformVS'), original);
+  page.fire('prerender');
+  assert.equal(page.scene.fog.type, pc.FOG_NONE);
+  const handle = installLift(device, page), texture = height.value;
+  assert.ok(handle && texture !== oldHeight);
+  assert.equal(installLift(device, page), handle);
+  const destroy = texture.destroy.bind(texture);texture.destroy = () => { disposed++; destroy(); };
+  page.fire('prerender');
+  assert.deepEqual(page.scene.fog, { type: pc.FOG_LINEAR, ...NO_FOG });
+  handle.setLift(1, 4);
+  assert.deepEqual(amount.value, [1, 4, 0, 0]);
+  handle.retire();handle.retire();
+  assert.equal(installedLift(), null);
+  assert.deepEqual(amount.value, [0, 0, 0, 0]);
+  assert.equal(height.value, texture, 'cached programs can still sample neutral lift');
+  assert.equal(disposed, 1, 'do not destroy a texture used by compiled programs');
+  assert.deepEqual(page.scene.fog, { type: pc.FOG_NONE, start: 5, end: 80 });
+  page.fire('prerender');
+  assert.equal(page.scene.fog.type, pc.FOG_NONE);
+  assert.equal(installLift(device, page), null, 'terminal fallback does not install twice');
+  page.fire('destroy');
+  assert.equal(disposed, 2);
+  assert.equal(chunks.get('transformVS'), original);
+  assert.equal(height.value, oldHeight);assert.equal(amount.value, oldAmount);
+  assert.equal(unrelated, 4, 'unrelated prerender hook was not removed');
+});

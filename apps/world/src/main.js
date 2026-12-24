@@ -2359,6 +2359,7 @@ if (previewHost && startupParams.get('look') === 'anime') {
     app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams, prepared: Boolean(animeGround),
     isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong,
     getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
+    retirePreparation: () => animeGround?.retire(),
     screenMaps: {
       get: () => ({ minimap, fullMap, source: campusMapDataSource, guide: campusNavigation }),
       set: next => {
@@ -2367,7 +2368,7 @@ if (previewHost && startupParams.get('look') === 'anime') {
         worldNavigation.setCampusNavigation(campusNavigation, mapBefore, campusMapDataSource);
       }
     }
-  })).catch(error => console.warn('Anime canal look unavailable:', error));
+  })).catch(error => { animeGround?.retire(); console.warn('Anime canal look unavailable:', error); });
 }
 const inkyungSideEvent = createInkyungMechanicalDuckEvent();
 if (previewHost && startupParams.get("inkyungDuckEvent") === "1") inkyungSideEvent.setUnlocked(true);

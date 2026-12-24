@@ -27,7 +27,6 @@ import { createAnimeLamps } from './lamps.js';
 import { animeBuildingSteps } from './buildings.js';
 import { animeFacadeSteps } from './facades.js';
 import { viewOf } from './view-cull.js';
-import { hideFromCamera } from './hide.js';
 import { createLayerWatch } from './layer-watch.js';
 import { createSolids } from './solids.js';
 import { mapViewSteps } from './map-view.js';
@@ -146,7 +145,11 @@ function runLook({
     for (const chunk of chunkRenderer.parent.children) {
       if (!chunk.name) continue;
       chunk.forEach(entity => {
-        if (entity.render && !hidden.has(entity) && isGone(entity)) hidden.set(entity, hideFromCamera(entity.render));
+        if (entity.render && !hidden.has(entity) && isGone(entity)) {
+          // Record the preimage before a render setter that may mutate and throw.
+          hidden.set(entity, [...entity.render.layers]);
+          entity.render.layers = [];
+        }
       });
     }
     lift?.prune();
@@ -169,15 +172,15 @@ function runLook({
     layers.forget();
     putBack(() => rig.restore());
     putBack(() => sky.setWeight(0));
-    if (oldSky) oldSky.enabled = true;
+    if (oldSky) putBack(() => { oldSky.enabled = true; });
   }
   function destroy() {
     if (destroyed) return;
-    leave();
     destroyed = true;
-    app.off('update', update);
-    undo();
-    stage.destroy();
+    putBack(leave);
+    putBack(() => app.off('update', update));
+    putBack(undo);
+    putBack(() => stage.destroy());
   }
 
   /** Half a look is no campus, and a frame that breaks off is no picture. Whatever goes wrong ends the look for this visit: today's campus is there in the same frame. */
@@ -186,7 +189,7 @@ function runLook({
     try { draw(dt); } catch (error) {
       failed = String(error?.message ?? error);
       console.warn('Anime canal look given up:', error);
-      destroy();
+      try { destroy(); } finally { putBack(() => installedLift()?.retire()); }
     }
   }
   function draw(dt) {

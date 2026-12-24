@@ -16,7 +16,9 @@ const LAMP = linear('#ffb765').map(v => v * 1.15);
  */
 export function createAnimeLightRig({ app, lightEntity, environment, getSnow = () => 0 }) {
   const { scene } = app, scope = app.graphicsDevice.scope;
-  const base = {}, atmosphere = {};
+  // Double buffer: an environment callback may partly fill its output then fail.
+  // Never overwrite the last complete base/atmosphere pair used for rollback.
+  let base = {}, atmosphere = {}, nextBase = {}, nextAtmosphere = {};
   const color = new pc.Color();
   const ids = new Map();
   const set = (name, value) => {
@@ -26,21 +28,27 @@ export function createAnimeLightRig({ app, lightEntity, environment, getSnow = (
   let active = false, state = null, drift = 0;
 
   function restore() {
-    environment.copyVisualLightingState(base);
-    environment.copyVisualAtmosphereState(atmosphere);
     const light = lightEntity.light, k = base.ambientLightScale ?? 1;
-    scene.ambientLight.set(...base.ambientColor.map(v => v * k));
-    scene.exposure = base.exposure;
-    light.color.set(...base.sunColor);
-    light.color = light.color;
-    light.intensity = base.sunIntensity * (base.sunLightScale ?? 1);
-    light.shadowIntensity = base.shadowIntensity;
-    lightEntity.setEulerAngles(...base.sunEuler);
-    scene.fog.type = atmosphere.fogType;
-    scene.fog.color.set(...atmosphere.fogColor);
-    scene.fog.start = atmosphere.fogStart;
-    scene.fog.end = atmosphere.fogEnd;
+    const restoreAll = [
+      () => scene.ambientLight.set(...base.ambientColor.map(v => v * k)),
+      () => { scene.exposure = base.exposure; },
+      () => { light.color.set(...base.sunColor); light.color = light.color; },
+      () => { light.intensity = base.sunIntensity * (base.sunLightScale ?? 1); },
+      () => { light.shadowIntensity = base.shadowIntensity; },
+      () => lightEntity.setEulerAngles(...base.sunEuler),
+      () => { scene.fog.type = atmosphere.fogType; },
+      () => scene.fog.color.set(...atmosphere.fogColor),
+      () => { scene.fog.start = atmosphere.fogStart; },
+      () => { scene.fog.end = atmosphere.fogEnd; }
+    ];
+    // Do not call the same potentially failed environment provider during rollback.
+    // One engine property failure must not prevent the others being restored.
+    let firstError;
+    for (const work of restoreAll) {
+      try { work(); } catch (error) { firstError ??= error; }
+    }
     active = false;
+    if (firstError) throw firstError;
   }
 
   /** `aloft` is how high the camera is above the ground: from up there the far town lies behind more air. */
@@ -72,9 +80,12 @@ export function createAnimeLightRig({ app, lightEntity, environment, getSnow = (
   return {
     get state() { return state; },
     update(dt, weight, wind, aloft = 0) {
-      environment.copyVisualLightingState(base);
-      environment.copyVisualAtmosphereState(atmosphere);
-      state = animeCanalLightState(base, atmosphere, { snow: getSnow(), wetness: environment.wetnessFactor?.() ?? 0 });
+      environment.copyVisualLightingState(nextBase);
+      environment.copyVisualAtmosphereState(nextAtmosphere);
+      const nextState = animeCanalLightState(nextBase, nextAtmosphere, { snow: getSnow(), wetness: environment.wetnessFactor?.() ?? 0 });
+      [base, nextBase] = [nextBase, base];
+      [atmosphere, nextAtmosphere] = [nextAtmosphere, atmosphere];
+      state = nextState;
       uniforms(dt, wind, aloft);
       // Indoors the light of the game itself comes back.
       const plainFill = base.ambientColor.map(v => (v * (base.ambientLightScale ?? 1)) ** 2.2);

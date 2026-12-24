@@ -240,3 +240,45 @@ test('whoever is on the way when the look comes or goes is led on to the same go
   view.setActive(false);
   assert.ok(now().status === 'ARRIVED' && heard.length === many);
 });
+
+test('a map point unavailable in the other look clears active and paused auto-move', () => {
+  let space = 'campus';
+  const own = createCampusNavigation(), runtime = createWorldNavigation({ navigationSpaceId: () => space, getElement: () => null, createCampusNavigation: () => own, createBiryongNavigation: () => null, createNavigationHud: () => null });
+  const { navigation, setCampusNavigation } = runtime, { game, view } = screen(own, setCampusNavigation);
+  const position = { x: 0, z: -98 }, point = { x: 20, z: -105 }, autoMove = createPlayerAutoMove();
+  navigation.onChange(snapshot => autoMove.syncNavigation(snapshot));
+  for (const paused of [false, true]) {
+    space = 'campus';
+    view.setActive(true);
+    const chosen = game.guide.mapPointTarget(point);
+    assert.ok(chosen.supported);
+    assert.equal(own.mapPointTarget(point).reason, 'OFF_NETWORK');
+    assert.equal(own.graph.nearestEdgePoint(point, { maxDistance: 14 }), null);
+    navigation.setDestination(chosen.target, { spaceId: space, position });
+    assert.ok(autoMove.start(navigation.getSnapshot()));
+    if (paused) { space = 'ROOM'; navigation.update({ spaceId: space, position }); assert.ok(autoMove.paused); }
+    view.setActive(false);
+    assert.equal(navigation.getSnapshot().destination, null);
+    assert.equal(navigation.status, 'IDLE');
+    assert.ok(!autoMove.active && !autoMove.paused);
+    assert.equal(autoMove.update(navigation.getSnapshot(), position), false);
+  }
+});
+
+test('an unavailable point on a replacement guide fails closed in the reverse direction too', () => {
+  let space = 'campus';
+  const own = createCampusNavigation(), runtime = createWorldNavigation({ navigationSpaceId: () => space, getElement: () => null, createCampusNavigation: () => own, createBiryongNavigation: () => null, createNavigationHud: () => null });
+  const unsupported = { ...own, graph: { nearestEdgePoint: () => null }, mapPointTarget: () => ({ supported: false, reason: 'OFF_NETWORK' }) };
+  const source = createMiniMapDataSource(), position = { x: 0, z: -98 }, autoMove = createPlayerAutoMove();
+  const { navigation } = runtime;
+  navigation.onChange(snapshot => autoMove.syncNavigation(snapshot));
+  const point = own.mapPointTarget({ x: 0, z: -90 });assert.ok(point.supported);
+  for (const paused of [false, true]) {
+    space = 'campus';runtime.setCampusNavigation(own, source, source);
+    navigation.setDestination(point.target, { spaceId: space, position });assert.ok(autoMove.start(navigation.getSnapshot()));
+    if (paused) { space = 'ROOM';navigation.update({ spaceId: space, position });assert.ok(autoMove.paused); }
+    runtime.setCampusNavigation(unsupported, source, source);
+    assert.equal(navigation.destination, null);
+    assert.ok(!autoMove.active && !autoMove.paused);
+  }
+});

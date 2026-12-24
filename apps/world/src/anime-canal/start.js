@@ -37,7 +37,7 @@ export function worldOpened({ app, loading, wanted = () => true, signal }) {
  * engine could not be `prepared` for hills before its first picture.
  */
 export async function startAnimeCanal({
-  app, graphics, player, params, prepared = true, loading = () => getWorldLoading()?.status(), signal = globalThis.__INHA_WORLD_BOOT_RECOVERY__?.signal, load = () => import('./runtime.js'), ...parts
+  app, graphics, player, params, prepared = true, retirePreparation = () => {}, loading = () => getWorldLoading()?.status(), signal = globalThis.__INHA_WORLD_BOOT_RECOVERY__?.signal, load = () => import('./runtime.js'), ...parts
 }) {
   const tiers = animeCanalTiers(params), getGraphicsTier = () => graphics.tier, spent = {};
   let look = null, requested = true, stage = 'waiting for the world';
@@ -49,13 +49,14 @@ export async function startAnimeCanal({
   });
   try {
     if (!prepared) { stage = 'not prepared in time'; return null; }
-    if (!await worldOpened({ app, loading, wanted, signal })) { stage = 'not started'; return null; }
+    if (!await worldOpened({ app, loading, wanted, signal })) { stage = 'not started'; retirePreparation(); return null; }
     stage = 'loading';
     const { createAnimeCanal } = await load();
     stage = 'making';
     look = await createAnimeCanal({ app, ...parts, tiers, spent, getGraphicsTier, wanted, getPlayerPosition: () => player.getLocalPosition() });
     stage = look ? 'made' : 'not started';
     look?.setEnabled(requested);
+    if (!look) retirePreparation();
     return look;
-  } catch (error) { stage = 'failed'; throw error; }
+  } catch (error) { stage = 'failed'; retirePreparation(); throw error; }
 }

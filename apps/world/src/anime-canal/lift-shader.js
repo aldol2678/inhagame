@@ -86,35 +86,95 @@ function keepOneKindOfFog({ fog }) {
   Object.assign(fog, NO_FOG);
 }
 
-let installed = null;
+let installed = null, installationDevice = null;
+
+function safely(work) {
+  try { work(); } catch (error) { console.warn('Anime lift cleanup:', error); }
+}
 
 /**
  * Must run before the first picture: a shader keeps the text it was built from.
- * Until setLift() is called the added height is exactly zero.
+ * If setup fails, restore exactly what this installation changed. Once programs
+ * have been compiled, retirement leaves a zero-gain height texture for those
+ * programs until app destruction rather than disposing a texture still sampled.
  */
 export function installLift(device, app = pc.Application.getApplication()) {
-  app?.on('prerender', () => keepOneKindOfFog(app.scene));
+  if (installationDevice === device) return installed?.retired ? null : installed;
   const language = device.isWebGPU ? pc.SHADERLANGUAGE_WGSL : pc.SHADERLANGUAGE_GLSL;
   const chunks = pc.ShaderChunks.get(device, language);
-  const lifted = liftedTransform(chunks.get('transformVS'), language);
-  const texture = new pc.Texture(device, {
-    name: 'AnimeLiftHeights', width: columns, height: rows, format: pc.PIXELFORMAT_R32F, mipmaps: false,
-    minFilter: pc.FILTER_NEAREST, magFilter: pc.FILTER_NEAREST,
-    addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE,
-    levels: [new Float32Array(columns * rows)]
-  });
-  const amount = device.scope.resolve('uAcLift');
-  device.scope.resolve('uAcHeight').setValue(texture);
-  amount.setValue([0, 0, 0, 0]);
-  if (!lifted) return null;          // our own shaders still find their numbers and stay on the plane
-  chunks.set('transformVS', lifted);
-  installed = Object.freeze({
-    setHeights(heights) { texture.lock().set(heights); texture.unlock(); },
-    /** `gain` 0 draws the flat campus, 1 the full height; `base` is the ground at the player. */
-    setLift(gain, base) { amount.setValue([gain, base, 0, 0]); }
-  });
-  return installed;
+  const originalTransform = chunks.get('transformVS');
+  const lifted = liftedTransform(originalTransform, language);
+  if (!lifted) return null; // No shader, texture, fog or scope side effects.
+
+  const amount = device.scope.resolve('uAcLift'), height = device.scope.resolve('uAcHeight');
+  const oldAmount = amount.value, oldHeight = height.value;
+  let texture, ownedAmount, fogBefore = null, retired = false, disposed = false;
+  const setLift = (gain, base) => {
+    ownedAmount = [gain, base, 0, 0];
+    amount.setValue(ownedAmount);
+  };
+  const fogHook = () => {
+    const fog = app.scene?.fog;
+    if (fog?.type !== pc.FOG_NONE) return;
+    fogBefore = { type: fog.type, start: fog.start, end: fog.end };
+    keepOneKindOfFog(app.scene);
+  };
+  const restoreFog = () => {
+    const fog = app?.scene?.fog;
+    // Do not replace weather or another owner's later fog.
+    if (fogBefore && fog?.type === pc.FOG_LINEAR && fog.start === NO_FOG.start && fog.end === NO_FOG.end) {
+      Object.assign(fog, fogBefore);
+    }
+    fogBefore = null;
+  };
+  const retire = () => {
+    if (retired || disposed) return;
+    retired = true;
+    safely(() => { if (amount.value === ownedAmount) setLift(0, 0); });
+    safely(() => app?.off('prerender', fogHook));
+    safely(restoreFog);
+  };
+  // Also used before the first picture on a partially failed setup.
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    safely(() => app?.off('prerender', fogHook));
+    safely(() => app?.off('destroy', dispose));
+    safely(restoreFog);
+    safely(() => { if (chunks.get('transformVS') === lifted) chunks.set('transformVS', originalTransform); });
+    safely(() => { if (amount.value === ownedAmount) amount.setValue(oldAmount); });
+    safely(() => { if (height.value === texture) height.setValue(oldHeight); });
+    safely(() => texture?.destroy());
+    if (installationDevice === device) { installed = null; installationDevice = null; }
+  };
+
+  try {
+    texture = new pc.Texture(device, {
+      name: 'AnimeLiftHeights', width: columns, height: rows, format: pc.PIXELFORMAT_R32F, mipmaps: false,
+      minFilter: pc.FILTER_NEAREST, magFilter: pc.FILTER_NEAREST,
+      addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+      levels: [new Float32Array(columns * rows)]
+    });
+    height.setValue(texture);
+    setLift(0, 0);
+    chunks.set('transformVS', lifted);
+    app?.on('prerender', fogHook);
+    app?.on('destroy', dispose);
+    const handle = Object.freeze({
+      setHeights(heights) { if (!retired && !disposed) { texture.lock().set(heights); texture.unlock(); } },
+      /** Gain 0 draws the flat campus, 1 its full height. */
+      setLift(gain, base) { if (!retired && !disposed) setLift(gain, base); },
+      retire,
+      get retired() { return retired || disposed; }
+    });
+    installationDevice = device;
+    installed = handle;
+    return handle;
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 }
 
-/** What installLift() returned, or null when the lift is not available. */
-export const installedLift = () => installed;
+/** A retired shader remains bound neutrally for cached programs, but cannot start a new look. */
+export const installedLift = () => installed?.retired ? null : installed;

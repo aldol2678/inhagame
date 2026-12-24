@@ -50,10 +50,14 @@ export function createWorldNavigation({
   // Where a goal lies for the guide of the campus now. A place of the maps that stands elsewhere takes the goal along.
   // A spot picked on the map may have got a house on it: then the way ends on the street beside.
   function goalNow(goal, mapBefore, mapNow) {
+    if (!campusNavigation) return null;
     if (goal.source === NAV_DESTINATION_SOURCE.MAP_POINT) {
       const { target } = campusNavigation.mapPointTarget(goal, CAMPUS_NAV_SPACE);
-      const street = !target && campusNavigation.graph.nearestEdgePoint(goal, { maxDistance: CAMPUS_MAP_POINT_MAX_SNAP });
-      return target ?? (street ? { approach: { x: street.x, z: street.z } } : null);
+      if (target) return target;
+      const street = campusNavigation.graph.nearestEdgePoint(goal, { maxDistance: CAMPUS_MAP_POINT_MAX_SNAP });
+      // A nearest edge alone may not be a supported target in the new look.
+      const safe = street && campusNavigation.mapPointTarget(street, CAMPUS_NAV_SPACE).target;
+      return safe ? { approach: safe.approach } : null;
     }
     const [was, is] = [mapBefore, mapNow].map(map => map?.poiRegistry().get(goal.poiId));
     return campusNavigation.poiTarget(is && was?.x === goal.x && was.z === goal.z ? is : goal, CAMPUS_NAV_SPACE);
@@ -66,7 +70,13 @@ export function createWorldNavigation({
       campusNavigation = next;
       const goal = navigation?.destination;
       if (goal?.mapSourceId !== CAMPUS_NAV_SPACE || navigation.status === NAV_STATUS.ARRIVED) return;
-      navigation.setDestination({ ...goal, ...goalNow(goal, mapBefore, mapNow), id: goal.id, title: goal.title }, { spaceId: navigationSpaceId() });
+      let nextGoal;
+      try { nextGoal = goalNow(goal, mapBefore, mapNow); }
+      catch (error) { warn("Campus look destination unavailable:", error); }
+      // Clear even a paused route when the new guide cannot accept the target.
+      // Normal navigation observers cancel active/paused auto-move on clearance.
+      if (!nextGoal) { navigation.clearDestination("look-destination-unavailable"); return; }
+      navigation.setDestination({ ...goal, ...nextGoal, id: goal.id, title: goal.title }, { spaceId: navigationSpaceId() });
     }
   };
 }

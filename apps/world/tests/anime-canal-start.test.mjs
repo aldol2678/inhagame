@@ -241,3 +241,67 @@ test('a visit in which the engine could not be prepared for hills keeps today\'s
   assert.equal(await startAnimeCanal({ app: page, graphics: { tier: 'low' }, player: null, params: new URLSearchParams(), prepared: false, loading: () => ({ ...loadingScreen(), finished: true }), load: async () => { asked.push('code'); } }), null);
   assert.deepEqual([asked, listeners(page), globalThis.__INHAGAME_ANIME_CANAL__.status().stage], [[], [0, 0], 'not prepared in time']);
 });
+
+test('a partial layer setter failure restores the saved layer even after the engine mutation', async t => {
+  const { oldTree, world, count, before, own, frame } = smallCampus(t);
+  const warned = t.mock.method(console, 'warn', () => {});
+  const render = oldTree.render, original = [...render.layers];
+  let owner = render, descriptor;
+  while (owner && !(descriptor = Object.getOwnPropertyDescriptor(owner, 'layers'))) owner = Object.getPrototypeOf(owner);
+  let look = null, armed = false, triggered = false;
+  Object.defineProperty(render, 'layers', {
+    configurable: true, get() { return descriptor.get.call(this); },
+    set(next) {
+      descriptor.set.call(this, next);
+      if (armed && !next.length && !triggered) { triggered = true; throw Error('partial layer setter'); }
+    }
+  });
+  t.after(() => delete render.layers);
+  createAnimeCanal(world).then(value => { look = value; });
+  while (!look) await frame();
+  armed = true;
+  for (let i = 0; i < 12 && !triggered; i++) await frame();
+  assert.equal(triggered, true);
+  assert.equal(look.status().failed, 'partial layer setter');
+  assert.deepEqual(render.layers, original);
+  assert.deepEqual(count(), before);
+  assert.equal(own().length, 0);
+  assert.ok(warned.mock.callCount() > 0);
+});
+
+test('a partly failing lighting provider restores last complete scene and fog state', async t => {
+  const { world, frame } = smallCampus(t), warned = t.mock.method(console, 'warn', () => {});
+  const { environment } = world;
+  let fault = false;
+  world.environment = {
+    ...environment,
+    copyVisualLightingState(out) {
+      environment.copyVisualLightingState(out);
+      if (fault) { out.exposure = 900; out.sunColor[0] = 900; throw Error('lighting state unavailable'); }
+    }
+  };
+  let look = null;
+  createAnimeCanal(world).then(value => { look = value; });
+  while (!look) await frame();
+  for (let i = 0; i < 20; i++) await frame();
+  assert.ok(look.status().running);
+  fault = true; await frame(); fault = false;
+  assert.equal(look.status().failed, 'lighting state unavailable');
+  assert.equal(app.scene.exposure, 1);
+  assert.equal(app.scene.fog.type, 'none');
+  assert.equal(app.scene.fog.start, 0);
+  assert.equal(app.scene.fog.end, 900);
+  const sun = world.lightEntity.light;
+  assert.ok(Math.abs(sun.color.r - 1) < 1e-6 && Math.abs(sun.color.g - .95) < 1e-6 && Math.abs(sun.intensity - 1.2) < 1e-6);
+  assert.ok(warned.mock.callCount() > 0);
+});
+
+test('a visit whose look loading fails retires the preparation', async t => {
+  t.after(() => { delete globalThis.__INHAGAME_ANIME_CANAL__; });
+  const page = new pc.EventHandler(), retired = [];
+  const pending = startAnimeCanal({ app: page, graphics: { tier: 'low' }, player: null, params: new URLSearchParams(), loading: () => ({ ...loadingScreen(), finished: true }), retirePreparation: () => retired.push('retired'), load: async () => { throw Error('load failed'); } });
+  page.fire('update');
+  await assert.rejects(pending, /load failed/);
+  assert.deepEqual(retired, ['retired']);
+  assert.equal(globalThis.__INHAGAME_ANIME_CANAL__.status().stage, 'failed');
+});
