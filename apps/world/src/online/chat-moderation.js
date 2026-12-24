@@ -7,12 +7,9 @@
 // chat text client-side (JS). Adding a word is a list edit here + an INSERT
 // there; keep the two lists in sync.
 //
-// Limits (be honest): client-side only. The chat transport is a place-zone
-// Realtime broadcast that never passes through the Worker, so a modified
-// client can still send a banned word. What the filter guarantees: a stock
-// client never sends one, and a stock client never displays one (the
-// receive-side check drops it before the feed). Same limit as the
-// word-alchemy nickname filter (patch35), which is also client-side only.
+// The realtime Worker (live-worker/src/room-core.js) checks chat with this same module, so a
+// modified client cannot get a listed word through either. A change to the list reaches the
+// server only when that Worker is deployed again. Spellings the list does not know still pass.
 
 export const CHAT_BANNED_WORDS = Object.freeze([
   "씨발", "시발", "시바", "씨바", "썅", "병신", "지랄", "개새끼", "개새", "개년",

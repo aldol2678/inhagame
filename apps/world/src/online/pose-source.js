@@ -11,6 +11,10 @@ export function yawFromQuaternion(q) {
   return Math.atan2(q.y, q.w) * 360 / Math.PI;
 }
 
+// Units per second no walk or ride reaches. A frame above it moved the player to another place (map
+// travel, a door): sent as a velocity, it would throw the avatar far off on every other screen.
+const RELOCATION_SPEED = 80;
+
 export function createPoseSource({ player, controller, isSeated = () => false }) {
   let last = null;
   let wasGrounded = true;
@@ -24,6 +28,7 @@ export function createPoseSource({ player, controller, isSeated = () => false })
       if (last && dtSec > 0) {
         vx = (p.x - last.x) / dtSec;
         vz = (p.z - last.z) / dtSec;
+        if (Math.hypot(vx, vz) > RELOCATION_SPEED) vx = vz = 0;
       }
       last = { x: p.x, z: p.z };
       const speed = Math.hypot(vx, vz);

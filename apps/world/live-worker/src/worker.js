@@ -1,0 +1,81 @@
+// INHA WORLD realtime entry: check the connection, then hand it to the room of its Place Zone.
+//   GET /api/world-live/zones/<AREA_ID>   WebSocket upgrade
+
+import { DurableObject } from "cloudflare:workers";
+import { CloseCode, LIVE_PATH, LIVE_SUBPROTOCOL, PING, PONG, readSessionProtocol } from "../../src/network/live-wire.js";
+import { IdentityCache } from "./identity.js";
+import { SWEEP_INTERVAL_MS, ZoneRoomCore } from "./room-core.js";
+import { isLiveZone } from "./zones.js";
+
+const identities = new IdentityCache();
+const protocolHeader = { "Sec-WebSocket-Protocol": LIVE_SUBPROTOCOL };
+
+// A browser cannot read the HTTP status of a refused upgrade, so refusals after the basic request
+// checks open the socket and close it with a code the client understands.
+function refuse(code) {
+  const [client, server] = Object.values(new WebSocketPair());
+  server.accept();
+  server.close(code, "");
+  return new Response(null, { status: 101, webSocket: client, headers: protocolHeader });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const zone = url.pathname.startsWith(LIVE_PATH) ? url.pathname.slice(LIVE_PATH.length) : null;
+    if (zone === null || url.search) return new Response(null, { status: 404 });
+    if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      return new Response(null, { status: 426, headers: { Upgrade: "websocket" } });
+    }
+    // Another site's page must not open a socket here. Browsers always send Origin on an upgrade.
+    let originHost = null;
+    try { originHost = new URL(request.headers.get("Origin")).host; } catch { /* missing or malformed */ }
+    if (originHost !== url.host) return new Response(null, { status: 403 });
+    const { supported, sessionId } = readSessionProtocol(request.headers.get("Sec-WebSocket-Protocol"));
+    if (!supported) return new Response(null, { status: 400 });
+
+    if (env.LIVE_ENABLED !== "1") return refuse(CloseCode.DISABLED);
+    if (!isLiveZone(zone)) return refuse(CloseCode.UNKNOWN_ZONE);
+    if (!sessionId) return refuse(CloseCode.UNAUTHENTICATED);
+    const verified = await identities.get(env, url.origin, sessionId);
+    if (!verified.ok) return refuse(verified.code);
+
+    // Rooms are reachable only through this binding, so the room trusts this header.
+    const room = env.ROOMS.get(env.ROOMS.idFromName(zone), { locationHint: "apac" });
+    return room.fetch("https://room.internal/join", {
+      headers: { Upgrade: "websocket", "X-Live-Join": encodeURIComponent(JSON.stringify({ zone, ...verified.identity })) }
+    });
+  }
+};
+
+// One room per Place Zone. All state lives with the sockets, so an idle room can hibernate.
+// Storage holds nothing but the sweep alarm.
+export class ZoneRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.core = new ZoneRoomCore({
+      sockets: () => ctx.getWebSockets(),
+      lastPingAt: (ws) => ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0
+    });
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
+    // A changed setting starts the room anew; its hibernated sockets are still connected then.
+    if (env.LIVE_ENABLED !== "1") this.core.closeAll(CloseCode.DISABLED);
+  }
+
+  async fetch(request) {
+    const join = JSON.parse(decodeURIComponent(request.headers.get("X-Live-Join")));
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    this.core.join(server, join);
+    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + SWEEP_INTERVAL_MS);
+    return new Response(null, { status: 101, webSocket: client, headers: protocolHeader });
+  }
+
+  webSocketMessage(ws, message) { this.core.message(ws, message); }
+  webSocketClose(ws) { this.core.left(ws); }
+  webSocketError(ws) { this.core.left(ws); }
+
+  async alarm() {
+    if (this.core.sweep() > 0) await this.ctx.storage.setAlarm(Date.now() + SWEEP_INTERVAL_MS);
+  }
+}

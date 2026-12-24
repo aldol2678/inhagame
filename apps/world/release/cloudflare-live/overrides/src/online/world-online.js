@@ -1,9 +1,9 @@
-// INHA WORLD Online P0 bootstrap: Firebase + Neon account → local-only transport →
+// INHA WORLD Online P0 bootstrap: Firebase + Neon account → realtime Worker transport →
 // NetworkManager, fed by semantic Place Zones and a read-only pose source, rendered by
 // RemotePlayerView. Every failure path leaves the local World running (offline fallback).
 //
 // Guests (no permanent account) get a local guest session (random id, no server login).
-// They only move and jump: no chat, no emote, no identity, no social layer. The guest
+// They play alone: no realtime connection, no chat, no emote, no identity, no social layer. The guest
 // session id doubles as the guest profile user id when a profile is created for it, so the
 // Firebase login flow can link it to an identity later (ACCOUNT-DESIGN.md §4).
 //
@@ -13,6 +13,8 @@
 import { NetworkManager } from "../network/network-manager.js";
 import { normalizeDisplayName } from "../network/protocol.js";
 import { LocalOnlyTransport } from "../network/local-only-transport.js";
+import { CloudflareLiveTransport } from "../network/cloudflare-live-transport.js";
+import { ConnectionState } from "../network/connection-state.js";
 import { PlaceZoneNetworkBridge } from "./place-zone-bridge.js";
 import { createPoseSource } from "./pose-source.js";
 import { RemotePlayerView } from "./remote-player-view.js";
@@ -29,17 +31,29 @@ import { setStaffBadgeClient } from "../staff-badges.js";
 export const GUEST_SESSION_STORAGE_KEY = "inhaworld-guest-session-v1";
 export const FIREBASE_SESSION_STORAGE_KEY = "inhaworld-firebase-session-v1";
 
+// Half the messages of the 4 Hz default for the same picture: the draw delay covers one longer
+// send gap plus jitter (numbers: node live-worker/tools/pose-rate-report.mjs). A ride covers up to
+// 9 units between two sends, so the "this was a jump" distance grows with the gap.
+const LIVE_NETWORK_OPTIONS = Object.freeze({
+  publish: Object.freeze({ minIntervalMs: 500 }),
+  interpolation: Object.freeze({ delayMs: 600, snapDistanceM: 20 })
+});
+// NetworkManager gives up after its short retry budget and the player goes on alone. A member then
+// gets one quiet attempt after each of these waits, the last one repeating.
+const REVIVE_AFTER_MS = Object.freeze([30_000, 60_000, 120_000, 300_000]);
+
 const isPermanent = (user) => !!user?.id && user.is_anonymous !== true;
 
 export function startWorldOnline({
   app, places, player, controller, createAvatar, hudElement,
-  createTransport = (_client, _options) => new LocalOnlyTransport(),
+  createTransport = (_client, { allowGuest, getSessionId }) =>
+    allowGuest ? new LocalOnlyTransport() : new CloudflareLiveTransport({ getSessionId, windowTarget }),
   allowGuests = true,
   clock = { now: () => Date.now() },
   randomId = () => globalThis.crypto.randomUUID(),
   windowTarget = globalThis.window,
   documentTarget = globalThis.document,
-  networkOptions = {},
+  networkOptions = LIVE_NETWORK_OPTIONS,
   moderation = passThroughModeration,
   isSeated = () => false
 }) {
@@ -83,6 +97,8 @@ export function startWorldOnline({
   // Club Room P0: while the player is inside a local-only room, the campus session leaves its
   // Place Zone channel (no presence, no poses, no remotes, no chat) but stays signed in.
   let campusPaused = null; // null | { label }
+  // Quiet reconnects after NetworkManager gave up: { at: when, or null; waits: how many were used }.
+  let revive = { at: null, waits: 0 };
   // Multiplayer Equipment Projection P0: the latest public equipment from the local loadout client,
   // tagged with the account it was read for. Applied only to a member session of that same account.
   let localEquipment = { accountId: null, equipment: null };
@@ -133,6 +149,7 @@ export function startWorldOnline({
     if (!session) return;
     const current = session;
     session = null;
+    revive = { at: null, waits: 0 };
     try { current.net.stop(); } catch (error) { record("stop", error); }
     try { current.transport.destroy?.(); } catch (error) { record("destroy", error); }
     current.view.clear();
@@ -199,7 +216,7 @@ export function startWorldOnline({
     // Staff badges (Tier 4 guest-open): the badge lookup authenticates with the
     // snapshot session id (X-Session-Id), not a realtime transport client.
     setStaffBadgeClient({ getSessionId: () => readSnapshotSessionId() });
-    const transport = createTransport(null, { allowGuest: guest });
+    const transport = createTransport(null, { allowGuest: guest, getSessionId: readDeviceSessionId });
     const net = new NetworkManager({
       transport, clock, identity: { sessionId, userId, displayName, guest }, ...networkOptions
     });
@@ -272,10 +289,28 @@ export function startWorldOnline({
     session?.bridge.observe(next?.id ?? null, clock.now());
   });
 
+  // A member whose connection was given up. A final refusal by the server (logged out, no profile,
+  // switched off) is not retried; the next login change opens a new session anyway.
+  function reviveConnection(now) {
+    const { net, transport, guest } = session;
+    if (net.isOnline && net.zoneSynced) revive = { at: null, waits: 0 };
+    if (guest || net.state !== ConnectionState.OFFLINE || transport.denied) return;
+    if (revive.at === null) {
+      const wait = REVIVE_AFTER_MS[Math.min(revive.waits, REVIVE_AFTER_MS.length - 1)];
+      revive = { at: now + wait * (0.8 + 0.4 * Math.random()), waits: revive.waits + 1 };
+    } else if (now >= revive.at) {
+      revive.at = null;
+      net.start();
+    }
+  }
+
   const onUpdate = (dt) => {
     try {
       const { pose, jumped } = poseSource.sample(dt);
-      if (session) void touchMemberActivity();
+      if (session) {
+        void touchMemberActivity();
+        reviveConnection(clock.now());
+      }
       if (session && campusPaused) {
         // Keep the connection healthy, publish nothing: room coordinates never reach a campus channel.
         session.net.update(null);
@@ -462,7 +497,11 @@ export function startWorldOnline({
         return outcome;
       },
       ownBubble() { return session ? chatFeed.bubbleFor(session.sessionId) : null; },
-      removeSender(userId) { chatFeed.removeSender(userId); }
+      // A new block: hide what they said, and stop their chat at the server too.
+      removeSender(userId) {
+        chatFeed.removeSender(userId);
+        session?.transport.blockUser?.(userId);
+      }
     },
     onIdentity(handler) {
       identityListeners.add(handler);
