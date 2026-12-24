@@ -4,6 +4,37 @@
 // controller keeps physics and collision for everything else.
 
 import { SeatController, findSeat, locomotionIntent } from "./seat-anchors.js";
+import { canOccupy, campusObstacles } from "./world-collision.js";
+import { roadviewGroundHeight } from "./roadview-layout.js";
+import { WALK_SHAPE } from "./player-dimensions.js";
+
+// Preserve the original anchors; the anime fountain planter narrows the exit
+// of these two seats. The alternate exits are measured in the existing bench frame.
+const GARDEN_EXIT_OFFSETS = Object.freeze({
+  SEAT_library_garden_bench_2_1: Object.freeze([-.35, .55]),
+  SEAT_library_garden_bench_2_2: Object.freeze([-.30, -.40])
+});
+export function resolveCampusGardenStandPoint(anchor, original) {
+  const offsets = Object.hasOwn(GARDEN_EXIT_OFFSETS,anchor?.id) ? GARDEN_EXIT_OFFSETS[anchor.id] : null;
+  if (!offsets || anchor.roomId || original !== anchor.standPoint) return original;
+  if (canOccupy(original)) return original;
+  const [ahead, side] = offsets, d = anchor.approachDirection;
+  const x = original.x + d.x * ahead - d.z * side;
+  const z = original.z + d.z * ahead + d.x * side;
+  const point = { x, z, y: roadviewGroundHeight(x,z) + WALK_SHAPE.footOffset };
+  const shape = { ...WALK_SHAPE, radius: WALK_SHAPE.radius + .1 };
+  if (!canOccupy(point, shape)) return null;
+  // The seated pose intentionally overlaps its own bench. Every other solid
+  // must clear the short exit corridor, not just the final standing point.
+  const from = anchor.position, steps = Math.max(1, Math.ceil(Math.hypot(x-from.x,z-from.z)/.025));
+  for (let i=0;i<=steps;i++) {
+    const px=from.x+(x-from.x)*i/steps, pz=from.z+(z-from.z)*i/steps;
+    const p={ x:px,z:pz,y:roadviewGroundHeight(px,pz)+WALK_SHAPE.footOffset };
+    const obstacles=campusObstacles(p,shape.radius).filter(o=>o.id!==anchor.interactableId);
+    if (!canOccupy(p,shape,obstacles)) return null;
+  }
+  return point;
+}
 
 export function createSeatInteraction({
   player, controller, emotes, places, getOnline = () => null, seats = new SeatController(),
@@ -40,7 +71,11 @@ export function createSeatInteraction({
     if (!anchor) return false;
     // A late callback must never apply a room-local anchor to a different coordinate frame.
     const sameSpace = seatedSpaceId === getSpaceId();
-    const point = sameSpace ? resolveStandPoint(anchor) : null;
+    const requested = sameSpace ? resolveStandPoint(anchor) : null;
+    const point = sameSpace ? resolveCampusGardenStandPoint(anchor, requested) : null;
+    // If this narrow campus exit is obstructed, keep the seated state rather
+    // than teleport into a planter. Other room/lifecycle semantics stay intact.
+    if (sameSpace && Object.hasOwn(GARDEN_EXIT_OFFSETS,anchor.id) && requested === anchor.standPoint && !anchor.roomId && !point) return false;
     seats.stand(reason);
     seatedSpaceId = null;
     nearby = null;
@@ -67,7 +102,10 @@ export function createSeatInteraction({
     },
     // S1 rule: an emote while seated stands the player up first; no seated emote variants yet.
     requestEmote(id, locomotion) {
-      if (seats.isSeated && standUp("emote")) return emotes.request(id, { moving: false, grounded: true, mounted: false });
+      if (seats.isSeated) {
+        if (!standUp("emote")) return false;
+        return emotes.request(id, { moving: false, grounded: true, mounted: false });
+      }
       return emotes.request(id, locomotion);
     },
     // Before PlayerController.update: stand on move/jump/mount/zone change.

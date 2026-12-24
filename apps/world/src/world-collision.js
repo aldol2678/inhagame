@@ -6,6 +6,12 @@ import { inMainGateCameraArea, mainGatePolygonCameraFraction } from './main-gate
 const { radius: RADIUS, footOffset: FOOT_OFFSET, headOffset: HEAD_OFFSET } = WALK_SHAPE;
 const EPSILON = 0.001;
 
+// A look of the campus may draw more than today's campus has. While it is shown it
+// answers what stands within `reach` of a place, given today's list; by default nobody does.
+let added = null;
+export function setAddedObstacles(near = null) { added = near; }
+export const campusObstacles = (place, reach = 0, own = OBSTACLES) => added ? added(own, place, reach) : own;
+
 function horizontalOverlap(x, z, box, radius = RADIUS) {
   if (box.polygon) return polygonOverlap(x, z, box.polygon, radius);
   return x > box.minX - radius && x < box.maxX + radius &&
@@ -17,14 +23,14 @@ function verticalOverlap(y, box, footOffset, headOffset) {
 }
 
 // Shape changes must fit before they take effect; swept movement assumes a clear start.
-export function canOccupy(position, shape = WALK_SHAPE, obstacles = OBSTACLES) {
+export function canOccupy(position, shape = WALK_SHAPE, obstacles = campusObstacles(position, shape.radius)) {
   return !obstacles.some(box => verticalOverlap(position.y, box, shape.footOffset, shape.headOffset) &&
     horizontalOverlap(position.x, position.z, box, shape.radius));
 }
 
 // Swept, axis-separated collision lets the player slide along a facade even at
 // sprint speed, without depending on whether the visible zone mesh is loaded.
-export function moveAroundObstacles(position, dx, dz, obstacles = OBSTACLES, { radius = RADIUS, footOffset = FOOT_OFFSET, headOffset = HEAD_OFFSET } = {}) {
+export function moveAroundObstacles(position, dx, dz, obstacles = campusObstacles(position, Math.hypot(dx, dz)), { radius = RADIUS, footOffset = FOOT_OFFSET, headOffset = HEAD_OFFSET } = {}) {
   let x = position.x;
   let z = position.z;
   let nextX = x + dx;
@@ -49,7 +55,7 @@ export function moveAroundObstacles(position, dx, dz, obstacles = OBSTACLES, { r
 
 // The underside of an overhead beam limits ascent, and the top of a roof
 // supports a flying mount until it moves away. Dismount only at actual ground.
-export function resolveHeight(position, requestedY, groundY = FOOT_OFFSET, obstacles = OBSTACLES, { radius = RADIUS, footOffset = FOOT_OFFSET, headOffset = HEAD_OFFSET } = {}) {
+export function resolveHeight(position, requestedY, groundY = FOOT_OFFSET, obstacles = campusObstacles(position), { radius = RADIUS, footOffset = FOOT_OFFSET, headOffset = HEAD_OFFSET } = {}) {
   let nextY = Math.max(groundY, requestedY);
   for (const box of obstacles) {
     if (!horizontalOverlap(position.x, position.z, box, radius)) continue;
@@ -82,7 +88,7 @@ function cameraHorizontalBounds(box) {
 // `obstacles` value to cameraSafeFraction so its own policy (the Campus default and the
 // main-gate finite boundary) still applies.
 export function cameraObstaclesNear(center, radius, obstacles) {
-  const source = obstacles === undefined ? OBSTACLES : obstacles;
+  const source = obstacles === undefined ? campusObstacles(center, radius) : obstacles;
   // 0.35 camera skin plus margin; every narrow-phase test expands by at most that much.
   const reach = radius + 0.5;
   return source.filter(box => {
@@ -97,12 +103,13 @@ export function cameraObstaclesNear(center, radius, obstacles) {
 export function cameraSafeFraction(from, to, obstacles, candidates) {
   let fraction = 1;
   const mainGate = obstacles === undefined && inMainGateCameraArea(from);
-  const cameraObstacles = candidates ?? (obstacles === undefined ? OBSTACLES : obstacles);
+  const cameraObstacles = candidates ?? (obstacles === undefined ? campusObstacles({ x: from[0], z: from[2] }, Math.hypot(to[0] - from[0], to[2] - from[2])) : obstacles);
   for (const box of cameraObstacles) {
     if (box.polygon) {
-      // Thin student prisms use the finite boundary sweep already proven at
-      // the gate; expanded triangulation tips otherwise create phantom hits.
-      const finiteBoundary = mainGate || box.id?.startsWith('student:');
+      // Thin student prisms, and the thin fences and walls a look adds, use the
+      // finite boundary sweep already proven at the gate; expanded
+      // triangulation tips otherwise create phantom hits.
+      const finiteBoundary = mainGate || box.finite || box.id?.startsWith('student:');
       fraction = Math.min(fraction, finiteBoundary
         ? mainGatePolygonCameraFraction(from, to, box)
         : polygonCameraFraction(from, to, box));

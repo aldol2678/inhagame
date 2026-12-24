@@ -5,7 +5,7 @@ import { campusBootAssets, digest as sha256 } from './campus-boot-assets.mjs';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, posix, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const world = fileURLToPath(new URL('../', import.meta.url));
 const output = resolve(process.argv[2] || join(world, 'dist-cloudflare-live'));
@@ -96,8 +96,15 @@ try {
     if (url === engine) assert.equal(hash, reference.files[path], 'Unreviewed campus engine bytes');
   }
   // Node rejects require() for ESM graphs containing top-level await, including in dependencies.
+  // Modules that draw ask for the engine by its name. The import map of the page answers that in a
+  // browser; for this check a package of that name does. It is gone before the build is handed out.
+  const packages = join(stage, 'node_modules'), named = join(packages, 'playcanvas');
+  mkdirSync(named, { recursive: true });
+  writeFileSync(join(named, 'package.json'), JSON.stringify({ name: 'playcanvas', type: 'module', exports: './engine.mjs' }));
+  writeFileSync(join(named, 'engine.mjs'), 'export * from ' + JSON.stringify(pathToFileURL(join(stage, engine.slice(1))).href) + ';\n');
   const requireGeometry = createRequire(entry);
   for (const path of geometry) requireGeometry(join(stage, path.slice(1)));
+  rmSync(packages, { recursive: true });
 
   writeFileSync(entry, html);
   renameSync(stage, output);
