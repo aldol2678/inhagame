@@ -135,6 +135,8 @@ function rig({ failMusic = false } = {}) {
   const audio = createWorldAudio({
     documentLike,
     AudioContextClass: Context,
+    // Procedural ambience only: the recorded beds have their own test (world-sound-pack).
+    samples: false,
     musicAssetLoader: async () => {
       if (failMusic) throw new Error("fixture music missing");
       return new ArrayBuffer(8);

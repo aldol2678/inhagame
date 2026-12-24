@@ -22,6 +22,7 @@ import { createWorldAudio } from './audio/world-audio.js';
 import { createPlayerActivityAudio } from './audio/player-activity-audio.js';
 import { bindAudioVolumeSettings } from './audio/audio-volume-settings.js';
 import { loadRuntimeMusicProject } from './audio/music-runtime-config.js';
+import { createWorldSoundDirector } from './audio/world-sound-director.js';
 import { RenderChunkRegistry } from './render-chunk-registry.js';
 import { RenderChunkStreaming } from './render-chunk-streaming.js';
 import { CampusChunkRenderer } from './campus-chunk-renderer.js';
@@ -2110,10 +2111,47 @@ if (worldAudio) {
 }
 // P0-B shares the unlocked audio runtime; cues never own movement or room state.
 const playerActivityAudio = createPlayerActivityAudio({ audio: worldAudio, initialSpace: rooms.currentSpace });
+playerActivityAudio.setSnowSource(() => snowWeatherEffects.getAccumulation());
 const unbindActivityRoom = rooms.onChange(playerActivityAudio.onRoomChange);
 const audioVolume = document.getElementById("audio-volume");
 const unbindAudioVolume = bindAudioVolumeSettings(worldAudio, audioVolume);
+// Sound pack: staged downloads, and the game moments that play a recorded sound. Every source it
+// reads is owned elsewhere; a missing file leaves the existing procedural cue (or silence).
+const worldSounds = worldAudio ? createWorldSoundDirector({
+  audio: worldAudio, inputFocus,
+  getState: () => ({
+    lobby: lobbyWorld.active || lobbyTransition.active,
+    mounted: controller.mounted === true, moving: controller.moving === true,
+    ride: controller.onBike ? "bike" : controller.onKickboard || controller.onKart ? "electric"
+      : controller.onDuckBoat ? "duckboat" : controller.mountId === "annyongi" ? "annyong" : null,
+    combat: combatRuntime.active === true, fishingOpen: fishingPanel?.open === true,
+    snowing: environment.snowIntensity() > 0.05, snowCovered: snowWeatherEffects.getAccumulation() > 0.05,
+    cycleMinute: environmentWorldTime.status().cycleMinute,
+    phoneUnread: smartphone?.status?.().notifications?.unreadCount
+  })
+}) : null;
+combatFeedback.setSamplePlayer(id => worldAudio?.playSample(id) ?? false);
+const unbindSoundEvents = worldSounds ? [
+  fishing.onChange(() => worldSounds.onFishing({ attempt: fishing.attempt, serverNowMs: fishing.serverNow() })),
+  progression.onChange(change => {
+    if (levelUpMessage(change)) worldSounds.request("sfx_level_up", { withinMs: 1500 });
+    else if (change?.reason === "reward" || change?.reason === "core15-first-campus-reward") worldSounds.request("sfx_reward", { withinMs: 1500 });
+  }),
+  (() => {
+    // A spend the server confirmed: the same account's balance of a currency went down.
+    let before = null, account = null;
+    return wallet.onChange(change => {
+      const balances = change?.snapshot?.balances ?? null;
+      const spent = before && balances && change.accountId === account &&
+        Object.keys(balances).some(id => Number.isFinite(before[id]) && balances[id] < before[id]);
+      before = balances; account = change?.accountId ?? null;
+      if (spent) worldSounds.request("sfx_shop_purchase", { withinMs: 1500 });
+    });
+  })()
+] : [];
+app.on("update", dt => worldSounds?.update(dt));
 let lastAudioState = "";
+let audioPhase = "day", audioPhaseAt = -Infinity;
 const syncAudio = () => {
   if (!worldAudio) return;
   const space = lobbyWorld.active || lobbyTransition.active ? "lobby"
@@ -2121,11 +2159,21 @@ const syncAudio = () => {
   const placeZoneId = space === "campus" ? places.getCurrentPlaceZone()?.id ?? null
     : space === "biryong-realm" ? getBiryongRealmPlaceZone(player.getLocalPosition())?.id ?? null : null;
   const placeId = space === "campus" && isNearBiryong(player.getLocalPosition()) ? BIRYONG_PLACE_ID : null;
-  const key = `${space}:${placeZoneId ?? ""}:${placeId ?? ""}`;
+  // Time of day and snow pick the outdoor bed and the campus-wide default track; a fight or the
+  // event venue overrides the place music.
+  const stamp = performance.now();
+  if (stamp - audioPhaseAt > 500) {
+    audioPhaseAt = stamp;
+    audioPhase = environment.status().targetTime === "NIGHT" ? "night" : "day";
+  }
+  const phase = audioPhase;
+  const snow = environment.snowIntensity() > 0.05;
+  const scene = combatRuntime.active ? "battle" : space === MCM_2026_ROOM_ID ? "event" : null;
+  const key = `${space}:${placeZoneId ?? ""}:${placeId ?? ""}:${phase}:${snow ? 1 : 0}:${scene ?? ""}`;
   if (key === lastAudioState) return;
   const leavingLobby = lastAudioState.startsWith("lobby:") && space !== "lobby";
   lastAudioState = key;
-  const state = { space, placeZoneId, placeId };
+  const state = { space, placeZoneId, placeId, phase, snow, scene };
   if (!leavingLobby) { worldAudio.setState(state); return; }
   // Starting the campus ambience synthesizes its buffers; keep that out of the START frame.
   const defer = globalThis.requestIdleCallback ?? (fn => setTimeout(fn, 0));
@@ -2136,6 +2184,8 @@ biryongRealm.onChange(syncAudio);
 window.addEventListener("pagehide", event => {
   if (!event.persisted) {
     unbindActivityRoom(); playerActivityAudio.dispose();
+    for (const unbind of unbindSoundEvents) { try { unbind?.(); } catch { /* Already released. */ } }
+    worldSounds?.dispose();
     unbindAudioVolume(); worldAudio?.dispose();
   }
 });
@@ -2203,7 +2253,7 @@ const knockPrompt = createKnockPrompt({
 const ownerKnocks = createOwnerKnockWatcher({
   client: roomKnockClient,
   isOwnerInRoom: () => rooms?.currentSpace === "ROOM_PERSONAL_BASIC" && roomSession?.status?.().role === "owner",
-  onKnock: (knock) => knockPrompt.push(knock),
+  onKnock: (knock) => { worldSounds?.request("sfx_room_knock", { withinMs: 1500 }); knockPrompt.push(knock); },
   onPolled: (knocks) => knockPrompt.retain(knocks.map(knock => knock.knockId))
 });
 const roomSessionBindings = createWorldRoomSessionBindings({

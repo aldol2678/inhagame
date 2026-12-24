@@ -1,5 +1,7 @@
 // Photo Mode overlay: the frame stays clear and every control sits on an edge. DOM only, so
 // the HUD, composition grid and flash are never in the saved canvas PNG.
+import { requestSound } from '../audio/sound-pack.js';
+
 export const PHOTO_GRID_MODES = Object.freeze(['off', 'thirds']);
 export const PHOTO_ENTRY_BLOCK_MESSAGES = Object.freeze({
   lobby: '로비에서는 열 수 없어요', transition: '이동이 끝난 뒤 열 수 있어요', combat: '전투 중에는 열 수 없어요',
@@ -206,6 +208,7 @@ export function createPhotoModePanel({ mode, rig, input, doc = globalThis.docume
   async function shoot() {
     if (!capture || busy || destroyed || !mode.update()) return;
     const current = session;
+    requestSound(root, 'sfx_camera_shutter');
     let context = {}; try { context = getCaptureContext(); } catch { /* Location metadata is optional; PNG capture remains available. */ }
     clearImage(); setBusy(true); capturePhase = 'png'; cancelCapture.hidden = false; root.dataset.captureStage = 'preparing';
     say('사진 준비 중… PNG 생성은 최대 30초 · 촬영 취소 가능', { sticky: true });

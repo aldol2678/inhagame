@@ -1,5 +1,6 @@
 import { resolveDoorCue, resolveFootstepSurface } from './activity-surfaces.js';
 import { createActivityCueRenderer } from './activity-cues.js';
+import { SNOW_FOOTPRINT_MIN_ACCUMULATION } from '../environment/snow-ground-policy.js';
 
 // Tunable prototype distances (world units), not biomechanical/asset production constants.
 export const FOOTSTEP_STRIDE = Object.freeze({ WALK: 2.6, RUN: 3.2 });
@@ -8,10 +9,32 @@ const finitePose = pose => pose && ['x', 'y', 'z'].every(axis => Number.isFinite
 
 export function createPlayerActivityAudio({
   audio, documentLike = globalThis.document, windowLike = globalThis.window,
-  resolveSurface = resolveFootstepSurface, renderer = createActivityCueRenderer({ audio }), initialSpace = 'campus'
+  resolveSurface = resolveFootstepSurface, renderer = createActivityCueRenderer({ audio }), initialSpace = 'campus',
+  // Snow accumulation (0..1) from the weather effects: outdoor steps use the snow surface once
+  // enough has settled for footprints to show.
+  getSnowAccumulation: initialSnowSource = () => 0
 } = {}) {
+  let getSnowAccumulation = initialSnowSource;
   let progress = 0, foot = 0, roomSpace = initialSpace, disposed = false, pageHidden = false;
   let lastSurface = null, lastGait = null, steps = 0, doors = 0;
+  let airSeconds = 0, wasSeated = false, jumps = 0, landings = 0;
+  // Jump, landing and sitting: observed from the same completed move, never from input intent.
+  const observeBody = ({ from, to, dt, groundedBefore, grounded, mounted, swimming, seated }) => {
+    const sat = seated === true && !wasSeated;
+    wasSeated = seated === true;
+    if (!Number.isFinite(dt) || dt <= 0 || mounted || swimming) { airSeconds = 0; return; }
+    if (sat) { if (audible()) renderer.playBody?.('sit'); return; }
+    if (seated || !finitePose(from) || !finitePose(to)) { airSeconds = 0; return; }
+    if (groundedBefore && !grounded) {
+      airSeconds = 0;
+      if (to.y - from.y > 0.01 && audible() && renderer.playBody?.('jump')) jumps++;
+    } else if (!grounded) airSeconds += Math.min(dt, .15);
+    else if (!groundedBefore && grounded) {
+      // A step down a kerb is not a landing.
+      if (airSeconds >= 0.18 && audible() && renderer.playBody?.('land')) landings++;
+      airSeconds = 0;
+    }
+  };
   const audible = () => {
     if (disposed || pageHidden || documentLike?.visibilityState === 'hidden') return false;
     const state = audio?.status?.();
@@ -31,12 +54,14 @@ export function createPlayerActivityAudio({
     observeMove({ from, to, dt, space = 'campus', groundedBefore, grounded, moving,
       inputEnabled, mounted = false, swimming = false, seated = false, blocked = false,
       walkSpeed = 7, maxSpeed = 12 } = {}) {
+      observeBody({ from, to, dt, groundedBefore, grounded, mounted, swimming, seated });
       if (!audible() || !groundedBefore || !grounded || !moving || !inputEnabled || mounted || swimming || seated || blocked ||
           !finitePose(from) || !finitePose(to) || !Number.isFinite(dt) || dt <= 0 || dt > .15) { reset(); return false; }
       const moved = Math.hypot(to.x - from.x, to.z - from.z);
       if (moved < .0001 || moved > Math.max(walkSpeed, maxSpeed) * Math.min(dt, .05) * 1.1) { reset(); return false; }
-      const surface = resolveSurface({ space, position: to });
-      if (!surface) { reset(); return false; }
+      const mapped = resolveSurface({ space, position: to });
+      if (!mapped) { reset(); return false; }
+      const surface = space === 'campus' && Number(getSnowAccumulation()) >= SNOW_FOOTPRINT_MIN_ACCUMULATION ? 'snow' : mapped;
       const speed = moved / Math.min(dt, .05);
       const gait = speed > walkSpeed * 1.15 ? 'RUN' : 'WALK';
       lastSurface = surface; lastGait = gait;
@@ -62,7 +87,8 @@ export function createPlayerActivityAudio({
       return played;
     },
     reset,
-    status: () => ({ ...renderer.status(), steps, doors, surface: lastSurface, gait: lastGait }),
+    setSnowSource(source) { getSnowAccumulation = typeof source === 'function' ? source : () => 0; },
+    status: () => ({ ...renderer.status(), steps, doors, jumps, landings, surface: lastSurface, gait: lastGait }),
     dispose() {
       if (disposed) return;
       disposed = true; reset(); renderer.dispose();

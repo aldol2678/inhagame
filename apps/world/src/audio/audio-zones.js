@@ -24,3 +24,22 @@ export function resolveAudioZone({ space = "campus", placeZoneId = null } = {}) 
   if (placeZoneId === "AREA_INKYUNG_STUDENT_CENTER") return AUDIO_PROFILES.INKYUNG;
   return null;
 }
+
+// Recorded beds from the sound pack. `synth` names the procedural profile that keeps sounding
+// when the file cannot be fetched ("fallback") or that layers over the bed ("layer").
+const OUTDOOR_SPACES = new Set(["campus"]);
+const SILENT_SPACES = new Set(["lobby", "biryong-realm"]);
+const bed = (file, synth = null, synthMode = "fallback") => Object.freeze({ file, synth, synthMode });
+
+export function resolveAmbientBed({ space = "campus", placeZoneId = null, phase = "day", snow = false } = {}) {
+  if (SILENT_SPACES.has(space)) return null;
+  if (!OUTDOOR_SPACES.has(space)) {
+    return bed("ambient_indoor", space === "ROOM_PERSONAL_BASIC" ? AUDIO_PROFILES.PERSONAL_ROOM : null);
+  }
+  if (placeZoneId === "AREA_MAIN_GATE") return bed("ambient_main_gate_road", AUDIO_PROFILES.MAIN_GATE);
+  if (typeof placeZoneId === "string" && placeZoneId.startsWith("AREA_BACK_MARKET_")) return bed("ambient_back_gate_street");
+  const outdoor = snow ? "ambient_snow_wind" : phase === "night" ? "ambient_night_insects" : "ambient_day_birds";
+  // The pond keeps its procedural water over the recorded outdoor bed.
+  if (placeZoneId === "AREA_INKYUNG_STUDENT_CENTER") return bed(outdoor, AUDIO_PROFILES.INKYUNG, "layer");
+  return bed(outdoor);
+}

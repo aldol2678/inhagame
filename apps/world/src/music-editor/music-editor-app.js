@@ -27,7 +27,15 @@ const ACCEPTED_AUDIO = new Set(["audio/wav", "audio/x-wav", "audio/mpeg", "audio
 const TARGET_CATALOGS = Object.freeze({
   placeZone: Object.freeze(PLACE_ZONES.map(zone => Object.freeze({ id: zone.id, label: zone.displayName }))),
   place: MUSIC_PLACE_TARGETS,
-  room: Object.freeze(Object.values(ROOMS).map(room => Object.freeze({ id: room.id, label: room.label })))
+  room: Object.freeze(Object.values(ROOMS).map(room => Object.freeze({ id: room.id, label: room.label }))),
+  // Not places: the first screen, a fight, an event venue and the campus-wide day/night default.
+  scene: Object.freeze([
+    Object.freeze({ id: "SCENE_CAMPUS_DAY", label: "캠퍼스 낮 (전체 기본곡)" }),
+    Object.freeze({ id: "SCENE_CAMPUS_NIGHT", label: "캠퍼스 밤 (전체 기본곡)" }),
+    Object.freeze({ id: "SCENE_TITLE", label: "첫 화면" }),
+    Object.freeze({ id: "SCENE_BATTLE", label: "전투" }),
+    Object.freeze({ id: "SCENE_EVENT", label: "행사" })
+  ])
 });
 const PLACE_ZONE_IDS = new Set(TARGET_CATALOGS.placeZone.map(item => item.id));
 const PLACE_IDS = new Set(TARGET_CATALOGS.place.map(item => item.id));
@@ -1240,7 +1248,7 @@ function renderBindingInspector(binding) {
     <label>Binding ID<input data-binding-field="id"></label>
     <label class="binding-state"><input type="checkbox" data-binding-field="enabled"> Enabled</label>
     <div class="cue-grid">
-      <label>Target Type<select data-binding-field="targetType"><option value="placeZone">PlaceZone</option><option value="place">Place</option><option value="room">Room</option></select></label>
+      <label>Target Type<select data-binding-field="targetType"><option value="placeZone">PlaceZone</option><option value="place">Place</option><option value="room">Room</option><option value="scene">Scene</option></select></label>
       <label>Priority<input type="number" min="-999" max="999" step="1" data-binding-field="priority"></label>
     </div>
     <label>Target<select data-binding-target></select></label>
@@ -1282,7 +1290,8 @@ function renderBindingInspector(binding) {
   wrap.querySelector('[data-binding-field="fallback"]').value = binding.fallback;
   const targetKind = binding.targetType === "placeZone" ? "Campus PlaceZone"
     : binding.targetType === "place" ? "Campus Place"
-      : "Indoor Room";
+      : binding.targetType === "scene" ? "Scene"
+        : "Indoor Room";
   wrap.querySelector(".binding-target-hint").textContent =
     `${targetKind}: ${targetLabel(binding.targetType, binding.targetId)} · ${binding.targetId}`;
 
