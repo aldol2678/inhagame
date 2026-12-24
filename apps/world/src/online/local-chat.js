@@ -1,15 +1,14 @@
 // Social S1-B2 · Local chat. Pure and engine-free: policy, proximity, feed and bubbles.
 //
 // Trust boundary (be honest about it):
-// - Messages ride the current place-zone channel (world:campus:<AREA_ID>). Everyone in that
-//   Place Zone RECEIVES every message; the 15 m radius is a client presentation filter, not
-//   network-level geographic privacy.
-// - The sender name shown is the Presence display name (INHAGAME profile nickname) of the
-//   sending session; the chat payload carries no name. Realtime does not authenticate the
-//   session id inside a broadcast, so a modified client could still impersonate another
-//   present session. This is a social client feature, not a secure chat server.
-// - Rate limit, repeat suppression and the moderation hook are client-side UX/spam mitigation,
-//   not a security boundary. Nothing is persisted (no DB, no localStorage).
+// - Messages ride the current place-zone room. In the public build that is the realtime Worker
+//   (live-worker/): it names the sender from the login, applies length, rate, banned words and
+//   blocks again, and passes a message on only within 30 m. The 15 m radius below is the final
+//   presentation filter, so a modified client can read a little further than it should.
+// - The sender name shown is the presence display name (INHAGAME profile nickname) of the
+//   sending session; the chat payload carries no name.
+// - Rate limit, repeat suppression and the moderation hook here are client-side UX/spam
+//   mitigation. Nothing is persisted, here or in the Worker (no DB, no localStorage, no log).
 
 import { CHAT_MAX_LENGTH, normalizeChatText } from "../network/protocol.js";
 import { METERS_PER_WORLD_UNIT } from "../world-scale.js";

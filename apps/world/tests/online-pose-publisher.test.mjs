@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { POSE_PUBLISH_DEFAULTS, PosePublisher, yawDelta } from "../src/network/pose-publisher.js";
+import { createPoseSource } from "../src/online/pose-source.js";
 import { Anim } from "../src/network/protocol.js";
 
 const at = (x = 0, { yaw = 0, anim = Anim.IDLE, y = 1.15, z = 0 } = {}) => ({ x, y, z, yaw, anim });
@@ -59,4 +60,25 @@ test("forced snapshot bypasses thresholds and rate, once", () => {
   publisher.forceSnapshot();
   assert.equal(sendIfDue(publisher, 10, at()), "forced");
   assert.equal(publisher.evaluate(400, at()), null);
+});
+
+test("a ride that stops right after a send says so once, though its anim stays the same", () => {
+  const publisher = new PosePublisher();
+  const riding = { ...at(5, { anim: Anim.FLY }), vx: 12, vz: 0 }, stopped = { ...at(5.05, { anim: Anim.FLY }), vx: 0, vz: 0 };
+  sendIfDue(publisher, 0, riding);
+  assert.equal(sendIfDue(publisher, 100, stopped), null, "the rate limit still holds");
+  assert.equal(sendIfDue(publisher, 300, stopped), "stopped");
+  assert.equal(sendIfDue(publisher, 3000, stopped), null);
+});
+
+test("being moved to another place is not reported as a velocity", () => {
+  const position = { x: 0, y: 1, z: 0 };
+  const source = createPoseSource({ player: { getLocalPosition: () => position, getLocalRotation: () => ({ x: 0, y: 0, z: 0, w: 1 }) }, controller: { grounded: true } });
+  source.sample(0.016);
+  position.x = 0.2;
+  assert.equal(source.sample(0.016).pose.vx, 12.5);
+  position.x = 60;
+  assert.deepEqual([source.sample(0.016).pose.x, source.sample(0.016).pose.vx], [60, 0]);
+  position.x = 120;
+  assert.equal(source.sample(0.016).pose.vx, 0);
 });
