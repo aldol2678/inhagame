@@ -34,6 +34,7 @@ const targets = [
   { name: '5ho-gwan-game-v03.0', shell: 'shell-v03.0.html', main: 'game-v03.0.js', modules: ['kit.js', 'room532-v03.0.js', 'courtyard.js'] },
   { name: '5ho-gwan-game-v03.1', shell: 'shell-v03.1.html', main: 'game-v03.1.js', modules: ['kit.js', 'room532-v03.0.js', 'courtyard.js'] },
   { name: '5ho-gwan-game-v04.0', shell: 'shell-v04.0.html', main: 'game-v04.0.js', modules: ['kit.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'courtyard-v04.0.js'] },
+  { name: '5ho-gwan-game-v04.1', shell: 'shell-v04.1.html', main: 'game-v04.1.js', modules: ['kit.js', 'floor5f-v04.1.js', 'room532-v04.0.js', 'courtyard-v04.0.js'] },
   {
     name: '5ho-gwan-b1-world-v01', shell: 'shell-world.html', main: 'b1.js', modules: ['kit.js', 'world-core.js'], title: '5호관 B1: 중앙계단에서 소강당 125호 문 앞까지',
     intro: '현장 사진 43~51번과 B1 피난계획도를 맞춰 만든 미리보기입니다. 게임과는 아직 연결하지 않았습니다. 방 안쪽은 미확인이라 문을 닫아 두었고, 높이와 물건 크기는 모식입니다.',
