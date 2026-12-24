@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { EDITS, floorPart, gamePart } from './src/building-v01.edits.mjs';
 
 const BASE_SHA256 = '774be74bec0fb78312c9086cb3f729ccfff652c529b0c8ba04a8d4e76d8e82a6';
 const here = dirname(fileURLToPath(import.meta.url));
@@ -93,9 +94,15 @@ const targets = [
     name: '5ho-gwan-4f-world-v03', shell: 'shell-world.html', main: 'floor-4f-v03.js', modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js'], title: '5호관 4층: 5남',
     intro: '5남 4층 피난계획도로 만든 미리보기입니다. v03에서 5서 복도 입구의 방화문과 서쪽 계단 앞 문을 넣었습니다. 4층 사진은 없어서 벽과 문, 난간 모양은 1·2층을 따른 모식입니다.',
   },
+  {
+    name: '5ho-gwan-building-v01', shell: 'shell-building-v01.html', main: 'building-v01.js', title: '5호관 통합: 1층부터 5층까지',
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js'],
+    part: (f, text) => EDITS[f] ? floorPart(f, text) : /^(floor5f|room532)-/.test(f) ? gamePart(f, text) : text,
+    intro: '따로 있던 1~4층 월드와 게임의 5층을 계단으로 이은 미리보기입니다. 이은 계단에는 확인·추정을 표시했고, 이어지는지 모르는 계단은 막아 두었습니다. 5층은 남서쪽만 있습니다. 층 높이와 단 높이는 모식이고, 지하 1층은 따로 있습니다.',
+  },
 ];
 for (const t of targets) {
-  const game = fill(src(t.main).replace('%%MODULES%%', () => t.modules.map(src).join('\n\n'))) + '\n';
+  const game = fill(src(t.main).replace('%%MODULES%%', () => t.modules.map((f) => t.part ? t.part(f, src(f)) : src(f)).join('\n\n'))) + '\n';
   const page = src(t.shell).replaceAll('%%TITLE%%', t.title || '').replace('%%INTRO%%', t.intro || '').replace('%%VENDOR%%', () => vendor).replace('%%GAME%%', () => game) + '\n';
   if (/%%\w+/.test(page.slice(page.indexOf(game)))) throw new Error('채우지 않은 자리표시자가 남았습니다');
   writeFileSync(join(out, `${t.name}.game.js`), game);
