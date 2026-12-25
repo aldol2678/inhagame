@@ -107,7 +107,8 @@ F 버튼, 입력 잠금, 방 전환, 방 배치 규칙, 재료 증감 규약, �
 
 - `node --test apps/world/tests/life-loop*.test.mjs`: 잠금 모형의 최초 동일 시각/거절 탭 즉시 종료/소유자 종료 후 이어받기/API 미지원/중복 해제, 런타임 진입·정리 순서. 기존 단위 검사를 함께 실행한다.
 - `node apps/world/tests/browser/life-loop-smoke.mjs pc`: 실제 첫 World가 lock 소유 중 두 번째 같은 원점 페이지의 lock을 거절하고, 종료 직후 저장본 유지, 첫 World 정리 뒤 새 소유자가 이어받는지 확인하도록 갱신했다. 후보의 브라우저 실행 결과는 별도로 기록해야 하며, 아래 표는 초판의 실행 기록이다.
-- 실기기 Safari와 실제 브라우저 다중 창의 종료/백포워드 복원은 미검증. 지원 여부를 브라우저에서 확인 후 동의한 사람이 직접 실습한다.
+- `node apps/world/tests/browser/life-loop-windows-smoke.mjs`(통합 때 추가): Chromium에서 진짜 World 창 두 개를 열어 통과. 저장 이벤트가 오기 전에 한 창을 닫아도 두 채집이 모두 장부에 남고, 두 번째 창은 실습 없이 캠퍼스만 쓰며, 새로고침해야 이어받는다. 뒤로 가기로 되살아난 창(`persisted: true`)은 실습을 끝낸 상태로 남아 쓰지 않고, 불러오는 도중에 닫은 창도 lock을 남기지 않는다. 보완 전 #504에서는 같은 검사가 채집 2건 중 1건만 남아 실패한다.
+- 실기기 Safari는 미검증. 지원 여부를 브라우저에서 확인 후 동의한 사람이 직접 실습한다.
 
 ## 검사 결과 (초판 기록)
 
@@ -198,4 +199,5 @@ bash scripts/public-ci.sh
 node apps/world/tests/browser/life-loop-smoke.mjs phone
 node apps/world/tests/browser/life-loop-smoke.mjs pc
 node apps/world/tests/browser/life-loop-smoke.mjs account
+node apps/world/tests/browser/life-loop-windows-smoke.mjs
 ```
