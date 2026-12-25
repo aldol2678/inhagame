@@ -128,11 +128,25 @@
       "approvalStatus": "pilot behind a preview switch that is off by default; look not yet approved by the owner"
     },
     {
-      "path": "apps/world/src/lobby/induck-popup-campus.webp",
-      "sha256": "ec3c271da116b4a093ba2b903828789707b1e390966026ca5ff326f9caa46b36",
-      "provenance": "Original OpenAI image-generated decorative paper pop-up campus dioramas commissioned for the INHA WORLD intro. Generated from descriptive text; no photograph, logo, university source artwork, or game screenshot supplied. Alpha atlas cropped to 1536×605 and encoded as WebP.",
-      "visualReference": "Imagined symbolic library, pond and clocktower motifs, not measured architectural reconstructions or exact geography.",
-      "approvalStatus": "Draft preview only; visual approval pending."
+      "path": "apps/world/src/lobby/loading-gate-wide.webp",
+      "sha256": "21206f408094217d6b593294048a93061d99de008338b143c3630ed99b51138e",
+      "provenance": "The campus behind the main gate, 1600×900, photographed in the running World by apps/world/scripts/capture-loading-scene.mjs. Buildings, ground, plants, sky and lights are the ones the game builds and draws; nothing is painted over, generated or taken from a photograph.",
+      "visualReference": "The World itself, from the first camera of the main gate opening.",
+      "approvalStatus": "Draft preview; visual approval by the owner pending."
+    },
+    {
+      "path": "apps/world/src/lobby/loading-gate-tall.webp",
+      "sha256": "b560929d6545f9599bc5c4191dd07adf84fb282cafad9f1e5943501595adbf34",
+      "provenance": "The same place for upright phones, 780×1688, photographed in the running World by apps/world/scripts/capture-loading-scene.mjs. Buildings, ground, plants, sky and lights are the ones the game builds and draws; nothing is painted over, generated or taken from a photograph.",
+      "visualReference": "The World itself, from the first camera of the main gate opening.",
+      "approvalStatus": "Draft preview; visual approval by the owner pending."
+    },
+    {
+      "path": "apps/world/src/lobby/loading-induck-walk.webp",
+      "sha256": "f9580f222b0c7ab9aa9ba7e5e84df3ad5ba24ab536ad415a0ee7a4d8eec74cd5",
+      "provenance": "Six steps of the game's own Induck model and walk, 176×224 each, photographed in the running World by apps/world/scripts/capture-loading-scene.mjs. Drawn by the game from its public character model; cut out with two renders on black and on white.",
+      "visualReference": "The World itself, from the first camera of the main gate opening.",
+      "approvalStatus": "Draft preview; visual approval by the owner pending."
     }
   ],
   "generator": "Mixed per-asset provenance; see each asset",

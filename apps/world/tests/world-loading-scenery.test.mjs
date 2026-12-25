@@ -169,25 +169,25 @@ test('journey map advances only with the authoritative loader bar; failure and f
   assert.equal(visual, frozen); assert.equal(errorText, 'Error'); assert.equal(lobby.inert, true);
 });
 
-test('the full-screen popup book uses one small local atlas and keeps the original accessible loading gate', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const { createHash } = await import('node:crypto');
-  const [html, css, atlas, manifest] = await Promise.all([
+test('the full-screen picture of the World is small and local, and keeps the original accessible loading gate', async () => {
+  const { readFile, stat } = await import('node:fs/promises');
+  const [html, css] = await Promise.all([
     readFile(new URL('../campus/index.html', import.meta.url), 'utf8'),
-    readFile(new URL('../src/lobby/induck-loading-scene.css', import.meta.url), 'utf8'),
-    readFile(new URL('../src/lobby/induck-popup-campus.webp', import.meta.url)),
-    readFile(new URL('../../../ASSET_PROVENANCE.json', import.meta.url), 'utf8')
+    readFile(new URL('../src/lobby/induck-loading-scene.css', import.meta.url), 'utf8')
   ]);
   const loader = html.slice(html.indexOf('id="world-loading"'), html.indexOf('id="application"'));
   const arrival = html.slice(html.indexOf('id="induck-journey-arrival"'), html.indexOf('id="cinematic-skip"'));
   assert.deepEqual([...loader.matchAll(/data-journey-at="(\d+)"/g)].map(m => Number(m[1])), [25,50,75,100]);
-  assert.deepEqual([...arrival.matchAll(/data-journey-at="(\d+)" data-reached="true"/g)].map(m => Number(m[1])), [25,50,75,100]);
   assert.match(loader, /role="progressbar"[^>]+aria-valuenow="6"/);
-  assert.match(loader, /id="world-loading-retry"/);
-  assert.match(css, /prefers-reduced-motion:reduce/);
-  assert.match(css, /induck-popup-campus\.webp/);
-  assert.doesNotMatch(css, /url\(["']?https?:/);
-  assert.ok(atlas.byteLength < 350_000, 'one lightweight local decorative resource');
-  const record = JSON.parse(manifest).assets.find(a => a.path === 'apps/world/src/lobby/induck-popup-campus.webp');
-  assert.equal(record.sha256, createHash('sha256').update(atlas).digest('hex'));
+  for (const id of ['message', 'detail', 'bar', 'percent', 'retry', 'continue']) assert.match(loader, new RegExp(`id="world-loading-${id}"`));
+  assert.match(loader, /id="world-loading"[^>]+aria-live="polite"/);
+  assert.match(loader, /class="[^"]*induck-journey-map[^"]*"[^>]*aria-hidden="true"/, 'the picture says nothing to a screen reader that the words do not');
+  assert.match(arrival, /aria-hidden="true"/);
+  assert.doesNotMatch(arrival, /<(img|picture|video|svg)|data-journey-at/, 'the arrival is the World itself, with two lines of words on it');
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.doesNotMatch(css, /induck-popup/);
+  assert.doesNotMatch(css, /url\(["']?(https?:|\/\/|data:)/);
+  for (const [, file] of css.matchAll(/url\("([^"]+)"\)/g)) assert.ok((await stat(new URL(`../src/lobby/${file}`, import.meta.url))).size < 100_000, `${file} is one light decoration`);
+  // Neither the picture nor the walk is fetched ahead of what the game itself needs.
+  assert.doesNotMatch(html, /<link[^>]+(preload|prefetch)[^>]+loading-/);
 });

@@ -144,7 +144,8 @@ The asset is not subject to the project's All Rights Reserved terms.
 Source and derived SHA-256 values are documented in
 `apps/world/assets/rooms/personal-v2/README.md`.
 
+### Loading screen pictures
 
-### Induck campus pop-up intro (Draft preview)
-
-The three miniature paper campus motifs are original AI-generated decorative illustrations made for the project from descriptive text. They are not an accurate building survey, navigation map, official university artwork, or university endorsement. The asset is recorded in ASSET_PROVENANCE.json.
+The campus and the walking Induck on the loading screen are pictures of the INHA WORLD game itself, taken with
+`apps/world/scripts/capture-loading-scene.mjs`. They are not a survey, official university artwork or a university
+endorsement. The files are recorded in ASSET_PROVENANCE.json.

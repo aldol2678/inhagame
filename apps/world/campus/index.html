@@ -58,65 +58,46 @@
     }
   </script>
   <link rel="stylesheet" href="/src/rooms/room-loading-overlay.css" />
-  <link rel="stylesheet" href="/src/lobby/induck-loading-scene.css?v=0f414d974ad1" />
+  <link rel="stylesheet" href="/src/lobby/induck-loading-scene.css?v=e2f1d350f58b" />
   <link rel="stylesheet" href="/src/lobby/lobby-entry.css" />
 </head>
 <body>
   <section id="world-loading" tabindex="-1" class="world-loading" aria-label="INHA WORLD 로딩" aria-live="polite">
     <div class="world-loading-card">
-      <span class="world-loading-brand">INHA WORLD</span>
       <div class="world-loading-scene induck-journey-map" data-loading-scene="induck-footsteps" aria-hidden="true">
-        <div class="journey-sky"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="journey-open-book"><i></i><i></i><span></span></div>
-        <div class="journey-popups">
-          <div class="journey-popup library" data-journey-at="25"><div class="journey-paper-landmark"></div><span>01 · 정석</span></div>
-          <div class="journey-popup pond" data-journey-at="50"><div class="journey-paper-landmark"></div><span>02 · 인경호</span></div>
-          <div class="journey-popup building" data-journey-at="75"><div class="journey-paper-landmark"></div><span>03 · 5호관</span></div>
+        <div class="journey-gate-view">
+          <span class="journey-pin library" data-journey-at="25">정석학술정보관</span>
+          <span class="journey-pin building" data-journey-at="50">5호관</span>
+          <span class="journey-pin hall" data-journey-at="75">본관</span>
+          <span class="journey-pin gate" data-journey-at="100">정문</span>
+          <div class="journey-marker"><i><b></b></i></div>
         </div>
-        <div class="journey-route">
-          <span class="journey-route-fill"></span>
-          <span class="journey-gate" data-journey-at="100"><i></i><b>정문</b></span>
-          <div class="journey-marker"><i></i></div>
+      </div>
+      <header class="journey-title">
+        <span class="world-loading-brand">INHA WORLD</span>
+        <h1>인덕이의 등굣길</h1>
+      </header>
+      <div class="journey-status">
+        <div class="journey-now">
+          <p id="world-loading-message" class="world-loading-message">인하월드를 여는 중…</p>
+          <strong id="world-loading-percent">6%</strong>
         </div>
-        <div class="journey-book-ribbon">INDUCK'S CAMPUS JOURNEY · VOL. 01</div>
-      </div>
-      <h1>인덕이의 등굣길 <small>오늘도 인하월드에서</small></h1>
-      <p id="world-loading-message" class="world-loading-message">인하월드를 여는 중…</p>
-      <div class="world-loading-progress" role="progressbar" aria-label="월드 준비 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="6">
-        <span id="world-loading-bar" style="width:6%"></span>
-      </div>
-      <div class="world-loading-progress-meta">
+        <div class="world-loading-progress" role="progressbar" aria-label="월드 준비 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="6">
+          <span id="world-loading-bar" style="width:6%"></span>
+        </div>
         <span id="world-loading-detail">캐릭터와 첫 화면 렌더링이 끝나면 접속 화면이 열립니다.</span>
-        <strong id="world-loading-percent">6%</strong>
+        <p class="world-loading-affiliation">INHA WORLD는 인하대학교가 공식적으로 제작·운영·후원하는 서비스가 아닌 학생 창작 프로젝트입니다.</p>
+        <button id="world-loading-retry" type="button" hidden>다시 시도</button>
+        <button id="world-loading-continue" type="button" hidden>기본 월드 먼저 보기</button>
       </div>
-      <p class="world-loading-affiliation">INHA WORLD는 인하대학교가 공식적으로 제작·운영·후원하는 서비스가 아닌 학생 창작 프로젝트입니다.</p>
-      <button id="world-loading-retry" type="button" hidden>다시 시도</button>
-      <button id="world-loading-continue" type="button" hidden>기본 월드 먼저 보기</button>
     </div>
   </section>
   <script src="/src/lobby/boot-recovery.js"></script>
   <script type="module" data-world-boot src="/src/lobby/lobby-loading.js"></script>
   <canvas id="application" tabindex="-1" aria-label="INHAGAME Campus 3D canvas"></canvas>
   <div id="induck-journey-arrival" class="induck-journey-arrival" aria-hidden="true">
-    <div class="journey-arrival-card">
-      <div class="induck-journey-map" aria-hidden="true">
-        <div class="journey-sky"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="journey-open-book"><i></i><i></i><span></span></div>
-        <div class="journey-popups">
-          <div class="journey-popup library" data-journey-at="25" data-reached="true"><div class="journey-paper-landmark"></div><span>01 · 정석</span></div>
-          <div class="journey-popup pond" data-journey-at="50" data-reached="true"><div class="journey-paper-landmark"></div><span>02 · 인경호</span></div>
-          <div class="journey-popup building" data-journey-at="75" data-reached="true"><div class="journey-paper-landmark"></div><span>03 · 5호관</span></div>
-        </div>
-        <div class="journey-route">
-          <span class="journey-route-fill"></span>
-          <span class="journey-gate" data-journey-at="100" data-reached="true"><i></i><b>정문</b></span>
-          <div class="journey-marker"><i></i></div>
-        </div>
-        <div class="journey-book-ribbon">INDUCK'S CAMPUS JOURNEY · VOL. 01</div>
-      </div>
-      <strong>인덕이, 캠퍼스 도착!</strong>
-      <span>정문에서 새 하루가 시작됩니다</span>
-    </div>
+    <strong>인덕이, 캠퍼스 도착!</strong>
+    <span>정문에서 새 하루가 시작됩니다</span>
   </div>
   <button id="cinematic-skip" class="cinematic-skip" type="button" aria-label="연출 건너뛰기" hidden>건너뛰기</button>
   <p id="pointer-lock-hint" class="pointer-lock-hint" role="status" aria-live="polite" hidden></p>

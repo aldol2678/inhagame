@@ -109,7 +109,9 @@ try {
 
       const entry = { name: spec.name, viewport: spec.viewport, frames: [] };
       for (const shot of [
-        { id: "gate-reveal", elapsed: 0.95 }
+        { id: "opening", elapsed: 0.3 },
+        { id: "rise", elapsed: 1.1 },
+        { id: "vista", elapsed: 1.75 }
       ]) {
         await wait(target => {
           const c = window.__INHAGAME_P0__?.getStatus?.().cinematic;

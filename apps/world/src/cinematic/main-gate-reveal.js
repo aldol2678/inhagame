@@ -1,12 +1,4 @@
 import { MAIN_GATE_SPAWN } from "../campus-spawn.js";
-import { TOUR_STOPS } from "../campus-layout.js";
-
-const mainStop = TOUR_STOPS.find(stop => stop.id === "main") ?? { x: 0, z: -20 };
-const dx = mainStop.x - MAIN_GATE_SPAWN.x;
-const dz = mainStop.z - MAIN_GATE_SPAWN.z;
-const length = Math.max(1, Math.hypot(dx, dz));
-const forward = Object.freeze({ x: dx / length, z: dz / length });
-const right = Object.freeze({ x: forward.z, z: -forward.x });
 
 const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
 const smooth = value => {
@@ -14,11 +6,6 @@ const smooth = value => {
   return t * t * (3 - 2 * t);
 };
 const lerp = (a, b, t) => a + (b - a) * t;
-const point = (along, side, y) => ({
-  x: MAIN_GATE_SPAWN.x + forward.x * along + right.x * side,
-  y,
-  z: MAIN_GATE_SPAWN.z + forward.z * along + right.z * side
-});
 const mixPoint = (a, b, t) => ({
   x: lerp(a.x, b.x, t),
   y: lerp(a.y, b.y, t),
@@ -47,15 +34,18 @@ const portraitFrame = (pose, time, aspect) => {
   };
 };
 
-// A short, near-gate arc: no extra trip to distant scenery. The director blends
-// back to the real gameplay camera (including collision correction) at the end.
+// The first frame is the picture of the loading screen: the same camera took it, in the World itself
+// (scripts/loading-scene-view.mjs). From there it is a short walk up to Induck, no trip to distant scenery. The
+// director blends back to the real gameplay camera (including collision correction) at the end. Whoever moves the
+// first frame takes the pictures again: node apps/world/scripts/capture-loading-scene.mjs
+const at = (x, y, z) => Object.freeze({ x: MAIN_GATE_SPAWN.x + x, y, z: MAIN_GATE_SPAWN.z + z });
 const SHOT_A = Object.freeze({
-  from: Object.freeze({ pos: point(-8, -5, 4.6), look: point(7, 0, 2.4), fov: 58 }),
-  to: Object.freeze({ pos: point(-5, -2, 3.7), look: point(6, 0, 2.2), fov: 60 })
+  from: Object.freeze({ pos: at(-1.6, 2.8, -7.2), look: at(-.55, 2.45, 2.8), fov: 56 }),
+  to: Object.freeze({ pos: at(-1.25, 3.25, -6.1), look: at(.1, 2.6, 3.2), fov: 59 })
 });
 const SHOT_B = Object.freeze({
   from: SHOT_A.to,
-  to: Object.freeze({ pos: point(-3.5, 0, 2.8), look: point(5, 0, 2.0), fov: 62 })
+  to: Object.freeze({ pos: at(-.5, 2.8, -4.7), look: at(.5, 2.1, 4.6), fov: 62 })
 });
 
 export const MAIN_GATE_REVEAL_V01 = Object.freeze({
