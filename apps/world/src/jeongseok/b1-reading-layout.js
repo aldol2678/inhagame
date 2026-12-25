@@ -8,6 +8,7 @@
 // Observed finishes: entrance sign, wood-panel square columns, bright ceiling panels, white
 // partitions. Seat arrangement, room size and aisle widths are GAME_ADAPTATION.
 
+import { ROOM_CONTEXT_LABELS } from "./floor-labels.js";
 import { GAME_ADAPTATION, SOURCE_CLASS, traced } from "./interior-evidence.js";
 import { PORTAL_WALL_INSET, anchor, freezeLayout, item, itemObstacle, shellBounds, shellObstacles, tableWithChairs } from "./interior-kit.js";
 
@@ -79,7 +80,16 @@ export const JEONGSEOK_B1_READING_PORTALS = Object.freeze([
   Object.freeze({ id: "JEONGSEOK_B1_READING_TO_CREATIVE", target: "ROOM_JEONGSEOK_B1_CREATIVE", kind: "switch",
     icon: "➡️", label: "Creative Space로 이동 (B1 임시 연결)",
     position: Object.freeze({ x: W - PORTAL_WALL_INSET, z: -6.4 }), radius: 1.1,
-    arrival: anchor(W - 1.8, -6.4, -90, portalTrace), trace: portalTrace })
+    arrival: anchor(W - 1.8, -6.4, -90, portalTrace), trace: portalTrace }),
+  Object.freeze({ id: "JEONGSEOK_B1_READING_TO_HALL", target: "ROOM_JEONGSEOK_B1", kind: "switch", wallSide: "south",
+    icon: "🚪", label: ROOM_CONTEXT_LABELS.b1Hall, textMarker: true,
+    position: Object.freeze({ x: 5.4, z: -D + PORTAL_WALL_INSET }), radius: 0.95,
+    arrival: anchor(0.8, 5.7, 0, portalTrace), trace: portalTrace })
+]);
+const signTrace = GAME_ADAPTATION("game wayfinding; wording is ours, no real sign artwork");
+export const JEONGSEOK_B1_READING_SIGNS = Object.freeze([
+  Object.freeze({ id: "s_hall", lines: Object.freeze(["B1 복도", "승강기 · 매점"]), at: Object.freeze([5.4, 0.9, -D + 0.06]), size: Object.freeze([1.15, 0.56]),
+    face: "+z", style: "plate", trace: signTrace })
 ]);
 
 export const JEONGSEOK_B1_READING_LAYOUT = freezeLayout({
@@ -94,6 +104,7 @@ export const JEONGSEOK_B1_READING_LAYOUT = freezeLayout({
   spawn: JEONGSEOK_B1_READING_SPAWN,
   exit: JEONGSEOK_B1_READING_EXIT,
   portals: JEONGSEOK_B1_READING_PORTALS,
+  signs: JEONGSEOK_B1_READING_SIGNS,
   zones: [
     { id: "open_tables", minX: -W, maxX: -1.4, trace: openTable },
     { id: "partition_carrels", minX: 1.4, maxX: W, trace: carrelTrace }

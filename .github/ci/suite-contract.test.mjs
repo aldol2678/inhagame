@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { GROUPS, outputKey, runAllPaths, select } from './group-filter.mjs';
@@ -156,6 +157,28 @@ test('a suite reacts to every browser test file its smokes load', () => {
       }
     }
     assert.deepEqual([...seen].filter(file => !select(group, [file]).suites[suite]), [], suite + ' would not run for a file its smokes load');
+  }
+});
+
+// All existing Jeongseok coverage is required even if a viewport times out.
+test('Jeongseok browser shards retain every viewport and mode and aggregate failure', () => {
+  const expected = [
+    'desktop|public,synthetic,preview,floors|test-results/jeongseok-interior/desktop|720s',
+    'portrait|public,preview,floors|test-results/jeongseok-interior/portrait|540s',
+    'landscape|public,preview,floors|test-results/jeongseok-interior/landscape|540s'
+  ];
+  for (const [file, job] of [['jeongseok-interior-browser.yml', 'chromium'], ['world-places-browser.yml', 'jeongseok-interior']]) {
+    const step = parseJobs(read(file))[job].steps.find(s => s.run?.some(line => line.includes('jeongseok-interior-smoke.mjs')));
+    assert.ok(step, file + ' missing real browser step');
+    const simulate = fail => spawnSync('bash', ['-e', '-c', [
+      'timeout() { printf "%s|%s|%s|%s\\n" "$JSL_B_VIEWPORTS" "$JSL_B_MODES" "$JSL_B_QA_OUTPUT" "$3"; if [ "$JSL_B_VIEWPORTS" = "$FAIL_VIEWPORT" ]; then return 124; fi; return 0; }',
+      ...step.run
+    ].join('\n')], { encoding: 'utf8', env: { ...process.env, JSL_B_QA_OUTPUT: step.env.JSL_B_QA_OUTPUT, FAIL_VIEWPORT: fail } });
+    for (const fail of ['', 'desktop', 'portrait', 'landscape']) {
+      const result = simulate(fail);
+      assert.equal(result.status, fail ? 1 : 0, file + ': ' + result.stderr);
+      assert.deepEqual(result.stdout.trim().split('\n').filter(line => line.includes('|')), expected, file + ' lost or duplicated coverage');
+    }
   }
 });
 
