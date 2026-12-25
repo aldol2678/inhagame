@@ -81,6 +81,8 @@ try {
   for (const [asset, pattern] of [
     ['src/main.js', /src="\/src\/main\.js(?:\?v=[a-zA-Z0-9_-]+)?"/g],
     ['src/lobby/boot-recovery.js', /src="\/src\/lobby\/boot-recovery\.js(?:\?v=[a-zA-Z0-9_-]+)?"/g],
+    // The page's own tag does not ask the import map. Both must name one address, or the loading screen exists twice.
+    ['src/lobby/lobby-loading.js', /src="\/src\/lobby\/lobby-loading\.js(?:\?v=[a-zA-Z0-9_-]+)?"/g],
     ['styles.css', /href="\/styles\.css(?:\?v=[a-zA-Z0-9_-]+)?"/g]
   ]) {
     assert.equal([...html.matchAll(pattern)].length, 1, 'Expected one campus reference to ' + asset);

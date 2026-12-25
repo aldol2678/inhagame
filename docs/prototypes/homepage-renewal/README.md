@@ -56,4 +56,4 @@ Node.js 22.12 이상과 Playwright가 필요하다. 저장소 루트에서:
     node apps/world/scripts/build-cloudflare-live.mjs /tmp/inha-live
     node docs/prototypes/homepage-renewal/capture/capture.mjs /tmp/inha-live /tmp/inha-shots
 
-뒤에 `campus-wide`, `campus-tall`, `campus-card`, `lobby`, `room`, `social` 가운데 필요한 묶음만 적을 수도 있다. 캠퍼스는 늘 옛 모습으로 먼저 열리므로, 스크립트는 새 모습이 실제로 떠 있을 때만 사진을 저장한다. 나온 PNG를 WebP로 바꿔 `assets/shots/`에 넣는다.
+뒤에 `campus-wide`, `campus-tall`, `campus-card`, `lobby`, `room`, `social` 가운데 필요한 묶음만 적을 수도 있다. 새 모습이 늦거나 실패하면 캠퍼스가 옛 모습으로 열리므로, 스크립트는 새 모습이 실제로 떠 있을 때만 사진을 저장한다. 나온 PNG를 WebP로 바꿔 `assets/shots/`에 넣는다.

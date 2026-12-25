@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nullApp } from './helpers/anime-canal-app.mjs';
+import { WORLD_LOADING_PHASES } from '../src/lobby/lobby-loading.js';
 import { startAnswer } from '../src/anime-canal/policy.js';
 import { createMiniMapDataSource } from '../src/minimap/minimap-data.js';
 import { finish, NEXT_FRAME, runBeside } from '../src/anime-canal/steps.js';
@@ -21,6 +22,10 @@ test('nothing the look costs can count towards the minute the world has for its 
   assert.equal(startAnswer({ ...loading, elapsedMs: 59_000, finished: true }), 'go');
   assert.equal(startAnswer({ ...loading, failed: true }), 'never');
   assert.equal(startAnswer({ ...loading, cancelled: true }), 'never');
+  // The loading screen has a phase of its own for the look; it comes after that picture.
+  for (const phase of Object.keys(WORLD_LOADING_PHASES)) assert.equal(startAnswer({ ...loading, phase }), phase === 'SCENERY' ? 'go' : 'wait', phase);
+  assert.deepEqual(Object.keys(WORLD_LOADING_PHASES).slice(-3), ['RENDERING', 'SCENERY', 'READY']);
+  for (const end of ['failed', 'cancelled']) assert.equal(startAnswer({ ...loading, phase: 'SCENERY', [end]: true }), 'never');
 });
 
 test('the look waits for the open world, and stops waiting when that world fails, is left or is torn down', async () => {
@@ -70,6 +75,126 @@ test('before the world is open not even the code of the look is downloaded', asy
   assert.deepEqual((await visit({ failed: true })).slice(0, 2), [null, []]);
 });
 
+/** A page that draws as the engine does, and a look that comes in a few parts. */
+function curtain(t, { parts = 4, ...options } = {}) {
+  t.after(() => { delete globalThis.__INHAGAME_ANIME_CANAL__; });
+  const page = Object.assign(new pc.EventHandler(), { autoRender: true, renderNextFrame: false }), loading = { ...loadingScreen(), phase: 'RENDERING' }, seen = { asked: [], told: [], pictures: 0, making: null, answer: 'waiting' };
+  const look = { entered: 0, failed: null, setEnabled() {}, status: () => ({ running: look.entered === parts, entered: look.entered, entrances: parts, failed: look.failed }) };
+  startAnimeCanal({
+    app: page, graphics: { tier: 'low' }, player: null, params: new URLSearchParams(), loading: () => loading, advance: part => seen.told.push(part),
+    load: async () => { seen.asked.push('code'); return { createAnimeCanal: made => new Promise(resolve => { seen.making = made; seen.finish = () => { page.on('update', () => { if (seen.enters && look.entered < parts) look.entered++; }); resolve(look); }; }) }; }, ...options
+  }).then(value => { seen.answer = value; }, error => { seen.answer = error.message; });
+  /** What one tick of the engine does. */
+  const frame = async (times = 1) => {
+    const before = seen.pictures;
+    for (let i = 0; i < times; i++) {
+      for (const name of ['update', 'framerender']) page.fire(name, .016);
+      if (page.autoRender || page.renderNextFrame) { seen.pictures++; page.fire('postrender'); page.renderNextFrame = false; }
+      page.fire('frameend'); await settle();
+    }
+    return seen.pictures - before;
+  };
+  return { page, loading, look, seen, frame };
+}
+
+test('behind the loading screen nothing is drawn until the look stands there whole, and it goes after three pictures of it', async t => {
+  const { page, loading, seen, frame } = curtain(t);
+  assert.equal(await frame(3), 3, 'the first pictures of the world are its own affair');
+  assert.deepEqual([seen.asked, seen.told], [[], []]);
+  loading.phase = 'SCENERY';
+  await frame();
+  assert.deepEqual(seen.asked, ['code']);
+  assert.equal(await frame(5), 0, 'while it is being made');
+  assert.equal(page.autoRender, true, 'and the page is as it was after every frame');
+  assert.equal(seen.making.covered(), true, 'so it is made quickly');
+  for (const part of [.2, .6, 1]) seen.making.tell(part);
+  seen.finish(); await settle();
+  assert.equal(await frame(2), 0, 'made, but not there');
+  seen.enters = true;
+  assert.equal(await frame(3), 0, 'half of it is no campus');
+  assert.deepEqual([await frame(), seen.answer], [1, 'waiting']);
+  await frame();
+  assert.equal(seen.answer, 'waiting');
+  assert.equal(await frame(), 1);
+  assert.equal(seen.answer.entered, 4);
+  assert.ok(seen.told.length > 6 && seen.told.every((part, i) => part > 0 && part < 1 && !(part < seen.told[i - 1])), `it tells how far it is: ${seen.told}`);
+  assert.deepEqual(['framerender', 'frameend', 'postrender'].map(name => page._callbacks.get(name)?.length ?? 0), [0, 0, 0], 'nothing goes on listening');
+});
+
+test('a picture somebody has asked for is not lost behind the loading screen', async t => {
+  const { page, loading, seen, frame } = curtain(t);
+  Object.assign(page, { autoRender: false, renderNextFrame: true });      // thirty frames a second, or a photo
+  loading.phase = 'SCENERY';
+  await frame(4);
+  assert.deepEqual([seen.pictures, page.autoRender, page.renderNextFrame], [1, false, false], 'the one of the frame in which the look begins');
+  page.renderNextFrame = true;
+  assert.equal(await frame(3), 0);
+  assert.equal(page.renderNextFrame, true);
+  loading.finished = true;
+  assert.equal(await frame(), 1);
+});
+
+test('when the world opens without the look it is drawn at once, and the look goes on beside it', async t => {
+  const { loading, seen, frame } = curtain(t);
+  loading.phase = 'SCENERY';
+  await frame(4);
+  Object.assign(loading, { finished: true, phase: 'READY' });
+  assert.equal(await frame(3), 3);
+  assert.deepEqual([seen.making.covered(), seen.answer], [false, 'waiting']);
+  seen.finish(); await settle();
+  assert.equal(seen.answer.entered, 0, 'nobody waits for its parts any more');
+  seen.enters = true;
+  assert.equal(await frame(4), 4, 'they come in one by one, as anybody can see');
+
+  // Late by a little: the world opens while the parts are coming.
+  const other = curtain(t);
+  other.loading.phase = 'SCENERY';
+  await other.frame(4);
+  other.seen.finish(); await settle(); other.seen.enters = true;
+  await other.frame(2);
+  Object.assign(other.loading, { finished: true, phase: 'READY' });
+  assert.equal(await other.frame(), 1);
+  assert.ok(other.seen.answer !== 'waiting');
+});
+
+test('nobody waits for a look that does not show now: in a room, on a tier without it, or after it gave up', async t => {
+  let indoors = true;
+  const room = curtain(t, { isOutdoors: () => !indoors });
+  room.loading.phase = 'SCENERY';
+  await room.frame();
+  assert.equal(room.seen.told[0], 1, 'the first thing it tells is that nobody has to wait');
+  await room.frame(2);
+  room.seen.finish(); await settle();
+  assert.equal(await room.frame(3), 3, 'the room is drawn');
+  assert.ok(room.seen.answer !== 'waiting');
+
+  const graphics = { tier: 'high' }, tier = curtain(t, { graphics, params: new URLSearchParams('lookTiers=low') });
+  tier.loading.phase = 'SCENERY';
+  assert.equal(await tier.frame(3), 3);
+  assert.deepEqual([tier.seen.asked, tier.seen.told[0], tier.seen.answer], [[], 1, 'waiting']);
+  Object.assign(tier.loading, { finished: true, phase: 'READY' });
+  await tier.frame(3);
+  graphics.tier = 'low'; await tier.frame();
+  assert.deepEqual(tier.seen.asked, ['code'], 'it comes when somebody wants it later');
+
+  const trouble = curtain(t);
+  trouble.loading.phase = 'SCENERY';
+  await trouble.frame(3);
+  trouble.seen.finish(); await settle(); trouble.seen.enters = true;
+  assert.equal(await trouble.frame(2), 0);
+  trouble.look.failed = 'no memory';
+  assert.equal(await trouble.frame(3), 3, 'today\'s campus');
+  assert.equal(trouble.seen.answer.failed, 'no memory');
+
+  for (const load of [async () => { throw new Error('404'); }, async () => ({ createAnimeCanal: async () => { throw new Error('404'); } })]) {
+    const broken = curtain(t, { load });
+    broken.loading.phase = 'SCENERY';
+    await broken.frame(2);
+    assert.equal(broken.seen.answer, '404');
+    assert.equal(await broken.frame(2), 2);
+  }
+});
+
 test('a job takes a small part of each frame, rests when it is told to, and cleans up whatever happens', async () => {
   const time = { now: () => at }, page = new pc.EventHandler();
   let at = 0, steps = 0, closed = 0;
@@ -86,6 +211,19 @@ test('a job takes a small part of each frame, rests when it is told to, and clea
   while (quick.answer === 'pending') await frame(2000);
   assert.deepEqual([quick.answer, steps, closed, quick.spent.longestStepMs], ['made', 40, 1, 3]);
   assert.ok(quick.spent.longestFrameMs <= 51 && quick.spent.totalMs === 120, JSON.stringify(quick.spent));
+
+  // Behind the loading screen nobody plays: it takes all of the frame, and tells after each how many steps are done.
+  let covered = true;
+  const heard = [], hidden = run(job(60, 3), { covered: () => covered, tell: steps => heard.push(steps) });
+  assert.equal(await frame(16), 22);
+  assert.equal(await frame(16), 22);
+  covered = false;
+  assert.equal(await frame(16), 11, 'four tenths of what the last frame took');
+  assert.deepEqual(heard, [22, 44, 55]);
+  while (hidden.answer === 'pending') await frame(16);
+  const deaf = run(job(9, 30), { tell() { throw new Error('nobody hears'); } });
+  await frame(16);
+  assert.deepEqual([deaf.answer, closed], ['nobody hears', 1]);
 
   let go = false;
   const resting = run(job(3, 1, () => NEXT_FRAME), { mayGo: () => go });
@@ -204,6 +342,68 @@ test('the look comes in one part per frame, and can be stopped at any moment wit
   assert.deepEqual(count(), before);
   assert.ok(oldTree.render.layers.length > 0);
   assert.ok(scope.resolve('uAcPlan'));
+});
+
+test('behind the loading screen all its parts come in one frame', async t => {
+  const { oldTree, world, count, before, parts, frame } = smallCampus(t), told = [];
+  let look = null;
+  createAnimeCanal({ ...world, covered: () => true, tell: part => told.push(part) }).then(value => { look = value; });
+  while (!look) { await frame(); assert.equal(parts(), 0, 'nothing shows while it is being made'); }
+  assert.ok(told.length > 3 && told.every((part, i) => part >= 0 && part <= 1 && !(part < told[i - 1])), `${told}`);
+  assert.deepEqual([look.status().entered, look.status().entrances], [0, 12]);
+  await frame();
+  assert.deepEqual([look.status().running, oldTree.render.layers.length], [true, 0]);
+  look.destroy();
+  assert.deepEqual(count(), before);
+  assert.ok(oldTree.render.layers.length > 0);
+});
+
+test('on a campus built without the old houses and trees the look comes in one frame, and they are there in the frame in which it goes', async t => {
+  const { oldTree, world, own, parts, frame } = smallCampus(t), layer = oldTree.parent, { environment } = world;
+  t.mock.method(console, 'warn', () => {});
+  let trouble = false;
+  const shown = () => oldTree.parent === layer && oldTree.render.layers.length > 0;
+  const visit = async more => {
+    let look = null;
+    layer.removeChild(oldTree);
+    const chunkRenderer = { ...world.chunkRenderer, lean: true, complete() { if (this.lean) { this.lean = false; layer.addChild(oldTree); } } };
+    createAnimeCanal({ ...world, chunkRenderer, ...more }).then(value => { look = value; });
+    while (!look) { await frame(); assert.equal(chunkRenderer.lean, true); }
+    return { look, chunkRenderer };
+  };
+  // No loading screen covers this: a campus without houses and trees is nothing to look at meanwhile.
+  const first = await visit();
+  await frame();
+  assert.deepEqual([first.look.status().running, first.chunkRenderer.lean, shown()], [true, true, false]);
+  first.look.setEnabled(false);
+  assert.deepEqual([parts(), first.chunkRenderer.lean, shown()], [0, false, true], 'switched off: the campus of before, whole and at once');
+  first.look.setEnabled(true);
+  await frame();
+  assert.ok(parts() <= 2 && shown(), 'from now on there is something to mix with');
+  for (let i = 0; i < 12; i++) await frame();
+  assert.deepEqual([first.look.status().running, shown()], [true, false]);
+  first.look.destroy();
+  assert.ok(shown());
+
+  // The loading screen gave up waiting in the very moment in which the look came.
+  const second = await visit();
+  await frame();
+  second.chunkRenderer.complete();
+  await frame();
+  assert.deepEqual([second.look.status().running, oldTree.parent === layer, oldTree.render.layers.length], [true, true, 0], 'what is added beneath it never shows');
+  second.look.destroy();
+  assert.ok(shown());
+
+  // It breaks down, or the graphics tier of this visit is not to have it.
+  const third = await visit({ environment: { ...environment, copyVisualLightingState: out => { if (trouble) throw new Error('no memory'); return environment.copyVisualLightingState(out); } } });
+  await frame();
+  assert.ok(third.look.status().running && !shown());
+  trouble = true; await frame(); trouble = false;
+  assert.deepEqual([third.look.status().failed, own().length, third.chunkRenderer.lean, shown()], ['no memory', 0, false, true]);
+  const fourth = await visit({ tiers: ['high'] });
+  await frame();
+  assert.deepEqual([fourth.look.status().entered, fourth.chunkRenderer.lean, shown()], [0, false, true]);
+  fourth.look.destroy();
 });
 
 test('whatever goes wrong, the whole look is given up, today\'s campus is there in the same frame, and the game goes on', async t => {

@@ -15,14 +15,18 @@ export function animeCanalTierPolicy(name) {
   return ANIME_CANAL_TIER_POLICY[name] ?? ANIME_CANAL_TIER_POLICY.medium;
 }
 
+/** Whether the world has its first complete picture and the loading screen still covers it, waiting for the look. */
+export const isCovered = loading => loading?.phase === 'SCENERY' && !loading.finished && !loading.failed && !loading.cancelled;
+
 /**
  * What the loading screen lets the look do now: 'go', 'wait' or 'never'. The
- * world always opens first. It gives up when its first complete picture takes a
- * minute, and nothing the look costs may ever count towards that minute; so the
- * look downloads and makes nothing before the world has opened, and nothing at
- * all when it failed or was left.
+ * world gives up when its first complete picture takes a minute, and nothing the
+ * look costs may ever count towards that minute. So the look downloads and makes
+ * nothing before that picture is there and the loading screen waits for the look
+ * alone, or before the world has opened; and nothing at all when the world failed
+ * or was left.
  */
 export function startAnswer(loading) {
-  if (!loading || loading.finished) return 'go';
+  if (!loading || loading.finished || isCovered(loading)) return 'go';
   return loading.failed || loading.cancelled ? 'never' : 'wait';
 }

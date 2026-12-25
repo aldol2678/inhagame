@@ -40,25 +40,21 @@ export { campusLamps };
 
 const LAID_ON = new Set([KIND.brick, KIND.paving, KIND.plaza]);
 
-/** Calls `visit(index, x, z, y)` for every map point under a triangle seen from above. */
-function eachUnder([ax, ay, az, bx, by, bz, cx, cy, cz], visit) {
+/** Calls `visit(index, y)` for every map point under a triangle seen from above; its corners begin in `list` at `at`. */
+function eachUnder(list, at, visit) {
+  const ax = list[at], ay = list[at + 1], az = list[at + 2], bx = list[at + 3], by = list[at + 4], bz = list[at + 5], cx = list[at + 6], cy = list[at + 7], cz = list[at + 8];
   const { columns, rows, step } = CAMPUS_MAP, { minX, minZ } = CAMPUS_FRAME, area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
   if (Math.abs(area) < 1e-9) return;
   const j0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) - minZ) / step - .5)), j1 = Math.min(rows - 1, Math.floor((Math.max(az, bz, cz) - minZ) / step - .5));
   const dydx = ((by - ay) * (cz - az) - (cy - ay) * (bz - az)) / area, dydz = ((cy - ay) * (bx - ax) - (by - ay) * (cx - ax)) / area;
   for (let j = j0; j <= j1; j++) {
-    const z = minZ + (j + .5) * step;
+    const z = minZ + (j + .5) * step, a = az > z, b = bz > z, c = cz > z;
     let from = Infinity, to = -Infinity;
-    for (const [px, pz, qx, qz] of [[ax, az, bx, bz], [bx, bz, cx, cz], [cx, cz, ax, az]]) {
-      if ((pz > z) === (qz > z)) continue;
-      const x = px + (qx - px) * (z - pz) / (qz - pz);
-      from = Math.min(from, x); to = Math.max(to, x);
-    }
+    if (a !== b) from = to = ax + (bx - ax) * (z - az) / (bz - az);
+    if (b !== c) { const x = bx + (cx - bx) * (z - bz) / (cz - bz); from = Math.min(from, x); to = Math.max(to, x); }
+    if (c !== a) { const x = cx + (ax - cx) * (z - cz) / (az - cz); from = Math.min(from, x); to = Math.max(to, x); }
     const i1 = Math.min(columns - 1, Math.floor((to - minX) / step - .5));
-    for (let i = Math.max(0, Math.ceil((from - minX) / step - .5)); i <= i1; i++) {
-      const x = minX + (i + .5) * step;
-      visit(j * columns + i, x, z, ay + dydx * (x - ax) + dydz * (z - az));
-    }
+    for (let i = Math.max(0, Math.ceil((from - minX) / step - .5)); i <= i1; i++) visit(j * columns + i, ay + dydx * (minX + (i + .5) * step - ax) + dydz * (z - az));
   }
 }
 
@@ -67,31 +63,37 @@ function eachUnder([ax, ay, az, bx, by, bz, cx, cy, cz], visit) {
  * where they meet, so an edge counts only where no other asphalt lies beyond it.
  */
 export function* edgeSteps(faces, isAsphalt) {
-  const CELL = 4, cells = new Map(), list = [], shared = new Map();
-  const key = (x, z) => `${Math.round(x * 50)},${Math.round(z * 50)}`;
+  const CELL = 4, FAR = 1 << 20, cells = new Map(), list = [], shared = new Set(), points = new Map();      // `list`: x and z of three corners, anticlockwise from above
+  const cellOf = (x, z) => Math.floor(x / CELL) * FAR + Math.floor(z / CELL), side = (from, to) => from * 0x4000000 + to;
+  const pointOf = (x, z) => { const key = Math.round(x * 50) * FAR * 4 + Math.round(z * 50); let n = points.get(key); if (n === undefined) points.set(key, n = points.size); return n; };
   for (let t = 0; t < faces.count; t++) {
     if (t % 4096 === 4095) yield;
     if (!isAsphalt(t) || faces.normals[t * 3 + 1] < .8) continue;
-    const c = faces.corners.subarray(t * 9, t * 9 + 9), ring = [[c[0], c[2]], [c[3], c[5]], [c[6], c[8]]];
-    if ((ring[1][0] - ring[0][0]) * (ring[2][1] - ring[0][1]) - (ring[1][1] - ring[0][1]) * (ring[2][0] - ring[0][0]) < 0) ring.reverse();
-    const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
-    for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++) for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) {
-      const at = `${i},${j}`;
-      if (!cells.has(at)) cells.set(at, []);
-      cells.get(at).push(ring);
+    const c = faces.corners, at = t * 9, bx = c[at + 3], bz = c[at + 5], from = list.length;
+    let ax = c[at], az = c[at + 2], cx = c[at + 6], cz = c[at + 8];
+    if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) < 0) [ax, az, cx, cz] = [cx, cz, ax, az];
+    list.push(ax, az, bx, bz, cx, cz);
+    const i1 = Math.floor(Math.max(ax, bx, cx) / CELL), j0 = Math.floor(Math.min(az, bz, cz) / CELL), j1 = Math.floor(Math.max(az, bz, cz) / CELL);
+    for (let i = Math.floor(Math.min(ax, bx, cx) / CELL); i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const cell = cells.get(i * FAR + j);
+      if (cell) cell.push(from); else cells.set(i * FAR + j, [from]);
     }
-    list.push(ring);
-    ring.forEach((p, k) => { const q = ring[(k + 1) % 3]; shared.set(`${key(...p)}|${key(...q)}`, true); });
+    const a = pointOf(ax, az), b = pointOf(bx, bz), d = pointOf(cx, cz);
+    shared.add(side(a, b)); shared.add(side(b, d)); shared.add(side(d, a));
   }
-  const covered = (x, z) => (cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []).some(ring => ring.every(([px, pz], k) => {
-    const [qx, qz] = ring[(k + 1) % 3];
-    return (qx - px) * (z - pz) - (qz - pz) * (x - px) >= 0;
-  }));
+  const inside = (px, pz, qx, qz, x, z) => (qx - px) * (z - pz) - (qz - pz) * (x - px) >= 0;
+  const covered = (x, z) => {
+    for (const n of cells.get(cellOf(x, z)) ?? []) {
+      const ax = list[n], az = list[n + 1], bx = list[n + 2], bz = list[n + 3], cx = list[n + 4], cz = list[n + 5];
+      if (inside(ax, az, bx, bz, x, z) && inside(bx, bz, cx, cz, x, z) && inside(cx, cz, ax, az, x, z)) return true;
+    }
+    return false;
+  };
   const edges = [];
-  for (const [n, ring] of list.entries()) for (let k = 0; k < 3; k++) {
-    if (k === 0 && n % 512 === 511) yield;
-    const [px, pz] = ring[k], [qx, qz] = ring[(k + 1) % 3], long = Math.hypot(qx - px, qz - pz);
-    if (long < 1e-4 || shared.has(`${key(qx, qz)}|${key(px, pz)}`)) continue;
+  for (let from = 0; from < list.length; from += 6) for (let k = 0; k < 6; k += 2) {
+    if (k === 0 && from % 3072 === 3066) yield;
+    const px = list[from + k], pz = list[from + k + 1], qx = list[from + (k + 2) % 6], qz = list[from + (k + 2) % 6 + 1], long = Math.hypot(qx - px, qz - pz);
+    if (long < 1e-4 || shared.has(side(pointOf(qx, qz), pointOf(px, pz)))) continue;
     const parts = Math.max(1, Math.ceil(long / 1.5)), nx = (qz - pz) / long, nz = -(qx - px) / long;    // to the outside
     for (let n = 0; n < parts; n++) {
       const a = n / parts, b = (n + 1) / parts, m = (a + b) / 2;
@@ -110,11 +112,11 @@ export function* surfaceSteps({ faces, paints }) {
   let work = 0;
   for (let t = 0; t < faces.count; t++) {
     if (faces.normals[t * 3 + 1] < .8) continue;
-    const own = paints[faces.tags[t]].kind;
-    eachUnder(faces.corners.subarray(t * 9, t * 9 + 9), (k, x, z, y) => {
+    const tag = faces.tags[t], own = paints[tag].kind;
+    eachUnder(faces.corners, t * 9, (k, y) => {
       work++;
       if (own === KIND.asphalt) road[k] = 1;
-      if (y >= top[k]) { top[k] = y; kind[k] = own; look[k] = faces.tags[t]; }
+      if (y >= top[k]) { top[k] = y; kind[k] = own; look[k] = tag; }
     });
     if (work > 40000) { work = 0; yield; }
   }
@@ -134,9 +136,10 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
     const j0 = Math.max(0, Math.floor((z0 - minZ) / step)), j1 = Math.min(rows - 1, Math.ceil((z1 - minZ) / step));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) visit(j * columns + i, minX + (i + .5) * step, minZ + (j + .5) * step);
   };
+  const far = (x, z) => Math.sqrt(x * x + z * z);
   const along = (x, z, ax, az, bx, bz) => {
     const dx = bx - ax, dz = bz - az, t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1));
-    return Math.hypot(x - ax - dx * t, z - az - dz * t);
+    return far(x - ax - dx * t, z - az - dz * t);
   };
   // A plaza laid over a road hides the road and its kerb; painted lines do not.
   const isRoad = k => road[k] === 1 && (kind[k] === KIND.asphalt || kind[k] === KIND.marking);
@@ -159,7 +162,7 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
   for (const [n, { x: cx, z: cz, radius }] of plants.entries()) {
     const wide = Math.min(6, Math.max(.8, radius * 1.05));
     around(cx - wide, cz - wide, cx + wide, cz + wide, (k, x, z) => {
-      const d = Math.hypot(x - cx, z - cz);
+      const d = far(x - cx, z - cz);
       foot[k] = Math.max(foot[k], .55 * clamp01(1 - d / wide) + .45 * clamp01(1 - d / .7));
     });
     if (n % 128 === 127) yield;
@@ -175,19 +178,23 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
   }
   yield;
   for (const { head } of lamps) around(head.x - 11, head.z - 11, head.x + 11, head.z + 11, (k, x, z) => {
-    const d = Math.hypot(x - head.x, z - head.z) / 11;
+    const d = far(x - head.x, z - head.z) / 11;
     glow[k] = Math.min(1, glow[k] + (d < 1 ? (1 - d * d) ** 2 * .78 : 0));
   });
   yield;
-  const grass = k => kind[k] === KIND.grass;
-  for (let k = 0; k < count; k++) {
-    const i = k % columns, j = (k - i) / columns;
-    if (i === 0 && j % 64 === 63) yield;
-    const beside = !grass(k) && [-1, 0, 1].some(b => j + b >= 0 && j + b < rows && [-1, 0, 1].some(a => i + a >= 0 && i + a < columns && grass(k + b * columns + a)));
-    data[k * 4] = Math.round(clamp01((isRoad(k) ? -near[k] : near[k]) / PATH_RANGE * .5 + .5) * 255);
-    data[k * 4 + 1] = Math.round(foot[k] * 255);
-    data[k * 4 + 2] = grass(k) && Math.abs(top[k]) <= 1 ? grassCode(paints[look[k]].paint, top[k]) : grass(k) || beside ? GRASS_CODE.near : 0;
-    data[k * 4 + 3] = Math.round(glow[k] * 255);
+  const besideGrass = (i, j) => {
+    for (let b = Math.max(0, j - 1); b <= Math.min(rows - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(columns - 1, i + 1); a++) if (kind[b * columns + a] === KIND.grass) return true;
+    return false;
+  };
+  for (let j = 0; j < rows; j++) {
+    if (j % 64 === 63) yield;
+    for (let i = 0, k = j * columns; i < columns; i++, k++) {
+      const grass = kind[k] === KIND.grass;
+      data[k * 4] = Math.round(clamp01((isRoad(k) ? -near[k] : near[k]) / PATH_RANGE * .5 + .5) * 255);
+      data[k * 4 + 1] = Math.round(foot[k] * 255);
+      data[k * 4 + 2] = grass && Math.abs(top[k]) <= 1 ? grassCode(paints[look[k]].paint, top[k]) : grass || besideGrass(i, j) ? GRASS_CODE.near : 0;
+      data[k * 4 + 3] = Math.round(glow[k] * 255);
+    }
   }
 }
 
@@ -203,25 +210,29 @@ export function paintCampusMap(scene) {
  * and z, B crests (bright) and hollows (dark), A how steep it is around here.
  */
 export function* reliefSteps({ heights, columns }) {
-  const { width, depth } = CAMPUS_FRAME, data = new Uint8Array(width * depth * 4);
-  const at = (i, j) => heights[Math.min(depth, Math.max(0, j)) * columns + Math.min(width, Math.max(0, i))];
-  const steep = new Float32Array(width * depth);
-  for (let j = 0; j < depth; j++) for (let i = 0; i < width; i++) {
-    if (i === 0 && j % 64 === 63) yield;
-    // Over two units instead of one, so the facets of the ground melt into each other.
-    const gx = (at(i + 2, j) + at(i + 2, j + 1) - at(i - 1, j) - at(i - 1, j + 1)) / 6, gz = (at(i, j + 2) + at(i + 1, j + 2) - at(i, j - 1) - at(i + 1, j - 1)) / 6;
-    const middle = (at(i, j) + at(i + 1, j) + at(i, j + 1) + at(i + 1, j + 1)) / 4;
-    const ring = (at(i - 2, j) + at(i + 3, j) + at(i, j - 2) + at(i, j + 3) + at(i - 2, j + 1) + at(i + 3, j + 1) + at(i + 1, j - 2) + at(i + 1, j + 3)) / 8, k = j * width + i;
-    steep[k] = Math.hypot(gx, gz);
-    data[k * 4] = Math.round(clamp01(gx / SLOPE_RANGE * .5 + .5) * 254);
-    data[k * 4 + 1] = Math.round(clamp01(gz / SLOPE_RANGE * .5 + .5) * 254);
-    data[k * 4 + 2] = Math.round(clamp01((middle - ring) * 1.6 + .5) * 254);
-  }
-  for (let j = 0; j < depth; j++) for (let i = 0; i < width; i++) {
-    if (i === 0 && j % 64 === 0) yield;
-    let sum = 0;
-    for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) sum += steep[Math.min(depth - 1, Math.max(0, j + b)) * width + Math.min(width - 1, Math.max(0, i + a))];
-    data[(j * width + i) * 4 + 3] = Math.round(clamp01(sum / 5 / .5) * 255);
+  const { width, depth } = CAMPUS_FRAME, data = new Uint8Array(width * depth * 4), steep = new Float32Array(width * depth);
+  // The heights with three more points on every side, which repeat the edge.
+  const wide = width + 7, high = new Float32Array(wide * (depth + 7));
+  for (let j = 0; j < depth + 7; j++) for (let i = 0; i < wide; i++) high[j * wide + i] = heights[Math.min(depth, Math.max(0, j - 3)) * columns + Math.min(width, Math.max(0, i - 3))];
+  const row = j => {
+    for (let i = 0, k = j * width, o = (j + 3) * wide + 3; i < width; i++, k++, o++) {
+      const p = o + wide, below = o - wide, above = p + wide;
+      // Over two units instead of one, so the facets of the ground melt into each other.
+      const gx = (high[o + 2] + high[p + 2] - high[o - 1] - high[p - 1]) / 6, gz = (high[above] + high[above + 1] - high[below] - high[below + 1]) / 6;
+      const middle = (high[o] + high[o + 1] + high[p] + high[p + 1]) / 4;
+      const ring = (high[o - 2] + high[o + 3] + high[below - wide] + high[above + wide] + high[p - 2] + high[p + 3] + high[below - wide + 1] + high[above + wide + 1]) / 8;
+      steep[k] = Math.sqrt(gx * gx + gz * gz);
+      data[k * 4] = Math.round(clamp01(gx / SLOPE_RANGE * .5 + .5) * 254);
+      data[k * 4 + 1] = Math.round(clamp01(gz / SLOPE_RANGE * .5 + .5) * 254);
+      data[k * 4 + 2] = Math.round(clamp01((middle - ring) * 1.6 + .5) * 254);
+    }
+  };
+  for (let j = 0; j < depth; j++) { if (j % 64 === 63) yield; row(j); }
+  for (let j = 0; j < depth; j++) {
+    if (j % 64 === 0) yield;
+    const down = Math.max(0, j - 1) * width, up = Math.min(depth - 1, j + 1) * width;
+    for (let i = 0, k = j * width; i < width; i++, k++)
+      data[k * 4 + 3] = Math.round(clamp01((steep[k] + steep[i < width - 1 ? k + 1 : k] + steep[i ? k - 1 : k] + steep[up + i] + steep[down + i]) / 5 / .5) * 255);
   }
   return data;
 }

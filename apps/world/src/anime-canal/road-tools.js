@@ -264,36 +264,52 @@ export class Sheets {
 /** The faces in their order, cut along some convex rings one after the other: what lies inside is left out, or gets the paint `will` where it had `was`; null takes just that paint away. */
 function* cutOut(faces, holes) {
   if (!holes.length) return faces;
-  const boxes = holes.map(({ ring }) => { const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; });
-  const list = [];                                      // whole faces by number, cut ones as [number, paint, three corners]
-  let laid = 0;
-  for (let t = 0; t < faces.count; t++) {
-    if (t % 2500 === 2499) yield;
-    if (t === faces.laid) laid = list.length;
-    const c = faces.corners.subarray(t * 9, t * 9 + 9), [x0, x1, z0, z1] = [Math.min(c[0], c[3], c[6]), Math.max(c[0], c[3], c[6]), Math.min(c[2], c[5], c[8]), Math.max(c[2], c[5], c[8])];
+  const boxes = new Float64Array(holes.length * 4), { corners: from } = faces;
+  holes.forEach(({ ring }, k) => { const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z); boxes.set([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], k * 4); });
+  /** The rings, in their order, whose boxes touch a square of the campus; most faces lie in one square. */
+  const SQUARE = 32, squares = new Map(), every = holes.map((_, k) => k), touching = (list, x0, x1, z0, z1) => list.filter(k => x1 >= boxes[k * 4] && x0 <= boxes[k * 4 + 1] && z1 >= boxes[k * 4 + 2] && z0 <= boxes[k * 4 + 3]);
+  const ringsNear = (x0, x1, z0, z1) => {
+    const i = Math.floor(x0 / SQUARE), j = Math.floor(z0 / SQUARE), key = i * 65536 + j;
+    if (x1 >= (i + 1) * SQUARE || z1 >= (j + 1) * SQUARE) return every;
+    if (!squares.has(key)) squares.set(key, touching(every, i * SQUARE, (i + 1) * SQUARE, j * SQUARE, (j + 1) * SQUARE));
+    return squares.get(key);
+  };
+  /** The pieces of one face, or null when nothing is cut out of it. */
+  const piecesOf = t => {
+    const at = t * 9, x0 = Math.min(from[at], from[at + 3], from[at + 6]), x1 = Math.max(from[at], from[at + 3], from[at + 6]), z0 = Math.min(from[at + 2], from[at + 5], from[at + 8]), z1 = Math.max(from[at + 2], from[at + 5], from[at + 8]);
     let pieces = null;
-    boxes.forEach((box, k) => {
+    for (const k of ringsNear(x0, x1, z0, z1)) {
+      if (x1 < boxes[k * 4] || x0 > boxes[k * 4 + 1] || z1 < boxes[k * 4 + 2] || z0 > boxes[k * 4 + 3]) continue;
       const { ring, was, will } = holes[k], any = will === undefined;
-      if (x1 < box[0] || x0 > box[1] || z1 < box[2] || z0 > box[3] || (!any && ((pieces ? !pieces.some(({ tag }) => tag === was) : faces.tags[t] !== was) || (t >= faces.laid && c[1] + c[4] + c[7] !== 0)))) return;
+      if (!any && ((pieces ? !pieces.some(({ tag }) => tag === was) : faces.tags[t] !== was) || (t >= faces.laid && from[at + 1] + from[at + 4] + from[at + 7] !== 0))) continue;
       let touched = false;
-      const before = pieces ?? [{ tag: faces.tags[t], piece: [0, 3, 6].map(i => [...c.subarray(i, i + 3)]) }], after = before.flatMap(one => {
+      const before = pieces ?? [{ tag: faces.tags[t], piece: [0, 3, 6].map(i => [...from.subarray(at + i, at + i + 3)]) }], after = before.flatMap(one => {
         const cut = !any && one.tag !== was ? null : parted(one.piece, ring);
         if (!cut) return [one];
         touched = true;
         return [...cut.around.map(piece => ({ tag: one.tag, piece })), ...any || will === null ? [] : [{ tag: will, piece: cut.inner }]];
       });
       if (touched) pieces = after;
-    });
+    }
+    return pieces;
+  };
+  const list = [];                                      // whole faces by number, cut ones as [number, paint, three corners]
+  let laid = 0;
+  for (let t = 0; t < faces.count; t++) {
+    if (t % 2500 === 2499) yield;
+    if (t === faces.laid) laid = list.length;
+    const pieces = piecesOf(t);
     if (!pieces) list.push(t);
     else for (const { tag, piece } of pieces) for (let k = 2; k < piece.length; k++) list.push([t, tag, piece[0], piece[k - 1], piece[k]]);
   }
   yield;
   const count = list.length, corners = new Float32Array(count * 9), tags = new Uint16Array(count), normals = new Float32Array(count * 3);
-  for (const [i, face] of list.entries()) {
+  for (let i = 0; i < count; i++) {
     if (i % 8000 === 7999) yield;
-    const whole = typeof face === 'number', from = whole ? face : face[0];
-    corners.set(whole ? faces.corners.subarray(from * 9, from * 9 + 9) : face.slice(2).flat(), i * 9);
-    tags[i] = whole ? faces.tags[from] : face[1]; normals.set(faces.normals.subarray(from * 3, from * 3 + 3), i * 3);
+    const face = list[i], whole = typeof face === 'number', own = whole ? face : face[0];
+    if (whole) for (let k = 0; k < 9; k++) corners[i * 9 + k] = from[own * 9 + k]; else for (let k = 0; k < 9; k++) corners[i * 9 + k] = face[2 + Math.floor(k / 3)][k % 3];
+    for (let k = 0; k < 3; k++) normals[i * 3 + k] = faces.normals[own * 3 + k];
+    tags[i] = whole ? faces.tags[own] : face[1];
   }
   return { count, corners, tags, normals, laid: faces.count === faces.laid ? count : laid };
 }

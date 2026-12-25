@@ -3,6 +3,7 @@ import {buildStudentCenterConnected} from './student-center-connected-renderer.j
 import { FACILITIES, towerParts } from './campus-facilities.js';
 import { polygon,surface } from './campus-render-kit.js';
 import { FacilityMeshBatch } from './facility-mesh-batch.js';
+import { EVERY_PART } from './campus-parts.js';
 import { fillSports } from './sports-detail-geometry.js';
 import { SPORTS_FLOOR, LOWERED_SPORTS_IDS } from './stadium-stands-layout.js';
 import { fillHeideggerForest } from './heidegger-forest-geometry.js';
@@ -66,16 +67,18 @@ function facade(batch,f,ring,h,style,skipEdges=[]) {
     batch.box(trim,at(.5,h-.12,.06),[len,.24,.35],yaw);
   }
 }
-function court(root,batch,f) {
+function court(root,batch,f,parts) {
   const grass=f.style==='park'||f.style==='stadium',color=grass?'#607c48':f.style==='agora'?'#408f88':f.style==='parking'?'#737b79':f.style==='tennis'?'#bc9571':'#6c9290';
-  polygon(root,f.id+'_surface',f.rings[0],surface(color),{y:f.style==='agora'?AGORA.height+.02:.035});
+  if(parts.has(f.id+'_surface'))polygon(root,f.id+'_surface',f.rings[0],surface(color),{y:f.style==='agora'?AGORA.height+.02:.035});
+  if(!parts.has(f.id+'_details'))return;
   if(f.style==='agora'){
     // The mapped green terrace, supported stair opening and photographed cross-path.
     buildAgoraStructure(root,batch);
     return;
   }
   if(f.id==='lmk_hawaii_park'){
-    buildStreetSigns(root,fillHawaiiParkDressing(batch),'hawaii_park_field_lettering');
+    const letters=fillHawaiiParkDressing(batch);
+    if(parts.has('hawaii_park_field_lettering'))buildStreetSigns(root,letters,'hawaii_park_field_lettering');
     fillHawaiiAscent(batch);
     return;
   }
@@ -109,23 +112,26 @@ function landmark(root,batch,f) {
     fillGazebo(batch);
   }
 }
-export function buildCampusFacilities(root,ids,tier='BASE') {
-  for(const f of FACILITIES.filter(f=>ids.includes(f.id))){
-    if(f.id==='bldg_07'){buildStudentCenterConnected(root,tier);continue;}
-    const batch=new FacilityMeshBatch();
+export function buildCampusFacilities(root,ids,tier='BASE',parts=EVERY_PART) {
+  for(const f of FACILITIES.filter(f=>ids.includes(f.id)&&parts.touches(f.id))){
+    if(f.id==='bldg_07'){buildStudentCenterConnected(root,tier,{parts});continue;}
+    const batch=f.kind==='building'?new FacilityMeshBatch():parts.batch(tier==='BASE'?f.id+'_details':f.id+'_'+tier);
     const group=new pc.Entity(tier==='BASE'?f.id:f.id+'_'+tier);root.addChild(group);
     if(LOWERED_SPORTS_IDS.includes(f.id))group.setLocalPosition(0,SPORTS_FLOOR,0);
     if(f.id==='fac_agora_courtyard'&&tier==='NEAR')buildAgoraNear(group);
     if(f.id==='bldg_07'&&tier==='BASE')buildStudentTerraces(group);
     if(f.id==='bldg_07'&&tier==='NEAR')buildPondFurniture(group);
     if(f.kind==='building'){
-      if(['bldg_05','bldg_60th'].includes(f.id)){
-        if(tier==='BASE'){fillNorthEntrances(batch,f.id);if(f.id==='bldg_05')fillFiveGardenPaths(batch);}
-        if(tier==='NEAR'){
-          fillNorthFurniture(batch,f.id);fillNorthPhotoTower(batch,f,tier);
-          if(f.id==='bldg_05'){fillFiveFacade(batch,tier);fillFivePhotoEntry(batch);}
-          else fillAnniversaryFacade(batch,tier);
-        }
+      if(f.id==='bldg_dorm1'&&tier==='NEAR'&&parts.has('dorm1_entrance_name'))buildStreetSigns(group,[DORM_1_NAME_SIGN],'dorm1_entrance_name');
+      if(tier==='BASE'&&['bldg_05','bldg_60th'].includes(f.id)&&parts.has(f.id+'_details')){
+        fillNorthEntrances(batch,f.id);if(f.id==='bldg_05')fillFiveGardenPaths(batch);
+      }
+      // Everything else is the house itself, which is one part.
+      if(!parts.has(f.id)){batch.finish(group,f.id+'_details',{castShadows:false});continue;}
+      if(tier==='NEAR'&&['bldg_05','bldg_60th'].includes(f.id)){
+        fillNorthFurniture(batch,f.id);fillNorthPhotoTower(batch,f,tier);
+        if(f.id==='bldg_05'){fillFiveFacade(batch,tier);fillFivePhotoEntry(batch);}
+        else fillAnniversaryFacade(batch,tier);
       }
       if(tier==='BASE')for(const [i,part] of f.parts.entries()){
         polygon(group,f.id+'_body_'+i,part,surface(f.id==='bldg_05'?NORTH_PHOTO_COLORS.stone:f.style==='dorm'?'#e7e6dd':f.style==='student'?'#cbbda1':stone),{height:f.height});
@@ -145,10 +151,7 @@ export function buildCampusFacilities(root,ids,tier='BASE') {
       }
       if(tier==='NEAR'&&['bldg_06','bldg_09'].includes(f.id))fillAgoraEnclosingFacade(batch,f.id,tier);
       if(f.id==='bldg_hitech'&&tier==='NEAR')fillHitechEntry(batch,f);
-      if(f.id==='bldg_dorm1'&&tier==='NEAR'){
-        buildDorm1EntranceDetail(batch,'NEAR');
-        buildStreetSigns(group,[DORM_1_NAME_SIGN],'dorm1_entrance_name');
-      }
+      if(f.id==='bldg_dorm1'&&tier==='NEAR')buildDorm1EntranceDetail(batch,'NEAR');
       if(tier==='DETAIL'){
         if(f.id==='bldg_dorm1')buildDorm1EntranceDetail(batch,'DETAIL');
         if(f.id==='bldg_05')fillFiveFacade(batch,tier);
@@ -171,8 +174,8 @@ export function buildCampusFacilities(root,ids,tier='BASE') {
         for(let i=0;i<4;i++)batch.box(trim,[136.8,2+i*2.3,12.8],[.35,.2,2.2]);
         fillStudentFront(batch,f);
       }
-    }else if(tier==='BASE'&&f.kind==='ground')court(group,batch,f);
-    else if(tier==='NEAR'&&['stadium','basketball','tennis','court'].includes(f.style))fillSports(batch,f,'NEAR');
+    }else if(tier==='BASE'&&f.kind==='ground')court(group,batch,f,parts);
+    else if(tier==='NEAR'&&['stadium','basketball','tennis','court'].includes(f.style)){if(parts.has(f.id+'_NEAR'))fillSports(batch,f,'NEAR');}
     else if(f.style==='dragon')fillBiryongTower(batch,tier);
     else if(tier==='BASE')landmark(group,batch,f);
     batch.finish(group,f.id+'_details',{castShadows:f.kind==='landmark'});

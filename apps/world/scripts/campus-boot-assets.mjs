@@ -20,6 +20,9 @@ export function campusBootAssets(html) {
   const recovery = html.match(/<script\b[^>]*\bsrc="(\/src\/lobby\/boot-recovery\.js[^"]*)"/)?.[1];
   assert.match(main ?? '', /^\/src\/main\.js\?v=[a-f0-9]{12}$/);
   assert.match(recovery ?? '', /^\/src\/lobby\/boot-recovery\.js\?v=[a-f0-9]{12}$/);
+  const loading = html.match(/<script\b[^>]*\bsrc="(\/src\/lobby\/lobby-loading\.js[^"]*)"/)?.[1];
+  assert.match(loading ?? '', /^\/src\/lobby\/lobby-loading\.js\?v=[a-f0-9]{12}$/);
+  assert.equal(imports['/src/lobby/lobby-loading.js'], loading, 'The page and its modules must share one loading screen');
   for (const path of layouts) assert.ok(imports[path], 'Missing versioned campus geometry: ' + path);
   const geometry = Object.keys(imports).filter(path => path.startsWith('/src/'));
   for (const path of geometry) {
@@ -29,7 +32,6 @@ export function campusBootAssets(html) {
   }
   return {
     engine, geometry,
-    urls: [engine, main, recovery, '/src/lobby/lobby-loading.js', '/src/webgpu-device.js',
-      ...geometry.map(path => imports[path])]
+    urls: [...new Set([engine, main, recovery, loading, '/src/webgpu-device.js', ...geometry.map(path => imports[path])])]
   };
 }

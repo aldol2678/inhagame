@@ -1,5 +1,5 @@
 import { beyond, LAND } from './town-plan.js';
-import { realMap, within } from './real-map.js';
+import { realMap } from './real-map.js';
 
 // A picture of the land right around the campus, painted from the real map. The
 // land is one sheet; its streets, greens and yards are read from here.
@@ -34,7 +34,14 @@ export function* townMapSteps({ streets, town, greens, trees } = realMap()) {
   }
   for (const { ring, dense } of greens) {
     const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z), full = dense ? Math.min(1, dense * 1.45) : .8;
-    around(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), (k, x, z) => { if (beyond(x, z) && within([x, z], ring)) lush[k] = Math.max(lush[k], full); });
+    // A place lies in the ring when an odd number of its sides are crossed on the way out along x.
+    let row = NaN, crossed = [];
+    around(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), (k, x, z) => {
+      if (z !== row) { row = z; crossed = ring.flatMap(([ax, az], i) => { const [bx, bz] = ring.at(i - 1); return az > z !== bz > z ? [(bx - ax) * (z - az) / (bz - az) + ax] : []; }); }
+      let inside = false;
+      for (const at of crossed) if (x < at) inside = !inside;
+      if (inside && beyond(x, z)) lush[k] = Math.max(lush[k], full);
+    });
     yield;
   }
   for (const [n, { x: cx, z: cz, wide, deep, turn }] of town.entries()) {
