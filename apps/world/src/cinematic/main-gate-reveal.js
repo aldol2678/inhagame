@@ -25,6 +25,7 @@ const mixPoint = (a, b, t) => ({
   z: lerp(a.z, b.z, t)
 });
 
+const JOURNEY_REVEAL_SECONDS = 2.4;
 const PORTRAIT_ASPECT_MAX = 0.78;
 const PORTRAIT_ASPECT_FULL = 0.48;
 const portraitFactor = aspect => {
@@ -34,11 +35,11 @@ const portraitFactor = aspect => {
 const portraitFrame = (pose, time, aspect) => {
   const portrait = portraitFactor(aspect);
   if (portrait <= 0) return pose;
-  const progress = clamp01(time / 6.4);
+  const progress = clamp01(time / JOURNEY_REVEAL_SECONDS);
   // Portrait screens expose much more vertical FOV. Tilt down progressively so the campus
   // occupies the upper half instead of leaving a large sky slab, while keeping x/z path parity.
-  const lookDown = lerp(1.7, 3.0, progress) * portrait;
-  const fovTighten = lerp(1.2, 2.4, progress) * portrait;
+  const lookDown = lerp(0.65, 0.85, progress) * portrait;
+  const fovTighten = lerp(1.2, 1.8, progress) * portrait;
   return {
     pos: { ...pose.pos },
     look: { ...pose.look, y: pose.look.y - lookDown },
@@ -46,37 +47,35 @@ const portraitFrame = (pose, time, aspect) => {
   };
 };
 
+// A short, near-gate arc: no extra trip to distant scenery. The director blends
+// back to the real gameplay camera (including collision correction) at the end.
 const SHOT_A = Object.freeze({
-  from: Object.freeze({ pos: point(-9, -8, 3.6), look: point(19, 0, 3.2), fov: 57 }),
-  to: Object.freeze({ pos: point(8, 13, 8.8), look: point(38, 0, 5.2), fov: 60 })
+  from: Object.freeze({ pos: point(-8, -5, 4.6), look: point(7, 0, 2.4), fov: 58 }),
+  to: Object.freeze({ pos: point(-5, -2, 3.7), look: point(6, 0, 2.2), fov: 60 })
 });
 const SHOT_B = Object.freeze({
   from: SHOT_A.to,
-  to: Object.freeze({
-    pos: point(34, -18, 15.5),
-    look: Object.freeze({ x: mainStop.x, y: 6.2, z: mainStop.z }),
-    fov: 64
-  })
+  to: Object.freeze({ pos: point(-3.5, 0, 2.8), look: point(5, 0, 2.0), fov: 62 })
 });
 
 export const MAIN_GATE_REVEAL_V01 = Object.freeze({
   id: "MAIN_GATE_REVEAL_V01",
-  duration: 6.4,
+  duration: JOURNEY_REVEAL_SECONDS,
   blendSeconds: 0.48,
-  streamingLeadSeconds: 1.35,
+  streamingLeadSeconds: 0.8,
   skippable: true,
   poseAt(time = 0, { aspect = null } = {}) {
-    const t = Math.max(0, Math.min(6.4, Number(time) || 0));
+    const t = Math.max(0, Math.min(JOURNEY_REVEAL_SECONDS, Number(time) || 0));
     let pose;
-    if (t <= 2.35) {
-      const q = smooth(t / 2.35);
+    if (t <= 1.1) {
+      const q = smooth(t / 1.1);
       pose = {
         pos: mixPoint(SHOT_A.from.pos, SHOT_A.to.pos, q),
         look: mixPoint(SHOT_A.from.look, SHOT_A.to.look, q),
         fov: lerp(SHOT_A.from.fov, SHOT_A.to.fov, q)
       };
     } else {
-      const q = smooth((t - 2.35) / (6.4 - 2.35));
+      const q = smooth((t - 1.1) / (JOURNEY_REVEAL_SECONDS - 1.1));
       pose = {
         pos: mixPoint(SHOT_B.from.pos, SHOT_B.to.pos, q),
         look: mixPoint(SHOT_B.from.look, SHOT_B.to.look, q),

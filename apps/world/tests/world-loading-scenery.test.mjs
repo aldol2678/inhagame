@@ -133,3 +133,61 @@ test('a visit that is left stops waiting, and one without a look or with a faile
   const never = failed.wait(new Promise(() => {})); await settle();
   assert.deepEqual([never.answer, failed.beats.size], ['none', 0]);
 });
+
+test('journey map advances only with the authoritative loader bar; failure and finish preserve gates', () => {
+  const signs = [25, 50, 75, 100].map(at => ({ dataset: { journeyAt: String(at) } }));
+  let visual, aria, errorText;
+  const journey = { style: { setProperty(name, value) { assert.equal(name, '--journey-progress'); visual = value; } },
+    querySelectorAll(selector) { assert.equal(selector, '[data-journey-at]'); return signs; } };
+  const root = { dataset: {}, querySelector(selector) { assert.equal(selector, '.induck-journey-map'); return journey; }, classList: { add() {} } };
+  const percent = {}, message = {}, bar = { style: {}, setAttribute() {}, parentElement: { setAttribute(name, value) { aria = Number(value); } } };
+  const lobby = { inert: false };
+  const loading = createWorldLoading({ root, percentElement: percent, messageElement: message, barElement: bar, interactionRoot: lobby,
+    recovery: null, timers: { setTimeout() { return 1; }, clearTimeout() {} } });
+  const check = () => {
+    assert.equal(visual, percent.textContent);
+    assert.equal(visual, bar.style.width);
+    assert.equal(aria + '%', visual);
+    assert.deepEqual(signs.map(sign => sign.dataset.reached), signs.map(sign => String(aria >= Number(sign.dataset.journeyAt))));
+  };
+  check();
+  assert.equal(lobby.inert, true);
+  loading.reserve(.4); loading.setPhase('WORLD'); check();
+  loading.setPhase('CHARACTER'); check();
+  loading.setPhase('RENDERING'); loading.setPhase('SCENERY'); loading.advance(.8); check();
+  assert.equal(loading.finish(), false, 'illustration cannot release the world');
+  assert.notEqual(visual, '100%');
+  loading.setEssentialReady(true); loading.setRenderReady(true);
+  loading.finish(); check(); assert.equal(visual, '100%'); assert.equal(lobby.inert, false);
+
+  const failed = createWorldLoading({ root, messageElement: message, interactionRoot: lobby,
+    recovery: null, timers: { setTimeout() { return 1; }, clearTimeout() {} } });
+  failed.setPhase('WORLD');
+  const frozen = visual;
+  failed.fail('Error'); errorText = message.textContent;
+  assert.equal(failed.setPhase('ASSETS'), false); assert.equal(failed.finish(), false);
+  assert.equal(visual, frozen); assert.equal(errorText, 'Error'); assert.equal(lobby.inert, true);
+});
+
+test('the full-screen popup book uses one small local atlas and keeps the original accessible loading gate', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { createHash } = await import('node:crypto');
+  const [html, css, atlas, manifest] = await Promise.all([
+    readFile(new URL('../campus/index.html', import.meta.url), 'utf8'),
+    readFile(new URL('../src/lobby/induck-loading-scene.css', import.meta.url), 'utf8'),
+    readFile(new URL('../src/lobby/induck-popup-campus.webp', import.meta.url)),
+    readFile(new URL('../../../ASSET_PROVENANCE.json', import.meta.url), 'utf8')
+  ]);
+  const loader = html.slice(html.indexOf('id="world-loading"'), html.indexOf('id="application"'));
+  const arrival = html.slice(html.indexOf('id="induck-journey-arrival"'), html.indexOf('id="cinematic-skip"'));
+  assert.deepEqual([...loader.matchAll(/data-journey-at="(\d+)"/g)].map(m => Number(m[1])), [25,50,75,100]);
+  assert.deepEqual([...arrival.matchAll(/data-journey-at="(\d+)" data-reached="true"/g)].map(m => Number(m[1])), [25,50,75,100]);
+  assert.match(loader, /role="progressbar"[^>]+aria-valuenow="6"/);
+  assert.match(loader, /id="world-loading-retry"/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
+  assert.match(css, /induck-popup-campus\.webp/);
+  assert.doesNotMatch(css, /url\(["']?https?:/);
+  assert.ok(atlas.byteLength < 350_000, 'one lightweight local decorative resource');
+  const record = JSON.parse(manifest).assets.find(a => a.path === 'apps/world/src/lobby/induck-popup-campus.webp');
+  assert.equal(record.sha256, createHash('sha256').update(atlas).digest('hex'));
+});

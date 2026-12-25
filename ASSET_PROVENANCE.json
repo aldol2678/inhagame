@@ -126,6 +126,13 @@
       "visualReference": "Owner field-visit photographs of the central canal were looked at for colour, proportion and mood only; no photograph or crop of one is stored or sampled. No particular animation title or studio was used as a model.",
       "textureUsage": "Light, cover and shape values in the colour channels; final colours come from apps/world/src/anime-canal/palette.js.",
       "approvalStatus": "pilot behind a preview switch that is off by default; look not yet approved by the owner"
+    },
+    {
+      "path": "apps/world/src/lobby/induck-popup-campus.webp",
+      "sha256": "ec3c271da116b4a093ba2b903828789707b1e390966026ca5ff326f9caa46b36",
+      "provenance": "Original OpenAI image-generated decorative paper pop-up campus dioramas commissioned for the INHA WORLD intro. Generated from descriptive text; no photograph, logo, university source artwork, or game screenshot supplied. Alpha atlas cropped to 1536×605 and encoded as WebP.",
+      "visualReference": "Imagined symbolic library, pond and clocktower motifs, not measured architectural reconstructions or exact geography.",
+      "approvalStatus": "Draft preview only; visual approval pending."
     }
   ],
   "generator": "Mixed per-asset provenance; see each asset",

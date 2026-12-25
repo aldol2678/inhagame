@@ -4,13 +4,13 @@ import { MAIN_GATE_REVEAL_V01 } from "../src/cinematic/main-gate-reveal.js";
 import { MAIN_GATE_SPAWN } from "../src/campus-spawn.js";
 import { TOUR_STOPS } from "../src/campus-layout.js";
 
-test("main gate reveal stays finite, bounded in duration and ends aimed at the authored main-hall stop", () => {
+test("main gate reveal stays finite, bounded in duration and ends near the authored gameplay spawn", () => {
   assert.equal(MAIN_GATE_REVEAL_V01.id, "MAIN_GATE_REVEAL_V01");
   assert.equal(MAIN_GATE_REVEAL_V01.skippable, true);
-  assert.ok(MAIN_GATE_REVEAL_V01.duration > 4 && MAIN_GATE_REVEAL_V01.duration < 10);
+  assert.ok(MAIN_GATE_REVEAL_V01.duration >= 2 && MAIN_GATE_REVEAL_V01.duration <= 3);
   assert.ok(MAIN_GATE_REVEAL_V01.streamingLeadSeconds > 0);
 
-  for (const time of [0, 1, 2.35, 4.5, MAIN_GATE_REVEAL_V01.duration]) {
+  for (const time of [0, .4, 1.1, 1.8, MAIN_GATE_REVEAL_V01.duration]) {
     const pose = MAIN_GATE_REVEAL_V01.poseAt(time);
     for (const point of [pose.pos, pose.look]) {
       assert.ok(Number.isFinite(point.x));
@@ -25,13 +25,14 @@ test("main gate reveal stays finite, bounded in duration and ends aimed at the a
 
   const main = TOUR_STOPS.find(stop => stop.id === "main");
   const last = MAIN_GATE_REVEAL_V01.poseAt(MAIN_GATE_REVEAL_V01.duration);
-  assert.ok(Math.abs(last.look.x - main.x) < 1e-9);
-  assert.ok(Math.abs(last.look.z - main.z) < 1e-9);
+  assert.ok(Math.hypot(last.pos.x - MAIN_GATE_SPAWN.x, last.pos.z - MAIN_GATE_SPAWN.z) <= 5);
+  assert.ok(Math.hypot(last.look.x - MAIN_GATE_SPAWN.x, last.look.z - MAIN_GATE_SPAWN.z) <= 6);
+  assert.ok((last.look.x - MAIN_GATE_SPAWN.x) * (main.x - MAIN_GATE_SPAWN.x) + (last.look.z - MAIN_GATE_SPAWN.z) * (main.z - MAIN_GATE_SPAWN.z) > 0);
 });
 
 
 test("portrait framing tilts down and tightens FOV without changing the authored camera path", () => {
-  for (const time of [0.65, 2.35, 5.15, MAIN_GATE_REVEAL_V01.duration]) {
+  for (const time of [0.4, 1.1, 1.8, MAIN_GATE_REVEAL_V01.duration]) {
     const desktop = MAIN_GATE_REVEAL_V01.poseAt(time, { aspect: 1280 / 720 });
     const portrait = MAIN_GATE_REVEAL_V01.poseAt(time, { aspect: 390 / 844 });
     assert.equal(portrait.pos.x, desktop.pos.x);
@@ -45,7 +46,7 @@ test("portrait framing tilts down and tightens FOV without changing the authored
 });
 
 test("landscape and desktop aspects preserve the original reveal framing", () => {
-  const baseline = MAIN_GATE_REVEAL_V01.poseAt(5.15);
-  assert.deepEqual(MAIN_GATE_REVEAL_V01.poseAt(5.15, { aspect: 1280 / 720 }), baseline);
-  assert.deepEqual(MAIN_GATE_REVEAL_V01.poseAt(5.15, { aspect: 844 / 390 }), baseline);
+  const baseline = MAIN_GATE_REVEAL_V01.poseAt(1.8);
+  assert.deepEqual(MAIN_GATE_REVEAL_V01.poseAt(1.8, { aspect: 1280 / 720 }), baseline);
+  assert.deepEqual(MAIN_GATE_REVEAL_V01.poseAt(1.8, { aspect: 844 / 390 }), baseline);
 });

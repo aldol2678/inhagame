@@ -53,6 +53,11 @@ const readFrame = page => page.evaluate(() => {
       return { x: q.x, y: q.y, z: q.z };
     })(),
     bodyCinematic: document.body.dataset.cinematic ?? null,
+    arrivalVisible: (() => {
+      const el = document.getElementById("induck-journey-arrival");
+      const style = el && getComputedStyle(el);
+      return Boolean(style && style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > .05);
+    })(),
     skipVisible: (() => {
       const el = document.getElementById("cinematic-skip");
       const style = el ? getComputedStyle(el) : null;
@@ -104,9 +109,7 @@ try {
 
       const entry = { name: spec.name, viewport: spec.viewport, frames: [] };
       for (const shot of [
-        { id: "opening", elapsed: 0.65 },
-        { id: "rise", elapsed: 2.35 },
-        { id: "vista", elapsed: 5.15 }
+        { id: "gate-reveal", elapsed: 0.95 }
       ]) {
         await wait(target => {
           const c = window.__INHAGAME_P0__?.getStatus?.().cinematic;
@@ -131,6 +134,7 @@ try {
       entry.completed = await readFrame(page);
       assert.equal(entry.completed.bodyCinematic, null);
       assert.equal(entry.completed.skipVisible, false);
+      assert.equal(entry.completed.arrivalVisible, false);
       assert.equal(entry.completed.inputEnabled, true);
       assert.equal(entry.completed.orbitInputEnabled, true);
       assert.ok(Math.abs(entry.completed.fov - 62) < 1e-6, "gameplay FOV is restored");
