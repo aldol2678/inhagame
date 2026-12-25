@@ -116,7 +116,7 @@ export async function startLifeLoop({
   const chip = createLifeLoopChip({ doc, onOpen: openBag });
   const props = [
     { id: "life-workbench", view: "workbench", place: LIFE_WORKBENCH, height: 1.5, icon: "🧵", label: "작업대 쓰기", title: "생활 작업대", hint: () => "모은 재료로 만들어요" },
-    { id: "life-project-board", view: "project", place: LIFE_PROJECT_BOARD, height: 1.75, icon: "🏗️", label: "건설 게시판 보기", title: "행복기숙사 공동 건설", hint: () => `모의 진행 ${Math.round(projectProgress(store.state.project) * 100)}%` }
+    { id: "life-project-board", view: "project", place: LIFE_PROJECT_BOARD, height: 1.75, icon: "🏗️", label: "건설 게시판 보기", title: "행복기숙사 모의 건설", hint: () => `모의 진행 ${Math.round(projectProgress(store.state.project) * 100)}%` }
   ];
 
   // ---- the room -----------------------------------------------------------------------------------------

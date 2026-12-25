@@ -3,7 +3,7 @@
 import { LIFE_ITEM_BY_ID, LIFE_PROJECT, lifeItemName, lifeItemSubject, projectStage } from "./life-loop-catalog.js";
 import { projectProgress } from "./life-loop-progress.js";
 
-const SETTLE_MS = 350;
+const SETTLE_MS = 350, percentOf = project => Math.round(projectProgress(project) * 100);
 const REFUSED = Object.freeze({ NOT_ENOUGH: "가방의 수량이 모자라요.", NOT_NEEDED: "이 재료는 이미 다 모였어요.", PROJECT_FINISHED: "모의 건설은 이미 끝났어요.", UNKNOWN: "보태지 못했어요. 재료는 그대로예요." });
 
 /** What of the current stage can be given now: { itemId, held, remaining, most } for every open requirement. */
@@ -32,7 +32,7 @@ export function createProjectView({ store, createId, onContributed = () => {}, s
     onContributed(receipt);
   }
   return Object.freeze({
-    title: "🏗️ 행복기숙사 공동 건설",
+    title: "🏗️ 행복기숙사 공동 건설 (모의)",
     note: "모의 진행이에요. 실제 공사나 다른 이용자의 기여가 아니고, 이 기기에만 남아요.",
     onOpen() { quantity = 1; },
     render({ el }) {
@@ -44,11 +44,11 @@ export function createProjectView({ store, createId, onContributed = () => {}, s
         row.append(el("strong", "", `${entry.number}. ${entry.name}`), el("small", "", done ? "완료" : row.dataset.state === "now" ? "진행 중" : "다음"));
         stages.append(row);
       }
-      const percent = Math.round(projectProgress(project) * 100), bar = el("div", "life-bar"), fill = el("span");
+      const percent = percentOf(project), bar = el("div", "life-bar"), fill = el("span");
       bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", "모의 건설 전체 진행"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(percent));
       fill.style.width = `${percent}%`; bar.append(fill);
-      const parts = [stages, bar, el("p", "life-fine", `전체 ${percent}% · 내가 보탠 재료 ${project.contributed}개`)];
-      if (finished) return [...parts, el("p", "life-result", "🎉 공용 라운지까지 모두 끝났어요. 완공은 한 번만 기록돼요.")];
+      const parts = [stages, bar, el("p", "life-fine", `전체 ${percent}% · 내가 보탠 재료 ${project.contributed}개. 처음 ${percentOf(LIFE_PROJECT.start)}%는 체험용으로 미리 채워 둔 값이에요.`)];
+      if (finished) return [...parts, el("p", "life-result", "🎉 모의 건설이 공용 라운지까지 모두 끝났어요. 완공은 한 번만 기록돼요.")];
       const needs = el("ul", "life-needs");
       for (const { itemId, quantity: wanted } of stage.requirements) {
         const item = LIFE_ITEM_BY_ID.get(itemId), received = project.received[itemId] ?? 0, row = el("li");

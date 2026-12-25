@@ -105,7 +105,9 @@ test('the workbench opens with what comes next', () => {
 test('the notice board: a deliberate amount, never everything by itself and never too much', () => {
   const d = desk({ fabric: 6 });
   d.panel.open('project');
+  assert.match(d.find('h2').textContent, /모의/);
   assert.match(d.find('.life-panel-note').textContent, /모의 진행/);
+  assert.match(d.find('#life-loop-panel').textContent, /전체 96% · 내가 보탠 재료 0개. 처음 96%는 체험용으로 미리 채워 둔 값이에요/);
   assert.match(d.find('#life-loop-panel').textContent, /실제 공사나 다른 이용자의 기여가 아니고/);
   assert.match(d.confirm().textContent, /^직물 1개 보태기/, 'one, although six are there');
   assert.equal(d.find('[aria-label="하나 적게"]').disabled, true);
@@ -121,7 +123,7 @@ test('the notice board: a deliberate amount, never everything by itself and neve
   d.find('[aria-label="하나 많이"]').click(); d.key('KeyF'); d.rest();
   assert.equal(d.given.at(-1).projectFinished, true);
   assert.equal(d.confirm(), null, 'finished: nothing left to press');
-  assert.match(d.find('#life-loop-panel').textContent, /완공은 한 번만/);
+  assert.match(d.find('#life-loop-panel').textContent, /모의 건설이 공용 라운지까지 모두 끝났어요. 완공은 한 번만/);
   d.key('KeyF');
   assert.deepEqual([d.given.length, d.store.held(LIFE_ITEM.FABRIC)], [2, 2]);
   assert.deepEqual(openRequirements(d.store.state), []);
