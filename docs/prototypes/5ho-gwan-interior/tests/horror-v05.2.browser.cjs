@@ -5,7 +5,7 @@
 // lamp는 불빛잡이, row는 마지막 줄, dark는 어둠의 값·벽 쪽지·신호 줄·깜빡임, boot는 WebGL 실패 안내를 본다. 길잡이 봇은 쪽지에 적힌 대로만 두 유령을 넘는다.
 const path = require('path'); const fs = require('fs'); const { chromium } = require('playwright');
 const [, , dist, out, part, scale] = process.argv; fs.mkdirSync(out, { recursive: true });
-const NAME = process.env.GAME || '5ho-gwan-horror-v05.2', /* GAME으로 다른 조립본(v05.3)도 같은 검사로 본다. 임시 구역이 있는 판에서는 넓어진 만큼만 기준이 다르다 */ PLUS = !!process.env.GAME && process.env.GAME !== '5ho-gwan-horror-v05.2', GATED = /v05\.4/.test(process.env.GAME || ''), /* v05.4는 계단이 다 이어져 있고 기믹이 막는다: 막힌 자리는 참이 아니라 입구의 셔터이고, 열린 줄은 기믹을 뺀 것이다 */ results = [], T = (n, ok, d) => { const r = `${ok ? 'PASS' : 'FAIL'}  [${part}] ${n}${d === undefined || d === '' ? '' : ' — ' + d}`; results.push(r); console.log(r); };
+const NAME = process.env.GAME || '5ho-gwan-horror-v05.2', /* GAME으로 다른 조립본(v05.3)도 같은 검사로 본다. 임시 구역이 있는 판에서는 넓어진 만큼만 기준이 다르다 */ PLUS = !!process.env.GAME && process.env.GAME !== '5ho-gwan-horror-v05.2', GATED = /v05\.[45]/.test(process.env.GAME || ''), /* v05.4는 계단이 다 이어져 있고 기믹이 막는다: 막힌 자리는 참이 아니라 입구의 셔터이고, 열린 줄은 기믹을 뺀 것이다 */ results = [], T = (n, ok, d) => { const r = `${ok ? 'PASS' : 'FAIL'}  [${part}] ${n}${d === undefined || d === '' ? '' : ' — ' + d}`; results.push(r); console.log(r); };
 const FY = (n) => (n - 1) * 3.96, small = { viewport: { width: 320, height: 200 } }, wait = (p, ms) => p.waitForTimeout(ms);
 async function open(browser, opt, name = NAME) {
   const page = await (await browser.newContext(Object.assign({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: Number(scale || 1) }, opt))).newPage(), err = [], net = [];

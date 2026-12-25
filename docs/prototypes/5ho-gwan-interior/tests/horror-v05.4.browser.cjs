@@ -3,7 +3,7 @@
 //   node tests/horror-v05.4.browser.cjs <dist 폴더> <화면 폴더> <same|climb1|climb2|climb3|gates|one1|one2|each1|each2|down|chase|tags|look|hole|hole2|sight|sight2|phone|load>
 // climb은 기믹을 끄고 모든 계단을 키보드로 오르내린다(기본 맵의 상태). gates와 one은 기믹이 막는지와 하나씩 풀리는지, each는 임시 구역이나 계단을 하나씩 껐을 때를 본다. hole2와 sight2는 기믹을 끈 상태다.
 const path = require('path'); const fs = require('fs'); const { chromium } = require('playwright');
-const [, , dist, out, part] = process.argv; fs.mkdirSync(out, { recursive: true }); const V2 = '5ho-gwan-horror-v05.2', V3 = '5ho-gwan-horror-v05.3', V4 = '5ho-gwan-horror-v05.4', results = [], FY = (n) => (n - 1) * 3.96, B1Y = -2.805;
+const [, , dist, out, part] = process.argv; fs.mkdirSync(out, { recursive: true }); const V2 = '5ho-gwan-horror-v05.2', V3 = '5ho-gwan-horror-v05.3', V4 = process.env.GAME || '5ho-gwan-horror-v05.4', results = [], FY = (n) => (n - 1) * 3.96, B1Y = -2.805;
 const T = (n, ok, d) => { const r = `${ok ? 'PASS' : 'FAIL'}  [${part}] ${n}${d === undefined || d === '' ? '' : ' — ' + d}`; results.push(r); console.log(r); }, wait = (p, ms) => p.waitForTimeout(ms);
 const SMALL = { viewport: { width: 320, height: 200 } }, PHONES = [['폰 세로', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }], ['폰 가로', { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }]];
 async function open(browser, name, opt, query) {
