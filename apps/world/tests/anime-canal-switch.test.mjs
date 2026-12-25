@@ -42,6 +42,27 @@ test('the world waits a moment for the line that lets the ground rise, and opens
   assert.deepEqual(chips, ['chip'], 'and nothing is changed after the first picture');
 });
 
+test('the loading screen waits for the look, only after the first complete picture, and the world opens whatever becomes of the look', () => {
+  const main = read('../src/main.js'), at = line => { assert.equal(main.split(line).length, 2, line); return main.indexOf(line); };
+  const order = [
+    'app.start();\nif (animeGround) worldLoading?.reserve(', "let scenery = null;\n" + HOOK + "\n  scenery = import('./anime-canal/start.js')", '\nawait waitForWorldRender(', '\nworldLoading?.setRenderReady(true);\n',
+    '\nawait waitForScenery({ scenery, loading: worldLoading, signal: ', '\nif (!await Promise.race([scenery, null])) chunkRenderer.complete?.();\n', '\nworldLoading?.finish({ degraded: bootDegraded });\n', '\nvoid loadOptionalNpcRuntime();\n'
+  ].map(at);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'one after the other');
+  assert.match(main.split(HOOK)[2].split('\n}\n')[0], /\)\.catch\(error => \{[^\n]*\}\);$/, 'a look that cannot be made is no reason to stay out');
+});
+
+test('the campus is built without its old houses and trees only where the look can come, and has them before anybody sees it without the look', async () => {
+  const main = read('../src/main.js');
+  assert.match(main, /new CampusChunkRenderer\(app,campusRoot,registry,\{\n  redrawn: Boolean\(animeGround\),/, 'as `prepared` for the look');
+  // The game's own line: only a look that is there spares them, not one that is late, failed or never asked for.
+  const line = main.split('\n').find(text => text.includes('chunkRenderer.complete'));
+  const opens = async scenery => { let whole = false; await new (async () => {}).constructor('scenery', 'chunkRenderer', line)(scenery, { complete() { whole = true; } }); return whole; };
+  assert.equal(await opens(Promise.resolve({ status() {} })), false);
+  for (const scenery of [null, Promise.resolve(null), Promise.resolve(undefined), new Promise(() => {})]) assert.equal(await opens(scenery), true);
+  await new (async () => {}).constructor('scenery', 'chunkRenderer', line)(null, {});   // a chunk renderer from before, as the comparing suites bring it
+});
+
 test('the public build shows the look to everybody, and ?look=today is the way back', () => {
   const patch = read('../release/cloudflare-live/campus.patch');
   assert.equal(patch.split(`-${HOOK}\n+${PUBLIC}\n`).length - 1, 2, 'both switches');
@@ -58,7 +79,7 @@ test('every file of the look is published as it is here, under the address of it
   assert.deepEqual(Object.keys(files).filter(path => path.includes('anime-canal')).sort(), all.sort());
   for (const path of all) assert.equal(files[path], createHash('sha256').update(readFileSync(new URL(`../${path}`, import.meta.url))).digest('hex'), path);
   // A browser keeps a module for four hours. Neither the look nor what it changed in the game may meet an older copy.
-  const changed = [...['world-collision', 'player-controller', 'roadview-layout', 'lobby/world-resume', 'navigation/world-navigation-bootstrap', 'walk-ways'].map(name => `src/${name}.js`), ...['dev-runtime', 'npc-shared-schedule', 'npc-shared-meetings'].map(name => `npc-factory/${name}.mjs`)];
+  const changed = [...['world-collision', 'player-controller', 'roadview-layout', 'lobby/lobby-loading', 'lobby/world-resume', 'navigation/world-navigation-bootstrap', 'walk-ways'].map(name => `src/${name}.js`), ...['dev-runtime', 'npc-shared-schedule', 'npc-shared-meetings'].map(name => `npc-factory/${name}.mjs`)];
   assert.deepEqual([...modules, ...changed].filter(path => !versionedModules.includes(path)), []);
 });
 

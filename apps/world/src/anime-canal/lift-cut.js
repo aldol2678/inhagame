@@ -10,7 +10,9 @@ const EDGE = 1e-5;           // nearer to a line than this counts as on it
 const ROOT = 512;            // the square the recursion starts from
 const POINTS = 40;           // no polygon grows beyond this
 
-/** Splits a convex polygon along a*u + b*v = c. Returns the two point counts. */
+/** How many points the last split has left on either side. */
+let less = 0, more = 0;
+/** Splits a convex polygon along a*u + b*v = c. The two point counts are `less` and `more`. */
 function split(poly, count, a, b, c, below, above) {
   let low = 0, high = 0, anyLow = false, anyHigh = false;
   for (let k = 0; k < count; k++) {
@@ -20,7 +22,8 @@ function split(poly, count, a, b, c, below, above) {
   if (!anyHigh || !anyLow) {
     const whole = anyHigh ? above : below;
     for (let k = 0; k < count * POINT; k++) whole[k] = poly[k];
-    return anyHigh ? [0, count] : [count, 0];
+    less = anyHigh ? 0 : count; more = count - less;
+    return;
   }
   const put = (target, at, from) => { for (let n = 0; n < POINT; n++) target[at * POINT + n] = poly[from * POINT + n]; };
   for (let k = 0; k < count; k++) {
@@ -37,12 +40,20 @@ function split(poly, count, a, b, c, below, above) {
       low++; high++;
     }
   }
-  return [low >= 3 ? low : 0, high >= 3 ? high : 0];
+  less = low >= 3 ? low : 0; more = high >= 3 ? high : 0;
 }
 
 function createCutter(field, emit) {
   // Two halves per step, and one more pair for the diagonal of a leaf.
   const rooms = Array.from({ length: 24 }, () => [new Float64Array(POINTS * POINT), new Float64Array(POINTS * POINT)]);
+  function halves(part, points, left, j, half, depth) {
+    if (!points) return;
+    const [near, far] = rooms[depth + 1];
+    split(part, points, 0, 1, j + half, near, far);
+    const p = less, q = more;
+    if (p) walk(near, p, left, j, half, depth + 2);
+    if (q) walk(far, q, left, j + half, half, depth + 2);
+  }
   function walk(poly, count, i, j, size, depth) {
     let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
     for (let k = 0; k < count; k++) {
@@ -50,20 +61,28 @@ function createCutter(field, emit) {
       if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
     }
     if (field.oneFace(u0, v0, u1, v1)) { emit(poly, count); return; }
-    const [low, high] = rooms[depth], leaf = size < ROOT ? field.sizeAt(i, j) : 0;
-    if (size <= leaf) {
-      const [n, m] = split(poly, count, 1, -1, Math.floor(i / leaf) * leaf - Math.floor(j / leaf) * leaf, low, high);
-      if (n) emit(low, n);
-      if (m) emit(high, m);
-      return;
+    const [low, high] = rooms[depth];
+    for (;;) {
+      const leaf = size < ROOT ? field.sizeAt(i, j) : 0;
+      if (size <= leaf) {
+        split(poly, count, 1, -1, Math.floor(i / leaf) * leaf - Math.floor(j / leaf) * leaf, low, high);
+        const n = less, m = more;
+        if (n) emit(low, n);
+        if (m) emit(high, m);
+        return;
+      }
+      // What lies in one quarter goes on whole.
+      const half = size / 2, right = u1 - i - half > EDGE, up = v1 - j - half > EDGE;
+      if ((right && u0 - i - half < -EDGE) || (up && v0 - j - half < -EDGE)) break;
+      if (right) i += half;
+      if (up) j += half;
+      size = half;
     }
-    const half = size / 2, [n, m] = split(poly, count, 1, 0, i + half, low, high);
-    for (const [part, points, left] of [[low, n, i], [high, m, i + half]]) {
-      if (!points) continue;
-      const [near, far] = rooms[depth + 1], [p, q] = split(part, points, 0, 1, j + half, near, far);
-      if (p) walk(near, p, left, j, half, depth + 2);
-      if (q) walk(far, q, left, j + half, half, depth + 2);
-    }
+    const half = size / 2;
+    split(poly, count, 1, 0, i + half, low, high);
+    const n = less, m = more;
+    halves(low, n, i, j, half, depth);
+    halves(high, m, i + half, j, half, depth);
   }
   return (poly, count) => walk(poly, count, 0, 0, ROOT, 0);
 }

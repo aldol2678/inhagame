@@ -2,7 +2,7 @@
 // The photo is a reference, never a shipped texture or a 2026 surveyed plan.
 import { LIBRARY_FRONT, LIBRARY_ROOF_PARTS } from './basic-campus.js';
 import { LIBRARY_ENTRY_HEIGHT, LIBRARY_FORECOURT } from './library-route-layout.js';
-import { LIBRARY_APPROACHES, LIBRARY_FRONT_CHEEKS, LIBRARY_FORECOURT_BEDS, roadviewGroundHeight, LIBRARY_BALCONY_HALF, LIBRARY_BALCONY_LIP, librarySideRailStart } from './roadview-layout.js';
+import { LIBRARY_APPROACHES, LIBRARY_FRONT_CHEEKS, LIBRARY_FORECOURT_BEDS, ownGroundHeight, LIBRARY_BALCONY_HALF, LIBRARY_BALCONY_LIP, librarySideRailStart } from './roadview-layout.js';
 
 export const JEONGSEOK_ENTRY_EVIDENCE = Object.freeze({
   source: 'https://tong.visitkorea.or.kr/cms/resource/21/1577421_image2_1.jpg',
@@ -178,7 +178,7 @@ function fillLibraryCheeks(batch,box,t){
 
 function fillLibraryForecourt(batch,t){
   const at=(u,v)=>t.frame.at(t.frame.length/2+u,v);
-  const point=(u,v,offset)=>{const p=at(u,v);return [p.x,roadviewGroundHeight(p.x,p.z)+offset,p.z];};
+  const point=(u,v,offset)=>{const p=at(u,v);return [p.x,ownGroundHeight(p.x,p.z)+offset,p.z];};
   const tile=(color,a,b,c,d,offset)=>{
     const corners=[point(a,c,offset),point(b,c,offset),point(b,d,offset),point(a,d,offset)];
     const [p,q,r]=corners;

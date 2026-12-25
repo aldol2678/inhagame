@@ -1,6 +1,6 @@
 // 홈페이지 사진을 공식 공개 빌드에서 다시 찍는다. 사용법은 ../README.md 5절.
 //   node capture.mjs <build-cloudflare-live 출력 폴더> <PNG를 둘 폴더> [묶음 이름...]
-// 새 모습이 떠 있지 않으면 저장하지 않고 실패한다. 캠퍼스는 늘 옛 모습으로 먼저 열리기 때문이다.
+// 새 모습이 떠 있지 않으면 저장하지 않고 실패한다. 새 모습이 늦거나 실패하면 캠퍼스가 옛 모습으로 열리기 때문이다.
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';

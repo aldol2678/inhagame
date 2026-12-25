@@ -90,7 +90,12 @@ const LETTERS = Object.freeze({
   교: [[[.12, .9], [.86, .9], [.8, .52]], [[.34, .5], [.34, .12]], [[.62, .5], [.62, .12]], [[0, .1], [1, .1]]]
 });
 
-const bytes = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const known = new Map();
+/** The three bytes of a colour. */
+function bytes(hex) {
+  if (!known.has(hex)) known.set(hex, [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
+  return known.get(hex);
+}
 
 export class Shell {
   position = []; normal = []; color = []; cell = []; span = []; index = [];
@@ -113,16 +118,17 @@ export class Shell {
    * see, `many` how many bays and floors there are, `seed` which rooms are lit.
    */
   face(corners, normal, { color, style = 'plain', cells = null, size = [1, 1], many = [0, 0], top = TOP, eave = 0, seed = 0, open = 1 }) {
-    const normals = Array.isArray(normal[0]) ? normal : corners.map(() => normal), [[nx, ny, nz]] = normals;
-    const first = this.position.length / 3, level = Math.abs(ny) > .7, kind = styleId(style) + 128 * (many[0] + 256 * many[1]), rgb = bytes(color);
-    const flat = Math.hypot(nx, nz) || 1, along = [-nz / flat, nx / flat];
-    corners.forEach(([x, y, z], i) => {
+    const own = Array.isArray(normal[0]), [nx, ny, nz] = own ? normal[0] : normal;
+    const first = this.position.length / 3, level = Math.abs(ny) > .7, kind = styleId(style) + 128 * (many[0] + 256 * many[1]), [red, green, blue] = bytes(color);
+    const flat = Math.hypot(nx, nz) || 1, alongX = -nz / flat, alongZ = nx / flat, [wide, tall] = size, high = top === TOP ? TOP : top + this.floor, lit = seed + 64 * this.raise;
+    for (let i = 0; i < corners.length; i++) {
+      const [x, y, z] = corners[i], n = own ? normal[i] : normal, cell = cells?.[i];
       this.position.push(x, y + this.floor, z);
-      this.normal.push(...normals[i]);
-      this.color.push(...rgb, Math.round((Array.isArray(open) ? open[i] : open) * 255));
-      this.cell.push(...(cells?.[i] ?? (level ? [x / size[0], z / size[1]] : [(x * along[0] + z * along[1]) / size[0], y / size[1]])), ...size);
-      this.span.push(top === TOP ? TOP : top + this.floor, eave, seed + 64 * this.raise, kind);
-    });
+      this.normal.push(n[0], n[1], n[2]);
+      this.color.push(red, green, blue, Math.round((Array.isArray(open) ? open[i] : open) * 255));
+      if (cell) this.cell.push(cell[0], cell[1], wide, tall); else if (level) this.cell.push(x / wide, z / tall, wide, tall); else this.cell.push((x * alongX + z * alongZ) / wide, y / tall, wide, tall);
+      this.span.push(high, eave, lit, kind);
+    }
     for (let k = 2; k < corners.length; k++) this.index.push(first, first + k - 1, first + k);
   }
 
@@ -413,10 +419,10 @@ export class Shell {
       for (let k = 0; k < 3; k++) normal[i * 4 + k] = Math.round(this.normal[i * 3 + k] * (k === 2 ? -127 : 127));
     }
     for (let t = 0; t < index.length; t += 3) {
-      const [a, b, c] = [index[t], index[t + 1], index[t + 2]], at = (i, k) => position[i * 3 + k];
-      const u = [0, 1, 2].map(k => at(b, k) - at(a, k)), v = [0, 1, 2].map(k => at(c, k) - at(a, k));
-      const facing = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-      if (facing.reduce((sum, n, k) => sum + n * (normal[a * 4 + k] + normal[b * 4 + k] + normal[c * 4 + k]), 0) < 0) { index[t + 1] = c; index[t + 2] = b; }
+      const a = index[t], b = index[t + 1], c = index[t + 2], out = k => normal[a * 4 + k] + normal[b * 4 + k] + normal[c * 4 + k];
+      const x = position[a * 3], y = position[a * 3 + 1], z = position[a * 3 + 2];
+      const u0 = position[b * 3] - x, u1 = position[b * 3 + 1] - y, u2 = position[b * 3 + 2] - z, v0 = position[c * 3] - x, v1 = position[c * 3 + 1] - y, v2 = position[c * 3 + 2] - z;
+      if ((u1 * v2 - u2 * v1) * out(0) + (u2 * v0 - u0 * v2) * out(1) + (u0 * v1 - u1 * v0) * out(2) < 0) { index[t + 1] = c; index[t + 2] = b; }
     }
     return { count, position, normal, color: Uint8Array.from(this.color), cell: Float32Array.from(this.cell), span: Float32Array.from(this.span), index };
   }

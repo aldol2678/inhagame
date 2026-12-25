@@ -1,4 +1,4 @@
-import { FacilityMeshBatch } from './facility-mesh-batch.js';
+import { EVERY_PART } from './campus-parts.js';
 import { fillCampusRoadBatch } from './campus-road-geometry.js';
 import { fillHawaiiJunction } from './hawaii-park-geometry.js';
 
@@ -20,46 +20,45 @@ import { buildStreetSigns } from './street-sign-renderer.js';
 import { fillMainGateRoads } from './main-gate-road-geometry.js';
 import { fillBackgateTransit, backgateTransitSignRecords } from './transit/backgate-transit-geometry.js';
 
-export function buildCampusRoads(root) {
-  fillMainGateRoads(new FacilityMeshBatch()).finish(root,'main_gate_dorm1_roads',{castShadows:false});
-  fillCampusRoadBatch(new FacilityMeshBatch()).finish(root,'campus_roads',{castShadows:false});
-  fillHawaiiJunction(new FacilityMeshBatch()).finish(root,'hawaii_junction',{castShadows:false});
-  buildNorthWalkwayRoads(root);
-  fillBackGatePaving(new FacilityMeshBatch()).finish(root,'back_gate_roads',{castShadows:false});
-  fillBackGateStructure(new FacilityMeshBatch()).finish(root,'back_gate_structure');
-  fillBackStreetPaving(new FacilityMeshBatch()).finish(root,'back_street_paving',{castShadows:false});
-  fillBackStreetBase(new FacilityMeshBatch()).finish(root,'back_street_base');
-  fillBackStreetSignals(new FacilityMeshBatch()).finish(root,'back_street_signals');
-  fillBackApproaches(new FacilityMeshBatch()).finish(root,'back_street_approaches',{castShadows:false});
-  fillIIACWayfinding(new FacilityMeshBatch()).finish(root,'iiac_park_wayfinding');
-  buildStreetSigns(root,iiacWayfindingRecords(),'iiac_park_wayfinding_text');
-  fillCulturePaving(new FacilityMeshBatch()).finish(root,'culture_street_paving',{castShadows:false});
-  fillCultureBase(new FacilityMeshBatch()).finish(root,'culture_street_base');
-  buildCultureSigns(root,[],{canopy:true});
-  fillMarketBase(new FacilityMeshBatch()).finish(root,'back_market_base');
-  fillInteriorBase(new FacilityMeshBatch()).finish(root,'market_interior_base');
-  fillBackAlleyBase(new FacilityMeshBatch()).finish(root,'back_alley_base');
-  fillBackWestBase(new FacilityMeshBatch()).finish(root,'back_west_base');
-  fillNorthSideGate(new FacilityMeshBatch()).finish(root,'north_side_gate');
-  fillBackFurnitureBase(new FacilityMeshBatch()).finish(root,'back_furniture');
-  fillBackRoadside(new FacilityMeshBatch()).finish(root,'back_roadside');
-  fillBackgateTransit(new FacilityMeshBatch()).finish(root,'backgate_transit_anchor');
-  buildStreetSigns(root,backgateTransitSignRecords(),'backgate_transit_signs');
+export function buildCampusRoads(root,parts=EVERY_PART) {
+  const add=(name,fill,options)=>parts.add(root,name,fill,options);
+  add('main_gate_dorm1_roads',fillMainGateRoads,{castShadows:false});
+  add('campus_roads',fillCampusRoadBatch,{castShadows:false});
+  add('hawaii_junction',fillHawaiiJunction,{castShadows:false});
+  if(parts.has('north_campus_roads'))buildNorthWalkwayRoads(root);
+  add('back_gate_roads',fillBackGatePaving,{castShadows:false});
+  add('back_gate_structure',fillBackGateStructure);
+  add('back_street_paving',fillBackStreetPaving,{castShadows:false});
+  add('back_street_base',fillBackStreetBase);
+  add('back_street_signals',fillBackStreetSignals);
+  add('back_street_approaches',fillBackApproaches,{castShadows:false});
+  add('iiac_park_wayfinding',fillIIACWayfinding);
+  if(parts.has('iiac_park_wayfinding_text'))buildStreetSigns(root,iiacWayfindingRecords(),'iiac_park_wayfinding_text');
+  add('culture_street_paving',fillCulturePaving,{castShadows:false});
+  add('culture_street_base',fillCultureBase);
+  if(parts.has('culture_street_lettering'))buildCultureSigns(root,[],{canopy:true});
+  add('back_market_base',fillMarketBase);
+  add('market_interior_base',fillInteriorBase);
+  add('back_alley_base',fillBackAlleyBase);
+  add('back_west_base',fillBackWestBase);
+  add('north_side_gate',fillNorthSideGate);
+  add('back_furniture',fillBackFurnitureBase);
+  add('back_roadside',fillBackRoadside);
+  add('backgate_transit_anchor',fillBackgateTransit);
+  if(parts.has('backgate_transit_signs'))buildStreetSigns(root,backgateTransitSignRecords(),'backgate_transit_signs');
 }
 
-export function buildBackStreetDetails(root,ids=[],tier){
+export function buildBackStreetDetails(root,ids=[],tier,parts=EVERY_PART){
   if(!ids.length)return;
-  (tier==='NEAR'?fillInteriorNear:fillInteriorDetail)(new FacilityMeshBatch(),ids).finish(root,`market_interior_${tier.toLowerCase()}`);
-  (tier==='NEAR'?fillMarketNear:fillMarketDetail)(new FacilityMeshBatch(),ids).finish(root,`back_market_${tier.toLowerCase()}`);
-  if(tier==='NEAR')buildStreetSigns(root,MARKET_SIGNS.filter(q=>ids.includes(q.id)),'back_market_signs');
-  (tier==='NEAR'?fillCultureNear:fillCultureDetail)(new FacilityMeshBatch(),ids).finish(root,`culture_street_${tier.toLowerCase()}`);
-  if(tier==='NEAR')buildCultureSigns(root,ids);
-  const fill=tier==='NEAR'?fillBackStreetNear:fillBackStreetDetail;
-  fill(new FacilityMeshBatch(),ids).finish(root,`back_street_${tier.toLowerCase()}`);
-  const alley=tier==='NEAR'?fillBackAlleyNear:fillBackAlleyDetail;
-  alley(new FacilityMeshBatch(),ids).finish(root,`back_alley_${tier.toLowerCase()}`);
-  const west=tier==='NEAR'?fillBackWestNear:fillBackWestDetail;
-  west(new FacilityMeshBatch(),ids).finish(root,`back_west_${tier.toLowerCase()}`);
-  if(tier==='DETAIL')fillBackFurnitureDetail(new FacilityMeshBatch(),ids).finish(root,'back_furniture_detail');
+  const near=tier==='NEAR',add=(name,fill)=>parts.add(root,`${name}_${tier.toLowerCase()}`,batch=>fill(batch,ids));
+  add('market_interior',near?fillInteriorNear:fillInteriorDetail);
+  add('back_market',near?fillMarketNear:fillMarketDetail);
+  if(near&&parts.has('back_market_signs'))buildStreetSigns(root,MARKET_SIGNS.filter(q=>ids.includes(q.id)),'back_market_signs');
+  add('culture_street',near?fillCultureNear:fillCultureDetail);
+  if(near&&parts.has('culture_shop_signs'))buildCultureSigns(root,ids);
+  add('back_street',near?fillBackStreetNear:fillBackStreetDetail);
+  add('back_alley',near?fillBackAlleyNear:fillBackAlleyDetail);
+  add('back_west',near?fillBackWestNear:fillBackWestDetail);
+  if(!near)add('back_furniture',fillBackFurnitureDetail);
 }
 

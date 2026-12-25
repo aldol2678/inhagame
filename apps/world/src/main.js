@@ -158,7 +158,7 @@ import { createLobbyPresenceSummary } from "./lobby/lobby-presence-summary.js";
 import { createLobbyQuestHighlight } from "./lobby/lobby-quest-highlight.js";
 import { createLobbyDailyLoop } from "./lobby/lobby-daily-loop.js";
 import { createSpawnRegistry, markSpawnElement, SPAWN_ID } from "./lobby/spawn-registry.js";
-import { getWorldLoading, waitForWorldRender } from "./lobby/lobby-loading.js";
+import { getWorldLoading, waitForScenery, waitForWorldRender } from "./lobby/lobby-loading.js";
 import { createMiniMapDataSource } from "./minimap/minimap-data.js";
 import { createMiniMapRenderer } from "./minimap/minimap-renderer.js";
 import { createMiniMapController } from "./minimap/minimap-controller.js";
@@ -318,6 +318,7 @@ if (previewHost && startupParams.get('look') === 'anime') {
   animeGround = await Promise.race([import('./anime-canal/lift-shader.js'), tooLate]).then(ready => ready?.installLift(device)).catch(() => null);
 }
 app.start();
+if (animeGround) worldLoading?.reserve(.4);
 
 const assetOptimizationShadow = createAssetOptimizationShadow({
   app,
@@ -2208,6 +2209,7 @@ const mcmMinigame = Object.freeze({
 });
 const registry = new RenderChunkRegistry();
 const chunkRenderer = new CampusChunkRenderer(app,campusRoot,registry,{
+  redrawn: Boolean(animeGround), // the new look is on its way: no old houses and trees beneath it
   getRainIntensity: () => environment.rainIntensity(),
   getArtificialLightFactor: () => environment.artificialLightFactor(),
   getGraphicsTier: () => graphics.tier,
@@ -2224,8 +2226,10 @@ window.__INHAGAME_POND_WEATHER__ = Object.freeze({
 const streaming = new RenderChunkStreaming(registry,chunkRenderer,{intervalMs:250});
 // The anime look of the campus. The public build (release/cloudflare-live/campus.patch) shows it
 // unless the address says ?look=today. Here it is off unless a preview host opens ?look=anime.
+// The loading screen waits for `scenery` below, so that nobody sees the campus change.
+let scenery = null;
 if (previewHost && startupParams.get('look') === 'anime') {
-  import('./anime-canal/start.js').then(({ startAnimeCanal }) => startAnimeCanal({
+  scenery = import('./anime-canal/start.js').then(({ startAnimeCanal }) => startAnimeCanal({
     app, chunkRenderer, registry, camera, lightEntity: light, environment, graphics, player, params: startupParams, prepared: Boolean(animeGround),
     isOutdoors: () => !rooms?.insideRoom && !biryongRealm?.inBiryong,
     getSnowAccumulation: () => snowWeatherEffects.getAccumulation(),
@@ -3312,6 +3316,9 @@ await waitForWorldRender(createWorldRenderGate({
   recovery: () => globalThis.__INHA_WORLD_BOOT_RECOVERY__
 }));
 worldLoading?.setRenderReady(true);
+await waitForScenery({ scenery, loading: worldLoading, signal: globalThis.__INHA_WORLD_BOOT_RECOVERY__?.signal });
+// A visit that begins without the new look gets the whole campus of before.
+if (!await Promise.race([scenery, null])) chunkRenderer.complete?.();
 worldLoading?.finish({ degraded: bootDegraded });
 void loadOptionalNpcRuntime();
 if (campusLifePreview) {

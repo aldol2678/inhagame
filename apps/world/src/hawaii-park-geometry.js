@@ -1,7 +1,7 @@
 import { fillHawaiiPlanterModel } from './campus-props/placed-props.js';
 // Photo-informed, illustrative dressing. Positions are fitted inside the
 // existing park lawn near its approach; they are not survey coordinates.
-import {roadviewGroundHeight} from './roadview-layout.js';
+import {ownGroundHeight} from './roadview-layout.js';
 import {streetSign} from './street-sign-layout.js';
 import {roadSegment} from './campus-road-layout.js';
 import {FLAT_GROUND_Y as G} from './flat-ground-surface.js';
@@ -15,14 +15,14 @@ export function fillHawaiiParkDressing(batch){
   const {stone,planter}=HAWAII_PARK_DRESSING;
   // Aim the lettering toward the existing approach on the southwest edge.
   const yaw=-146*Math.PI/180,n={x:Math.sin(yaw),z:Math.cos(yaw)};
-  const ground=roadviewGroundHeight(stone.x,stone.z)+.035;
+  const ground=ownGroundHeight(stone.x,stone.z)+.035;
   batch.box('#8c8b83',[stone.x,ground+.27,stone.z],[2.12,.54,.66],-146);
   batch.box('#666d69',[stone.x,ground+.735,stone.z],[1.77,.39,.49],-146);
   const sign=streetSign({id:'hawaii_park_field_sign',label:'하와이-인하 공원',
     center:{x:stone.x+n.x*.253,z:stone.z+n.z*.253},outward:n,width:1.64,
     bottom:ground+.63,top:ground+.85});
 
-  const y=roadviewGroundHeight(planter.x,planter.z)+.04;
+  const y=ownGroundHeight(planter.x,planter.z)+.04;
   fillHawaiiPlanterModel(batch,{...planter,y});
   return [sign];
 }
@@ -71,7 +71,7 @@ export function fillHawaiiJunction(batch){
   }
   for(const [i,{x,z,w,h,d}] of shrubs.entries()){
     batch.crown(['#617449','#71834d','#637449'][i%3],
-      [x,roadviewGroundHeight(x,z)+h*.49,z],[w,h,d]);
+      [x,ownGroundHeight(x,z)+h*.49,z],[w,h,d]);
   }
   return batch;
 }

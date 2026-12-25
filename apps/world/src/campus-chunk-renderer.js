@@ -3,6 +3,7 @@ import { buildCampusFacilities } from './facility-blockout.js';
 import { buildCampusLandmarks } from './campus-landmark-candidate-selector.js';
 import { buildCampusGrounds, buildCampusLandforms, buildCampusTrees } from './campus-grounds.js';
 import { buildGateBlockout } from './gate-blockout.js';
+import { buildMainGateDetail } from './main-gate-detail.js';
 import { buildCentralBlockout } from './central-blockout.js';
 import { WORLD_BOUNDS } from './campus-layout.js';
 import { buildPondShore } from './roadview-details.js';
@@ -17,6 +18,7 @@ import { isP1AEastQaEnabled } from './pond-east-access-p1a.js';
 import { buildP1AEastQaSurface } from './pond-east-access-p1a-render.js';
 import { buildMainHallWalkways } from './main-hall-walkway-geometry.js';
 import { createCampusContactShading } from './campus-contact-shading.js';
+import { BORROWED_PARTS, EVERY_PART } from './campus-parts.js';
 
 import { FacilityMeshBatch } from './facility-mesh-batch.js';
 import { fillHallMemorials } from './main-hall-memorials.js';
@@ -31,37 +33,66 @@ function buildHallLawnMemorials(base) {
 }
 
 const count=root=>1+root.children.reduce((sum,c)=>sum+count(c),0);
+// A landmark is one part, so its whole chunk entry is either built or left out.
+const landmarksIn=(parts,{buildings})=>buildings.every(id=>parts.has(id));
 export class CampusChunkRenderer {
-  constructor(app,parent,registry,environmentSignals={}) {
+  /** `redrawn`: the new look is on its way, so what it draws itself is not built until complete() asks for it. */
+  constructor(app,parent,registry,{redrawn=false,...environmentSignals}={}) {
     this.parent=parent;this.metrics={entitiesCreated:0,entitiesDestroyed:0,nearBuilds:0,detailBuilds:0,baseBuilds:1};
-    this.fades=new Map();
+    this.fades=new Map();this.registry=registry;this.handles=new Set();
+    const parts=this.parts=redrawn?BORROWED_PARTS:EVERY_PART;
     // Small campus P0: persistent terrain/roads/silhouettes avoid holes and invisible walls.
     const base=new pc.Entity('CampusBase');parent.addChild(base);this.base=base;
     buildCampusTerrain(base,WORLD_BOUNDS);
-    buildCampusGrounds(base);buildCampusLandforms(base);buildCampusRoads(base);buildGateBlockout(base);this.pondWeather=buildCentralBlockout(base,app,environmentSignals);buildPondShore(base);
-    buildPondSurroundingsBase(base);buildMainHallWalkways(base);buildHallLawnMemorials(base);
+    buildCampusGrounds(base);buildCampusLandforms(base);buildCampusRoads(base,parts);buildGateBlockout(base,parts);this.pondWeather=buildCentralBlockout(base,app,environmentSignals);buildPondShore(base);
+    buildPondSurroundingsBase(base,parts);buildMainHallWalkways(base);buildHallLawnMemorials(base);
     // QA-only extension from the independent P1A road evidence. Never replace existing pond/seats/Agora.
     if (isP1AEastQaEnabled()) buildP1AEastQaSurface(base);
-    buildLibraryGardenBase(base);
+    if(parts.has('library_garden_base'))buildLibraryGardenBase(base);
     buildStadiumStands(base);
     buildCampusHelicopter(base);
-    buildLibraryRoute(base);
-    for(const chunk of registry.chunks){buildCampusFacilities(base,chunk.facilities,'BASE');buildCampusLandmarks(base,chunk.buildings,'BASE');}
+    if(parts.has('library_gate_route'))buildLibraryRoute(base);
+    this.#chunksOf(base,parts);
     this.contactShading=createCampusContactShading({app,base,...environmentSignals});
     this.metrics.entitiesCreated+=count(base);
   }
+  #chunksOf(base,parts) {
+    for(const chunk of this.registry.chunks){
+      buildCampusFacilities(base,chunk.facilities,'BASE',parts);
+      if(landmarksIn(parts,chunk))buildCampusLandmarks(base,chunk.buildings,'BASE');
+    }
+  }
+  /** Whether the campus stands without the parts that the new look draws itself. */
+  get lean() { return this.parts!==EVERY_PART; }
+  /** Builds what was left out, everywhere and at once: today's whole campus, for a visit without the new look. */
+  complete() {
+    if(!this.lean)return;
+    const {base,parts:{rest}}=this,before=count(this.parent);
+    this.parts=EVERY_PART;
+    buildCampusRoads(base,rest);buildMainGateDetail(base,rest);buildPondSurroundingsBase(base,rest);
+    buildLibraryGardenBase(base);buildLibraryRoute(base);
+    this.#chunksOf(base,rest);
+    for(const handle of this.handles)for(const [layer,tier] of [[handle.near,'NEAR'],[handle.detail,'DETAIL']])if(layer){
+      const root=new pc.Entity(`${layer.name}_REST`);layer.addChild(root);
+      const {value,materials}=this.fades.get(layer),added=this.#fill(root,handle,tier,rest);
+      for(const material of added){material.alphaDither=value;material.update();}
+      materials.push(...added);
+    }
+    this.metrics.entitiesCreated+=count(this.parent)-before;
+  }
   create(chunk) {
     const root=new pc.Entity(chunk.id);this.parent.addChild(root);this.metrics.entitiesCreated++;
-    return {chunk,root,near:null,detail:null};
+    const handle={chunk,root,near:null,detail:null};this.handles.add(handle);
+    return handle;
   }
   setViewPolicy(policy) { this.base.enabled=policy.preserveCampus; }
-  #layer(handle,tier) {
-    const root=new pc.Entity(`${handle.chunk.id}_${tier}`);handle.root.addChild(root);
-    buildCampusFacilities(root,handle.chunk.facilities,tier);
-    buildCampusLandmarks(root,handle.chunk.buildings,tier);
-    buildBackStreetDetails(root,handle.chunk.streetscape,tier);
-    if(tier==='DETAIL')buildLibraryGardenDetail(root,handle.chunk.streetscape);
-    if(tier==='NEAR')buildCampusTrees(root,handle.chunk.trees);
+  /** Builds the parts of one layer, and gives back the materials to fade them with. */
+  #fill(root,handle,tier,parts) {
+    buildCampusFacilities(root,handle.chunk.facilities,tier,parts);
+    if(landmarksIn(parts,handle.chunk))buildCampusLandmarks(root,handle.chunk.buildings,tier);
+    buildBackStreetDetails(root,handle.chunk.streetscape,tier,parts);
+    if(tier==='DETAIL'&&parts.has('library_garden_detail'))buildLibraryGardenDetail(root,handle.chunk.streetscape);
+    if(tier==='NEAR'&&parts.has('central_lawn_planting'))buildCampusTrees(root,handle.chunk.trees);
     // Local material copies fade details without touching shared BASE materials.
     // Dither remains in the opaque/depth-writing pass, avoiding glass sort changes.
     const copies=new Map();
@@ -73,12 +104,17 @@ export class CampusChunkRenderer {
       }
       mi.material=copies.get(mi.material);
     }
+    return [...copies.values()];
+  }
+  #layer(handle,tier) {
+    const root=new pc.Entity(`${handle.chunk.id}_${tier}`);handle.root.addChild(root);
+    const materials=this.#fill(root,handle,tier,this.parts);
     // Transparent contact batches are added after opaque fade-material cloning.
     // They share the layer's fade value, not its depth-writing dither shader.
     const contactFade=tier==='NEAR'?this.contactShading.addTrees(root,handle.chunk):null;
-    this.fades.set(root,{value:0,target:0,materials:[...copies.values()],contactFade});
+    this.fades.set(root,{value:0,target:0,materials,contactFade});
     root.enabled=false;
-    root.on('destroy',()=>{this.fades.delete(root);for(const material of copies.values())material.destroy();});
+    root.on('destroy',()=>{this.fades.delete(root);for(const material of materials)material.destroy();});
     this.metrics.entitiesCreated+=count(root);this.metrics[tier==='NEAR'?'nearBuilds':'detailBuilds']++;
     return root;
   }
@@ -103,7 +139,7 @@ export class CampusChunkRenderer {
       root.enabled=fade.value>0;
     }
   }
-  destroy(handle) { this.metrics.entitiesDestroyed+=count(handle.root);handle.root.destroy(); }
+  destroy(handle) { this.metrics.entitiesDestroyed+=count(handle.root);this.handles.delete(handle);handle.root.destroy(); }
   getMetrics() { return {...this.metrics}; }
   getPondWeatherStatus() { return this.pondWeather?.status?.() ?? null; }
 }

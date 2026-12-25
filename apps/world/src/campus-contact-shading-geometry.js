@@ -42,8 +42,10 @@ export function contactMask(ring) {
   return {bounds:contactBounds(ring),triangles};
 }
 export function subtractContactMasks(pieces,masks) {
+  // Cutting never makes a piece larger: a mask beside all of them now is beside them to the end.
+  const whole=contactBounds(pieces.flat());
   for(const mask of masks) {
-    if(!pieces.some(p=>overlaps(contactBounds(p),mask.bounds)))continue;
+    if(!overlaps(whole,mask.bounds) || !pieces.some(p=>overlaps(contactBounds(p),mask.bounds)))continue;
     for(const cut of mask.triangles) {
       const next=[];
       for(const piece of pieces) {
@@ -86,6 +88,7 @@ export function buildContactGeometry(patches,receivers,{maxTriangles=400,maxByte
     const triangles=[];
     for(const receiver of receivers) {
       if(patch.receiver && patch.receiver!==receiver.id)continue;
+      const masks=[...receiver.exclude,...occupied];
       for(const input of patch.pieces) {
         if(!overlaps(contactBounds(input),receiver.mask.bounds))continue;
         for(const target of receiver.mask.triangles) {
@@ -93,7 +96,7 @@ export function buildContactGeometry(patches,receivers,{maxTriangles=400,maxByte
           let piece=input;
           for(let i=0;i<3 && piece.length>=3;i++)
             piece=halfPlane(piece,target.vertices[i],target.vertices[(i+1)%3],true);
-          const pieces=subtractContactMasks(piece.length>=3?[piece]:[],[...receiver.exclude,...occupied]);
+          const pieces=subtractContactMasks(piece.length>=3?[piece]:[],masks);
           for(let part of pieces) {
             if(area(part)>0)part=[...part].reverse();
             for(let i=1;i<part.length-1;i++) {
