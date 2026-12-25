@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EDITS, floorPart, gamePart } from './src/building-v01.edits.mjs';
 import { horrorPart } from './src/horror-v05.0.edits.mjs';
+import { tempPart } from './src/temp-zones-v01.edits.mjs';
 
 const BASE_SHA256 = '774be74bec0fb78312c9086cb3f729ccfff652c529b0c8ba04a8d4e76d8e82a6';
 const here = dirname(fileURLToPath(import.meta.url));
@@ -119,10 +120,17 @@ const targets = [
     part: horrorPart,
     intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 현장 사진을 보고 만든 모식이고, 이어지는지 확인하지 못한 계단은 막아 두었습니다. 532호 말고는 방 안에 들어갈 수 없습니다.',
   },
+  { // v05.2에 임시 구역(근거 없음)을 끼운 것. 본체와 셸은 v05.2의 것을 그대로 읽고 temp-zones-v01.edits.mjs의 줄만 바꾼다
+    name: '5ho-gwan-horror-v05.3', shell: 'shell-horror-v05.2.html', main: 'horror-v05.2.js', title: '5호관: 없는 복도 v05.3 (임시 구역)', whole: true,
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.2.js', 'ghost-art-v05.2.js', 'ghost-sound-v05.2.js', 'b1-v02.js', 'temp-zones-v01.js'],
+    part: tempPart,
+    intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 현장 사진을 보고 만든 모식입니다. 이름에 "임시"가 붙은 곳은 자료가 없어 지어낸 구조라 실제와 다릅니다. 532호와 소강당 말고는 방 안에 들어갈 수 없습니다.',
+  },
 ];
 for (const t of targets) {
-  const game = fill(src(t.main).replace('%%MODULES%%', () => t.modules.map((f) => t.part ? t.part(f, src(f)) : src(f)).join('\n\n'))) + '\n';
-  const page = src(t.shell).replaceAll('%%TITLE%%', t.title || '').replace('%%INTRO%%', t.intro || '').replace('%%VENDOR%%', () => vendor).replace('%%GAME%%', () => game) + '\n';
+  const read = (f) => t.whole ? t.part(f, src(f)) : src(f); // whole: 본체와 셸에도 바꿔 끼우는 줄이 있다
+  const game = fill(read(t.main).replace('%%MODULES%%', () => t.modules.map((f) => t.part ? t.part(f, src(f)) : src(f)).join('\n\n'))) + '\n';
+  const page = read(t.shell).replaceAll('%%TITLE%%', t.title || '').replace('%%INTRO%%', t.intro || '').replace('%%VENDOR%%', () => vendor).replace('%%GAME%%', () => game) + '\n';
   if (/%%(TITLE|INTRO|VENDOR|GAME|MODULES)%%/.test(page)) throw new Error('채우지 않은 자리표시자가 남았습니다');
   if (/%%\w+/.test(page.slice(page.indexOf(game)))) throw new Error('채우지 않은 자리표시자가 남았습니다');
   writeFileSync(join(out, `${t.name}.game.js`), game);
