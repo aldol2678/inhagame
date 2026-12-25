@@ -14,8 +14,8 @@ export const LOADING_PICTURES = Object.freeze({
 });
 export const LOADING_WALK = Object.freeze({ file: 'loading-induck-walk.webp', frames: 6, width: 176, height: 224 });
 
-/** Over the crossing in front of the gate, from the pavement to the place where the game begins. */
-const PAVEMENT = Object.freeze({ x: -9.5, z: -90.6 });
+/** Over the crossing in front of the gate (gate-plan.js), from the paved island to the place where the game begins. */
+const PAVEMENT = Object.freeze({ x: -7.2, z: -94.7 });
 export const wayPoint = part => ({
   x: PAVEMENT.x + (MAIN_GATE_SPAWN.x - PAVEMENT.x) * part, y: 0,
   z: PAVEMENT.z + (MAIN_GATE_SPAWN.z - PAVEMENT.z) * part

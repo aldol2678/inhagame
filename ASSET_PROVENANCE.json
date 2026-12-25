@@ -129,21 +129,21 @@
     },
     {
       "path": "apps/world/src/lobby/loading-gate-wide.webp",
-      "sha256": "21206f408094217d6b593294048a93061d99de008338b143c3630ed99b51138e",
+      "sha256": "0dec993494c76c2602cc50118411ac040aa88b5959b082f907ec6ceabdc4c1ad",
       "provenance": "The campus behind the main gate, 1600×900, photographed in the running World by apps/world/scripts/capture-loading-scene.mjs. Buildings, ground, plants, sky and lights are the ones the game builds and draws; nothing is painted over, generated or taken from a photograph.",
       "visualReference": "The World itself, from the first camera of the main gate opening.",
       "approvalStatus": "Draft preview; visual approval by the owner pending."
     },
     {
       "path": "apps/world/src/lobby/loading-gate-tall.webp",
-      "sha256": "b560929d6545f9599bc5c4191dd07adf84fb282cafad9f1e5943501595adbf34",
+      "sha256": "b4f1fe8660020f483c9552f594f1ff7dd447ddbdcf16a87f0ba98d55b2d7ddce",
       "provenance": "The same place for upright phones, 780×1688, photographed in the running World by apps/world/scripts/capture-loading-scene.mjs. Buildings, ground, plants, sky and lights are the ones the game builds and draws; nothing is painted over, generated or taken from a photograph.",
       "visualReference": "The World itself, from the first camera of the main gate opening.",
       "approvalStatus": "Draft preview; visual approval by the owner pending."
     },
     {
       "path": "apps/world/src/lobby/loading-induck-walk.webp",
-      "sha256": "f9580f222b0c7ab9aa9ba7e5e84df3ad5ba24ab536ad415a0ee7a4d8eec74cd5",
+      "sha256": "d81096d57b2756088f556ef27baf558eb227449541682713c60ab68ed129450e",
       "provenance": "Six steps of the game's own Induck model and walk, 176×224 each, photographed in the running World by apps/world/scripts/capture-loading-scene.mjs. Drawn by the game from its public character model; cut out with two renders on black and on white.",
       "visualReference": "The World itself, from the first camera of the main gate opening.",
       "approvalStatus": "Draft preview; visual approval by the owner pending."

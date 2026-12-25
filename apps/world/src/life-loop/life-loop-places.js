@@ -27,16 +27,16 @@ const node = (name, kind, x, z) => {
     zoneId: getPlaceZoneAt({ x, z })?.id ?? null, ...LIFE_NODE_RULES[kind] });
 };
 export const LIFE_NODES = Object.freeze([
-  node("fiber_tuft_01", LIFE_NODE_KIND.FIBER, 31.2, -79.8),
+  node("fiber_tuft_01", LIFE_NODE_KIND.FIBER, 31.2, -80.7),
   node("fiber_tuft_02", LIFE_NODE_KIND.FIBER, 30.2, -73.4),
-  node("fiber_tuft_03", LIFE_NODE_KIND.FIBER, 37, -76.7),
-  node("fiber_tuft_04", LIFE_NODE_KIND.FIBER, 43, -81.2),
+  node("fiber_tuft_03", LIFE_NODE_KIND.FIBER, 37, -76.9),
+  node("fiber_tuft_04", LIFE_NODE_KIND.FIBER, 42.6, -82),
   node("fiber_tuft_05", LIFE_NODE_KIND.FIBER, 47.4, -80.2),
   // Leaves lie where leaves would: beside the maples and the red clump.
-  node("leaf_pile_01", LIFE_NODE_KIND.LEAF, 37.2, -79.6),
-  node("leaf_pile_02", LIFE_NODE_KIND.LEAF, 35.9, -72.9),
-  node("leaf_pile_03", LIFE_NODE_KIND.LEAF, 50.2, -79.3),
-  node("leaf_pile_04", LIFE_NODE_KIND.LEAF, 53.6, -80.3)
+  node("leaf_pile_01", LIFE_NODE_KIND.LEAF, 36.6, -79.6),
+  node("leaf_pile_02", LIFE_NODE_KIND.LEAF, 34.6, -73.2),
+  node("leaf_pile_03", LIFE_NODE_KIND.LEAF, 49.6, -81.9),
+  node("leaf_pile_04", LIFE_NODE_KIND.LEAF, 50.3, -74.3)
 ]);
 export const LIFE_NODE_BY_ID = new Map(LIFE_NODES.map(entry => [entry.nodeId, entry]));
 
@@ -45,9 +45,9 @@ const prop = (id, x, z, width, depth, reach) => Object.freeze({ id, position: at
   box: Object.freeze({ minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 }) });
 /** All three face south, to the road people come from. */
 export const LIFE_PROP_YAW = 180;
-export const LIFE_WORKBENCH = prop("life-workbench", 33.2, -77.7, 1.5, .7, 1.7);
-export const LIFE_PROJECT_BOARD = prop("life-project-board", 40, -79.6, 1.7, 1.1, 1.9);
-export const LIFE_YARD_SIGN = prop("life-yard-sign", 29.2, -81.3, .5, .12, 0);
+export const LIFE_WORKBENCH = prop("life-workbench", 34.2, -77.7, 1.5, .7, 1.7);
+export const LIFE_PROJECT_BOARD = prop("life-project-board", 38.5, -82.4, 1.7, 1.1, 1.9);
+export const LIFE_YARD_SIGN = prop("life-yard-sign", 28.6, -81.5, .5, .12, 0);
 export const LIFE_SOLID_PROPS = Object.freeze([LIFE_WORKBENCH, LIFE_PROJECT_BOARD, LIFE_YARD_SIGN]);
 /** Middle of the yard and how far from it anything of the yard is worth drawing. */
 export const LIFE_YARD = Object.freeze({ center: at(40, -78), radius: 60 });

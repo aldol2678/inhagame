@@ -15,6 +15,7 @@ const CONSONANTS = {
 };
 const VOWELS = {
   ㅏ: [LINE([.2, 1], [.2, 0]), LINE([.2, .5], [1, .5])], ㅐ: [LINE([.1, 1], [.1, 0]), LINE([.1, .5], [.9, .5]), LINE([.9, 1], [.9, 0])], ㅓ: [LINE([.8, 1], [.8, 0]), LINE([0, .5], [.8, .5])],
+  ㅑ: [LINE([.2, 1], [.2, 0]), LINE([.2, .66], [1, .66]), LINE([.2, .34], [1, .34])],
   ㅣ: [LINE([.4, 1], [.4, 0])], ㅗ: [LINE([0, 0], [1, 0]), LINE([.5, 0], [.5, 1])], ㅛ: [LINE([0, 0], [1, 0]), LINE([.3, 0], [.3, 1]), LINE([.7, 0], [.7, 1])],
   ㅜ: [LINE([0, 1], [1, 1]), LINE([.5, 1], [.5, 0])], ㅡ: [LINE([0, .5], [1, .5])]
 };
@@ -26,6 +27,14 @@ const DIGITS = {
   9: [[[.86, .66], [.6, .42], [.26, .48], [.12, .72], [.32, .96], [.62, .98], [.84, .82], [.86, .5], [.7, .14], [.36, 0]]]
 };
 
+// The capitals of INHA UNIVERSITY, for the wall at the main gate.
+const CAPITALS = {
+  A: [LINE([0, 0], [.5, 1], [1, 0]), LINE([.2, .34], [.8, .34])], E: [LINE([.92, 1], [.08, 1], [.08, 0], [.95, 0]), LINE([.08, .52], [.78, .52])], H: [LINE([.06, 1], [.06, 0]), LINE([.94, 1], [.94, 0]), LINE([.06, .5], [.94, .5])],
+  I: [LINE([.5, 1], [.5, 0])], N: [LINE([.06, 0], [.06, 1], [.94, 0], [.94, 1])], R: [LINE([.08, 0], [.08, 1], [.62, 1], [.88, .86], [.88, .64], [.62, .5], [.08, .5]), LINE([.52, .5], [.96, 0])],
+  S: [LINE([.9, .84], [.66, 1], [.34, 1], [.1, .84], [.1, .66], [.3, .54], [.7, .46], [.9, .34], [.9, .16], [.66, 0], [.34, 0], [.08, .16])], T: [LINE([0, 1], [1, 1]), LINE([.5, 1], [.5, 0])],
+  U: [LINE([.06, 1], [.06, .24], [.28, 0], [.72, 0], [.94, .24], [.94, 1])], V: [LINE([0, 1], [.5, 0], [1, 1])], Y: [LINE([0, 1], [.5, .48], [1, 1]), LINE([.5, .48], [.5, 0])]
+};
+
 /** Where the parts of a letter lie: [x, y, width, height] of the first consonant, the vowel and the last consonant. */
 const FRAMES = {
   side: [[0, .1, .56, .74], [.68, 0, .32, 1]], sideLast: [[0, .5, .56, .42], [.68, .42, .32, .58], [.18, 0, .72, .3]],
@@ -34,7 +43,7 @@ const FRAMES = {
 
 const placed = (strokes, [x, y, w, h]) => strokes.map(stroke => stroke.map(([a, b]) => [x + a * w, y + b * h]));
 
-/** The strokes of one letter or digit; unknown signs are an error, so no word loses a part unseen. */
+/** The strokes of one letter or digit; an unknown sign is an error, so no word loses a part unseen. */
 export function strokesOf(sign) {
   if (DIGITS[sign]) return DIGITS[sign];
   const code = sign.codePointAt(0) - 0xac00, first = FIRST[Math.floor(code / 588)], vowel = MIDDLE[Math.floor(code % 588 / 28)], last = LAST[code % 28];
@@ -42,3 +51,6 @@ export function strokesOf(sign) {
   const [a, b, c] = FRAMES[`${'ㅗㅛㅜㅡ'.includes(vowel) ? 'under' : 'side'}${last ? 'Last' : ''}`];
   return [...placed(CONSONANTS[first], a), ...placed(VOWELS[vowel], b), ...(last ? placed(CONSONANTS[last], c) : [])];
 }
+
+/** The same for what is cut into a wall, where the capitals are known too. No road has them. */
+export const engravedStrokes = sign => CAPITALS[sign] ?? strokesOf(sign);

@@ -7,21 +7,27 @@ import { addChunks } from './shader-common.js';
 import { hideFromCamera } from './hide.js';
 import { LAMP_CHUNKS } from './plant-shader.js';
 
-// The cream lamps of the campus paths: one post, two arches, two hanging globes.
-// They stand on today's lamp posts and leave the night module's lights alone.
+// The pale lamps of the campus: one post, two half circles with spokes like a fan, a
+// globe hanging from each outer end, a thin bar for banners. See lamp-places.js for
+// where they stand; the night module's lights are left alone.
 
+const HIGH = 4.5;     // so high the lamp is drawn here; each is made as high as it really is
+
+const SPRING = 4.1, ARCH = .385;     // where the half circles begin, and their radius
 function lampMesh() {
   const mesh = new PlantMesh();
   const post = (points, segments) => { const from = mesh.part.length / 4; mesh.tube(points, segments); for (let i = from; i < mesh.part.length / 4; i++) { mesh.part[i * 4] = 0; mesh.part[i * 4 + 3] = 0; } };
-  post([[0, 0, 0, .13], [0, .22, 0, .12], [0, .30, 0, .065], [0, 1.2, 0, .052], [0, 4.25, 0, .040]], 6);
-  post([[0, 4.2, 0, .075], [0, 4.32, 0, .075], [0, 4.5, 0, .012]], 5);
+  post([[0, 0, 0, .15], [0, .06, 0, .15], [0, .10, 0, .085], [0, 1.2, 0, .075], [0, 3.72, 0, .060]], 6);
+  post([[0, 3.70, 0, .046], [0, SPRING + .04, 0, .042]], 5);
   for (const side of [-1, 1]) {
-    const arc = Array.from({ length: 7 }, (_, i) => { const t = i / 6, a = Math.PI * (1 - t * 1.05); return [side * (.31 + Math.cos(a) * .31), 4.12 + Math.sin(a) * .44, 0]; });
-    ribbon(mesh, arc, .024);
-    ribbon(mesh, [[0, 3.72, 0], [side * .17, 3.98, 0], [side * .30, 4.30, 0]], .016);
-    globe(mesh, [side * .62, 3.90, 0], .165);
-    globe(mesh, [side * .62, 4.07, 0], .055, 0, 3, 4);
+    const on = turn => [side * (ARCH + Math.cos(turn) * ARCH), SPRING + Math.sin(turn) * ARCH, 0], middle = [side * ARCH, SPRING, 0];
+    ribbon(mesh, Array.from({ length: 9 }, (_, i) => on(Math.PI * (1 - i / 8))), .026);
+    ribbon(mesh, [[0, SPRING, 0], [side * ARCH * 2, SPRING, 0]], .018);
+    for (const turn of [.25, .5, .75]) ribbon(mesh, [middle, on(Math.PI * turn)], .013);
+    globe(mesh, [side * ARCH * 2, SPRING - .25, 0], .185);
+    globe(mesh, [side * ARCH * 2, SPRING - .06, 0], .055, 0, 3, 4);
   }
+  ribbon(mesh, [[-.42, 3.42, 0], [.42, 3.42, 0]], .015);
   return mesh;
 }
 
@@ -64,9 +70,9 @@ export function createAnimeLamps({ app, groundAt = () => 0 }) {
   const items = lamps.map(lamp => {
     const pole = lamp.center ?? lamp.head;
     // Arches run along the road, so both globes hang over the kerb line.
-    return { x: pole.x, y: 0, z: pole.z, yaw: Math.atan2(lamp.head.z - pole.z, lamp.head.x - pole.x) + Math.PI / 2, scale: 1.04, extra: [0, 0, 0, groundAt(pole.x, pole.z)] };
+    return { x: pole.x, y: 0, z: pole.z, yaw: Math.atan2(lamp.head.z - pole.z, lamp.head.x - pole.x) + Math.PI / 2, scale: lamp.head.y / HIGH, extra: [0, 0, 0, groundAt(pole.x, pole.z)] };
   });
-  const spheres = items.map(({ x, z }) => ({ x, y: 2.3, z: -z, radius: 2.6 }));
+  const spheres = items.map(({ x, z, scale }) => ({ x, y: HIGH / 2 * scale, z: -z, radius: 2.5 * scale }));
   root.enabled = false;
   app.root.addChild(root);
   const draw = createCulledDraw({ device, root, name: 'anime_canal_lamps', mesh, material, rows: instanceRows(items), castShadows: true });

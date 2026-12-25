@@ -9,6 +9,7 @@ import { MAIN_GATE_REVEAL_V01 } from '../src/cinematic/main-gate-reveal.js';
 import { MAIN_GATE_SPAWN } from '../src/campus-spawn.js';
 
 const css = await readFile(new URL('../src/lobby/induck-loading-scene.css', import.meta.url), 'utf8');
+const gatePlan = await readFile(new URL('../src/anime-canal/gate-plan.js', import.meta.url), 'utf8');
 const near = (value, expected, by, what) => assert.ok(Math.abs(value - expected) <= by, `${what}: ${value} is not ${expected.toFixed(3)}`);
 
 /** The rules of one part of the sheet: outside of every @media, or inside the one with this condition. */
@@ -25,7 +26,7 @@ const everywhere = part(), upright = part('max-aspect-ratio: 1/1'), phone = part
 const BASE = rule(everywhere, '.journey-gate-view');
 
 test('Induck walks over the crossing of the World to the very place where the game begins', () => {
-  for (const [name, sheet, start] of [['wide', BASE, 0], ['wide', rule(upright, '.journey-gate-view'), .52], ['tall', rule(phone, '.journey-gate-view'), .7]]) {
+  for (const [name, sheet, start] of [['wide', BASE, 0], ['wide', rule(upright, '.journey-gate-view'), .42], ['tall', rule(phone, '.journey-gate-view'), .63]]) {
     const { project } = pictureView(name), end = heightAt(project, wayPoint(1));
     const size = /--size/.test(sheet) ? number(sheet, '--size') : number(BASE, '--size');
     near(size, end * 100, .15, `${name} size`);
@@ -40,6 +41,13 @@ test('Induck walks over the crossing of the World to the very place where the ga
     }
   }
   assert.deepEqual(wayPoint(1), { x: MAIN_GATE_SPAWN.x, y: 0, z: MAIN_GATE_SPAWN.z });
+  // The crossing as the World paints it: the way goes along its stripes. The game begins just beside them.
+  const [, px, pz, qx, qz, deep] = gatePlan.match(/s\.zebra\(\[(-5\.95), (-[\d.]+)\], \[([\d.]+), (-[\d.]+)\], ([\d.]+)/).map(Number);
+  const long = Math.hypot(qx - px, qz - pz);
+  for (let part = .2; part <= 1; part += .1) {
+    const { x, z } = wayPoint(part), aside = Math.abs((x - px) * (qz - pz) - (z - pz) * (qx - px)) / long;
+    assert.ok(aside < deep, `${aside.toFixed(2)} beside the crossing at ${part.toFixed(1)}`);
+  }
 });
 
 test('every name stands on the building it names', () => {

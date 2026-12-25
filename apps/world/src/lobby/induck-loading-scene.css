@@ -23,7 +23,7 @@
 }
 .journey-gate-view {
   --ratio: 1.77778;
-  --from-x: 14%; --step-x: .42; --from-y: 65.8%; --step-y: .164; --size: 11%; --from-size: 54.1%; --step-size: .459;
+  --from-x: 14.6%; --step-x: .414; --from-y: 73.2%; --step-y: .090; --size: 11.0%; --from-size: 74.8%; --step-size: .252;
   --wide: max(100cqw, 100cqh * var(--ratio)); --tall: max(100cqh, 100cqw / var(--ratio));
   position: absolute; left: calc(50% - var(--wide) / 2); top: calc((100cqh - var(--tall)) * .8);
   width: var(--wide); height: var(--tall);
@@ -99,9 +99,9 @@ body[data-cinematic="MAIN_GATE_REVEAL_V01"] > .induck-journey-arrival { display:
 .induck-journey-arrival span { font-size: clamp(14px, 1.5vw, 18px); font-weight: 700; }
 @keyframes journey-arrival { 0% { opacity: 0; translate: 0 14px; } 16%, 72% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
 
-/* Not wide enough for the pavement on the left: Induck sets out from the middle of the crossing. */
+/* Not wide enough for the island on the left: Induck sets out from the middle of the crossing. */
 @media (max-aspect-ratio: 1/1) {
-  .journey-gate-view { --from-x: 29.5%; --step-x: .265; --from-y: 71.9%; --step-y: .103; --from-size: 71%; --step-size: .29; }
+  .journey-gate-view { --from-x: 29.1%; --step-x: .269; --from-y: 76.4%; --step-y: .059; --from-size: 83.6%; --step-size: .164; }
   /* Of the library and the main hall only the inner part is on the screen; their names keep to its edges. */
   .journey-pin.library { left: calc(50% - 50cqw + 12px); translate: 0 -100%; }
   .journey-pin.library::after { left: 14px; }
@@ -112,7 +112,7 @@ body[data-cinematic="MAIN_GATE_REVEAL_V01"] > .induck-journey-arrival { display:
 @media (max-aspect-ratio: 3/5) {
   .journey-gate-view {
     --ratio: .46209;
-    --from-x: .9%; --step-x: .723; --from-y: 69.1%; --step-y: .072; --size: 10.9%; --from-size: 80.3%; --step-size: .197;
+    --from-x: 2.4%; --step-x: .707; --from-y: 72.3%; --step-y: .039; --size: 10.9%; --from-size: 89.3%; --step-size: .107;
     background-image: url("./loading-gate-tall.webp");
   }
   .journey-pin.library { top: 25.4%; }

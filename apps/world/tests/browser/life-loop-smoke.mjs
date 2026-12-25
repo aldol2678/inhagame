@@ -145,15 +145,15 @@ try {
   // ---- the round -----------------------------------------------------------------------------------------
   async function round() {
     await photo("enter");
-    await walkTo(30.6, -80.4, .3); await gather(1, "gather");
+    await walkTo(30.6, -81.3, .3); await gather(1, "gather");
     await walkTo(30.3, -74.2, .3); await gather(2);
-    await walkTo(36.2, -76.5, .3);
+    await walkTo(36.2, -76.7, .3);
     if (mobile) await brokenOff();
     await gather(3);
-    await walkTo(42.3, -80.8, .3); await gather(4); await walkTo(46.7, -80.7, .3); await gather(5);
+    await walkTo(41.9, -81.6, .3); await gather(4); await walkTo(46.7, -80.7, .3); await gather(5);
     // Around the notice board and back to the first plant, which has grown again by now or does so in front of us.
-    await walkTo(40, -81.6, .6); await walkTo(31.2, -80.8, .3); await gather(6);
-    await walkTo(33.2, -79, .5); await look(0);
+    await walkTo(38.5, -80.5, .6); await walkTo(31.2, -81.7, .3); await gather(6);
+    await walkTo(34.2, -79, .5); await look(0);
     await offered("작업대"); await photo("workbench");
     await press(); await until("the workbench opens", () => window.__INHAGAME_LIFE_LOOP__.panel.view === "workbench");
     await until("the turning picture is there", () => document.querySelector(".life-preview").dataset.state === "model"); await page.waitForTimeout(1200); await photo("weave");
@@ -165,7 +165,7 @@ try {
     await confirm(); await until("the cushion", () => window.__INHAGAME_LIFE_LOOP__.store.state.bag["furniture.crafted_fabric_cushion"] === 1); await page.waitForTimeout(500); await photo("made");
 
     // The third fabric goes to the community build, a rehearsal: one piece, chosen by hand, and the bar moves.
-    await walkTo(36.4, -81.2, .6); await walkTo(40, -81.3, .4); await look(0); await offered("건설 게시판"); await press();
+    await walkTo(35.2, -84, .6); await walkTo(38.5, -84.1, .4); await look(0); await offered("건설 게시판"); await press();
     await until("the notice board opens", () => window.__INHAGAME_LIFE_LOOP__.panel.view === "project"); await page.waitForTimeout(1200); await photo("board");
     await screens("board", ["#life-loop-panel .life-confirm", "#life-loop-panel .life-step", "#life-loop-panel .profile-close"], []);
     await confirm(); await until("the build has it", () => window.__INHAGAME_LIFE_LOOP__.store.state.project.received["material.woven_fabric"] === 9); await page.waitForTimeout(500); await photo("given");

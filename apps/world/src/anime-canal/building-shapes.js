@@ -401,7 +401,7 @@ export class Shell {
   /** Takes over parts that are drawn with today's box builder: colour -> positions, normals, corners. */
   take(groups, { glass = new Set(), recolor = {}, high = Infinity } = {}) {
     for (const [name, { positions, normals, indices }] of groups) {
-      const color = recolor[name] ?? name;
+      const color = name in recolor ? recolor[name] : name;       // null: leave these out
       if (color === null) continue;
       for (let t = 0; t < indices.length; t += 3) {
         const [a, b, c] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3];
