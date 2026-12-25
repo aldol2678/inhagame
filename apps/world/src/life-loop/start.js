@@ -125,7 +125,7 @@ export async function startLifeLoop({
     getRoomObjects: () => roomFurniture.state().objects,
     getSolids: () => personalRoomScene.ownedFurniture.obstacles.filter(({ id }) => id.startsWith("personal_decor_")),
     onStatus: showWorldStatus,
-    onPlaced({ moved }) { sound("sfx_furniture_place"); showWorldStatus(moved ? "쿠션을 옮겼어요." : "쿠션을 내 방에 놓았어요!"); } });
+    onPlaced({ moved }) { sound("sfx_furniture_place"); showWorldStatus(moved ? "쿠션을 옮겼어요." : "쿠션을 내 방에 놓았어요! 다음 목표는 가방에서 고를 수 있어요."); } });
 
   // ---- every frame, after the World's own update --------------------------------------------------------
   function keepOutOfProps() {

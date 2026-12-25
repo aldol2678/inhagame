@@ -8,7 +8,7 @@
 // each change, so a second tab can neither harvest a plant twice nor spend the same fabric again; what a
 // second tab changes shows here as soon as the browser tells of it.
 import { INVENTORY_MUTATION_KEY_PATTERN, validateInventoryMutationRequest } from "../collection/inventory-mutation-contract.js";
-import { LIFE_ITEM, LIFE_ITEM_BY_ID, LIFE_ITEM_KIND, LIFE_PROJECT, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT, projectStage } from "./life-loop-catalog.js";
+import { LIFE_GOAL, LIFE_ITEM, LIFE_ITEM_BY_ID, LIFE_ITEM_KIND, LIFE_PROJECT, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT, projectStage } from "./life-loop-catalog.js";
 import { LIFE_NODE_BY_ID, LIFE_NODES } from "./life-loop-places.js";
 import { CRAFTED_PLACEMENT_LIMIT, craftedPlacementError } from "./crafted-furniture-rules.js";
 
@@ -19,11 +19,12 @@ export const LIFE_RECEIPT_LIMIT = 160;
 const count = (value, limit) => Number.isSafeInteger(value) && value > 0 ? Math.min(value, limit) : 0;
 const time = value => Number.isFinite(value) && value > 0 ? value : null;
 const record = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+const isGoal = value => Object.values(LIFE_GOAL).includes(value);
 const MILESTONES = Object.freeze(["startedAt", "firstHarvestAt", "firstCushionAt", "firstPlacedAt", "projectFinishedAt"]);
 
 export function freshLifeState(now) {
   return {
-    version: LIFE_LOOP_VERSION, bag: {}, readyAt: {}, placements: [],
+    version: LIFE_LOOP_VERSION, goal: LIFE_GOAL.BUILD, bag: {}, readyAt: {}, placements: [],
     project: { projectId: LIFE_PROJECT.projectId, stage: LIFE_PROJECT.start.stage, received: { ...LIFE_PROJECT.start.received }, contributed: 0, finishedAt: null },
     milestones: { startedAt: now, firstHarvestAt: null, firstCushionAt: null, firstPlacedAt: null, projectFinishedAt: null },
     receipts: []
@@ -36,6 +37,7 @@ export function readLifeState(raw, now) {
   try { source = JSON.parse(raw); } catch { /* not ours any more */ }
   const state = freshLifeState(now);
   if (source?.version !== LIFE_LOOP_VERSION) return state;
+  if (isGoal(source.goal)) state.goal = source.goal;
   for (const [itemId, quantity] of Object.entries(record(source.bag))) {
     const held = LIFE_ITEM_BY_ID.get(itemId)?.obtainable ? count(quantity, LIFE_STACK_LIMIT + CRAFTED_PLACEMENT_LIMIT) : 0;
     if (held) state.bag[itemId] = held;
@@ -185,6 +187,14 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
       return { placement };
     });
   }
+  /** What the next fabric is for. No material moves, so this needs no key and leaves no receipt. */
+  function chooseGoal(goal) {
+    const current = read();
+    if (!isGoal(goal) || goal === current.goal) return false;
+    write({ ...structuredClone(current), goal });
+    tell({ type: "GOAL", receipt: null });
+    return true;
+  }
   function reset() { write(freshLifeState(now())); tell({ type: "RESET", receipt: null }); }
 
   const onStorage = event => {
@@ -202,7 +212,7 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
     held: itemId => known().bag[itemId] ?? 0,
     nodeReadyAt: nodeId => known().readyAt[nodeId] ?? 0,
     nodeReady: nodeId => (known().readyAt[nodeId] ?? 0) <= now(),
-    settleHarvest, craft, contribute, place, takeBack, reset,
+    settleHarvest, craft, contribute, place, takeBack, chooseGoal, reset,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     dispose() { windowRef?.removeEventListener?.("storage", onStorage); listeners.clear(); }
   });

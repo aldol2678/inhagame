@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIFE_ITEM, LIFE_PROJECT, LIFE_STACK_LIMIT } from '../src/life-loop/life-loop-catalog.js';
+import { LIFE_GOAL, LIFE_ITEM, LIFE_PROJECT, LIFE_STACK_LIMIT } from '../src/life-loop/life-loop-catalog.js';
 import { LIFE_NODES, LIFE_NODE_KIND } from '../src/life-loop/life-loop-places.js';
 import { CRAFTED_PLACEMENT_LIMIT } from '../src/life-loop/crafted-furniture-rules.js';
 import { createLifeLoopStore, freshLifeState, LIFE_LOOP_STORAGE_KEY, LIFE_LOOP_VERSION, LIFE_RECEIPT_LIMIT, readLifeState } from '../src/life-loop/life-loop-store.js';
@@ -181,6 +181,21 @@ test('two tabs share one ledger: one plant, one harvest; one fabric, one use', (
   assert.deepEqual(b.heard, ['CRAFT', 'OTHER_TAB'], 'only our own entry matters');
   b.store.dispose();
   assert.equal(listeners.size, 0);
+});
+
+test('what the next fabric is for is kept, and only what there is to choose', () => {
+  const { store, storage, heard, clock } = ledger();
+  assert.equal(store.state.goal, LIFE_GOAL.BUILD);
+  assert.deepEqual([store.chooseGoal(LIFE_GOAL.CUSHION), store.chooseGoal(LIFE_GOAL.CUSHION), store.chooseGoal('SELL'), store.chooseGoal()], [true, false, false, false]);
+  assert.deepEqual([store.state.goal, store.state.receipts.length, heard], [LIFE_GOAL.CUSHION, 0, ['GOAL']]);
+  assert.equal(createLifeLoopStore({ storage, now: () => clock.at }).state.goal, LIFE_GOAL.CUSHION, 'still there after a reload');
+  assert.ok(store.settleHarvest({ attemptId: 'h', nodeId: fibres[0].nodeId }).ok);
+  assert.equal(store.state.goal, LIFE_GOAL.CUSHION);
+  store.reset();
+  assert.equal(store.state.goal, LIFE_GOAL.BUILD);
+  // An entry of the first version of the trial has no goal, and one that nobody knows is dropped.
+  const { goal, ...older } = freshLifeState(START);
+  assert.deepEqual([older, { ...older, goal: 'SELL' }].map(entry => readLifeState(JSON.stringify(entry), START).goal), [LIFE_GOAL.BUILD, LIFE_GOAL.BUILD]);
 });
 
 test('what is asked every frame never looks into the storage; another tab shows as soon as the browser tells', () => {

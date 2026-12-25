@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBagView } from '../src/life-loop/bag-view.js';
-import { LIFE_ITEM } from '../src/life-loop/life-loop-catalog.js';
+import { LIFE_GOAL, LIFE_ITEM } from '../src/life-loop/life-loop-catalog.js';
 import { createLifeLoopChip } from '../src/life-loop/life-loop-chip.js';
 import { createLifeLoopMarks } from '../src/life-loop/life-loop-marks.js';
 import { createLifeLoopPanel } from '../src/life-loop/life-loop-panel.js';
 import { LIFE_NODES, LIFE_NODE_KIND } from '../src/life-loop/life-loop-places.js';
 import { nextLifeStep } from '../src/life-loop/life-loop-progress.js';
-import { createLifeLoopStore } from '../src/life-loop/life-loop-store.js';
+import { createLifeLoopStore, freshLifeState } from '../src/life-loop/life-loop-store.js';
 import { createProjectView, openRequirements } from '../src/life-loop/project-view.js';
 import { craftableTimes, createWorkbenchView } from '../src/life-loop/workbench-view.js';
 import { lifeLoopPage } from './helpers/life-loop-page.mjs';
@@ -157,6 +157,35 @@ test('the bag tells what is there, leads home and starts over only when asked tw
   assert.equal(d.confirm(), null, 'indoors there is no way to show');
 });
 
+test('once the first cushion lies in the room the bag asks what comes next: the build or one more cushion', () => {
+  const d = desk({ fabric: 2 }), cards = () => d.find('.life-goals')?.querySelectorAll('button').map(card => [card.textContent, card.getAttribute('aria-pressed'), card.disabled]) ?? null, next = () => d.find('.life-next').textContent;
+  d.panel.open('bag');
+  assert.deepEqual([cards(), next()], [null, '🛋️ 다음: 작업대에서 쿠션 만들기'], 'nothing to choose on the first round');
+  assert.ok(d.store.craft({ requestId: 'cushion-1', recipeId: 'recipe.fabric_cushion' }).ok);
+  assert.ok(d.store.place({ requestId: 'place-1', placement: { id: '00000000-0000-4000-8000-0000000000aa', itemId: LIFE_ITEM.CUSHION, surface: 'floor', x: -1.5, z: -.25, yaw: 0 } }).ok);
+  assert.deepEqual(cards(), [['🏗️모의 건설에 보태기직물 8/12', 'true', false], ['🛋️쿠션 더 만들기내 방에 1/6', 'false', false]]);
+  assert.equal(next(), '🌿 다음: 모의 건설용 섬유 채집 0/4');
+  d.find('[data-focus="goal-CUSHION"]').focus(); d.press('쿠션 더 만들기');
+  assert.deepEqual([d.store.state.goal, next(), cards().map(([, pressed]) => pressed)], [LIFE_GOAL.CUSHION, '🌿 다음: 쿠션용 섬유 채집 0/4', ['false', 'true']]);
+  assert.equal(d.doc.activeElement.dataset.focus, 'goal-CUSHION', 'the focus stays on the card');
+  d.press('모의 건설에 보태기');
+  assert.equal(next(), '🌿 다음: 모의 건설용 섬유 채집 0/4');
+});
+
+test('a goal with nothing left to do cannot be chosen', () => {
+  const d = desk({ fabric: 6 });
+  assert.ok(d.store.craft({ requestId: 'cushion-1', recipeId: 'recipe.fabric_cushion' }).ok);
+  assert.ok(d.store.place({ requestId: 'place-1', placement: { id: '00000000-0000-4000-8000-0000000000aa', itemId: LIFE_ITEM.CUSHION, surface: 'floor', x: -1.5, z: -.25, yaw: 0 } }).ok);
+  assert.ok(d.store.contribute({ requestId: 'give-1', itemId: LIFE_ITEM.FABRIC, quantity: 4 }).receipt.projectFinished);
+  d.panel.open('bag');
+  const [build, cushion] = d.find('.life-goals').querySelectorAll('button');
+  assert.deepEqual([build.disabled, cushion.disabled], [true, false]);
+  assert.match(build.textContent, /모두 끝났어요/);
+  assert.match(d.find('.life-next').textContent, /한 바퀴 완료/);
+  cushion.click();
+  assert.match(d.find('.life-next').textContent, /쿠션용 섬유 채집 0\/4/);
+});
+
 test('a change from another tab redraws the window and keeps the focus on the same button', () => {
   const d = desk({ fabric: 3 });
   d.panel.open('project');
@@ -169,7 +198,7 @@ test('a change from another tab redraws the window and keeps the focus on the sa
 });
 
 test('the chip names the step, the way and the key, and opens the bag', () => {
-  const page = lifeLoopPage(), opened = [], chip = createLifeLoopChip({ doc: page.doc, onOpen: () => opened.push(true) }), step = nextLifeStep({ bag: {}, placements: [], project: { stage: 3, received: {} } });
+  const page = lifeLoopPage(), opened = [], chip = createLifeLoopChip({ doc: page.doc, onOpen: () => opened.push(true) }), step = nextLifeStep(freshLifeState(1000));
   chip.update(step, true, { name: '섬유풀', distance: '72m', turn: 44 });
   assert.match(chip.element.textContent, /섬유풀 72m섬유풀 채집하기0\/4/);
   assert.equal(page.doc.querySelector('.life-chip-arrow').style.transform, 'rotate(40deg)');

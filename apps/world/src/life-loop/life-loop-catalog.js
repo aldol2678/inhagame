@@ -74,3 +74,6 @@ export const LIFE_PROJECT = Object.freeze({
   start: Object.freeze({ stage: 3, received: Object.freeze({ [LIFE_ITEM.TIMBER]: 24, [LIFE_ITEM.FABRIC]: 8 }) })
 });
 export const projectStage = number => LIFE_PROJECT.stages.find(entry => entry.number === number) ?? null;
+
+/** What the fabric is for once the first cushion lies in the room; the player chooses. Selling comes with a later stage. */
+export const LIFE_GOAL = Object.freeze({ BUILD: "BUILD", CUSHION: "CUSHION" });

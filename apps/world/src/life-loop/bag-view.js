@@ -1,8 +1,13 @@
-// The bag of the practice yard: what to do next, what is in it, the way home, and the trial's own figures.
-import { LIFE_ITEMS } from "./life-loop-catalog.js";
-import { nextLifeStep, timeUntil } from "./life-loop-progress.js";
+// The bag of the practice yard: what to do next and what for, what is in it, the way home, and the trial's
+// own figures.
+import { LIFE_GOAL, LIFE_ITEMS } from "./life-loop-catalog.js";
+import { lifeGoals, nextLifeStep, timeUntil } from "./life-loop-progress.js";
 
 const TIMES = Object.freeze([["firstHarvestAt", "첫 채집"], ["firstCushionAt", "첫 쿠션 제작"], ["firstPlacedAt", "첫 배치"], ["projectFinishedAt", "모의 건설 완료"]]);
+const GOALS = Object.freeze({
+  [LIFE_GOAL.BUILD]: { icon: "🏗️", name: "모의 건설에 보태기", amount: "직물", closed: "모두 끝났어요" },
+  [LIFE_GOAL.CUSHION]: { icon: "🛋️", name: "쿠션 더 만들기", amount: "내 방에", closed: "내 방이 가득 찼어요" }
+});
 
 export function createBagView({ store, canGuide = () => false, onGuide = () => false }) {
   let asking = false;
@@ -13,13 +18,21 @@ export function createBagView({ store, canGuide = () => false, onGuide = () => f
     render({ el, button, refresh, say }) {
       const { bag, placements, milestones } = store.state, step = nextLifeStep(store.state);
       const next = el("p", "life-next", `${step.icon} 다음: ${step.text}${step.total ? ` ${step.done}/${step.total}` : ""}`);
+      const goals = el("div", "life-goals"), choices = lifeGoals(store.state);
+      goals.setAttribute("role", "group"); goals.setAttribute("aria-label", "다음 목표");
+      for (const { goal, chosen, open, done, total } of choices) {
+        const { icon, name, amount, closed } = GOALS[goal], card = button("life-recipe", null, () => store.chooseGoal(goal), { disabled: !open, key: `goal-${goal}` });
+        card.setAttribute("aria-pressed", String(chosen));
+        card.append(el("span", "life-recipe-icon", icon), el("strong", "", name), el("small", "", open ? `${amount} ${done}/${total}` : closed));
+        goals.append(card);
+      }
       const list = el("ul", "life-bag"), held = LIFE_ITEMS.filter(item => bag[item.itemId]);
       for (const item of held) {
         const row = el("li");
         row.append(el("span", "life-recipe-icon", item.icon), el("strong", "", item.name), el("span", "life-bag-count", `${bag[item.itemId]}개`), el("small", "", item.hint));
         list.append(row);
       }
-      const parts = [next, held.length ? list : el("p", "shop-empty", "아직 비어 있어요. 섬유풀이나 낙엽 더미 앞에서 F(모바일은 버튼)를 길게 눌러 보세요.")];
+      const parts = [next, ...choices.length ? [goals] : [], held.length ? list : el("p", "shop-empty", "아직 비어 있어요. 섬유풀이나 낙엽 더미 앞에서 F(모바일은 버튼)를 길게 눌러 보세요.")];
       if (placements.length) parts.push(el("p", "life-fine", `내 방에 놓은 시험 가구 ${placements.length}개`));
       if (!store.persistent) parts.push(el("p", "life-need-hint", "이 브라우저에 저장할 수 없어서 새로고침하면 사라져요."));
       const times = TIMES.map(([name, text]) => [text, timeUntil(milestones, name)]).filter(([, time]) => time);

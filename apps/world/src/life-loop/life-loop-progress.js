@@ -1,26 +1,54 @@
 // What to do next, read from the ledger alone: one small step at a time from the first plant to the finished build.
-import { LIFE_ITEM, LIFE_PROJECT, LIFE_RECIPE_BY_ID, projectStage } from "./life-loop-catalog.js";
+//
+// The first round is the same for everybody: gather, weave, sew, place. From then on the player chooses what
+// the next fabric is for, the rehearsed build or one more cushion. Every step asks what the bag holds, so an
+// empty bag leads back to the plants and never to a board that has nothing to take.
+import { CRAFTED_PLACEMENT_LIMIT } from "./crafted-furniture-rules.js";
+import { LIFE_GOAL, LIFE_ITEM, LIFE_PROJECT, LIFE_RECIPE_BY_ID, projectStage } from "./life-loop-catalog.js";
 
 export const LIFE_STEP = Object.freeze({ GATHER: "GATHER", WEAVE: "WEAVE", CRAFT: "CRAFT", PLACE: "PLACE", BUILD: "BUILD", DONE: "DONE" });
 const uses = (recipeId, itemId) => LIFE_RECIPE_BY_ID.get(recipeId).plan.consumes.find(entry => entry.itemId === itemId).quantity;
 export const FIBER_PER_FABRIC = uses("recipe.plant_fiber_fabric", LIFE_ITEM.FIBER);
 export const FABRIC_PER_CUSHION = uses("recipe.fabric_cushion", LIFE_ITEM.FABRIC);
+/** For the build, at one go: what four of the yard's five plants give, so that nobody has to wait for them. */
+export const FABRIC_PER_TRIP = 2;
 
 const step = (id, icon, text, done = null, total = null) => Object.freeze({ id, icon, text, done, total });
 
-export function nextLifeStep({ bag, placements, project }) {
-  const held = itemId => bag[itemId] ?? 0;
-  if (!placements.length && held(LIFE_ITEM.CUSHION)) return step(LIFE_STEP.PLACE, "🏠", "내 방에 쿠션 놓기");
-  if (!placements.length) {
-    const fabric = held(LIFE_ITEM.FABRIC), fiber = held(LIFE_ITEM.FIBER);
-    if (fabric >= FABRIC_PER_CUSHION) return step(LIFE_STEP.CRAFT, "🛋️", "작업대에서 쿠션 만들기");
-    const wanted = (FABRIC_PER_CUSHION - fabric) * FIBER_PER_FABRIC;
-    return fiber >= wanted ? step(LIFE_STEP.WEAVE, "🧵", "작업대에서 직물 짜기", fabric, FABRIC_PER_CUSHION)
-      : step(LIFE_STEP.GATHER, "🌿", "섬유풀 채집하기", fiber, wanted);
-  }
+/** How much fabric the stage of the build has and wants: { done, total }. */
+function fabricOfStage({ stage, received }) {
+  const { quantity = 0 } = projectStage(stage).requirements.find(({ itemId }) => itemId === LIFE_ITEM.FABRIC) ?? {};
+  return { done: received[LIFE_ITEM.FABRIC] ?? 0, total: quantity };
+}
+/** What there is to choose from, in the order it is shown; nothing before the first cushion lies in the room. */
+export function lifeGoals({ goal, placements, project, milestones }) {
+  if (!milestones.firstPlacedAt) return [];
+  // A full room has no place for one more: then the build is what goes on.
+  const full = placements.length >= CRAFTED_PLACEMENT_LIMIT, more = goal === LIFE_GOAL.CUSHION && !full;
+  return [
+    { goal: LIFE_GOAL.BUILD, chosen: !more, open: !project.finishedAt, ...fabricOfStage(project) },
+    { goal: LIFE_GOAL.CUSHION, chosen: more, open: !full, done: placements.length, total: CRAFTED_PLACEMENT_LIMIT }
+  ];
+}
+export function nextLifeStep(ledger) {
+  const { bag, project } = ledger, held = itemId => bag[itemId] ?? 0, goal = lifeGoals(ledger).find(({ chosen }) => chosen)?.goal;
+  if (goal === LIFE_GOAL.BUILD) return buildStep(held, project);
+  if (held(LIFE_ITEM.CUSHION)) return step(LIFE_STEP.PLACE, "🏠", "내 방에 쿠션 놓기");
+  if (held(LIFE_ITEM.FABRIC) >= FABRIC_PER_CUSHION) return step(LIFE_STEP.CRAFT, "🛋️", "작업대에서 쿠션 만들기");
+  return fabricStep(held, FABRIC_PER_CUSHION, goal ? "쿠션용" : null);
+}
+function buildStep(held, project) {
   if (project.finishedAt) return step(LIFE_STEP.DONE, "🎉", "실습장 한 바퀴 완료");
-  const required = projectStage(project.stage).requirements.find(entry => entry.itemId === LIFE_ITEM.FABRIC);
-  return step(LIFE_STEP.BUILD, "🏗️", "건설 게시판에 직물 보태기", project.received[LIFE_ITEM.FABRIC] ?? 0, required?.quantity ?? null);
+  const { done, total } = fabricOfStage(project), wanted = Math.min(FABRIC_PER_TRIP, total - done), fabric = held(LIFE_ITEM.FABRIC);
+  // One fabric is worth the way as well when there is no fibre for a second.
+  if (fabric >= wanted || fabric && held(LIFE_ITEM.FIBER) < FIBER_PER_FABRIC) return step(LIFE_STEP.BUILD, "🏗️", "모의 건설에 직물 보태기", done, total);
+  return fabricStep(held, wanted, "모의 건설용");
+}
+/** To the plants for the fibre that is missing, then to the workbench. `use` tells what for, except in the first round. */
+function fabricStep(held, wanted, use) {
+  const fabric = held(LIFE_ITEM.FABRIC), fiber = held(LIFE_ITEM.FIBER), missing = (wanted - fabric) * FIBER_PER_FABRIC;
+  return fiber >= missing ? step(LIFE_STEP.WEAVE, "🧵", use ? `${use} 직물 짜기` : "작업대에서 직물 짜기", fabric, wanted)
+    : step(LIFE_STEP.GATHER, "🌿", use ? `${use} 섬유 채집` : "섬유풀 채집하기", fiber, missing);
 }
 
 /** Share of the whole build that is there, 0 to 1. Finished stages count in full. */
