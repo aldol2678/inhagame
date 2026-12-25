@@ -2,7 +2,7 @@
 //   node tests/horror-v05.5.browser.cjs <dist 폴더> <화면 폴더> <freeze|again|states|touch|why|bump|hint>
 // 나머지 규칙과 맵은 그대로이므로 앞 버전의 검사도 GAME=5ho-gwan-horror-v05.5를 붙여 함께 돌린다.
 const path = require('path'); const fs = require('fs'); const { chromium } = require('playwright');
-const [, , dist, out, part] = process.argv; fs.mkdirSync(out, { recursive: true }); const NAME = '5ho-gwan-horror-v05.5', results = [], FY = (n) => (n - 1) * 3.96;
+const [, , dist, out, part] = process.argv; fs.mkdirSync(out, { recursive: true }); const NAME = process.env.GAME || '5ho-gwan-horror-v05.5', results = [], FY = (n) => (n - 1) * 3.96;
 const T = (n, ok, d) => { const r = `${ok ? 'PASS' : 'FAIL'}  [${part}] ${n}${d === undefined || d === '' ? '' : ' — ' + d}`; results.push(r); console.log(r); }, wait = (p, ms) => p.waitForTimeout(ms);
 const SMALL = { viewport: { width: 320, height: 200 } }, PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 async function open(browser, opt, query, start = true) {
