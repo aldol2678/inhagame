@@ -7,7 +7,7 @@
 //
 //   npm ci --prefix apps/world/tests/browser
 //   EXPECTED_JSL_B_HEAD=$(git rev-parse HEAD) WORLD_SMOKE_DISABLE_WEBGPU=1 node apps/world/tests/browser/jeongseok-interior-smoke.mjs
-// Optional focused reruns: JSL_B_MODES=public,synthetic,preview JSL_B_VIEWPORTS=desktop,portrait,landscape
+// Optional focused reruns: JSL_B_MODES=public,synthetic,preview,floors JSL_B_VIEWPORTS=desktop,portrait,landscape
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -23,14 +23,14 @@ if (process.env.EXPECTED_JSL_B_HEAD) assert.equal(head, process.env.EXPECTED_JSL
 const STEP_TIMEOUT_MS = 45_000;
 const LOBBY = "ROOM_JEONGSEOK_LOBBY", READING = "ROOM_JEONGSEOK_B1_READING", CREATIVE = "ROOM_JEONGSEOK_B1_CREATIVE";
 const report = { head, scope: "Offline Chromium: exact shipped SERVER_GRANT guest/public checks, explicit CLOSED regression, synthetic Auth/RPC integration, VISUAL_PREVIEW_LOCAL_ONLY tour; emulated mobile, no real server-authority or physical-device claim",
-  startedAt: new Date().toISOString(), environment: {}, publicLobby: [], syntheticAuthority: [], viewports: [], screenshots: [], status: "RUNNING" };
+  startedAt: new Date().toISOString(), environment: {}, publicLobby: [], syntheticAuthority: [], viewports: [], floors: [], screenshots: [], status: "RUNNING" };
 const viewports = [
   { label: "desktop", width: 1280, height: 720, mobile: false },
   { label: "portrait", width: 390, height: 844, mobile: true },
   { label: "landscape", width: 844, height: 390, mobile: true }
 ].filter(v => !process.env.JSL_B_VIEWPORTS || process.env.JSL_B_VIEWPORTS.split(",").includes(v.label));
 const modeEnabled = name => !process.env.JSL_B_MODES || process.env.JSL_B_MODES.split(",").includes(name);
-report.selectedModes = ["public", "synthetic", "preview"].filter(modeEnabled);
+report.selectedModes = ["public", "synthetic", "preview", "floors"].filter(modeEnabled);
 report.selectedViewports = viewports.map(v => v.label);
 assert.ok(viewports.length && report.selectedModes.length, "select at least one known viewport and mode");
 
@@ -575,7 +575,110 @@ try {
       } } catch { /* preserve original failure */ }
     } finally { await smoke.close(); }
   }
-  const failures = [...report.publicLobby, ...report.syntheticAuthority, ...report.viewports].filter(result => result.status === "FAIL");
+
+  // 3. JSL-F floors: every floor by its real links, in one visit (VISUAL_PREVIEW, same limits as above).
+  for (const viewport of modeEnabled("floors") ? viewports : []) {
+    const smoke = await startSmoke({ viewport: { width: viewport.width, height: viewport.height },
+      contextOptions: { isMobile: viewport.mobile, hasTouch: viewport.mobile } });
+    const result = { viewport: viewport.label, status: "RUNNING", checks: {}, perf: {} };
+    report.floors.push(result);
+    try {
+      const ctx = await boot(smoke, "?jeongseok=jsl-b");
+      result.renderer = ctx.renderer;
+      const plan = await ctx.page.evaluate(async () => {
+        const m = await import("/src/jeongseok/interior-rooms.js"), l = await import("/src/jeongseok/lobby-layout.js"), r = await import("/src/rooms/room-registry.js");
+        const slim = layout => ({ id: layout.roomId, floor: layout.floor ?? null, zone: r.ROOMS[layout.roomId].locationLabel, exit: layout.exit.position,
+          shell: { halfWidth: layout.shell.halfWidth, halfDepth: layout.shell.halfDepth, ceiling: layout.shell.ceiling },
+          portals: layout.portals.map(p => ({ id: p.id, target: p.target, label: p.label, position: p.position, arrival: p.arrival?.position ?? null })) });
+        return { entrance: m.JEONGSEOK_ENTRANCE.position, publicReturn: l.JEONGSEOK_PUBLIC_RETURN.position, layouts: Object.fromEntries(Object.values(m.JEONGSEOK_LAYOUTS).map(layout => [layout.roomId, slim(layout)])) };
+      });
+      const literal = text => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      const room = floor => `ROOM_JEONGSEOK_${floor}`;
+      await ctx.page.evaluate(() => window.__INHAGAME_P0__.character.loadDragon());
+      const baseChildren = (await state(ctx.page)).rootChildren;
+      await teleport(ctx.page, plan.entrance.x, plan.entrance.z, 0, 2.8);
+      await useAction(ctx, viewport, { id: "jeongseok-door", label: /정석학술정보관/, space: LOBBY });
+      const follow = async (to, id = null) => {
+        const from = (await state(ctx.page)).space;
+        const portal = plan.layouts[from].portals.find(p => p.target === to && (!id || p.id === id));
+        assert.ok(portal, `${from} links to ${to}`);
+        await ctx.page.waitForTimeout(700); // transition cooldown
+        await teleport(ctx.page, portal.position.x, portal.position.z, 0);
+        await useAction(ctx, viewport, { id: "jeongseok-portal", label: literal(portal.label), space: to });
+        const s = await state(ctx.page);
+        assert.ok(s.zone.includes(plan.layouts[to].zone.replace(/^\S+ /, "")), `${to}: location line ${s.zone}`);
+        if (portal.arrival) assert.ok(Math.hypot(s.position.x - portal.arrival.x, s.position.z - portal.arrival.z) < 0.4, `${portal.id}: arrives at its own door`);
+        assert.ok(Math.abs(s.position.y - 1.15) < 0.05, `${to}: standing on the floor`);
+        assert.ok(s.interior.scenes.built.length <= 3, `at most three scenes in memory: ${s.interior.scenes.built}`);
+        return s;
+      };
+      // One look and one native walk per floor: [x, z, yaw] stands in the open, facing free floor.
+      const look = async (floor, name, x, z, yaw, { walk = false } = {}) => {
+        await teleport(ctx.page, x, z, yaw);
+        await ctx.page.waitForTimeout(250);
+        const label = `floor-${floor.toLowerCase()}-${name}`;
+        const s = await state(ctx.page);
+        assertCameraInside(s, plan.layouts[room(floor)].shell, label);
+        await shot(ctx, viewport, label);
+        if (!walk) return;
+        const step = await move(ctx, viewport, { ms: 700 });
+        assert.ok(step.moved > 0.3, `${label}: native movement (${step.moved})`);
+        assertCameraInside(step.after, plan.layouts[room(floor)].shell, `${label} walk`);
+        result.perf[floor] = await frames(ctx.page, 800);
+      };
+      await follow(room("1F"), "JEONGSEOK_LOBBY_TO_LOUNGE");
+      await look("1F", "lounge", 9.0, 7.2, 120, { walk: true });
+      await look("1F", "heritage", -9.0, 5.0, 250);
+      await look("1F", "imeta", -13.2, -8.9, 215);
+      await look("1F", "lifts", -2, 5.2, 0);
+      await follow(room("B1"));
+      await look("B1", "corridor", 0.8, 5.7, 90, { walk: true });
+      await look("B1", "reading-room-1", 12.1, 3.45, 105);
+      await follow(READING);
+      await follow(room("B1"));
+      await follow(CREATIVE);
+      await follow(room("B1"));
+      await follow(room("B2"));
+      await look("B2", "landing", -5.35, 5.4, 90, { walk: true });
+      await follow(room("B1"));
+      await follow(room("2F"));
+      await look("2F", "west", -7.9, 1.4, 270, { walk: true });
+      await look("2F", "atrium", -2, 2.2, 180);
+      await follow(room("3F"));
+      await look("3F", "west", -7.9, 1.4, 180, { walk: true });
+      await follow(room("4F"));
+      await look("4F", "east", 7.9, 1.4, 90, { walk: true });
+      await follow(room("5F"));
+      await look("5F", "research", -15.5, 6.6, 180, { walk: true });
+      await look("5F", "medical", 9.2, -4.9, 90);
+      await follow(room("6F"));
+      await look("6F", "hall", 0, -5.5, 0, { walk: true });
+      result.checks.everyFloorByItsLinks = "PASS";
+
+      // Out through the shut-stair landing: public side of the lobby, session over, then campus.
+      const { exit } = plan.layouts[room("6F")];
+      await teleport(ctx.page, exit.x, exit.z, 180);
+      await useAction(ctx, viewport, { id: "room-door", label: /1층 로비/, space: LOBBY });
+      let s = await state(ctx.page);
+      assert.ok(Math.hypot(s.position.x - plan.publicReturn.x, s.position.z - plan.publicReturn.z) < 0.3, "public side of the lobby");
+      await teleport(ctx.page, 0, -6.6, 180);
+      await useAction(ctx, viewport, { id: "room-door", label: /캠퍼스/, space: "campus" });
+      await ctx.page.waitForTimeout(600);
+      s = await state(ctx.page);
+      assert.deepEqual(s.interior.scenes.built, [], "every floor released on campus");
+      assert.deepEqual(s.rootChildren, baseChildren, "no leaked scene roots");
+      result.checks.releasedOnCampus = "PASS";
+      assert.deepEqual(smoke.problems, [], `${viewport.label}: page problems`);
+      result.status = "PASS"; console.log(`floors ${viewport.label}: PASS (no server-grant claim)`);
+    } catch (error) {
+      result.status = "FAIL"; result.error = error.stack || String(error); result.movementDiagnostic = report.lastMovement;
+      try { const page = smoke.context.pages().at(-1); if (page) {
+        result.diagnostic = await state(page);
+        await page.screenshot({ path: path.join(output, `${viewport.label}-floors-failure.png`) });
+      } } catch { /* preserve original failure */ }
+    } finally { await smoke.close(); }
+  }
+  const failures = [...report.publicLobby, ...report.syntheticAuthority, ...report.viewports, ...report.floors].filter(result => result.status === "FAIL");
   if (failures.length) throw new Error(`${failures.length} independent Jeongseok cases failed: ${failures.map(result => `${result.viewport}: ${result.error.split("\n")[0]}`).join("; ")}`);
   report.status = "PASS";
 } catch (error) {
@@ -584,5 +687,5 @@ try {
 } finally {
   report.finishedAt = new Date().toISOString();
   await writeFile(path.join(output, "jeongseok-interior-report.json"), JSON.stringify(report, null, 2));
-  console.log(JSON.stringify({ status: report.status, head, publicLobby: report.publicLobby, syntheticAuthority: report.syntheticAuthority, viewports: report.viewports.map(v => ({ viewport: v.viewport, status: v.status, renderer: v.renderer, perf: v.perf })), error: report.error?.split("\n")[0] }, null, 2));
+  console.log(JSON.stringify({ status: report.status, head, publicLobby: report.publicLobby, syntheticAuthority: report.syntheticAuthority, viewports: report.viewports.map(v => ({ viewport: v.viewport, status: v.status, renderer: v.renderer, perf: v.perf })), floors: report.floors, error: report.error?.split("\n")[0] }, null, 2));
 }
