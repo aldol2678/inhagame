@@ -3,9 +3,13 @@ import { GRASS_GLSL, GRASS_WGSL } from './grass-shader.js';
 import { GRASS_CARE } from './ground-kinds.js';
 import { ANIME_CANAL_SURFACES as C } from './palette.js';
 import { CANAL_FRAME } from './pool-frame.js';
+import { DRAGON, towerAt } from './tower-square.js';
 import {
   glColor, gl2, glNumber as n, LIT_AMBIENT_GLSL, LIT_AMBIENT_WGSL, LIT_DIFFUSE_GLSL, LIT_DIFFUSE_WGSL, LIT_GLSL, LIT_WGSL, wgColor, wg2, wgTexture
 } from './shader-common.js';
+
+/** The small stones on the square of 비룡탑 lie in rings around its pillar: its middle, and how wide and how long a stone is with its joint. */
+const PILLAR = towerAt(DRAGON.u, DRAGON.v), STONE = [.12, .15];
 
 // Grass, paving, asphalt, brick, courts, soil and field stones in one paint
 // function. What a surface is and its colour come with the vertices; where it
@@ -78,7 +82,7 @@ void getAlbedo() {
   float slab = acJoint(q * .95, pixel * .95);
   vec2 course = vec2(q.x * 1.5 + step(1.0, mod(floor(q.y * 3.0), 2.0)) * .5, q.y * 3.0);
   float seam = acJoint(course, pixel * vec2(1.5, 3.0));
-  float overgrown = 0.0, isGrass = 0.0, hold = .74;       // hold: how well snow stays
+  float isGrass = 0.0, hold = .74;       // hold: how well snow stays
   vec3 color = own;
   if (kind < .5) {
     color = grass;
@@ -92,11 +96,7 @@ void getAlbedo() {
     color = mix(color, color * vec3(.74, .76, .82), slab * .58);
     color = mix(color, ${glColor(C.curb)} * 1.10, curb);
     color = mix(color, color * .72, lip);
-    // Grass from the lawn beside grows over the outer edge of a path.
-    overgrown = kind < 1.5 ? smoothstep(.74, .82, path + ragged) * (1.0 - smoothstep(1.32, 1.42, path)) * smoothstep(.002, .010, plan.b) : 0.0;
-    color = mix(color, grass, overgrown);
-    isGrass = overgrown;
-    hold = mix(.74 - slab * .3, 1.0, overgrown);
+    hold = .74 - slab * .3;
   } else if (kind < 2.5) {
     color = own * (.86 + smoothstep(.10, .90, wash * .6 + patchTone * .4) * .16);
     color *= .98 + (fine - .5) * .08 + (dab - .5) * .05;
@@ -125,9 +125,17 @@ void getAlbedo() {
   } else if (kind < 8.5) {
     color = own * (.80 + wash * .22 + patchTone * .12 + (dab - .5) * .22 + (fine - .5) * .14);
     hold = .95;
-  } else {
+  } else if (kind < 9.5) {
     color = own * (.94 + (dab - .5) * .10);
     hold = .38;
+  } else {
+    vec2 spoke = p - ${gl2(PILLAR.x, PILLAR.z)};
+    float ring = length(spoke) * ${n(1 / STONE[0])}, count = floor((floor(ring) + .5) * ${n(Math.PI * 2 * STONE[0] / STONE[1])}) + 1.0;
+    vec2 cell = vec2((atan(spoke.y, spoke.x) * .15915494 + .5) * count + fract(floor(ring) * .5), ring);
+    vec2 grain = max(pixel.x, pixel.y) * ${gl2(1 / STONE[1], 1 / STONE[0])};
+    color = own * (.90 + wash * .16 + (acDice(cell) - .5) * .20 * (1.0 - smoothstep(.25, .8, grain.y)) + (dab - .5) * .06);
+    color = mix(color, color * vec3(.70, .70, .74), acJoint(cell, grain) * .62);
+    hold = .60;
   }
 
   float away = 1.0 / gl_FragCoord.w;
@@ -216,7 +224,6 @@ fn getAlbedo() {
   let row = floor(q.y * 3.0);
   let course = vec2f(q.x * 1.5 + step(1.0, row - 2.0 * floor(row * .5)) * .5, q.y * 3.0);
   let seam = acJoint(course, pixel * vec2f(1.5, 3.0));
-  var overgrown = 0.0;
   var isGrass = 0.0;
   var hold = .74;
   var color = own;
@@ -231,10 +238,7 @@ fn getAlbedo() {
     color = mix(color, color * vec3f(.74, .76, .82), slab * .58);
     color = mix(color, ${wgColor(C.curb)} * 1.10, curb);
     color = mix(color, color * .72, lip);
-    overgrown = select(0.0, smoothstep(.74, .82, path + ragged) * (1.0 - smoothstep(1.32, 1.42, path)) * smoothstep(.002, .010, plan.b), kind < 1.5);
-    color = mix(color, grass, overgrown);
-    isGrass = overgrown;
-    hold = mix(.74 - slab * .3, 1.0, overgrown);
+    hold = .74 - slab * .3;
   } else if (kind < 2.5) {
     color = own * (.86 + smoothstep(.10, .90, wash * .6 + patchTone * .4) * .16);
     color = color * (.98 + (fine - .5) * .08 + (dab - .5) * .05);
@@ -262,9 +266,18 @@ fn getAlbedo() {
   } else if (kind < 8.5) {
     color = own * (.80 + wash * .22 + patchTone * .12 + (dab - .5) * .22 + (fine - .5) * .14);
     hold = .95;
-  } else {
+  } else if (kind < 9.5) {
     color = own * (.94 + (dab - .5) * .10);
     hold = .38;
+  } else {
+    let spoke = p - ${wg2(PILLAR.x, PILLAR.z)};
+    let ring = length(spoke) * ${n(1 / STONE[0])};
+    let count = floor((floor(ring) + .5) * ${n(Math.PI * 2 * STONE[0] / STONE[1])}) + 1.0;
+    let cell = vec2f((atan2(spoke.y, spoke.x) * .15915494 + .5) * count + fract(floor(ring) * .5), ring);
+    let grain = max(pixel.x, pixel.y) * ${wg2(1 / STONE[1], 1 / STONE[0])};
+    color = own * (.90 + wash * .16 + (acDice(cell) - .5) * .20 * (1.0 - smoothstep(.25, .8, grain.y)) + (dab - .5) * .06);
+    color = mix(color, color * vec3f(.70, .70, .74), acJoint(cell, grain) * .62);
+    hold = .60;
   }
 
   let away = 1.0 / pcPosition.w;

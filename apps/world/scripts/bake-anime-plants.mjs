@@ -13,11 +13,11 @@ const { pc, app } = await nullApp();
 const load = async names => Object.assign({}, ...await Promise.all(names.map(name => import(`../src/${name}.js`))));
 const {
   MATCHING_TREE, SITE_FEATURES, BUILDINGS, CAMPUS_ROADS, BACK_ROADS, BACK_TREES, BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_ROADSIDE_ASSETS, WALKWAY_PROPS, NORTH_LANES, FIVE_FRONT_TREES, GATE_DORM_CORRIDORS,
-  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK, frontSolids, isOldFront, keptSolids, gardenSolids, lawSolids, movedSolids, aircraftSolids, rearSolids, backSolids, hillWalk, placed,
+  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK, frontSolids, isOldFront, keptSolids, gardenSolids, lawSolids, movedSolids, aircraftSolids, rearSolids, backSolids, studentSolids, towerSolids, hillWalk, placed,
   KIND, collectGround, layRoads, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps, insideRing, campusLamps, buildingOutlines, PLANT_SHAPES, HEDGE_LENGTH, cloudsOf, packPlants, unpackPlants, growPlants, paintCampusMap, POND_RING, realMap, sosungWestTransition, CORE
 } = await load(['matching-tree-layout', 'basic-campus', 'campus-road-layout', 'back-gate-layout', 'back-furniture-layout', 'back-roadside-layout', 'north-campus-layout', 'main-gate-road-layout',
   'library-garden-layout', 'north-walkway-layout', 'campus-layout', 'roadview-layout', 'campus-relief', 'main-hall-approach', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
-  'anime-canal/hall-front', 'anime-canal/library-front', 'anime-canal/library-garden', 'anime-canal/law-front', 'anime-canal/placed-houses', 'anime-canal/aircraft', 'anime-canal/hall-back', 'anime-canal/raised-ground', 'anime-canal/solids', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list', 'anime-canal/real-map']);
+  'anime-canal/hall-front', 'anime-canal/library-front', 'anime-canal/library-garden', 'anime-canal/law-front', 'anime-canal/placed-houses', 'anime-canal/aircraft', 'anime-canal/hall-back', 'anime-canal/student-hall', 'anime-canal/tower-square', 'anime-canal/raised-ground', 'anime-canal/solids', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list', 'anime-canal/real-map']);
 const { WALK_SHAPE } = await import('../src/player-dimensions.js'), OUT = new URL('../src/anime-canal/plant-data.js', import.meta.url);
 
 // ------------------------------------------------------- what the game has --
@@ -74,7 +74,7 @@ function nearby(entries, reach) {
   return (x, z) => cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? [];
 }
 const walls = nearby(buildingOutlines().map(({ ring }) => ({ points: ring })), 4);
-const obstacles = nearby([...keptSolids(OBSTACLES), ...frontSolids(), ...gardenSolids(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...backSolids()].map(({ id, polygon, minX: a, maxX: b, minZ: c, maxZ: d }) => ({ id, points: polygon ?? [{ x: a, z: c }, { x: b, z: c }, { x: b, z: d }, { x: a, z: d }] })), 2);
+const obstacles = nearby([...keptSolids(OBSTACLES), ...frontSolids(), ...gardenSolids(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...backSolids(), ...towerSolids(), ...studentSolids().filter(({ minY }) => minY < 2)].map(({ id, polygon, minX: a, maxX: b, minZ: c, maxZ: d }) => ({ id, points: polygon ?? [{ x: a, z: c }, { x: b, z: c }, { x: b, z: d }, { x: a, z: d }] })), 2);
 const routes = nearby(campusNavPolylines().flatMap(({ points }) => points.slice(1).map((p, i) => ({ points: [points[i], p].map(q => Array.isArray(q) ? { x: q[0], z: q[1] } : q) }))), 2);
 const posts = campusLamps().map(lamp => lamp.center ?? lamp.head);
 

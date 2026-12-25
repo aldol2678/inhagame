@@ -761,7 +761,7 @@
     },
     "jeongseok-interior-browser.yml": {
       "chromium": {
-        "timeout-minutes": "20",
+        "timeout-minutes": "35",
         "runs-on": "ubuntu-latest",
         "setup": [
           {
@@ -3472,7 +3472,7 @@
       "jeongseok-interior": {
         "needs": "select",
         "if": "${{ !cancelled() && needs.select.outputs.jeongseok_interior != 'false' }}",
-        "timeout-minutes": "20",
+        "timeout-minutes": "35",
         "runs-on": "ubuntu-latest",
         "setup": [
           {

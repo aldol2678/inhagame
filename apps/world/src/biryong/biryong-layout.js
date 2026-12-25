@@ -57,6 +57,16 @@ export const BIRYONG_LOWER_PILLARS = Object.freeze([45, 135, 225, 315].map((angl
 
 export const BIRYONG_DRAGON_BASE_Y = BIRYONG_PLATFORM.height + BIRYONG_MAIN_PILLAR.height + BIRYONG_MAIN_PILLAR.capitalHeight;
 
+// Where whoever shouts, and the short camera moves, find the tower: the place above, unless the
+// picture that is shown draws it elsewhere. `foot`, `dragon` and `heart` are heights at its foot,
+// under the dragon and in the middle of it. Everything else on the plaza stays where it is.
+const OWN_TOWER = Object.freeze({
+  ...BIRYONG_CENTER, foot: BIRYONG_PLATFORM.height + 1.2, dragon: BIRYONG_DRAGON_BASE_Y, heart: BIRYONG_DRAGON_BASE_Y + 2.6
+});
+let drawnTower = OWN_TOWER;
+export const shownTower = () => drawnTower;
+export function setShownTower(tower) { drawnTower = tower ?? OWN_TOWER; }
+
 export const ECHO_CENTER = Object.freeze(add(BIRYONG_CENTER, toEcho, 7.6));
 export const ECHO_CENTER_RADIUS = 0.6; // 1.2 m
 

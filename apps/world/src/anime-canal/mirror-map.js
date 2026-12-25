@@ -63,10 +63,11 @@ export function* mirrorSteps({ plants, lamps }) {
   for (const [n, { row, a, scale, tall, plant, lamp }] of things.entries()) {
     if (n % 12 === 11) yield;
     if (lamp) {
-      put(row, a, lamp.y * scale / 2, .10, lamp.y * scale / 2, { box: true, tone: () => .95, warm: 0, lamp: 0 });
-      for (const side of [-1, 1]) {                                          // the two arms and globes of the lamp model
-        for (let turn = 0; turn < Math.PI; turn += .1) put(row, a + side * .32 * (1 + Math.cos(turn)) * scale, (lamp.y - .22 + .46 * Math.sin(turn)) * scale, .09, .09, { tone: () => .95, warm: 0, lamp: 0 });
-        put(row, a + side * .64 * scale, (lamp.y - .45) * scale, .2 * scale, .2 * scale, { tone: () => 1, warm: 0, lamp: 1 });
+      const top = lamp.y * scale, wide = top / 4.5;                            // drawn after the lamp model, see lamps.js
+      put(row, a, top / 2, .07, top / 2, { box: true, tone: () => .95, warm: 0, lamp: 0 });
+      for (const side of [-1, 1]) {
+        for (let turn = 0; turn < Math.PI; turn += .1) put(row, a + side * .385 * (1 + Math.cos(turn)) * wide, top - (.4 - .385 * Math.sin(turn)) * wide, .07, .07, { tone: () => .95, warm: 0, lamp: 0 });
+        put(row, a + side * .77 * wide, top - .65 * wide, .26 * wide, .26 * wide, { tone: () => 1, warm: 0, lamp: 1 });
       }
       continue;
     }

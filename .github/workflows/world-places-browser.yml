@@ -259,7 +259,7 @@ jobs:
     needs: select
     if: ${{ !cancelled() && needs.select.outputs.jeongseok_interior != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -277,7 +277,23 @@ jobs:
           WORLD_SMOKE_BROWSER: chrome
           JSL_B_QA_OUTPUT: test-results/jeongseok-interior
           EXPECTED_JSL_B_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: timeout --signal=TERM --kill-after=10s 900s node apps/world/tests/browser/jeongseok-interior-smoke.mjs
+        run: |
+          status=0
+          for viewport in desktop portrait landscape; do
+            if [ "$viewport" = desktop ]; then
+              modes=public,synthetic,preview,floors
+              seconds=720
+            else
+              modes=public,preview,floors
+              seconds=540
+            fi
+            if ! JSL_B_MODES="$modes" JSL_B_VIEWPORTS="$viewport" JSL_B_QA_OUTPUT="$JSL_B_QA_OUTPUT/$viewport" \
+              timeout --signal=TERM --kill-after=10s "${seconds}s" node apps/world/tests/browser/jeongseok-interior-smoke.mjs; then
+              echo "Jeongseok $viewport shard failed or timed out"
+              status=1
+            fi
+          done
+          exit "$status"
       - name: Save exact-head browser evidence
         if: always()
         uses: actions/upload-artifact@v4

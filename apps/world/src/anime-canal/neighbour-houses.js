@@ -161,15 +161,28 @@ function block(s, h) {
   if (sizeOf(ring) > 55 && front.length > 7 && deep > 6) s.box(front, [front.length * .38, front.length * .62], [-deep * .78, -deep * .62], [high - .42, high + .3], { color: '#c9cfce' });
 }
 
-/** The café between 5호관 and 60주년기념관: glass below, a closed box of red brick on it, a white roof. */
-function cafe(s, { ring, walls, front, low, high }) {
-  const first = high * .42;
+/**
+ * The café between 5호관 and 60주년기념관: two storeys of green glass whose panes differ, a dark
+ * band for the sign on the side towards the avenue, coloured panels below it; set back on
+ * top a closed box of red-brown boards with a white roof. The sign stays blank here.
+ */
+function cafe(s, { ring, walls, front, low, high, d }) {
+  const glass = high * .6, back = .34, outer = moved(ring, 0), inner = moved(ring, -back), upper = inner.map((p, i) => wallFrom(p, inner[(i + 1) % inner.length], walls[i].index));
   for (const wall of walls) {
-    skin(s, wall, low, 0, first, { color: '#dfe6e3', style: 'shop', bay: 2.1 });
-    skin(s, wall, first, first, high, { color: '#87584c', style: 'plain' });
+    const many = Math.round(wall.length / .74), wide = wall.length / many;
+    for (let k = 0; k < many; k++) skin(s, partOf(wall, k * wide, (k + 1) * wide), low, 0, glass, { color: '#9dbcae', style: d(wall.index * 17 + k) < .42 ? 'cafe_dark' : 'cafe_light', bay: 9, floors: 2, least: 0 });
   }
-  bump(s, front, [.2, front.length - .2], .5, [first - .12, first + .06], { color: '#e9e6dc', under: true });
-  flat(s, ring, high, '#eceae2', { rim: .3, wide: .22, cap: '#f4f2ea' });
+  const slope = (p, q) => { const { out } = wallFrom(p, q); return [out.x * .7, .7, out.z * .7]; };
+  s.strip(outer, inner, glass, glass + .26, slope, { color: '#8ea297' });
+  const boards = 7, tall = (high - glass - .2) / boards;
+  for (const wall of upper) for (let k = 0; k < boards; k++) s.wall(wall, glass + .2 + k * tall, glass + .2 + (k + 1) * tall, { color: k % 2 ? '#a2614a' : '#ad6b51' });
+  const box = upper[walls.indexOf(front)], side = upper[(walls.indexOf(front) + 1) % upper.length];
+  for (const [wall, u0, u1] of [[box, .4, 1.45], [side, side.length * .58, side.length * .86]]) s.wall(partOf(wall, u0, u1, .015), glass + .62, glass + 1.3, { color: '#39403f' });
+  bump(s, front, [.12, front.length - .12], .09, [glass * .47, glass * .63], { color: '#5e3430' });
+  ['#efc93f', '#c9d64e', '#f3f1ea', '#c9557f'].forEach((color, k) => s.wall(partOf(front, .2 + k * .6, .74 + k * .6, .025), .05, .92, { color }));
+  door(s, front, front.length - 1.1, d, { roof: false });
+  flat(s, inner, high, '#f3f4f2', { rim: .16, wide: .2, cap: '#a5b2a6' });
+  s.box(side, [side.length * .7, side.length * .84], [-.95, -.55], [high - .16, high + .05], { color: '#4c5452' });
 }
 /** The low white annex in the yard behind 60주년기념관. */
 const office = (s, h) => block(s, { ...h, color: '#e6e6df', roof: '#e4e2da' });
@@ -211,6 +224,30 @@ function tower(s, h) {
   flat(s, ring, high, '#a9b0ae', { rim: .5, wide: .3 });
   const long = longest(walls), deep = deepOf(ring, long);
   if (deep > 4 && long.length > 5) s.box(long, [long.length * .3, long.length * .7], [-deep * .72, -deep * .3], [high - .5, high + 1.8], { color: '#cdd3d2' });
+}
+
+/** The tall house beside 소성로: strips of white and old rose with windows in pairs, narrow recesses between them, a pale ledge and a dark base with white panels. */
+function strips(s, h) {
+  const { ring, walls, low, floors, high } = h, base = 7.6, ledge = 9.1, WHITE = '#f0efe9', ROSE = '#dcb9b0', RECESS = '#cfc7b6', rows = Math.max(1, floors - 5);
+  for (const wall of walls) {
+    skin(s, wall, low, 0, base, { color: '#5d666c', style: 'panels', bay: 1.05, floors: 3 });
+    s.wall(wall, base, ledge, { color: '#e9e7e0' });
+    const many = wall.length > 6 ? Math.round(wall.length / 3.9) : 0;
+    if (!many) { skin(s, wall, ledge, ledge, high, { color: WHITE, style: wall.length > 3 ? 'dorm' : 'plain', bay: 1.6, floors: rows }); continue; }
+    for (let k = 0; k < many; k++) {
+      const [a, b] = [wall.length * k / many, wall.length * (k + 1) / many], gap = k ? .95 : 0, color = k % 3 === 1 ? ROSE : WHITE;
+      if (gap) s.wall(partOf(wall, a, a + gap, 0), ledge, high - .7, { color: RECESS, style: 'four_small', bays: 1, floors: rows });
+      s.wall(partOf(wall, a + gap, b, 0), ledge, high, { color, style: 'dorm', bays: 2, floors: rows });
+    }
+  }
+  flat(s, ring, high, '#8f9c7c', { rim: .7, wide: .3 });
+}
+
+/** The grey house beside its car park: three floors, few windows, a white roof. */
+function grey(s, h) {
+  const { ring, walls, low, floors, high } = h;
+  for (const wall of walls) skin(s, wall, low, 0, high, { color: '#8b9298', style: 'home_small', bay: 2.4, floors });
+  flat(s, ring, high, '#e9ebea', { rim: .4, wide: .22, cap: '#c9cdce' });
 }
 
 /** Large low houses: works, sheds, halls. */
@@ -258,20 +295,20 @@ function shed(s, h) {
 }
 
 /** Height of a floor and of what comes on top of the last one, for a house whose height nobody measured. */
-const TALL = Object.freeze({ villa: [1.5, .35], block: [1.62, .5], school: [1.95, .5], flats: [1.42, .4], tower: [1.55, .8], hall: [1.9, .6], market: [2.35, .8], church: [1.8, 0], shed: [1.35, .15], cafe: [1.45, .3], office: [1.62, .5] });
+const TALL = Object.freeze({ villa: [1.5, .35], block: [1.62, .5], school: [1.95, .5], flats: [1.42, .4], tower: [1.55, .8], hall: [1.9, .6], market: [2.35, .8], church: [1.8, 0], shed: [1.35, .15], cafe: [1.8, .35], office: [1.62, .5], strips: [2, 0], grey: [1.6, .45], glass: [2.4, 0] });
 const highOf = (look, floors) => floors * TALL[look][0] + TALL[look][1];
 export const heightOf = ({ look, floors, height }) => height || highOf(look, floors);
 /** How the windows of a far house lie: rooms, bands of balconies, hardly any. */
-const FRONTS = Object.freeze({ villa: 0, block: 0, school: 0, church: 0, flats: 1, tower: 1, hall: 2, market: 2, shed: 2, cafe: 0, office: 0 });
+const FRONTS = Object.freeze({ villa: 0, block: 0, school: 0, church: 0, flats: 1, tower: 1, hall: 2, market: 2, shed: 2, cafe: 0, office: 0, strips: 0, grey: 0, glass: 1 });
 
 /** The same house from afar, as a box: its height, colours, whether it has a ridge, and how its windows lie. */
 export function boxLook({ x, z, wide, deep, look, floors, height = 0 }) {
   const d = dice(x, z), small = (look === 'villa' && floors <= 2 && wide * deep < 34 && d(2) < .62) || (look === 'shed' && d(2) < .6);
-  const wall = look === 'tower' || look === 'flats' ? pick(FAR_FLATS, d(1)) : pick(look === 'villa' || look === 'shed' ? VILLA : look === 'school' ? ['#f0efe9', '#e6dfd0'] : BLOCK, d(1));
-  return { high: heightOf({ look, floors, height }), gable: small, wall, roof: small ? pick(TILED, d(4)) : look === 'tower' || look === 'flats' ? '#a9b0ae' : pick(FLAT, d(5)), front: FRONTS[look] };
+  const wall = look === 'glass' ? '#6f9ea3' : look === 'tower' || look === 'flats' ? pick(FAR_FLATS, d(1)) : pick(look === 'villa' || look === 'shed' ? VILLA : look === 'school' ? ['#f0efe9', '#e6dfd0'] : BLOCK, d(1));
+  return { high: heightOf({ look, floors, height }), gable: small, wall, roof: small ? pick(TILED, d(4)) : look === 'glass' || look === 'tower' || look === 'flats' ? '#a9b0ae' : pick(FLAT, d(5)), front: FRONTS[look] };
 }
 
-const DRAW = Object.freeze({ villa, block, school, flats, tower, hall, market, church: chapel, shed, cafe, office });
+const DRAW = Object.freeze({ villa, block, school, flats, tower, hall, market, church: chapel, shed, cafe, office, strips, grey, glass: tower });
 
 /**
  * Draws one house. `low` is how far its walls reach below its floor, `height` a

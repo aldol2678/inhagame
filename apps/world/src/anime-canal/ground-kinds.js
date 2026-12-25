@@ -2,7 +2,7 @@
 // the look. The ground shader paints by kind; the colour comes with the vertex.
 
 export const KIND = Object.freeze({
-  grass: 0, paving: 1, asphalt: 2, rim: 3, stone: 4, brick: 5, plaza: 6, court: 7, soil: 8, marking: 9
+  grass: 0, paving: 1, asphalt: 2, rim: 3, stone: 4, brick: 5, plaza: 6, court: 7, soil: 8, marking: 9, setts: 10
 });
 
 // Grass has no colour of its own here: how sunny, how dry, and whether it is mown in bands.
@@ -43,7 +43,7 @@ row(KIND.rim, { '#397b9b': '#2e9be0', '#4b8397': '#2e9be0' });
 row(KIND.stone, { '#9d998a': '#8d897a', '#817e71': '#8d897a' });
 
 /** Benches, traffic lights, stands and houses share these colours but are no ground. */
-const NO_GROUND = /furniture|signals|memorial|gazebo|aircraft|helicopter|stadium_stands|editor_walls|booth|^bldg_/;
+const NO_GROUND = /furniture|signals|memorial|gazebo|biryong_tower|aircraft|helicopter|stadium_stands|editor_walls|booth|^bldg_/;
 // The old paths lie on a wider pale band. The real lanes have none: lawn runs up to their kerb.
 const BANDS = /^(site_\w+_sidewalk_|main_gate_campus_ground_links)/;
 // Round 인경호 today's look lays flat pieces for the stones of its banks. In this look boulders are planted there, and grass reaches the water.

@@ -1,21 +1,27 @@
+import { fiveAt } from './five-front.js';
+import { FOOTPATH } from './gate-front.js';
 import { backAt, PATH } from './hall-back.js';
 
 // The people of the campus cross its open ground on straight ways, and some of these
 // run into what the look puts there. While it is shown they go round, as anybody
 // would: over the footpath beside 우남호, along the road beside the garden of 정석,
-// between the houses of the college next door. Where they come from, where they go
+// between the houses of the college next door, on the footpath beside the lane east of the gate, past the cars before 5호관. Where they come from, where they go
 // and when stays as it is (walk-ways.js).
 
-const at = (x, z) => Object.freeze({ x, z }), detour = entry => Object.freeze({ ...entry, via: Object.freeze(entry.via) });
+const at = (x, z) => Object.freeze({ x, z }), five = (u, v) => at(...fiveAt(u, v)), detour = entry => Object.freeze({ ...entry, via: Object.freeze(entry.via) });
 
 /** `across` lies over what is in the way. A way that crosses it is led along `via` instead, from whichever side it comes. */
 export const DETOURS = Object.freeze([
+  // the lawn between the gate and 6·9호관, where the game has a lane: past the bicycle and the booth, over the footpath of brown brick beside the lane
+  detour({ across: [at(30, -84), at(30, -88.6)], via: [at(5.9, -91.3), at(9.2, -91.6), at(9.6, -92.3), ...FOOTPATH.map(([x, z]) => at(x, z)), at(48.6, -92), at(53.6, -89.4), at(56.8, -86.9), at(59.4, -83.4)] }),
   // 우남호 and the corner bed behind 본관: over the footpath between them and the house, up its stair, along the road to the corner of 2호관
   detour({ across: [at(78.6, -10.8), at(91.6, -17.6)], via: [at(75.4, -21), ...[[27.95, -5], [27.95, 11.2], [27.4, 13.6], [27.4, PATH.foot], [27.4, PATH.head + .3]].map(([u, b]) => Object.freeze(backAt(u, b))), at(88.4, 8.3), at(97.4, 3.4), at(98.9, 6), at(99.6, 20.7)] }),
   // the walls and ramps of the garden with the fountain: along the road beside them
   detour({ hills: true, across: [at(3, 26), at(10.5, 40.5)], via: [at(10.8, 18), at(16.6, 36.5), at(17.2, 42.6), at(12, 47.4), at(6.2, 50.2)] }),
   // the corner of 인경호 that cuts deep into the bank: along the edge above it
   detour({ hills: true, across: [at(139.5, 41.5), at(142.7, 41.5)], via: [at(142.6, 45), at(143.6, 43.6), at(143.6, 39.6), at(142.2, 37.6)] }),
+  // the cars before 5호관: in the middle of its lane
+  detour({ across: [five(40, -1.2), five(40, -3.9)], via: [five(48.6, -6), five(46.6, -4.65), five(26, -4.65)] }),
   // the café beside 5호관
   detour({ across: [at(23.5, 50.7), at(31.6, 55.4)], via: [at(28.6, 61.5), at(32.4, 55.7), at(28.9, 47.8), at(27.9, 43.8)] }),
   // the houses of 인하공업전문대학: between the two low ones, then past the ends of the others

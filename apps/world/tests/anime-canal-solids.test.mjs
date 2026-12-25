@@ -9,9 +9,9 @@ import { campusObstacles, cameraObstaclesNear, cameraSafeFraction, canOccupy, mo
 
 // What nobody walks through while the look is shown, and that nothing of it is left afterwards.
 await nullApp();
-const [{ addedSolids, createSolids, keptSolids }, { campusNavPolylines }, { CAGES, FENCES, inStadium, side, STAND }, spawn, transit, { createMiniMapDataSource }, { rightWay }, { createWorldResumeStore }, { ownGroundHeight, roadviewGroundHeight }] = await Promise.all([
+const [{ addedSolids, createSolids, keptSolids }, { campusNavPolylines }, { CAGES, FENCES, inStadium, side, STAND }, spawn, transit, { createMiniMapDataSource }, { rightWay }, { fiveWay }, { createWorldResumeStore }, { ownGroundHeight, roadviewGroundHeight }] = await Promise.all([
   import('../src/anime-canal/solids.js'), import('../src/navigation/campus-navigation.js'), import('../src/anime-canal/sports-ground.js'),
-  import('../src/campus-spawn.js'), import('../src/mobility/transit-runtime.js'), import('../src/minimap/minimap-data.js'), import('../src/anime-canal/hall-back.js'),
+  import('../src/campus-spawn.js'), import('../src/mobility/transit-runtime.js'), import('../src/minimap/minimap-data.js'), import('../src/anime-canal/hall-back.js'), import('../src/anime-canal/five-front.js'),
   import('../src/lobby/world-resume.js'), import('../src/roadview-layout.js')
 ]);
 const all = addedSolids(), y = WALK_SHAPE.footOffset, player = { x: 0, y, z: -118 }, solids = createSolids({ solids: all, getPlayerPosition: () => player });
@@ -39,8 +39,8 @@ test('every new obstacle is a sound outline, and none lies in the way of a route
   for (const { id, polygon, minY, maxY } of all) { assert.doesNotThrow(() => triangulatePolygon(polygon), id); assert.ok(maxY > minY && Number.isFinite(minY + maxY), id); }
   assert.equal(new Set([...OBSTACLES, ...all].map(({ id }) => id)).size, new Set(OBSTACLES.map(({ id }) => id)).size + all.length);
   const free = (p, what) => { const solid = all.find(({ polygon, minY }) => minY < .5 && polygonOverlap(p.x, p.z, polygon, WALK_SHAPE.radius)); assert.equal(solid, undefined, `${what} at ${p.x}, ${p.z} in ${solid?.id}`); };
-  // The road behind 본관 is walked where the look draws it.
-  for (const { id, points } of campusNavPolylines()) { const way = rightWay(points.map(({ x, z }) => [x, z])).map(([x, z]) => ({ x, z })); for (let i = 1; i < way.length; i++) {
+  // The road behind 본관 and the lane before 5호관 are walked where the look draws them.
+  for (const { id, points } of campusNavPolylines()) { const way = fiveWay(rightWay(points.map(({ x, z }) => [x, z]))).map(([x, z]) => ({ x, z })); for (let i = 1; i < way.length; i++) {
     const a = way[i - 1], b = way[i], many = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .25);
     for (let k = 0; k <= many; k++) free({ x: a.x + (b.x - a.x) * k / many, z: a.z + (b.z - a.z) * k / many }, id);
   } }
