@@ -6,12 +6,14 @@
 // key: it happens completely or not at all, and the same key again returns the same receipt and changes
 // nothing. A refused request changes nothing either and leaves no receipt.
 //
-// Two windows of the World share the entry. It is read again before each change, and what the other window
-// changes shows here as soon as the browser tells of it. That is no lock, though: when both write at the
+// Windows of the same origin share this entry. It is read again before each change, and an external
+// storage event refreshes it when the browser tells of a replacement. That is no lock, though: when both write at the
 // same moment, or one of them hung and still knows the old entry, the later entry replaces the earlier one
 // whole. So a window that misses its own change in an entry of the other applies it again, under its old
-// key and time. Nothing is lost that way and nothing is there twice; only when the other window has used up
-// the same plant or fabric is the change taken back. A server will do all of this in one transaction.
+// key and time. This is only best-effort repair of a stale/legacy entry, not an atomic multi-window
+// protocol: an overwritten writer may terminate before its storage event, and time is not a unique key.
+// The preview runtime must acquire the browser's single-writer session lock before creating this store.
+// A server will do the mutations in one transaction.
 import { INVENTORY_MUTATION_KEY_PATTERN, validateInventoryMutationRequest } from "../collection/inventory-mutation-contract.js";
 import { LIFE_GOAL, LIFE_ITEM, LIFE_ITEM_BY_ID, LIFE_ITEM_KIND, LIFE_PROJECT, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT, projectStage } from "./life-loop-catalog.js";
 import { LIFE_NODE_BY_ID, LIFE_NODES } from "./life-loop-places.js";
