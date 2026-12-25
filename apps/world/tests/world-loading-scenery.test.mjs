@@ -168,3 +168,26 @@ test('journey map advances only with the authoritative loader bar; failure and f
   assert.equal(failed.setPhase('ASSETS'), false); assert.equal(failed.finish(), false);
   assert.equal(visual, frozen); assert.equal(errorText, 'Error'); assert.equal(lobby.inert, true);
 });
+
+test('the full-screen popup book uses one small local atlas and keeps the original accessible loading gate', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { createHash } = await import('node:crypto');
+  const [html, css, atlas, manifest] = await Promise.all([
+    readFile(new URL('../campus/index.html', import.meta.url), 'utf8'),
+    readFile(new URL('../src/lobby/induck-loading-scene.css', import.meta.url), 'utf8'),
+    readFile(new URL('../src/lobby/induck-popup-campus.webp', import.meta.url)),
+    readFile(new URL('../../../ASSET_PROVENANCE.json', import.meta.url), 'utf8')
+  ]);
+  const loader = html.slice(html.indexOf('id="world-loading"'), html.indexOf('id="application"'));
+  const arrival = html.slice(html.indexOf('id="induck-journey-arrival"'), html.indexOf('id="cinematic-skip"'));
+  assert.deepEqual([...loader.matchAll(/data-journey-at="(\d+)"/g)].map(m => Number(m[1])), [25,50,75,100]);
+  assert.deepEqual([...arrival.matchAll(/data-journey-at="(\d+)" data-reached="true"/g)].map(m => Number(m[1])), [25,50,75,100]);
+  assert.match(loader, /role="progressbar"[^>]+aria-valuenow="6"/);
+  assert.match(loader, /id="world-loading-retry"/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
+  assert.match(css, /induck-popup-campus\.webp/);
+  assert.doesNotMatch(css, /url\(["']?https?:/);
+  assert.ok(atlas.byteLength < 350_000, 'one lightweight local decorative resource');
+  const record = JSON.parse(manifest).assets.find(a => a.path === 'apps/world/src/lobby/induck-popup-campus.webp');
+  assert.equal(record.sha256, createHash('sha256').update(atlas).digest('hex'));
+});
