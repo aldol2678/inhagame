@@ -113,6 +113,11 @@ const targets = [
     modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.1.js'],
     part: horrorPart,
     intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 현장 사진을 보고 만든 모식이고, 이어지는지 확인하지 못한 계단은 막아 두었습니다. 532호 말고는 방 안에 들어갈 수 없습니다.',
+  },  { // v05.1에 묶음 2(불빛잡이, 마지막 줄)를 얹은 것
+    name: '5ho-gwan-horror-v05.2', shell: 'shell-horror-v05.2.html', main: 'horror-v05.2.js', title: '5호관: 없는 복도 v05.2 (불빛과 뒷줄)',
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.2.js', 'ghost-art-v05.2.js', 'ghost-sound-v05.2.js'],
+    part: horrorPart,
+    intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 현장 사진을 보고 만든 모식이고, 이어지는지 확인하지 못한 계단은 막아 두었습니다. 532호 말고는 방 안에 들어갈 수 없습니다.',
   },
 ];
 for (const t of targets) {
