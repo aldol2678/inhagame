@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { EDITS, floorPart, gamePart } from './src/building-v01.edits.mjs';
 import { horrorPart } from './src/horror-v05.0.edits.mjs';
 import { tempPart } from './src/temp-zones-v01.edits.mjs';
+import { gatePart } from './src/horror-gates-v05.4.edits.mjs';
 
 const BASE_SHA256 = '774be74bec0fb78312c9086cb3f729ccfff652c529b0c8ba04a8d4e76d8e82a6';
 const here = dirname(fileURLToPath(import.meta.url));
@@ -125,6 +126,12 @@ const targets = [
     modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.2.js', 'ghost-art-v05.2.js', 'ghost-sound-v05.2.js', 'b1-v02.js', 'temp-zones-v01.js'],
     part: tempPart,
     intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 현장 사진을 보고 만든 모식입니다. 이름에 "임시"가 붙은 곳은 자료가 없어 지어낸 구조라 실제와 다릅니다. 532호와 소강당 말고는 방 안에 들어갈 수 없습니다.',
+  },
+  { // v05.3의 계단을 모두 잇고(맵: stairs-open-v01), 게임 쪽에서 기믹으로 막은 것(horror-gates-v05.4)
+    name: '5ho-gwan-horror-v05.4', shell: 'shell-horror-v05.2.html', main: 'horror-v05.2.js', title: '5호관: 없는 복도 v05.4 (막힌 계단)', whole: true,
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.2.js', 'ghost-art-v05.2.js', 'ghost-sound-v05.2.js', 'b1-v02.js', 'temp-zones-v01.js', 'stairs-open-v01.js', 'sogang-hall-v01.js', 'horror-gates-v05.4.js'],
+    part: gatePart,
+    intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 사진을 보고 만든 모식입니다. 이름에 "임시"가 붙은 곳은 지어낸 구조라 실제와 다르고, 막힌 계단은 게임의 설정입니다. 방은 532호와 소강당만 들어갈 수 있습니다.',
   },
 ];
 for (const t of targets) {
