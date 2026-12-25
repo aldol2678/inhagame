@@ -171,3 +171,7 @@ body[data-lobby-transition="true"] > :is(.life-chip, .life-marks, .life-place-ba
 @media (prefers-reduced-motion: reduce) {
   .life-mark, .life-bar span { transition: none; }
 }
+
+/* Noninteractive, persistent notice when another tab owns the local rehearsal. */
+.life-session-notice { cursor: default; pointer-events: none; font-size: 13px; line-height: 1.4; }
+.life-session-notice::after { content: none !important; }
