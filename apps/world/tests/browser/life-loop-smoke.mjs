@@ -5,7 +5,8 @@
 //   node apps/world/tests/browser/life-loop-smoke.mjs account   a synthetic account: the room's own door, and who asks the server
 //
 // The World is offline as in every smoke (harness.mjs) and shows its new graphics (?look=anime). Nobody is put
-// anywhere: every way is walked. The test only turns the camera towards the next goal, as a hand on the mouse would.
+// anywhere: every way is walked. The test only turns the camera, as a hand on the mouse would: towards the next
+// goal, or on the long ways between the yard and the dorm only to where the arrow of the chip points.
 // Pictures and result.json go to test-results/life-loop/<name>/. LIFE_LOOP_SCALE=2 takes them at double density.
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -38,8 +39,8 @@ try {
     await until("the World opens", () => window.__INHAGAME_P0__?.getStatus?.().loading?.finished === true && window.__INHAGAME_LIFE_LOOP__, null, TIMEOUT_MS);
     await until("the new graphics", () => { const look = window.__INHAGAME_ANIME_CANAL__?.status(); if (/failed|not started|not prepared/.test(look?.stage)) throw new Error(look.stage); return look?.running === true; }, null, 180_000);
     await page.evaluate(() => {
-      const { app, player, orbit } = window.__INHAGAME_P0__, walk = window.__WALK__ = { goal: null, distance: 0, frames: 0 };
-      app.on("update", () => { walk.frames++; if (!walk.goal) return; const p = player.getLocalPosition(), dx = walk.goal.x - p.x, dz = walk.goal.z - p.z; walk.distance = Math.hypot(dx, dz); orbit.yaw = -Math.atan2(dx, dz); });
+      const { app, player, orbit } = window.__INHAGAME_P0__, walk = window.__WALK__ = { goal: null, arrow: false, distance: 0, frames: 0 }, arrow = document.querySelector(".life-chip-arrow");
+      app.on("update", () => { walk.frames++; if (walk.arrow && !arrow.hidden) orbit.yaw -= Number(/-?[\d.]+/.exec(arrow.style.transform)[0]) * Math.PI / 180; if (!walk.goal) return; const p = player.getLocalPosition(), dx = walk.goal.x - p.x, dz = walk.goal.z - p.z; walk.distance = Math.hypot(dx, dz); orbit.yaw = -Math.atan2(dx, dz); });
     });
   }
   const info = () => page.evaluate(() => {
@@ -79,6 +80,18 @@ try {
     try { await until(`the way to ${x}, ${z}`, near => window.__WALK__.distance < near, near); } finally { await walking(false); await page.evaluate(() => { window.__WALK__.goal = null; }); }
     await page.waitForTimeout(300);
   }
+  /** Walks with nothing but the arrow on the screen, until it goes out because the place itself is near and carries its name. */
+  async function followArrow(what) {
+    const from = await info(), at = Date.now();
+    await sharp(false); await page.evaluate(() => { window.__WALK__.arrow = true; }); await page.waitForTimeout(400);
+    await walking(true);
+    try { await until(`the arrow leads ${what}`, () => document.querySelector(".life-chip-arrow").hidden, null, 120_000); } finally { await walking(false); await page.evaluate(() => { window.__WALK__.arrow = false; }); }
+    const { at: to } = await info();
+    (result.arrow ??= []).push({ what, from: from.at, to, straight: Math.round(Math.hypot(to[0] - from.at[0], to[1] - from.at[1])), seconds: Math.round((Date.now() - at) / 1000) });
+    console.log(name, "arrow", JSON.stringify(result.arrow.at(-1)));
+  }
+  const openBag = async () => { await (mobile ? page.locator("#life-loop-chip").tap() : page.keyboard.press("b")); await until("the bag opens", () => window.__INHAGAME_LIFE_LOOP__.panel.view === "bag"); await page.waitForTimeout(500); };
+  const closePanel = async () => { await (mobile ? page.locator("#life-loop-panel .profile-close").tap() : page.keyboard.press("Escape")); await page.waitForTimeout(300); };
   const press = () => mobile ? page.locator("#context-action").tap() : page.keyboard.press("f");
   const hold = async on => mobile ? fingers(on ? "touchStart" : "touchEnd", ...on ? [await middle("#context-action")] : []) : page.keyboard[on ? "down" : "up"]("f");
   const offered = text => until(`F offers ${text}`, text => { const button = document.getElementById("context-action"); return !button.hidden && button.textContent.includes(text); }, text);
@@ -93,10 +106,9 @@ try {
     await offered("섬유 채집");
     if (title) await photo(`${title}-near`); // sharp from here on, so that the next one is taken while holding
     await hold(true); await holding(.1);
+    if (title) await photo(`${title}-hold`); // at once: a picture takes most of the time that is left
     // No finger lies quite still: it slides a little while it holds, further than what a browser takes for a scroll.
     if (mobile) { const { x, y } = await middle("#context-action"); for (const slid of [8, 16, 24]) await fingers("touchMove", { x: x + slid / 2, y: y - slid }); }
-    await holding(.25);
-    if (title) await photo(`${title}-hold`);
     await until("one more fibre", wanted => window.__INHAGAME_LIFE_LOOP__.store.state.bag["material.plant_fiber"] === wanted, wanted);
     if (title) await photo(`${title}-gain`);
     await page.waitForTimeout(400); await hold(false);
@@ -126,6 +138,10 @@ try {
   }
   const HUD = ["#joystick", "#run", "#jump", "#transport-action", "#minimap", ".location-chip", "#phone-toggle", "#hud-menu-toggle", ".social-cluster"];
 
+  // Where a piece is put in the room. It lies ahead of whoever carries it, and before the door it may not lie. So
+  // these walks end well before their goal: whoever passes it turns round and looks anywhere.
+  const PLACE = [-1.5, 0, 1.6], OTHER_PLACE = [2.4, -1, 1.6];
+
   // ---- the round -----------------------------------------------------------------------------------------
   async function round() {
     await photo("enter");
@@ -154,18 +170,20 @@ try {
     await screens("board", ["#life-loop-panel .life-confirm", "#life-loop-panel .life-step", "#life-loop-panel .profile-close"], []);
     await confirm(); await until("the build has it", () => window.__INHAGAME_LIFE_LOOP__.store.state.project.received["material.woven_fabric"] === 9); await page.waitForTimeout(500); await photo("given");
     assert.deepEqual((await info()).bag, { "furniture.crafted_fabric_cushion": 1 }, "the cushion alone is left");
-    await (mobile ? page.locator("#life-loop-panel .profile-close").tap() : page.keyboard.press("Escape"));
-
-    // The game's own guide walks to the dorm and ends where one comes out of it; the chip points the last metres.
-    await (mobile ? page.locator("#life-loop-chip").tap() : page.keyboard.press("b")); await page.waitForTimeout(500); await photo("bag");
-    await confirm(); await page.waitForTimeout(2000); await photo("guide"); await sharp(false);
-    await until("the guide arrives", () => { const p = window.__INHAGAME_P0__.player.getLocalPosition(); return Math.hypot(p.x - 24.5, p.z + 125.5) < 1.2; }, null, 180_000);
-    await page.waitForTimeout(900);
+    await closePanel(); await openBag(); await photo("bag");
+    if (mobile) {
+      // The game's own guide walks to the dorm and ends where one comes out of it; the chip points the last metres.
+      await confirm(); await page.waitForTimeout(2000); await photo("guide"); await sharp(false);
+      await until("the guide arrives", () => { const p = window.__INHAGAME_P0__.player.getLocalPosition(); return Math.hypot(p.x - 24.5, p.z + 125.5) < 1.2; }, null, 180_000);
+      await page.waitForTimeout(900);
+    } else {
+      // Or one goes by oneself. A house stands in between, and the arrow leads past its corner.
+      await closePanel(); await photo("arrow"); await followArrow("from the board to the dorm");
+    }
     await walkTo(21.2065, -132.2601, 1.5); await offered("제1생활관"); await photo("dorm");
     await press(); await arrive("ROOM_DORM1_LOBBY"); await photo("lobby");
     await walkTo(5.25, 4.9, .8); await offered("내 방 "); await press(); await arrive("ROOM_PERSONAL_BASIC"); await photo("room");
-    // Near enough before the place is passed: whoever overshoots turns round, and the piece lies where they look.
-    await offered("쿠션 놓기"); await press(); await walkTo(-1.2, -1, .6); await look(0);
+    await offered("쿠션 놓기"); await press(); await walkTo(...PLACE); await look(0);
     await screens("placing", ["#context-action", ".life-place-buttons button:not([hidden])", ".life-place-note"], HUD);
     await (mobile ? page.locator(".life-place-buttons button").first().tap() : page.keyboard.press("r"));
     await offered("여기에 놓기"); await photo("place");
@@ -177,8 +195,40 @@ try {
     const { milestones } = await page.evaluate(() => window.__INHAGAME_LIFE_LOOP__.store.state), since = at => Math.round((at - milestones.startedAt) / 1000);
     result.secondsTo = { firstHarvest: since(milestones.firstHarvestAt), firstCushion: since(milestones.firstCushionAt), firstPlaced: since(milestones.firstPlacedAt) };
     assert.ok(result.secondsTo.firstPlaced < 15 * 60, "the first piece stands in the room within fifteen minutes");
+
+    // The bag is empty now: what comes next is a plant, not the board, and the arrow leads back there past the same house.
+    assert.match((await info()).chip, /섬유풀 \d+m모의 건설용 섬유 채집0\/4/);
+    await followArrow("from the dorm to a plant");
+    const plant = await page.evaluate(async () => { const { LIFE_NODES } = await import("/src/life-loop/life-loop-places.js"), { store } = window.__INHAGAME_LIFE_LOOP__, p = window.__INHAGAME_P0__.player.getLocalPosition(), far = node => Math.hypot(node.position.x - p.x, node.position.z - p.z); return LIFE_NODES.filter(node => node.kind === "FIBER_TUFT" && store.nodeReady(node.nodeId)).sort((a, b) => far(a) - far(b))[0].position; });
+    await walkTo(plant.x, plant.z, .8); await gather(1);
+    assert.match((await info()).chip, /모의 건설용 섬유 채집1\/4/);
+    await openBag();
+    await screens("goals", ["#life-loop-panel .life-confirm", "#life-loop-panel .profile-close"], []);
+    await page.locator(".life-goals .life-recipe").nth(1)[mobile ? "tap" : "click"](); await page.waitForTimeout(500); await photo("goal-chosen"); await closePanel();
+    assert.match((await info()).chip, /쿠션용 섬유 채집1\/4/);
+    if (!mobile) await otherWindow();
     if (mobile) await open(() => page.reload({ waitUntil: "domcontentloaded", timeout: TIMEOUT_MS }));
-    if (mobile) assert.deepEqual(await page.evaluate(() => { const { state } = window.__INHAGAME_LIFE_LOOP__.store; return [state.placements.length, state.project.received["material.woven_fabric"], state.project.contributed]; }), [1, 9, 1], "still there after a reload");
+    if (mobile) assert.deepEqual(await page.evaluate(() => { const { state } = window.__INHAGAME_LIFE_LOOP__.store; return [state.placements.length, state.project.received["material.woven_fabric"], state.project.contributed, state.goal]; }), [1, 9, 1, "CUSHION"], "still there after a reload");
+  }
+
+  /** A second window that hung and still knows an old entry writes it back over what was done here since. */
+  async function otherWindow() {
+    const other = await smoke.context.newPage(), ledger = () => page.evaluate(() => { const { state } = window.__INHAGAME_LIFE_LOOP__.store; return [state.bag["material.plant_fiber"] ?? 0, state.bag["material.campus_leaf"] ?? 0, state.receipts.length]; });
+    await other.goto(`${smoke.origin}/src/life-loop/life-loop.css`); // any small page of the same origin
+    /** Harvests here and then, from the old entry, over there. Tells what this window shows after it has heard of it. */
+    async function collide(here, there) {
+      const [old, before] = await page.evaluate(async here => { const { LIFE_LOOP_STORAGE_KEY: key } = await import("/src/life-loop/life-loop-store.js"), { store } = window.__INHAGAME_LIFE_LOOP__, old = localStorage.getItem(key); if (!store.settleHarvest({ attemptId: crypto.randomUUID(), nodeId: here }).ok) throw new Error(`${here} is empty`); return [old, store.state.receipts.length]; }, here);
+      await other.evaluate(async ([old, nodeId]) => { const { createLifeLoopStore } = await import("/src/life-loop/life-loop-store.js"); if (!createLifeLoopStore({ storage: { getItem: () => old, setItem: (key, raw) => localStorage.setItem(key, raw) } }).settleHarvest({ attemptId: crypto.randomUUID(), nodeId }).ok) throw new Error(`${nodeId} is empty`); }, [old, there]);
+      await until("this window hears of the other", ([here, there, before]) => { const { store } = window.__INHAGAME_LIFE_LOOP__; const line = document.getElementById("follow-status"); return here === there ? !line.hidden && /다른 창에서 한 일과 겹쳐서/.test(line.textContent) : store.state.receipts.length === before + 1; }, [here, there, before]);
+      return ledger();
+    }
+    const [fibre, leaf, receipts] = await ledger(), node = await page.evaluate(() => ["fiber_tuft_03", "leaf_pile_01", "leaf_pile_02"].map(id => `gathering.practice_yard.${id}`).filter(id => window.__INHAGAME_LIFE_LOOP__.store.nodeReady(id)));
+    assert.equal(node.length, 3, "three plants that have grown again");
+    assert.deepEqual(await collide(node[0], node[1]), [fibre + 1, leaf + 1, receipts + 2], "both harvests are there");
+    await sharp(true);
+    assert.deepEqual(await collide(node[2], node[2]), [fibre + 1, leaf + 2, receipts + 3], "one plant, one harvest");
+    await photo("other-window");
+    await other.close();
   }
 
   /** Whatever ends a hold early gives nothing and leaves the plant; one whole hold then gives one. */
@@ -234,11 +284,11 @@ try {
     assert.ok(!(await info()).f.includes("시험"), "somebody with a room uses their own door");
     await press(); await arrive("ROOM_PERSONAL_BASIC");
     assert.equal(await page.evaluate(() => window.__INHAGAME_P0__.rooms.status().metadata.visitRole), "owner");
-    await walkTo(-1.5, -1.5, .4); await look(0); await photo("own-room");
+    await walkTo(...PLACE); await look(0); await photo("own-room");
     const SPAN = 20_000, now = () => page.evaluate(() => performance.now()), idleFrom = await now();
     await page.waitForTimeout(SPAN); const busyFrom = await now();
     await offered("쿠션 놓기"); await press(); await offered("여기에 놓기"); await press(); await until("placed", () => window.__INHAGAME_LIFE_LOOP__.store.state.placements.length === 1); await photo("own-placed");
-    await toCushion(); await press(); await walkTo(1.5, -1.9, .4); await offered("여기에 놓기"); await press(); await until("moved", () => window.__INHAGAME_LIFE_LOOP__.store.state.placements[0].x > 0);
+    await toCushion(); await press(); await walkTo(...OTHER_PLACE); await offered("여기에 놓기"); await press(); await until("moved", () => window.__INHAGAME_LIFE_LOOP__.store.state.placements[0].x > 0);
     await toCushion(); await press(); await page.waitForTimeout(300); await page.keyboard.press("x"); await until("taken back", () => window.__INHAGAME_LIFE_LOOP__.store.state.placements.length === 0);
     await page.waitForTimeout(Math.max(0, SPAN - (await now() - busyFrom)));
     const calls = await page.evaluate(() => window.__CALLS__), end = await now(), count = (from, to) => { const all = {}; for (const { at, call } of calls) if (at >= from && at < to) all[call] = (all[call] ?? 0) + 1; return all; };
