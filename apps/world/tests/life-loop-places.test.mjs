@@ -8,17 +8,19 @@ import { loadNpcPopulation } from '../npc-factory/npc-population-loader.mjs';
 // Loaded after the hook above: parts of the anime look import the engine.
 const [
   { GATHERING_SOURCE_REGISTRY }, { FISHING_SPOTS }, { LIFT_DATA }, { liftFieldSteps, unpackSteps }, { PLANT_DATA }, { unpackPlants }, { PLANT_SHAPES },
-  { addedSolids, keptSolids, raisedWalk }, { finish }, { BUILDINGS }, { OBSTACLES }, { BACK_GATE_SPAWN, MAIN_GATE_SPAWN },
+  { addedSolids, keptSolids, raisedWalk }, { finish }, { BUILDINGS }, { FACILITIES }, { OBSTACLES }, { BACK_GATE_SPAWN, MAIN_GATE_SPAWN }, { DORM_1_CAMPUS_RETURN, DORM_1_ENTRANCE },
+  { ARROW_STEP }, { wayLength, wayPast },
   { LIFE_NODES, LIFE_NODE_BY_ID, LIFE_NODE_KIND, LIFE_NODE_REACH, LIFE_PROJECT_BOARD, LIFE_SOLID_PROPS, LIFE_WORKBENCH, LIFE_YARD, LIFE_YARD_SIGN, pushedOutOfProps },
   { campusNavGraph }, { getPlaceZoneAt }, { PLAYER_ORIGIN_Y, WALK_SHAPE }, { outsideRenderedCorridors }, { ownGroundHeight }, { SEAT_ANCHORS },
-  { cameraSafeFraction, canOccupy, moveAroundObstacles }
+  { LIFE_STEP }, { placeOfStep, wayTo }, { cameraSafeFraction, canOccupy, moveAroundObstacles }
 ] = await Promise.all([
   import('../src/activity/gathering-source-registry.js'), import('../src/activity/fishing-spots.js'), import('../src/anime-canal/lift-data.js'), import('../src/anime-canal/lift-field.js'),
   import('../src/anime-canal/plant-data.js'), import('../src/anime-canal/plant-list.js'), import('../src/anime-canal/plant-shapes.js'),
-  import('../src/anime-canal/solids.js'), import('../src/anime-canal/steps.js'), import('../src/basic-campus.js'), import('../src/campus-layout.js'), import('../src/campus-spawn.js'),
+  import('../src/anime-canal/solids.js'), import('../src/anime-canal/steps.js'), import('../src/basic-campus.js'), import('../src/campus-facilities.js'), import('../src/campus-layout.js'), import('../src/campus-spawn.js'), import('../src/dorm1-layout.js'),
+  import('../src/life-loop/life-loop-chip.js'), import('../src/life-loop/life-loop-detour.js'),
   import('../src/life-loop/life-loop-places.js'),
   import('../src/navigation/campus-navigation.js'), import('../src/place-zone-registry.js'), import('../src/player-dimensions.js'), import('../src/road-pole-clearance.js'), import('../src/roadview-layout.js'), import('../src/seat-anchors.js'),
-  import('../src/world-collision.js')
+  import('../src/life-loop/life-loop-progress.js'), import('../src/life-loop/life-loop-way.js'), import('../src/world-collision.js')
 ]);
 
 // Where the life loop stands on the campus, asked of the campus itself: the older look and the anime look
@@ -128,8 +130,9 @@ function walk(list, from, to, step, props = LIFE_SOLID_PROPS) {
   }
   return flat(at, to);
 }
+const front = prop => ({ x: prop.position.x, z: prop.position.z - prop.depth / 2 - .8 });
 test('one walks from the main gate straight to everything there, at any frame rate, and between the plants nothing of the campus is in the way', () => {
-  const front = prop => ({ x: prop.position.x, z: prop.position.z - prop.depth / 2 - .8 }), goals = [...LIFE_NODES.map(node => node.position), front(LIFE_WORKBENCH), front(LIFE_PROJECT_BOARD)];
+  const goals = [...LIFE_NODES.map(node => node.position), front(LIFE_WORKBENCH), front(LIFE_PROJECT_BOARD)];
   for (const [look, list] of Object.entries(looks)) {
     // 7 units a second at 60, 20 and 10 pictures a second, and running at the slowest.
     for (const goal of goals) for (const step of [.12, .35, .7, 1.2]) assert.ok(walk(list, MAIN_GATE_SPAWN, goal, step) < .9, `${look} look: from the gate to ${goal.x}, ${goal.z} in steps of ${step}`);
@@ -140,6 +143,64 @@ test('one walks from the main gate straight to everything there, at any frame ra
     }
   }
   assert.ok(flat(BACK_GATE_SPAWN, LIFE_YARD.center) > LIFE_YARD.radius, 'at the back gate nothing of the yard is drawn');
+});
+
+/** Goes only where the arrow of the chip points, as roughly as it is drawn, and at the end to the thing itself. Tells whether that gets within reach. */
+function followArrow(list, from, stepId, reach, step, only = null) {
+  const store = { nodeReady: id => !only || id === only, nodeReadyAt: () => 0 }, round = ARROW_STEP * Math.PI / 180;
+  let at = { x: from.x, y: PLAYER_ORIGIN_Y, z: from.z };
+  for (let gone = 0; gone < 90; gone += step) {
+    const place = placeOfStep(stepId, { store, position: at, space: 'campus' }), left = flat(at, place.position), way = wayTo(place, at, 0);
+    if (left <= reach) return { there: true, gone, at };
+    const turn = way ? Math.round(way.turn * Math.PI / 180 / round) * round : Math.atan2(place.position.x - at.x, place.position.z - at.z), s = Math.min(step, left);
+    const next = moveAroundObstacles(at, Math.sin(turn) * s, Math.cos(turn) * s, around(list, at, 6)), free = pushedOutOfProps(next, WALK_SHAPE.radius) ?? next;
+    at = { ...at, x: free.x, z: free.z };
+  }
+  return { there: false, at };
+}
+const STEPS = [.12, .35, .7, 1.2], [house] = FACILITIES.find(({ id }) => id === 'bldg_continuing').rings;
+test('whoever only follows the arrow gets from the yard to the dormitory and back, past the house in between', () => {
+  const door = [LIFE_STEP.PLACE, 1.7], out = DORM_1_CAMPUS_RETURN.position, legs = [
+    ...[front(LIFE_WORKBENCH), front(LIFE_PROJECT_BOARD), ...LIFE_NODES.map(node => node.position)].map(from => [from, ...door]),
+    [out, LIFE_STEP.WEAVE, LIFE_WORKBENCH.reach], [out, LIFE_STEP.BUILD, LIFE_PROJECT_BOARD.reach],
+    ...LIFE_NODES.filter(node => node.kind === LIFE_NODE_KIND.FIBER).map(node => [out, LIFE_STEP.GATHER, node.reach, node.nodeId])
+  ];
+  assert.equal(legs.length, 18);
+  for (const [look, list] of Object.entries(looks)) {
+    for (const [from, stepId, reach, only] of legs) for (const step of STEPS) {
+      const { there, gone, at } = followArrow(list, from, stepId, reach, step, only), what = `${look} look, ${stepId} from ${from.x}, ${from.z} in steps of ${step}`;
+      assert.ok(there, `${what}: ends at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
+      assert.ok(gone < 70, `${what}: ${gone.toFixed(0)} long`);
+    }
+    // That is what the corners are for: straight on, both ways of the round end at the wall of the house.
+    for (const [from, to] of [[front(LIFE_WORKBENCH), DORM_1_ENTRANCE.position], [out, front(LIFE_PROJECT_BOARD)]]) assert.ok(walk(list, from, to, .35) > 20, `${look} look: straight on from ${from.x}, ${from.z}`);
+  }
+});
+
+test('the way past the house never leads through it, and is the straight line wherever that is free', () => {
+  const inside = (p, ring) => ring.reduce((odd, a, i) => { const b = ring[(i + 1) % ring.length]; return a.z > p.z !== b.z > p.z && p.x < (b.x - a.x) * (p.z - a.z) / (b.z - a.z) + a.x ? !odd : odd; }, false);
+  /** The least distance from the house on the line between two points, looked up every tenth of a step; 0 inside. */
+  const clearance = (a, b) => {
+    let least = Infinity;
+    for (let k = 0, n = Math.max(1, Math.ceil(flat(a, b) * 10)); k <= n; k++) {
+      const p = { x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n };
+      if (inside(p, house)) return 0;
+      house.forEach((c, i) => { const d = house[(i + 1) % house.length], t = Math.max(0, Math.min(1, ((p.x - c.x) * (d.x - c.x) + (p.z - c.z) * (d.z - c.z)) / flat(c, d) ** 2)); least = Math.min(least, Math.hypot(p.x - c.x - (d.x - c.x) * t, p.z - c.z - (d.z - c.z) * t)); });
+    }
+    return least;
+  };
+  let bent = 0, straight = 0;
+  for (const goal of [DORM_1_ENTRANCE.position, LIFE_PROJECT_BOARD.position]) for (let x = 0; x <= 72; x += 4) for (let z = -138; z <= -66; z += 4) {
+    const from = { x, z }, own = clearance(from, from), way = wayPast(from, goal), what = `from ${x}, ${z} to ${goal.x}, ${goal.z}`;
+    if (own < .3) continue; // in the house, or nearer to it than anybody can stand
+    assert.equal(way.at(-1), goal, what);
+    // Between the wings of the house one has to walk out of the bay first; there it only has to lead somewhere.
+    if (x > 38 && x < 56 && z > -112 && z < -104) continue;
+    let at = from;
+    for (const point of way) { assert.ok(clearance(at, point) >= Math.min(own, 1.1), `${what}: ${clearance(at, point).toFixed(2)} from the wall on the way to ${point.x.toFixed(1)}, ${point.z.toFixed(1)}`); at = point; }
+    if (way.length > 1) { bent++; assert.ok(clearance(from, goal) < 1.8, `${what}: no corner without need`); assert.ok(wayLength(from, way) < flat(from, goal) * 1.5, what); } else straight++;
+  }
+  assert.ok(bent > 60 && straight > 300, `${bent} ways past a corner, ${straight} straight ones`);
 });
 
 test('the workbench, the board and the sign are solid, and nobody is left inside them', () => {

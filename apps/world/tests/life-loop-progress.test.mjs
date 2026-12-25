@@ -92,3 +92,10 @@ test('the arrow turns with the camera: clockwise from where it looks', () => {
   assert.equal(wayTo(null, here, 0), null);
   assert.match(wayTo({ name: '작업대', position: { x: 0, z: 40 } }, here, 0).distance, /\d+m$/);
 });
+
+test('with a corner to pass the arrow points at the corner, and the distance is the way that is walked', () => {
+  const goal = { x: 0, z: 40 }, corner = { x: 30, z: 0 }, straight = wayTo({ name: '', position: goal }, here, 0), past = wayTo({ name: '', position: goal, way: [corner, goal] }, here, 0);
+  assert.deepEqual([Math.round(straight.turn), Math.round(past.turn)], [0, 90]);
+  assert.equal(past.distance, wayTo({ name: '', position: { x: 0, z: 80 } }, here, 0).distance, '30 and then 50');
+  assert.equal(wayTo({ name: '', position: { x: 3, z: 3 }, way: [corner, { x: 3, z: 3 }] }, here, 0), null, 'right here, whatever the way');
+});

@@ -2,7 +2,8 @@
 // the practice yard.
 import { domKit } from "./life-loop-dom.js";
 
-const KICKER = "생활 실습 · 시험판", ARROW_STEP = 10; // degrees; finer than that only trembles
+const KICKER = "생활 실습 · 시험판";
+export const ARROW_STEP = 10; // degrees; finer than that only trembles
 
 export function createLifeLoopChip({ doc = document, onOpen }) {
   const { el, button } = domKit(doc);
