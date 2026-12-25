@@ -125,7 +125,9 @@ test("6, 9, 19, 32. enter → room spawn; exit → safe anchor; no bounce-back",
 
 test("11. rooms are a registry of their own spaces (not AREA_* Place Zones)", () => {
   assert.deepEqual(Object.keys(ROOMS), ["ROOM_CLUBHOUSE_01", "ROOM_DORM1_LOBBY", "ROOM_PERSONAL_BASIC", "ROOM_ZOMBIE_UNIVERSITY_2026",
-    "ROOM_JEONGSEOK_LOBBY", "ROOM_JEONGSEOK_B1_READING", "ROOM_JEONGSEOK_B1_CREATIVE"]);
+    "ROOM_JEONGSEOK_LOBBY", "ROOM_JEONGSEOK_B1_READING", "ROOM_JEONGSEOK_B1_CREATIVE",
+    "ROOM_JEONGSEOK_B2", "ROOM_JEONGSEOK_B1", "ROOM_JEONGSEOK_1F", "ROOM_JEONGSEOK_2F", "ROOM_JEONGSEOK_3F", "ROOM_JEONGSEOK_4F",
+    "ROOM_JEONGSEOK_5F", "ROOM_JEONGSEOK_6F"]);
   assert.equal(ROOM.label, "동아리방");
   assert.equal(ROOM.type, "club");
   assert.ok(!new PlaceZoneRegistry().zones?.some?.((z) => /CLUB|ROOM/.test(z.id)), "no AREA_CLUBHOUSE place zone");

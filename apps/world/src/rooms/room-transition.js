@@ -345,16 +345,19 @@ export function createRoomTransition({
   }
 
   function enterNested(roomId, {
-    fromRoomId = null, returnPosition = null, returnYaw = 0, metadata = null, isValid = () => true
+    fromRoomId = null, arrival = null, returnPosition = null, returnYaw = 0, metadata = null, isValid = () => true
   } = {}) {
     if (space === CAMPUS_SPACE || !isRoomId(roomId) || roomId === space || !ready()) return false;
     if (fromRoomId && fromRoomId !== space) return false;
     if (!returnPosition || !Number.isFinite(returnPosition.x) || !Number.isFinite(returnPosition.z)) return false;
     const room = rooms[roomId];
     if (!accessAllowed(null, room)) return false;
+    // `arrival` picks another door of the same room; without it the room spawn is used as before.
+    const spawn = arrival ?? room.spawn;
+    if (!spawn?.position || !Number.isFinite(spawn.position.x) || !Number.isFinite(spawn.position.z)) return false;
     const target = nestedContext(space, returnPosition, returnYaw, metadata);
     return transition({ roomId, event: "enter-nested", counter: "nestedEnters", isValid, metadata,
-      steps: [() => world.showRoom(room), () => world.placePlayer(room.spawn.position, room.spawn.yaw)],
+      steps: [() => world.showRoom(room), () => world.placePlayer(spawn.position, spawn.yaw ?? 0)],
       commit: () => { nestedReturn = target; space = roomId; }
     });
   }

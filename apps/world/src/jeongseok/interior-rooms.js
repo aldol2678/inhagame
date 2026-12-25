@@ -13,10 +13,22 @@ import { JEONGSEOK_ACCESS_POLICY_KEY, JEONGSEOK_LOBBY_POLICY_KEY } from "./entry
 import { GAME_ADAPTATION } from "./interior-evidence.js";
 import { JEONGSEOK_LOBBY, JEONGSEOK_LOBBY_LAYOUT, JEONGSEOK_LOBBY_ROOM_ID } from "./lobby-layout.js";
 import { JEONGSEOK_B1_READING, JEONGSEOK_B1_READING_LAYOUT, JEONGSEOK_B1_READING_ROOM_ID } from "./b1-reading-layout.js";
+import { JEONGSEOK_B1_HALL_LAYOUT } from "./floor-b1-layout.js";
+import { JEONGSEOK_1F_LAYOUT } from "./floor-1f-layout.js";
+import { JEONGSEOK_2F_LAYOUT, JEONGSEOK_3F_LAYOUT, JEONGSEOK_4F_LAYOUT } from "./floor-subject-layout.js";
+import { JEONGSEOK_5F_LAYOUT } from "./floor-5f-layout.js";
+import { JEONGSEOK_6F_LAYOUT } from "./floor-6f-layout.js";
+import { JEONGSEOK_B2_LAYOUT } from "./floor-b2-layout.js";
+import { floorOf } from "./floor-plan.js";
+import { ROOM_CONTEXT_LABELS } from "./floor-labels.js";
 import { JEONGSEOK_B1_CREATIVE, JEONGSEOK_B1_CREATIVE_LAYOUT, JEONGSEOK_B1_CREATIVE_ROOM_ID } from "./b1-creative-layout.js";
 
 export { JEONGSEOK_LOBBY_ROOM_ID, JEONGSEOK_B1_READING_ROOM_ID, JEONGSEOK_B1_CREATIVE_ROOM_ID };
-export const JEONGSEOK_ROOM_IDS = Object.freeze([JEONGSEOK_LOBBY_ROOM_ID, JEONGSEOK_B1_READING_ROOM_ID, JEONGSEOK_B1_CREATIVE_ROOM_ID]);
+/** JSL-F floors, bottom to top. Each is one scene behind the same inner gate as the B1 rooms. */
+export const JEONGSEOK_FLOOR_LAYOUTS = Object.freeze([JEONGSEOK_B2_LAYOUT, JEONGSEOK_B1_HALL_LAYOUT, JEONGSEOK_1F_LAYOUT,
+  JEONGSEOK_2F_LAYOUT, JEONGSEOK_3F_LAYOUT, JEONGSEOK_4F_LAYOUT, JEONGSEOK_5F_LAYOUT, JEONGSEOK_6F_LAYOUT]);
+export const JEONGSEOK_ROOM_IDS = Object.freeze([JEONGSEOK_LOBBY_ROOM_ID, JEONGSEOK_B1_READING_ROOM_ID, JEONGSEOK_B1_CREATIVE_ROOM_ID,
+  ...JEONGSEOK_FLOOR_LAYOUTS.map(layout => layout.roomId)]);
 export const isJeongseokRoomId = id => JEONGSEOK_ROOM_IDS.includes(id);
 
 const front = (u, v) => LIBRARY_FRONT.at(u, v);
@@ -81,11 +93,26 @@ export const JEONGSEOK_ROOMS = Object.freeze({
     bounds: JEONGSEOK_B1_CREATIVE_LAYOUT.bounds,
     cameraLimits: JEONGSEOK_B1_CREATIVE.camera,
     entranceId: null
-  })
+  }),
+  ...Object.fromEntries(JEONGSEOK_FLOOR_LAYOUTS.map(layout => {
+    const { place } = floorOf(layout.floor);
+    return [layout.roomId, room(layout.roomId, `정석 ${place}`, {
+      exitLabel: ROOM_CONTEXT_LABELS.toLobby,
+      // Short building name: a phone in portrait cuts this line after about 14 letters.
+      locationLabel: `📚 정석 ${place}`,
+      spawn: layout.spawn,
+      exit: layout.exit,
+      obstacles: layout.obstacles,
+      bounds: layout.bounds,
+      cameraLimits: layout.shell.camera,
+      entranceId: null
+    })];
+  }))
 });
 
 export const JEONGSEOK_LAYOUTS = Object.freeze({
   [JEONGSEOK_LOBBY_ROOM_ID]: JEONGSEOK_LOBBY_LAYOUT,
   [JEONGSEOK_B1_READING_ROOM_ID]: JEONGSEOK_B1_READING_LAYOUT,
-  [JEONGSEOK_B1_CREATIVE_ROOM_ID]: JEONGSEOK_B1_CREATIVE_LAYOUT
+  [JEONGSEOK_B1_CREATIVE_ROOM_ID]: JEONGSEOK_B1_CREATIVE_LAYOUT,
+  ...Object.fromEntries(JEONGSEOK_FLOOR_LAYOUTS.map(layout => [layout.roomId, layout]))
 });

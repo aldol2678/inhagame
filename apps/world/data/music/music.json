@@ -586,6 +586,78 @@
       "fallback": "silence"
     },
     {
+      "id": "binding.jeongseok.5",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_B2",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.6",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_B1",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.7",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_1F",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.8",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_2F",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.9",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_3F",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.10",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_4F",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.11",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_5F",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
+      "id": "binding.jeongseok.12",
+      "targetType": "room",
+      "targetId": "ROOM_JEONGSEOK_6F",
+      "cueId": "cue.jeongseok",
+      "enabled": true,
+      "priority": 0,
+      "fallback": "silence"
+    },
+    {
       "id": "binding.back_gate.1",
       "targetType": "placeZone",
       "targetId": "AREA_BACK_GATE",
