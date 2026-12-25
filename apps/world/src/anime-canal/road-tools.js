@@ -11,11 +11,11 @@ import { strokesOf } from './lettering.js';
 const [WILD, LAWN] = GRASS_CARE;
 const of = (kind, paint) => Object.freeze({ kind, paint });
 export const PAINT = Object.freeze({
-  wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'), mud: of(KIND.soil, '#6f7350'), sand: of(KIND.soil, '#cfb182'), litter: of(KIND.soil, '#b79a60'),
+  wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'), mud: of(KIND.soil, '#6f7350'), sand: of(KIND.soil, '#cfb182'), litter: of(KIND.soil, '#b79a60'), leaves: of(KIND.soil, '#a9835c'),
   quarter: of(KIND.court, '#c5c0b3'),
-  lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'), cycle: of(KIND.asphalt, '#cf7b70'),     // the last one: red strips for bicycles
-  red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'),
-  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.plaza, '#c6a598'), umber: of(KIND.plaza, '#8f7d6c'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
+  lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'), cement: of(KIND.asphalt, '#cbc6ba'), cycle: of(KIND.asphalt, '#cf7b70'), maroon: of(KIND.asphalt, '#a5655a'),     // red strips for bicycles, and a whole road in dark red
+  red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'), flags: of(KIND.brick, '#cfcdc6'), setts: of(KIND.setts, '#c6bfb2'),      // the last two are stone, not brick
+  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.plaza, '#c6a598'), umber: of(KIND.plaza, '#8f7d6c'), teal: of(KIND.paving, '#78aa9d'), apron: of(KIND.court, '#cbbfa4'), walkway: of(KIND.brick, '#a88a74'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
   green: of(KIND.court, '#4f9a72'), mint: of(KIND.court, '#8fcf9f'), rose: of(KIND.court, '#e39a94'), blue: of(KIND.court, '#4a93d8'),
   edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0'), rubber: of(KIND.marking, '#47484c'), mat: of(KIND.marking, '#579b74'),
   dashes: of(KIND.marking, '#d9cfb8'), plinth: of(KIND.plaza, '#e6e0d1'), pavement: of(KIND.plaza, '#dad4c5'), patch: of(KIND.asphalt, '#878a8c')      // today's, to be taken away where the ground is drawn anew
@@ -114,9 +114,20 @@ export class Sheets {
     for (let u = 0; u < f.length; u += dash + gap) this.line([f.at(u), f.at(Math.min(f.length, u + dash))], more);
   }
 
+  /** Bars side by side inside a simple ring, all of them along the direction from p to q. */
+  hatch(ring, p, q, { step = .42, ...more } = {}) {
+    const f = along(p, q), { along: d, out: n } = wallFrom(point(p), point(q)), places = ring.map(([x, z]) => [(x - p[0]) * d.x + (z - p[1]) * d.z, (x - p[0]) * n.x + (z - p[1]) * n.z]);
+    const [from, to] = [Math.min, Math.max].map(pick => pick(...places.map(([, out]) => out)));
+    for (let out = from + step / 2; out < to; out += step) {
+      const cuts = places.flatMap(([u, a], i) => { const [v, b] = places[(i + 1) % places.length]; return (a > out) === (b > out) ? [] : [u + (v - u) * (out - a) / (b - a)]; }).sort((a, b) => a - b);
+      for (let k = 1; k < cuts.length; k += 2) this.line([f.at(cuts[k - 1], out), f.at(cuts[k], out)], more);
+    }
+  }
+
   /** Something planted in the middle of the asphalt, with a kerb around it. */
   bed(ring, paint = PAINT.lawn, kerb = .16) {
-    this.area(PAINT.kerb, moved(ring.map(point), kerb).map(pair), LEVEL.paving);
+    const [inner, outer] = [0, kerb].map(by => moved(ring.map(point), by).map(pair));       // both in the same order
+    this.between(PAINT.kerb, inner, outer, LEVEL.paving);
     this.area(paint, ring, LEVEL.bed);
   }
 
@@ -125,19 +136,19 @@ export class Sheets {
    * out from it; `lean` is how far their front lies further along the kerb.
    * `blue` names the bays kept for wheelchairs, `front` closes the bays with a line.
    */
-  bays(p, q, { deep = 2.5, pitch = 1.27, lean = 0, blue = [], front = false, paint = PAINT.white } = {}) {
+  bays(p, q, { deep = 2.5, pitch = 1.27, lean = 0, blue = [], front = false, paint = PAINT.white, share } = {}) {
     const f = along(p, q), count = Math.floor(f.length / pitch + .02), first = (f.length - count * pitch) / 2, long = Math.hypot(lean, deep);
     const foot = k => f.at(first + k * pitch), tip = k => f.at(first + k * pitch + lean, deep);
     for (let k = 0; k <= count; k++) {
       this.line([foot(k), tip(k)], { paint });
       const next = k + Math.sign(lean);
-      if (lean && next >= 0 && next <= count) {
+      if (lean && !front && next >= 0 && next <= count) {
         const reach = pitch * deep / long;      // the bays are rectangles, so their fronts stand like the teeth of a saw
         this.line([tip(k), f.at(first + k * pitch + lean + Math.sign(lean) * reach * deep / long, deep - reach * Math.abs(lean) / long)], { paint });
       }
     }
-    if (front) this.line([f.at(first, deep), f.at(f.length - first, deep)], { paint });
-    for (let k = 0; k < count; k++) this.stalls.push({ ring: [foot(k), foot(k + 1), tip(k + 1), tip(k)], blue: blue.some(n => (n < 0 ? count + n : n) === k) });
+    if (front) this.line([f.at(first + lean, deep), f.at(f.length - first + lean, deep)], { paint });
+    for (let k = 0; k < count; k++) this.stalls.push({ ring: [foot(k), foot(k + 1), tip(k + 1), tip(k)], blue: blue.some(n => (n < 0 ? count + n : n) === k), share });
     for (const k of blue.map(n => n < 0 ? count + n : n)) {
       this.lay(PAINT.sign, LEVEL.fill, [foot(k), tip(k), tip(k + 1), foot(k), tip(k + 1), foot(k + 1)]);
       const at = (a, b) => mix(mix(foot(k), foot(k + 1), a), mix(tip(k), tip(k + 1), a), b), wide = pitch > deep ? .16 : .56, high = pitch > deep ? .7 : .46;
@@ -146,7 +157,7 @@ export class Sheets {
   }
 
   /** A place where a car stands without lines around it: the two corners behind it, then the two before it. */
-  park(ring) { this.stalls.push({ ring, blue: false }); }
+  park(ring, share) { this.stalls.push({ ring, blue: false, share }); }
 
   /** Stone stairs from the middle of the top step p down to q, drawn as slabs with their edges. */
   steps(p, q, wide, { step = .62 } = {}) {
@@ -232,13 +243,13 @@ export class Sheets {
   /** Leaves the ground out inside a convex ring, today's and the sheets, because something else is drawn there. */
   hole(ring) { this.holes.push({ ring }); }
 
-  /** Gives ground of one paint, today's and what lies as deep, another one inside a simple ring. */
+  /** Gives ground of one paint, today's and sheets that lie as deep, another one inside a simple ring. */
   repaint(ring, from, to) {
     const corners = triangulatePolygon(ring.map(point)).map(k => ring[k]), was = this.row(from), will = this.row(to);
     for (let k = 0; k < corners.length; k += 3) this.holes.push({ ring: corners.slice(k, k + 3), was, will });
   }
 
-  /** Takes ground of some paints away inside a simple ring, because the same is laid anew elsewhere. */
+  /** Takes the same ground of some paints away inside a simple ring, because it is laid anew elsewhere or not there at all. */
   clear(ring, paints) {
     const corners = triangulatePolygon(ring.map(point)).map(k => ring[k]);
     for (const was of paints.map(paint => this.row(paint))) for (let k = 0; k < corners.length; k += 3) this.holes.push({ ring: corners.slice(k, k + 3), was, will: null });

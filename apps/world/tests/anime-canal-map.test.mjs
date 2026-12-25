@@ -9,11 +9,12 @@ import { campusNavGraphData, createCampusNavigation } from '../src/navigation/ca
 import { createPlayerAutoMove } from '../src/navigation/player-auto-move.js';
 import { createWorldNavigation } from '../src/navigation/world-navigation-bootstrap.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
+import { studentCenterFrontPoint } from '../src/student-center-front.js';
 
 // Both maps on the screen while the look is shown: the corrected campus, its names and a guide who knows its streets.
 await nullApp();
-const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }, { AIRCRAFT }, { backAt, hallOutline, NO_WAYS, REAR, ROAD_MOVES }] = await Promise.all([
-  'atlas', 'atlas-shapes', 'guide', 'map-names', 'map-view', 'solids', 'steps', 'aircraft', 'hall-back'
+const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }, { AIRCRAFT }, { backAt, hallOutline, NO_WAYS, REAR, ROAD_MOVES }, { POND_WALK }, { LANE_MOVES, NO_LANE }, { FIVE_MOVES }] = await Promise.all([
+  'atlas', 'atlas-shapes', 'guide', 'map-names', 'map-view', 'solids', 'steps', 'aircraft', 'hall-back', 'campus-ways', 'gate-front', 'five-front'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
 const points = list => list.reduce((sum, { rings }) => sum + rings.reduce((all, ring) => all + ring.length, 0), 0);
 const within = ({ x, z }, { minX, maxX, minZ, maxZ }, rim = 0) => x > minX + rim && x < maxX - rim && z > minZ + rim && z < maxZ - rim;
@@ -67,15 +68,15 @@ test('every name stands where it belongs and leaves room for the markers', () =>
 
 test('the guide keeps every path it knew, joins the real streets and leads through no wall', () => {
   const today = campusNavGraphData(), { data } = finish(guideGraphSteps()), at = new Map(data.nodes.map(node => [node.id, node]));
-  // Only the corners of the road behind 본관 lie where the road really runs.
-  const moves = ROAD_MOVES.map(line => line.map(([u, b]) => backAt(u, b))), moved = [];
+  // Only the corners of the road behind 본관, of the lane east of the gate and of the lane before 5호관 lie where the road really runs.
+  const moves = [...ROAD_MOVES.map(line => line.map(([u, b]) => backAt(u, b))), ...[...LANE_MOVES, ...FIVE_MOVES].map(line => line.map(([x, z]) => ({ x, z })))], moved = [];
   for (const { id, x, z } of today.nodes) {
     const to = moves.find(([from]) => Math.hypot(from.x - x, from.z - z) < .1)?.[1] ?? { x, z };
     if (to.x !== x) moved.push(id);
     assert.ok(at.get(id)?.x === to.x && at.get(id).z === to.z, `${id} is missing`);
   }
   assert.equal(moved.length, moves.length);
-  for (const line of NO_WAYS) { const [p, q] = line.map(([u, b]) => backAt(u, b)); assert.ok(!data.edges.some(({ a, b }) => [[a, b], [b, a]].some(([c, d]) => Math.hypot(at.get(c).x - p.x, at.get(c).z - p.z) < .3 && Math.hypot(at.get(d).x - q.x, at.get(d).z - q.z) < .3)), 'a way that is none any more'); }
+  for (const [p, q] of [...NO_WAYS.map(line => line.map(([u, b]) => backAt(u, b))), NO_LANE.map(([x, z]) => ({ x, z }))]) { assert.ok(!data.edges.some(({ a, b }) => [[a, b], [b, a]].some(([c, d]) => Math.hypot(at.get(c).x - p.x, at.get(c).z - p.z) < .3 && Math.hypot(at.get(d).x - q.x, at.get(d).z - q.z) < .3)), 'a way that is none any more'); }
   assert.ok(data.nodes.length > today.nodes.length * 1.8);
   const next = new Map(data.nodes.map(({ id }) => [id, []]));
   for (const { a, b } of data.edges) { next.get(a).push(b); next.get(b).push(a); }
@@ -105,6 +106,9 @@ test('ways on the campus stay as they are, and places beyond it are reached alon
   const old = createCampusNavigation(), guide = finish(guideSteps()), gate = { x: 0, z: -90 };
   const length = ({ points: way }) => way.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - way[i].x, p.z - way[i].z), 0);
   for (const goal of [{ x: 97, z: 25 }, { x: 144, z: 104 }, { x: -100, z: 125 }, { x: 230, z: 170 }]) assert.ok(Math.abs(length(guide.solver.solve(gate, goal)) - length(old.solver.solve(gate, goal))) < 1);
+  // 학생회관 is reached along the brick walk beside 인경호, which today's guide does not know: it leads around the water.
+  const hall = studentCenterFrontPoint(), along = guide.solver.solve(gate, hall);
+  assert.ok(length(along) < length(old.solver.solve(gate, hall)) - 80 && POND_WALK.slice(3, 8).every(([x, z]) => along.points.some(p => Math.hypot(p.x - x, p.z - z) < .1)), `${length(along)}`);
   const hill = { x: 250, z: -90 }, way = guide.solver.solve(gate, hill);
   assert.equal(old.mapPointTarget(hill).supported, false);
   assert.ok(guide.mapPointTarget(hill).supported && way.ok && way.points.length > 8 && length(way) > 300);

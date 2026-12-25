@@ -1,3 +1,4 @@
+import { shownTower } from '../biryong/biryong-layout.js';
 import { FULL_MAP_VIEW, projectFullMapPoint } from '../minimap/full-map-controller.js';
 import { AIRCRAFT } from './aircraft.js';
 import { atlasAround, atlasGeometry, atlasLayers, atlasSteps, atlasStyle } from './atlas.js';
@@ -48,9 +49,10 @@ export function mapStyles(layers = atlasLayers()) {
   return [...rules.values()].join('\n') + NAMES;
 }
 
-/** The markers of the game, with that of 우남호 where the look shows it. */
+/** The markers of the game, with those of 우남호 and 비룡탑 where the look shows them. */
 function movedPois(source) {
-  const move = poi => poi?.poiId === 'poi.woonam-aircraft' ? Object.freeze({ ...poi, x: AIRCRAFT.x, z: AIRCRAFT.z }) : poi, own = source.poiRegistry();
+  const shown = { 'poi.woonam-aircraft': () => AIRCRAFT, 'poi.biryong-tower': shownTower }, own = source.poiRegistry();
+  const move = poi => { const place = shown[poi?.poiId]?.(); return place ? Object.freeze({ ...poi, x: place.x, z: place.z }) : poi; };
   const registry = Object.freeze({ ...own, get: (...asked) => move(own.get(...asked)), list: options => own.list(options).map(move) });
   return { poiRegistry: () => registry, refreshState: context => source.refreshState(context).map(move) };
 }

@@ -69,8 +69,9 @@ export function* pondMirrorSteps({ plants, lamps, prisms }) {
         const pale = linear('#d9d6cc'), glass = linear('#6d8f98');
         patch(wall, house.middle, house.high * k / 2, house.half * k, house.high * k / 2, (u, v) => ((v * .5 + .5) * house.high / 2.6 + .3) % 1 < .42 && v < .9 ? glass : pale, true);
       } else if (globe) {
-        patch(wall, along, globe * k / 2, .09, globe * k / 2, () => linear('#dcdad2'), true);
-        for (const s of [-1, 1]) patch(wall, along + s * .55 * k, (globe - .3) * k, .24 * k, .24 * k, () => [1, 1, 1]);
+        const wide = globe / 4.5;
+        patch(wall, along, globe * k / 2, .07, globe * k / 2, () => linear('#dcdad2'), true);
+        for (const s of [-1, 1]) patch(wall, along + s * .77 * wide * k, (globe - .65 * wide) * k, .28 * wide * k, .28 * wide * k, () => [1, 1, 1]);
       } else {
         const [deep, mid, sunny] = leafTones(plant.colour), clouds = cloudsOf(plant).sort((p, q) => p.y - q.y), top = Math.max(...clouds.map(c => c.y + c.v));
         if (top > 1.5) patch(wall, along, .7 * k, .12 * k, .8 * k, () => linear('#4b3a30'), true);

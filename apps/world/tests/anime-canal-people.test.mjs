@@ -49,6 +49,27 @@ test('in a whole day nobody walks through a house, a wall, a bed, a fence or a c
   assert.ok(before.length > 12, before.join(' '));
 });
 
+test('going round they meet nothing of the game that is not on their way of today too', () => {
+  const met = new Map(), at = (x, z) => ({ x, y: footOffset + peopleGroundHeight(x, z), z });
+  solids.setActive(true);
+  each(shown, (id, x, z, moving, i) => {
+    const a = today.get(id);
+    if ((a[i] === x && a[i + 1] === z) || canOccupy(at(x, z))) return;
+    for (const solid of campusObstacles({ x, z }, radius)) if (!canOccupy(at(x, z), WALK_SHAPE, [solid])) met.set(`${id} ${solid.id}`, { id, solid, x, z });
+  });
+  solids.setActive(false);
+  // Between two samples of today as well: some corners are only brushed.
+  const brushes = ({ id, solid, x, z }) => {
+    const row = today.get(id);
+    for (let i = 3; i < row.length; i += 3) if (Math.hypot(row[i] - x, row[i + 1] - z) < 3) for (let t = 0; t < 1; t += .125) {
+      const [p, q] = [0, 1].map(k => row[i - 3 + k] + (row[i + k] - row[i - 3 + k]) * t);
+      if (p === p && !canOccupy(at(p, q), WALK_SHAPE, [solid])) return true;
+    }
+    return false;
+  };
+  assert.deepEqual([...met].filter(([, touch]) => !brushes(touch)).map(([pair, { x, z }]) => `${pair} at ${x.toFixed(1)}, ${z.toFixed(1)}`), []);
+});
+
 test('nobody walks through a trunk, a shrub, a hedge or a boulder', () => {
   const plants = unpackPlants(Uint8Array.from(atob(PLANT_DATA), c => c.charCodeAt(0))), cells = new Map(), cell = (x, z) => Math.floor(x / 4) * 1000 + Math.floor(z / 4), touched = new Set();
   // Leaves may hang over a way; what stands in it is a trunk, or the inner part of a shrub. The matching tree is the game's own.

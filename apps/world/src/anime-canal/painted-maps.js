@@ -1,7 +1,8 @@
 import * as pc from 'playcanvas';
-import { CAMPUS_FRAME, CAMPUS_MAP, campusMapSteps, reliefSteps } from './campus-map.js';
+import { CAMPUS_FRAME, CAMPUS_MAP, campusMapSteps, reliefSteps, SLOPE_RANGE } from './campus-map.js';
 import { frontOf, raisedLevel } from './library-front.js';
 import { cloudsOf } from './plant-list.js';
+import { CANAL_FRAME, toCanal } from './pool-frame.js';
 import { shadeCanvas, shadeSteps } from './shade-map.js';
 
 const TURN = Math.cos(1.1 * Math.PI / 180), JUMP = Math.cos(4 * Math.PI / 180);
@@ -20,6 +21,22 @@ function dataTexture(device, name, width, height, format, data) {
 const upload = (texture, data) => { texture.lock().set(data); texture.unlock(); };
 
 /**
+ * The banks of the canal climb to the kerbs within three units, too short a way for heights with one point per
+ * unit: their light would fall in teeth. Here they get one even slope that runs out before the kerb.
+ */
+function smoothBanks(data) {
+  const { minX, minZ, width } = CAMPUS_FRAME, { center, along, across, halfLength, halfWidth } = CANAL_FRAME, BANK = 2.9, STEEP = .34, reach = halfLength + 5;
+  const byte = value => Math.round(Math.min(1, Math.max(0, value * .5 + .5)) * 254), ease = t => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+  for (let j = Math.floor(center.z - reach - minZ); j <= center.z + reach - minZ; j++) for (let i = Math.floor(center.x - reach - minX); i <= center.x + reach - minX; i++) {
+    const { a, b } = toCanal(minX + i + .5, minZ + j + .5), outA = Math.abs(a) - halfLength, outB = Math.abs(b) - halfWidth, away = Math.max(outA, outB) < 0 ? Math.max(outA, outB) : Math.hypot(Math.max(0, outA), Math.max(0, outB));
+    if (away < -1.6 || away > BANK + .7) continue;
+    // Which way is up: away from the nearest side, or from the corner.
+    const inside = away <= 0, da = inside ? +(outA > outB) : Math.max(0, outA) / away, db = inside ? +(outA <= outB) : Math.max(0, outB) / away, climb = STEEP * ease((BANK - away) / 1.6) / SLOPE_RANGE, [u, v] = [da * Math.sign(a) * climb, db * Math.sign(b) * climb];
+    data.set([byte(along.x * u + across.x * v), byte(along.z * u + across.z * v), byte(.14 * ease(1 - Math.abs(away - 2.3) / 1.2) - .10 * ease(1 - away / .9)), Math.round(Math.min(1, climb * SLOPE_RANGE * 2) * 255)], (j * width + i) * 4);
+  }
+}
+
+/**
  * The pictures the ground reads: what lies where, how it slopes, and where the
  * shade falls now: finely around the player and roughly for the whole campus.
  */
@@ -32,6 +49,7 @@ export function* paintedMapSteps({ app, scene, plants, prisms = [], field = null
     const x = minX + k % width + .5, z = minZ + Math.floor(k / width) + .5;
     if (Math.abs(x) < 50 && Math.abs(z) < 50 && raisedLevel(...frontOf(x, z)) !== null) reliefData.set([127, 127, 127, 0], k * 4);
   }
+  if (field) smoothBanks(reliefData);
   // From here on there is no pause: the four pictures belong together.
   const plan = dataTexture(device, 'anime-plan', CAMPUS_MAP.columns, CAMPUS_MAP.rows, pc.PIXELFORMAT_RGBA8, planData);
   const relief = dataTexture(device, 'anime-relief', width, depth, pc.PIXELFORMAT_RGBA8, reliefData);

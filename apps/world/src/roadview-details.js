@@ -1,3 +1,4 @@
+import { EVERY_PART } from './campus-parts.js';
 import { FacilityMeshBatch } from './facility-mesh-batch.js';
 import { fillPhotoLibraryWest } from './photo-hall-library-geometry.js';
 import { fillAgoraPhotoStructure,fillAgoraPhotoNear } from './agora-photo-geometry.js';
@@ -9,8 +10,8 @@ export function buildAgoraStructure(_root,batch) { fillAgoraPhotoStructure(batch
 export function buildAgoraNear(root) { const batch=new FacilityMeshBatch();fillAgoraPhotoNear(batch);batch.finish(root,'agora_photo_rails'); }
 export function buildStudentTerraces(..._args) { return undefined; }
 export function fillStudentFront(..._args) { return undefined; }
-export function buildGateRoadview(root){
-  const b=new FacilityMeshBatch();
+export function buildGateRoadview(root,parts=EVERY_PART){
+  const b=parts.batch('gate_roadview');
   const booth=mainGateProductionStructure('gate_security_booth');
   b.box(booth.color,booth.position,booth.size,booth.yaw);
   for(const id of ['gate_booth_roof_fascia','gate_booth_front_glass','gate_booth_side_panel']){

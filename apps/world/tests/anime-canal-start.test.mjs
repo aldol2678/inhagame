@@ -271,7 +271,7 @@ test('when one picture cannot be loaded, the memory of the others is given back'
   assert.equal(open.size, 0);
 });
 
-/** A campus with its ground, its sun and one of its trees, and what a test wants to know about it. */
+/** A campus with its ground, its sun and one of its trees, the snow on its roofs, and what a test wants to know about it. */
 function smallCampus(t) {
   const { open, fetchImpl } = fakePictures(t), { buffers, textures } = app.graphicsDevice;
   const campus = new pc.Entity('campus'), base = new pc.Entity('CampusBase'), sun = new pc.Entity('Sun'), camera = new pc.Entity('Camera');
@@ -281,6 +281,7 @@ function smallCampus(t) {
   const oldTree = new pc.Entity('central_lawn_planting_0'), chunk = new pc.Entity('RC_0_0'), layer = new pc.Entity('RC_0_0_NEAR');
   oldTree.addComponent('render', { type: 'asset', meshInstances: [new pc.MeshInstance(pc.Mesh.fromGeometry(app.graphicsDevice, new pc.BoxGeometry()), new pc.StandardMaterial())] });
   layer.addChild(oldTree); chunk.addChild(layer); campus.addChild(chunk);
+  const [caps, flakes] = ['environment_snow_objects_low', 'environment_snow_low'].map(name => { const entity = new pc.Entity(name); entity.addComponent('render', { type: 'asset' }); campus.addChild(entity); return entity.render; });
   const world = {
     app, chunkRenderer: { base, parent: campus }, camera, lightEntity: sun, fetchImpl, getPlayerPosition: () => CANAL_FRAME.center, getGraphicsTier: () => 'very_low',
     environment: {
@@ -292,11 +293,11 @@ function smallCampus(t) {
   const own = () => [...app.root.children, ...app.root.findByName('AnimeCampus')?.children ?? []].filter(({ name }) => /^Anime/.test(name) && name !== 'AnimeCampus');
   const parts = () => own().filter(({ name, enabled }) => enabled && name !== 'AnimeCanalSky').length;
   const frame = async () => { app.fire('update', .016); await settle(); };
-  return { campus, oldTree, world, count, before, own, parts, frame };
+  return { campus, oldTree, caps, flakes, world, count, before, own, parts, frame };
 }
 
 test('the look comes in one part per frame, and can be stopped at any moment without leaving anything behind', async t => {
-  const { scope } = app.graphicsDevice, { campus, oldTree, world, count, before, own, parts, frame } = smallCampus(t);
+  const { scope } = app.graphicsDevice, { campus, oldTree, caps, flakes, world, count, before, own, parts, frame } = smallCampus(t);
 
   // Torn down while it is being made: after its first steps, in the middle, and shortly before the end.
   for (const frames of [1, 12, 40, 80]) {
@@ -328,6 +329,7 @@ test('the look comes in one part per frame, and can be stopped at any moment wit
   assert.equal(look.status().running, true);
   assert.deepEqual(look.status().station, {active:true,triangles:698,drawCalls:10,closed:true,navigation:false,provisional:true});
   assert.equal(oldTree.render.layers.length, 0);
+  assert.deepEqual([caps.layers.length, flakes.layers.length > 0], [0, true], 'the snow on roofs that are gone goes with them, the falling snow stays');
   // Into a room, which the game puts where the campus was, and out again.
   const all = parts();
   indoors = true; campus.enabled = false;
@@ -340,7 +342,7 @@ test('the look comes in one part per frame, and can be stopped at any moment wit
   assert.equal(look.status().station.active,true);
   look.destroy();
   assert.deepEqual(count(), before);
-  assert.ok(oldTree.render.layers.length > 0);
+  assert.ok(oldTree.render.layers.length > 0 && caps.layers.length > 0);
   assert.ok(scope.resolve('uAcPlan'));
 });
 
