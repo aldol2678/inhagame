@@ -77,7 +77,8 @@ export const ANIME_CANAL_SURFACES = Object.freeze({
 export const ANIME_CANAL_LEAVES = Object.freeze({
   pine: '#7e9c46', gold: '#f4c82b', lemon: '#e4d352', amber: '#df9c39', bronze: '#bd7c33', olive: '#a9a648', leaf: '#86a944', lime: '#b7c750',
   rust: '#b4633a', crimson: '#c6402e', wine: '#96383a', coral: '#e07a3e', shrub: '#6c9440', moss: '#92ad49', sage: '#a3b368', dusk: '#5f8a55',
-  granite: '#d6d0c0', slate: '#b9b6aa'                     // boulders
+  granite: '#d6d0c0', slate: '#b9b6aa',                    // boulders
+  umber: '#9d6f45'                                         // redwoods and planes when they have turned brown
 });
 
 /** Paint of parked cars. */

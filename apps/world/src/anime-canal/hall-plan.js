@@ -97,9 +97,9 @@ export function junction(s) {
   s.zebra(at(-57.4, 19.9), at(-57.4, 25.3), 1.8); s.zebra(at(-54.1, 28.6), at(-51.4, 28.6), 1.6); s.zebra(at(-61.5, 25.9), at(-58.9, 25.9), 1.15); s.zebra(at(-50.6, 18.2), at(-47.4, 18.3), 1.5);
   const strip = [[-58.7, 26.15], [-55.2, 26.15], [-54.75, 26.6], [-54.75, 45]].map(p => at(...p));
   s.strip(PAINT.cycle, strip, -.4, .4, LEVEL.paving); for (const side of [-.38, .38]) s.line(beside(strip, side), { paint: PAINT.yellow, width: .09 });
-  // The lot: six cars before a hedge, two more at the wall, and the steps up to 5호관.
+  // The lot: six cars before a hedge, and the steps up to 5호관.
   s.bed(rounded(backRing([[-57, 27.5], [-55.35, 27.5], [-55.35, 37.6], [-57, 37.6]]), .6), PAINT.litter); s.bays(at(-57.25, 35.6), at(-57.25, 26.9), { deep: 2.4, pitch: 1.45 });
-  s.bays(at(-66.1, 37.1), at(-63.2, 37.1), { deep: 2.4, pitch: 1.4 }); s.area(PAINT.slab, backRing([[-60.6, 36.6], [-57.3, 36.2], [-57.3, 39.4], [-60.6, 39.4]]), LEVEL.bed);
+  s.area(PAINT.slab, backRing([[-60.6, 36.6], [-57.3, 36.2], [-57.3, 39.4], [-60.6, 39.4]]), LEVEL.bed);
   // Pale paving before the café, and the pink path through the grove.
   s.area(PAINT.sandstone, backRing([[-51.35, 29.4], [-45.2, 29.4], [-45.2, 32.1], [-49.1, 32.1], [-49.3, 38], [-51.35, 38]]), LEVEL.paving);
   s.strip(PAINT.blush, GROVE_PATH.map(p => at(...p)), -.62, .62, LEVEL.paving); for (const [u, b] of GROVE_PATH.slice(1, -1)) s.area(PAINT.blush, curve(at(u, b), .62, 0, 337.5, 15), .0355);

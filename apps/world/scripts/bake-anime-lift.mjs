@@ -27,6 +27,7 @@ const { POND_RING, AGORA } = await import('../src/roadview-layout.js');
 const { hallApproachHeight, hallPoint } = await import('../src/main-hall-approach.js');
 const { HALL_BANK, HALL_PORCH, bankHeight, porchHeight } = await import('../src/anime-canal/hall-front.js');
 const { TERRACE } = await import('../src/anime-canal/library-front.js');
+const { FIVE_MIDDLE, fiveOf, LANE_KERB } = await import('../src/anime-canal/five-front.js');
 const { backAt } = await import('../src/anime-canal/hall-back.js');
 const { hillLift } = await import('../src/anime-canal/raised-ground.js');
 const { CANAL_FRAME, fromCanal } = await import('../src/anime-canal/pool-frame.js');
@@ -58,7 +59,7 @@ const ROADS = {
   road_1098491075: [.1, .3], road_1098491076: [.1, .1, .1, .1],
   // North side: the lower road past the stadium and the upper one before 5호관
   road_481241662: [1.55, 1.45, 1.55, 1.65, 1.6, 1.6, 2, 2.05, 2.05, 2.1, 2.2],
-  road_481241675: [2.8, 2.8, 2.8, 2.9, 3.2, 2.8, 2], road_481241676: [2.9, 1.6],
+  road_481241675: [2.8, 2.8, 2.85, 3.1, 3.2, 2.8, 2], road_481241676: [[0, 3.1], [.35, 2.95], [.54, 2.15], [1, 1.65]],
   road_481241681: [1.6, 1.2, .9, .2], road_1098491074: [.05, .2, .3],
   // 2호관 stands more than two floors above the pond; the way to the back gate climbs on
   road_481241665: [[0, 5.3], [.72, 2.15], [1, 2.1]], road_216916384: [4.9, 4.95, 5.35, 5.3],
@@ -95,7 +96,6 @@ const POOL_DEPTH = .6, POND_WATER = 2.1;
 const OPEN_REACH = 3, OPEN = [
   [backAt(31, 4), 1.7], [backAt(31, 14), 1.45], [backAt(37, 2), 1.6], [backAt(38, 16), 1.4],      // 우남호 stands in a hollow between three roads
   [backAt(-42.5, 7), 2.25],                                                    // a low mound west of 본관
-  [108.7, -14.8, 2.7], [104, -20, 2.5], [113, -16, 2.8],                       // 비룡탑
   // The lawns stay low until the bank under 본관's road.
   ...[-34, -26, -18].map(u => [hallPoint(u, 20.5), .3]), ...[14, 22, 30, 38].map(u => [hallPoint(u, 20.5), .45 + (u - 14) * .02])
 ].map(([a, b, c]) => c === undefined ? [a.x, a.z, b] : [a, b, c]);
@@ -206,7 +206,7 @@ function layLevels() {
   setLevel(AGORA.ramp, .75, 1.4);
   for (const { owner, frame, u, width, landing, run } of NORTH_APPROACHES) {
     const half = width / 2 + .6, out = landing + run + .8;
-    setLevel([frame.at(u - half, -1), frame.at(u + half, -1), frame.at(u + half, out), frame.at(u - half, out)], HOUSES[owner], .7);
+    if (owner === 'bldg_05') layFiveFront(); else setLevel([frame.at(u - half, -1), frame.at(u + half, -1), frame.at(u + half, out), frame.at(u - half, out)], HOUSES[owner], .7);
   }
   // Before the gate, where the street, its crossings and the booth meet.
   setLevel([{ x: -14, z: -108 }, { x: 0, z: -116 }, { x: 8, z: -101 }, { x: -5, z: -93 }], GATE, 1);
@@ -219,6 +219,16 @@ function layLevels() {
   // a wider floor would pull the edge of the road down with it.
   const { halfLength, halfWidth } = CANAL_FRAME;
   setLevel([[1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => fromCanal(a * (halfLength + .5), b * halfWidth)), -POOL_DEPTH, 1.05);
+}
+
+/** 5호관: before its doors the lane rises to them, so that the slabs, the crossing and their lines lie on one slope. */
+function layFiveFront() {
+  const share = v => Math.max(0, Math.min(1, v)), door = -2.1, far = LANE_KERB - .3;
+  eachPoint((k, x, z) => {
+    const [u, v] = fiveOf(x, z), beside = share((9.5 - Math.abs(u - FIVE_MIDDLE)) / 4.5);
+    if (!weight[k] || v > .8 || v < far || !beside) return;
+    heights[k] += (HOUSES.bldg_05 - heights[k]) * beside * share((v - far) / (door - far)); level[k] = 1;
+  });
 }
 
 /** 본관: the ground of hall-front.js. Where today's game has stairs of its own, the ground gives way under them. */

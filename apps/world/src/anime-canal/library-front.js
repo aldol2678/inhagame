@@ -153,8 +153,8 @@ export const COLONNADE = Object.freeze({
 /** Low things to walk around: the two beds before the rounded wall, and the round bench where the promenade meets the road. */
 export const SHRUBS = Object.freeze([-1, 1].map(side => Object.freeze([[3.62, 4.35], [1.9, 4.98], [2.5, 5.75], [3.12, 6.95], [3.62, 8.3]].map(([u, v]) => Object.freeze([LOOKOUT.middle + u * side, v])))));
 export const BENCH = Object.freeze({ u: 77.7, v: 5, radius: 1.25, high: .24 });
-/** Two beds of clipped hedges on the lawn across the road, with a paved half-moon between them. */
-export const LAWN_BEDS = Object.freeze([Object.freeze({ from: 7.6, to: 17.6 }), Object.freeze({ from: 24.7, to: 36.4 })]);
+/** Two beds of clipped hedges on the lawn across the road, with a paved half-moon between them. The first begins where the concrete of the road ends. */
+export const LAWN_BEDS = Object.freeze([Object.freeze({ from: 10.9, to: 17.6 }), Object.freeze({ from: 24.7, to: 36.4 })]);
 
 const outline = points => points.map(([u, v]) => frontAt(u, v));
 /** Walls, railings and posts as the obstacles the game knows, with all that stands in the garden with the fountain. */

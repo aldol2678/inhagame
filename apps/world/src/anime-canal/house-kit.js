@@ -17,5 +17,10 @@ export function keep(s, fill, recolor = {}, high = Infinity) {
   s.take(batch.groups, { glass: GLASS, recolor, high });
 }
 
+/** The steps before a door that people walk up in the game, drawn as they are walked: see NORTH_APPROACHES. */
+export function doorSteps(s, wall, { u, width, height, landing, run, steps }, color) {
+  for (let k = 0; k < steps; k++) s.box(wall, [u - width / 2, u + width / 2], [0, landing + run * (k + 1) / steps], [0, height * (1 - k / steps)], { color });
+}
+
 /** The walls of a ring by the number of their edge in the campus data. */
 export const wallsBy = (ring, hole = false) => { const walls = wallsOf(ring, { hole }); return index => walls.find(wall => wall.index === index); };

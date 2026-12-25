@@ -15,13 +15,14 @@ export const REDRAWN_PARTS = Object.freeze({
   // Main hall, pond, canal and main gate
   center: {
     bldg_01: all, bldg_continuing: all, bldg_dorm1: all, lmk_woonam_aircraft_details: all, central_lawn_planting: all,
+    lmk_biryong_tower_details: all, lmk_biryong_tower_NEAR: all, lmk_biryong_tower_DETAIL: all,
     lmk_heidegger_forest_details: only('#41694b', '#567f48', '#6c5942'), lmk_matching_tree_details: only('#5c8144', '#65894b'),
-    main_gate_stone_paving_booth_detail: only('#496443'),
+    main_gate_stone_paving_booth_detail: all, main_gate_names: all, main_gate_editor_walls: all, gate_roadview: but('#d5bc65'),
     pond_surroundings_base: only('#527745', '#64854a', '#66834c', '#6c5942'), inkyung_north_shore: only('#636e41', '#7f884d')
   },
   // Halls 2, 4 and 5, the 60th anniversary hall, the back gate and its streets
   north: {
-    bldg_02_south: all, bldg_02_north: all, bldg_04: all, bldg_05: all, bldg_60th: all, bldg_seoho: all, bldg_nabille: all,
+    bldg_02_south: all, bldg_02_north: all, bldg_04: all, bldg_05: all, bldg_05_details: all, bldg_60th: all, bldg_60th_details: all, bldg_seoho: all, bldg_nabille: all,
     back_street_base: all, back_street_near: all, back_street_detail: all, back_alley_base: all, back_alley_near: all, back_alley_detail: all,
     back_west_base: but('#d6d1bf'), back_west_near: all, back_west_detail: all, back_market_base: all, back_market_near: all, back_market_detail: all,
     market_interior_base: but('#747d7b', '#92968e', '#aaa899', '#b6b2a0', '#c1bfb1', '#d6d1bf'), market_interior_near: all, market_interior_detail: all,
