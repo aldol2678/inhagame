@@ -126,8 +126,8 @@ test('kerbs run straight along the roads that lie level, and no lawn is left ove
     assert.ok(heights.every((h, k) => Math.abs(h - mean - rise * (k - 6)) < .12), `the kerb waves at ${x}, ${z}`);
   }
   const { kind } = finish(surfaceSteps(scene)), kindAt = (x, z) => kind[Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step) * CAMPUS_MAP.columns + Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step)];
-  // Below the words before the garden of the fountain, behind 본관, and at the end of the lane past 2호관.
-  for (const [x, z] of [[-33.2, 32.4], [-32, 34.6], [-31, 36.6], [43.5, 51], [43.1, 51.3], [74.4, 111.4], [74.7, 112.1], [160.5, -24.5], [156, -22.5]]) assert.ok([KIND.asphalt, KIND.marking].includes(kindAt(x, z)), `${x}, ${z}: ${kindAt(x, z)}`);
+  // Below the words before the garden of the fountain, behind 본관, at the end of the lane past 2호관, and on the road and the lane around 학생회관.
+  for (const [x, z] of [[-33.2, 32.4], [-32, 34.6], [-31, 36.6], [43.5, 51], [43.1, 51.3], [74.4, 111.4], [74.7, 112.1], [160.5, -28.8], [156, -26.4], [137.8, -17.4], [151.9, -16], [160, -5.8]]) assert.ok([KIND.asphalt, KIND.marking].includes(kindAt(x, z)), `${x}, ${z}: ${kindAt(x, z)}`);
 });
 
 test('the ground reaches the edge of the campus on every side', () => {

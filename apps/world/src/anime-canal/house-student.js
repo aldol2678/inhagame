@@ -1,13 +1,13 @@
 import { STUDENT_CONNECTED } from '../student-center-connected-data.js';
 import { moved, wallFrom, wallsOf } from './building-shapes.js';
-import { COLUMNS, EAST, END, FOURTH, MIDDLE, MIDDLE_ABOVE, PILLARS, PINK, SHAFT, THIRD, TIER, TOP, WEST, WING, endRing, hallAt, landingEdge, pinkAt, shaftEnd } from './student-hall.js';
+import { ANNEXE, COLUMNS, EAST, END, FOURTH, MIDDLE, MIDDLE_ABOVE, PILLARS, PINK, SHAFT, THIRD, TIER, TOP, WEST, WING, endRing, hallAt, landingEdge, pinkAt, shaftEnd } from './student-hall.js';
 
 // 학생회관. People walk through its two lower floors, so every wall, stair, bench
 // and counter down there stays where it is and only gets the colours of the photographs.
 // Nobody reaches what lies higher: the decks that step back, the bands of windows, the
 // tall end, the pink stair and the wing stand where student-hall.js puts them.
 
-const CREAM = '#ead9c1', STONE = '#eee5d4', WHITE = '#f5f3ec', ROOF = '#ecebe7', DECK = '#dcd7cc', PINK_WALL = '#e8a596', STEP = '#d9d3c6', INSIDE = '#ddd0b8', DARK = '#4a5351', BELOW = '#d8cbb4', SHADED = '#e4dfd4';
+const CREAM = '#ead9c1', STONE = '#eee5d4', WHITE = '#f5f3ec', ROOF = '#ecebe7', DECK = '#dcd7cc', PINK_WALL = '#e8a596', STEP = '#d9d3c6', INSIDE = '#ddd0b8', DARK = '#4a5351', BELOW = '#efe5ee', SHADED = '#e4dfd4';
 const COLOR = Object.freeze({
   concrete: STONE, warm: CREAM, wall: CREAM, oldWall: CREAM, culture: CREAM, service: CREAM, dark: DARK, terrace: '#cfc8ba', floor: '#d2c4a6', shop: '#c2b58f',
   metal: '#eef0ec', table: '#8a6a4c', yellow: '#f0c95c', glass: '#4b827e', plazaStair: STEP
@@ -161,10 +161,13 @@ export function studentCenter(s) {
   s.roof([ringOf([[END.west, z1], [END.west, END.back], [END.east, END.back], [END.east, z1]])], END.high - .3, { color: ROOF, cap: WHITE, rim: .3, wide: .2, shade: 0 });
 
   // --- beside the terrace the house stands on the ground
-  const ground = { 0: [[.4], [2.3, [[1.05, { color: '#b39067', style: 'shutter' }], [2.9, {}], [4.2, group]]], [2.7], [-.2, [[1.05, { ...white, style: 'slabs', bays: 2 }], [2.9, {}], [4.2, group]]], [0]], 3: [[0]], 4: [[0]] };
+  const ground = { 0: [[.4], [2.3, [[1.05, { color: '#b39067', style: 'shutter' }], [2.9, {}], [4.2, group]]], [2.7], [-.2, [[1.05, { ...white, style: 'slabs', bays: 2 }], [2.9, {}], [4.2, group]]], [0]], 3: [[0]], 4: [[3.5], [4.1, [[.55, {}], [1.6, group], [third[0], {}]]], [4.5], [5.7, [[.3, {}], [1.75, { ...group, bays: 2 }], [third[0], {}]]], [0]] };
   for (const wall of wallsOf(ringOf(WEST))) if (ground[wall.index]) s.front(wall, [third[0], third[0], FOOT], cream, ground[wall.index]);
   s.wall(line([-31, -18.6], [-31, -.7]), terrace[1], third[0], cream);
   box(-40.5, -31, -.7, -.15, terrace[0], terrace[2], parapet);
+  // Coolers stand below those windows at the back, a small annexe beside them.
+  s.coolers(F, [U(-33.2), U(-37.4)], [V(-20), V(-18.9)], 0, { step: 1.02 });
+  [ANNEXE.tall, ANNEXE.low].forEach((places, k) => { const y = ANNEXE.heights[k]; for (const wall of wallsOf(ringOf(places))) if (wall.index) s.wall(wall, FOOT, y, cream); s.roof([ringOf(places)], y - .25, { color: ROOF, cap: WHITE, rim: .25, wide: .16, shade: .4 }); });
 
   // --- the stair tower at the back, with a slit all the way up its round end
   const shaft = [...SHAFT.body, ...shaftEnd().reverse()], half = ringOf(shaftEnd().reverse()), turn = longOf(half), foot = ringOf(shaftEnd(30, 150, 6).reverse());

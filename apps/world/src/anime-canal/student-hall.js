@@ -25,6 +25,8 @@ export const WEST = [[-31, -.7], [-40.5, -.7], [-40.5, -14.2], [-44.5, -14.2], [
 export const MIDDLE = [[16, 11.45], [16.2, 22.4], [20.8, 26.9], [28.6, 26.8], [28.6, 11.45]];
 /** The same block above the terrace, where the railing stands before it. */
 export const MIDDLE_ABOVE = [[16, 12.4], ...MIDDLE.slice(1, 4), [28.6, 12.4]];
+/** A small annexe behind the tall end, and the lower part beside it. */
+export const ANNEXE = Object.freeze({ tall: [[-44.5, -18.6], [-40.3, -18.6], [-40.3, -21.3], [-44.5, -21.3]], low: [[-40.3, -18.6], [-38.2, -18.6], [-38.2, -20.9], [-40.3, -20.9]], heights: [5.2, 2.6] });
 export const EAST = [[38.2, 1.2], [41.6, 1.2], [41.6, -1.7], [66.2, -1.9], [66.2, 19.3], [72.6, 19.3], [72.9, 26.1], [64.8, 26.1], [48.4, 24.2], [38.2, 12.2]];
 /** Columns under the deck over the terrace, and pillars under the wing. */
 export const COLUMNS = [[9.6, 10.4], [-7.2, 5.7], [-12.7, 1.3], [-19.7, .7], [-25, .5], [-30.7, .3]];
@@ -54,6 +56,11 @@ export const hallAt = (x, z) => { const [a, , b] = toWorld([x, 0, z]); return { 
 
 const square = ([x, z], half = .3) => [[x - half, z - half], [x + half, z - half], [x + half, z + half], [x - half, z + half]];
 const rect = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+/** Its outline on the maps: every floor and the terrace people walk on, without the stairs before it. */
+const OUTLINE = [[-31, .2], [-31, 13], [-6, 13], [-6, 11.5], [11.9, 13], [8.5, 24.7], [10.7, 28.7], [13.8, 27.9], [15.8, 22.5], [20.6, 27.3], [37.8, 27.1], [48.1, 37.6], [67.2, 37.6], [66.9, 26.1], [72.9, 26.1], [72.6, 19.3], [66.2, 19.3],
+  [66.2, -1.9], [41.6, -1.7], [41.6, -4.5], [30.3, -4.5], [30.3, -20.3], [25.3, -20.3], [25.3, -26.8], [22.9, -26.8], [22.9, -29], [-19.9, -29], [-19.9, -20.6], [-29.6, -20.6], [-29.6, -18.6], [-38.2, -18.6], [-38.2, -20.9], [-44.5, -21.3], [-45.1, -1.7]];
+export const studentOutline = () => OUTLINE.map(([x, z]) => hallAt(x, z));
+
 /** What stands in the way, as the obstacles the game knows. */
 export function studentSolids() {
   const solids = [], put = (id, ring, minY, maxY) => solids.push({ id: `student_hall_${id}`, polygon: ring.map(place => hallAt(...place)), minY, maxY });
@@ -66,6 +73,7 @@ export function studentSolids() {
   put('pink', [pinkAt(0, PINK.half), pinkAt(0, -PINK.half), pinkAt(PINK.long, -PINK.half), pinkAt(PINK.long, PINK.half)], 0, PINK.high);
   put('shaft', [...SHAFT.body, ...shaftEnd(0, 180, 4).reverse()], third[1], SHAFT.high); put('shaft_foot', shaftEnd(30, 150, 4), 0, third[1]);
   put('core', rect(23, 30, -13.5, -6.5), 0, third[0]);
+  put('annexe', ANNEXE.tall, 0, ANNEXE.heights[0]); put('annexe_low', ANNEXE.low, 0, ANNEXE.heights[1]);
   put('terrace_west', rect(-31.1, -30.75, .9, 13.1), terrace[0], terrace[2]); put('terrace_east', rect(30.75, 31.1, 1, 12.3), terrace[0], terrace[2]);
   COLUMNS.forEach((place, k) => put(`column_${k}`, square(place, .28), terrace[1] - .1, third[0]));
   PILLARS.slice(5).forEach((place, k) => put(`pillar_${k}`, square(place), 0, wing[0]));

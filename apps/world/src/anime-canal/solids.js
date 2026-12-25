@@ -15,10 +15,11 @@ import { leadAround } from './people-ways.js';
 import { isMoved, movedSolids } from './placed-houses.js';
 import { hillGround, hillWalk } from './raised-ground.js';
 import { addedSports } from './sports-ground.js';
+import { isOldStudent, studentSolids } from './student-hall.js';
 
 // What the look adds to the campus that nobody walks through: the real houses
 // around it, the fences, terraces and small houses of the sports grounds, the walls before 정석, in
-// its gardens and behind 본관, 로스쿨관 and 우남호 at their real places, and the parked cars. They are handed to the game's own collision
+// its gardens and behind 본관, the upper floors of 학생회관, 로스쿨관 and 우남호 at their real places, and the parked cars. They are handed to the game's own collision
 // while the look is shown and taken back with it, and so is the height of the places where people walk
 // on other ground than today: the terraces before 정석 and behind 본관 with the bridge there, the garden
 // with the fountain and the stairs of 로스쿨관. Everything counts in the
@@ -29,12 +30,12 @@ const frozen = solid => Object.freeze({ ...solid, finite: true, polygon: Object.
 /** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. Terraces and gardens need their hills. */
 export const builtSolids = ({ hills = true } = {}) => [
   ...neighbourHouses().filter(({ id }) => id.startsWith('real_')).flatMap(house => solidParts(house).map((part, k) => ({ id: `${house.id}_${k}`, ...part }))),
-  ...addedSports(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...(hills ? [...frontSolids(), ...gardenSolids(), ...backSolids()] : [])
+  ...addedSports(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...studentSolids(), ...(hills ? [...frontSolids(), ...gardenSolids(), ...backSolids()] : [])
 ].map(frozen);
 /** All of it. */
 export const addedSolids = options => [...builtSolids(options), ...carSolids().map(frozen)];
 /** Of the game's own obstacles those that still stand while the look is shown. */
-export const keptSolids = (own, { hills = true } = {}) => own.filter(solid => !isMoved(solid) && !isOldAircraft(solid) && !(hills && isOldFront(solid)));
+export const keptSolids = (own, { hills = true } = {}) => own.filter(solid => !isMoved(solid) && !isOldAircraft(solid) && !isOldStudent(solid) && !(hills && isOldFront(solid)));
 /** The height people walk at where the look has other ground than the game; null everywhere else. `feet()` tells how high the player stands above the lawns of the canal: that decides on or below the bridge. Asked with `below`, the answer is the ground under it. */
 const UNDER = () => -Infinity;
 export const raisedWalk = ({ hills = true, feet } = {}) => hills ? (x, z, below = false) => hillWalk(x, z, below ? UNDER : feet) ?? lawWalk(x, z) : lawWalk;

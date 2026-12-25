@@ -7,7 +7,7 @@
 // trees stand where satellite pictures are green and along the large streets;
 // which kinds they are is made up.
 import { AIRCRAFT } from '../src/anime-canal/aircraft.js';
-import { LAW_AISLE, LAW_ROAD, PLANE_WALK } from '../src/anime-canal/campus-ways.js';
+import { LAW_AISLE, LAW_ROAD, PLANE_WALK, YARD_BED } from '../src/anime-canal/campus-ways.js';
 import { eastKerb, GINKGO_BED, HEDGE_SQUARE, LAWNS as GARDEN_LAWNS, OLIVE_BED, PLANTERS, SHRUB_SQUARE } from '../src/anime-canal/fountain-garden.js';
 import { backAt, CORNER_BED, LANE_BED, POND_PATH, TROUGHS } from '../src/anime-canal/hall-back.js';
 import { BENCH, frontAt, LAWN_BEDS, LOOKOUT } from '../src/anime-canal/library-front.js';
@@ -305,12 +305,18 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   row('ball:shrub*3 ball:moss', { building: building('bldg_dream1') }, [-1, -2], 2.2, [.95, 1.15]);
   row('maple:amber*3 plane:olive*3 maple:coral', { building: building('bldg_06') }, [-2, -4], 4.8, [.7, .9]);
   row('plane:olive*3 plane:leaf*3 maple:coral', { building: building('bldg_09') }, [-2.4, -4.4], 4.8, [.76, .95]);
-  // Orange trees in round beds before 드림센터1, tall pines between the road and the lane behind 학생회관.
-  single('plane:amber maple:coral maple:amber', [142, -31.4, 146.6, -26.2, 137.4, -35], [.84, .94], { paved: true });
-  grove('pine:pine*7 plane:leaf*2 maple:coral*2', [139, -36, 152, -33, 163, -30, 163, -40, 146, -50, 140, -42], 3.6, [.76, 1.0], { inset: 1 });
-  grove('pine:pine*8 plane:olive maple:amber', [154.6, -21, 167, -26.6, 172, -14, 165.4, -1, 158, -7], 3.3, [.76, .98], { inset: .9 });
+  // Great orange zelkovas in the yard beside 드림센터1 and in the wood behind it, one still half green; a dark bed at the
+  // corner of the house, bushes along its wall, pots before the bricks.
+  single('maple:coral', [146.6, -25.9, YARD_BED.x, YARD_BED.z], [1.42, 1.5], { exact: true }); single('maple:amber', [144.8, -28.9], [1.1, 1.14], { exact: true });
+  single('maple:lime', [143.4, -39.4], [1.72, 1.8]); single('maple:coral*2 maple:amber', [150.8, -37.6, 153.4, -29.6, 156, -34, 150.4, -42.6, 137.6, -40.4], [1.28, 1.46]);
+  grove('maple:amber*2 maple:coral*2 maple:olive maple:rust', [134, -40, 137, -37.4, 148, -36.6, 151.4, -33.6, 154, -28.6, 162.4, -33.4, 157.6, -40.6, 151.6, -45.6, 141, -45.4], 4.4, [1, 1.3], { inset: .8 });
+  single('maple:olive', [136.7, -22.1], [.7, .74], { exact: true }); single('ball:wine', [137.8, -21.3], [.8, .84], { exact: true }); single('ball:dusk ball:shrub', [134.45, -19.1, 135.4, -19.65, 136.3, -20.25, 137.1, -20.85], [.78, .92], { exact: true });
+  row('ball:olive*2 ball:shrub*2 clump:olive', { line: list([135.6, -24.4, 130.9, -33.9]) }, [0, .4], 1.7, [.9, 1.15], { tight: true });
+  single('ball:shrub ball:moss', [126.75, -14.15, 127.5, -15.1, 128.35, -15.55], [.42, .46], { paved: true, exact: true });
+  // Behind 학생회관: dark conifers and clipped bushes between the house and its lane, tall pines on the far side of it.
+  single('redwood:pine', [152.3, -11.2, 153.5, -9.5], [.78, .86], { exact: true }); single('ball:dusk', [151.4, -10.6, 153.9, -10.9, 152.6, -8.6, 149.5, -17.4, 150.2, -15.9, 151.3, -14.6], [.95, 1.12], { exact: true });
+  grove('pine:pine*6 pine:olive*3 plane:olive maple:amber', [153.8, -22.4, 164, -27.8, 171.4, -30.4, 172.4, -14.6, 163.6, -9.8, 158.6, -11.4, 154, -15.6], 3, [.8, 1.04], { inset: .8 });
   row('plane:olive*3 plane:amber*2 pine:pine', { building: building('bldg_hitech') }, [-2.4, -4.6], 4.6, [.8, 1]);
-  row('plane:olive*3 plane:amber*2 plane:leaf*2', { building: building('bldg_07') }, [-2.6, -4.8], 4.6, [.8, 1]);
   row('ball:shrub*3 maple:amber', { building: building('bldg_c') }, [-1.4, -3], 3.4, [.7, .9]);
   row('ball:shrub*4 ball:moss', { building: building('bldg_continuing') }, [-1, -2.2], 2.4, [.95, 1.15]);
   row('hedge:shrub', { line: list(ON_PAVING.lot) }, 0, 1.5, [.62, .62], { paved: true, tight: true });

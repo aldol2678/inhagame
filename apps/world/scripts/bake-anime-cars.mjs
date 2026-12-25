@@ -100,14 +100,16 @@ for (const { ring: [a, b, c, d], blue } of sheets.stalls) {
   else park({ ...at, yaw: Math.atan2(a[1] - d[1], a[0] - d[0]) + (dice(a[0], d[1])() < .24 ? Math.PI : 0) }, blue ? .3 : .76, ON_CAMPUS, { ground: false });
 }
 const bays = cars.length;
-// One side of the streets around the campus, in groups. Nobody stops near the great crossings or before the main gate.
+// One side of the streets around the campus, in groups. Nobody stops near the great crossings or before the main gate,
+// nor on the road and in the lane around 학생회관, where the fire brigade has its places.
+const KEPT_OPEN = [[116, -4], [128, -8], [148, -16], [158, -4], [168, 13], [175, 12], [160, -13], [156, -21], [171, -28], [172, -38], [150, -29], [126, -18]];
 const great = nearby(lines(realMap().streets.filter(({ kind }) => kind === 'main' || kind === 'express').map(({ points }) => points.map(([x, z]) => ({ x, z })))), 13), GATE = { x: -4, z: -100, reach: 34 };
 for (const { kind, wide, points } of realMap().streets) {
   if (!['lane', 'half', 'road'].includes(kind) || wide < 2.8) continue;
   const long = points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0), side = dice(...points[0])() < .5 ? -1 : 1, bends = points.slice(1, -1);
   for (let k = 0, s = 3.4; s < long - 3.4; s += 2.9, k++) {
     const [p, q] = stretch(points, s - .05, s + .05), yaw = Math.atan2(q[1] - p[1], q[0] - p[0]), out = (wide / 2 - .47 - .1) * side, at = { x: p[0] + Math.sin(yaw) * out, z: p[1] - Math.cos(yaw) * out };
-    if (within(p, CORE) || Math.hypot(p[0] - GATE.x, p[1] - GATE.z) < GATE.reach || great(at).some(({ points: line }) => toSegment(at.x, at.z, line) < 13) || bends.some(([x, z]) => Math.hypot(x - p[0], z - p[1]) < 1.6)) continue;
+    if (within(p, CORE) || within(p, KEPT_OPEN) || Math.hypot(p[0] - GATE.x, p[1] - GATE.z) < GATE.reach || great(at).some(({ points: line }) => toSegment(at.x, at.z, line) < 13) || bends.some(([x, z]) => Math.hypot(x - p[0], z - p[1]) < 1.6)) continue;
     const group = dice(points[0][0] + Math.floor(k / 4) * 7, points[0][1])();
     park({ ...at, yaw: side > 0 ? yaw : yaw + Math.PI }, group < .5 ? .72 : .06, IN_TOWN);
   }

@@ -11,9 +11,9 @@ import { strokesOf } from './lettering.js';
 const [WILD, LAWN] = GRASS_CARE;
 const of = (kind, paint) => Object.freeze({ kind, paint });
 export const PAINT = Object.freeze({
-  wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'), mud: of(KIND.soil, '#6f7350'), sand: of(KIND.soil, '#cfb182'), litter: of(KIND.soil, '#b79a60'),
+  wild: of(KIND.grass, WILD), lawn: of(KIND.grass, LAWN), soil: of(KIND.soil, '#ab8d68'), mud: of(KIND.soil, '#6f7350'), sand: of(KIND.soil, '#cfb182'), litter: of(KIND.soil, '#b79a60'), leaves: of(KIND.soil, '#a9835c'),
   quarter: of(KIND.court, '#c5c0b3'),
-  lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'), cycle: of(KIND.asphalt, '#cf7b70'),     // the last one: red strips for bicycles
+  lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'), cycle: of(KIND.asphalt, '#cf7b70'), maroon: of(KIND.asphalt, '#a5655a'),     // red strips for bicycles, and a whole road in dark red
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'),
   slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.plaza, '#c6a598'), umber: of(KIND.plaza, '#8f7d6c'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
   green: of(KIND.court, '#4f9a72'), mint: of(KIND.court, '#8fcf9f'), rose: of(KIND.court, '#e39a94'), blue: of(KIND.court, '#4a93d8'),
@@ -116,7 +116,8 @@ export class Sheets {
 
   /** Something planted in the middle of the asphalt, with a kerb around it. */
   bed(ring, paint = PAINT.lawn, kerb = .16) {
-    this.area(PAINT.kerb, moved(ring.map(point), kerb).map(pair), LEVEL.paving);
+    const [inner, outer] = [0, kerb].map(by => moved(ring.map(point), by).map(pair));       // both in the same order
+    this.between(PAINT.kerb, inner, outer, LEVEL.paving);
     this.area(paint, ring, LEVEL.bed);
   }
 

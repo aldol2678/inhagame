@@ -3,12 +3,13 @@ import { POND_RING } from '../roadview-layout.js';
 import { ATLAS_DATA, ATLAS_HEIGHTS, ATLAS_WAYS } from './atlas-data.js';
 import { ATLAS_SHEET, thinned, unpackRings } from './atlas-shapes.js';
 import { canalPool } from './campus-map.js';
-import { HALLS_ROAD, HALLS_ROAD_WIDTH, PLANE_WALK, PLANE_WALK_WIDTH } from './campus-ways.js';
+import { HALLS_ROAD, HALLS_ROAD_WIDTH, PLANE_WALK, PLANE_WALK_WIDTH, POND_WALK, POND_WALK_WIDTH } from './campus-ways.js';
 import { BRIDGE, backRing, GROVE_PATH, hallOutline } from './hall-back.js';
 import { neighbourHouses } from './neighbours.js';
 import { PLACED } from './placed-houses.js';
 import { realMap, sosungWestTransition, stretch } from './real-map.js';
 import { finish } from './steps.js';
+import { studentOutline } from './student-hall.js';
 
 // The campus as the maps on the screen show it while the look is on: the same
 // streets, houses, courts and trees people walk among. Both maps draw closed
@@ -38,7 +39,7 @@ export function atlasWays() {
     }
     return stations ? stations.flatMap((from, k) => k % 2 ? [] : [way(stretch(points, from / 10, stations[k + 1] / 10))]) : [way(points)];
   });
-  const added = [['lane', HALLS_ROAD_WIDTH, HALLS_ROAD], ['promenade', PLANE_WALK_WIDTH, PLANE_WALK], ['walk', 1.2, backRing(GROVE_PATH)]];
+  const added = [['lane', HALLS_ROAD_WIDTH, HALLS_ROAD], ['promenade', PLANE_WALK_WIDTH, PLANE_WALK], ['promenade', POND_WALK_WIDTH, POND_WALK], ['walk', 1.2, backRing(GROVE_PATH)]];
   return ways = Object.freeze([...streets, ...added.map(([kind, wide, points]) => Object.freeze({ name: '', kind, wide, own: false, points }))]);
 }
 
@@ -72,7 +73,7 @@ export function atlasLayers() {
     return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * wide * c - v * deep * s, z + u * wide * s + v * deep * c]);
   }).filter(ring => ring.some(([x, z]) => x > minX && x < maxX && z > minZ && z < maxZ));
   put('house', 'BUILDING', [...neighbourHouses().map(({ ring }) => pairs(ring)), ...boxes]);
-  put('hall', 'BUILDING', [...BUILDINGS.map(({ id, vertices }) => pairs(id === 'bldg_01' ? hallOutline(vertices) : vertices)), ...PLACED.filter(({ kind, rings }) => kind === 'building' && rings?.length).flatMap(({ rings }) => rings.map(pairs))]);
+  put('hall', 'BUILDING', [...BUILDINGS.map(({ id, vertices }) => pairs(id === 'bldg_01' ? hallOutline(vertices) : vertices)), ...PLACED.filter(({ kind, rings }) => kind === 'building' && rings?.length).flatMap(({ id, rings }) => id === 'bldg_07' ? [pairs(studentOutline())] : rings.map(pairs))]);
   return layers = Object.freeze(out);
 }
 

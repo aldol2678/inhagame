@@ -13,6 +13,7 @@ import { REAL_ZONES } from './real-ground.js';
 import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
 import { sports } from './sports-plan.js';
 import { finish } from './steps.js';
+import { studentSquare } from './student-plan.js';
 import { GATE_ISLAND } from './street-things.js';
 
 // Where asphalt, parking bays, crossings and road lettering lie on the real
@@ -324,24 +325,6 @@ function libraryWest(s) {
   s.limit(20, k.at(4.7, .7), k.at(30, .7), { radius: .8 }); s.word('천천히', k.at(6.4, .7), k.at(30, .7), { size: .6 });
 }
 
-/** The square before the student hall and the lane that runs on behind it. */
-function studentSquare(s) {
-  const road = [[134.04, -14.43], [152, -22.5], [165, -28.2]], f = along(road[0], road[1]), old = along([119.68, -8.07], [134.04, -14.43]);
-  s.area(PAINT.yard, [[124.7, -8.4], [133.7, 10.4], [137, 14], [142, 6], [143, -10.6], [140, -14.6], old.at(old.length, -1.7), old.at(5.6, -1.7)]);
-  s.line([old.at(6, -2.1), old.at(old.length + 5.4, -2.1)], { paint: PAINT.yellow, width: .14 });
-  s.strip(PAINT.road, [old.at(old.length - .6), ...road.slice(1)], -1.9, 1.9);
-  s.area(PAINT.yard, rounded([f.at(3.4, 1.6), f.at(18, 1.6), [151.4, -32.6], [144.6, -41.4], [134.2, -38], [132.2, -32.6]], .8));
-  for (const [x, z, r] of [[142, -31.4, 1.9], [146.6, -26.2, 1.1], [137.4, -35, 1.1]]) s.bed(curve([x, z], r, 0, 337.5, 15));
-  s.fire([f.at(1.4, -1.5), f.at(7.4, -1.5), f.at(7.4, 1.5), f.at(1.4, 1.5)], f.at(20)); s.limit(20, f.at(10), f.at(20));
-  s.arrow(f.at(15.4), f.at(12.8), { crossed: true });
-  s.area(PAINT.red, [[121.3, -11.2], [133.7, -16.8], [136, -20.8], [128, -16.6], [123.4, -19]], LEVEL.paving);
-  // Behind the house: a service lane with a long place for the fire brigade.
-  const rear = [[151.2, -21.6], [155.2, -12], [161.9, 1.4], [168.9, 5.2], [172.4, 13]], r = along(rear[1], rear[2]);
-  s.strip(PAINT.yard, rear, -1.55, 1.55); s.zebra([152.6, -20.6], [155.2, -21.8], 1.4);
-  s.fire([r.at(.8, -1.15), r.at(9.6, -1.15), r.at(9.6, 1.15), r.at(.8, 1.15)], r.at(20), { size: .5, high: .74, band: .34 });
-  s.strip(PAINT.cycle, [f.at(19.6), road[1], road[2]], -2.95, -1.88, LEVEL.paving);
-}
-
 /**
  * The wood between the east road and 6·9호관. A brick walk runs through it between
  * two rows of plane trees, cars drive right in front of the houses, and the lane
@@ -381,8 +364,9 @@ function planeWalk(s) {
   s.area(PAINT.lot, [p.at(33.8, -half - .1), p.at(38.2, -half - .1), p.at(38.2, half + .1), p.at(33.8, half + .1)]);
   s.zebra(p.at(34.1), p.at(37.9), PLANE_WALK_WIDTH);
   s.zebra(c.at(-3.4, -.2), c.at(1.4, .3), 1.7);
-  // Stone terrace of 김현태관 beside it, with two low beds.
-  s.area(PAINT.cobble, [p.at(54.4, half + .1), [119.6, -32.7], [120.1, -31.6], [128, -16.6], [126.9, -14.4], p.at(p.length + 8.6, half + .1)], LEVEL.paving);
+  // The bricks go on to the wall of 드림센터, with pale joints across and two low beds.
+  s.area(PAINT.brick, [p.at(54.4, half + .1), [119.6, -32.7], [120.1, -31.6], [128, -16.6], [127.2, -14.5], p.at(p.length + 8.6, half + .1)], LEVEL.paving);
+  for (let u = 73; u > 57; u -= 2.15) for (const n of [0, .3]) s.line([p.at(u + n, half + .1), p.at(u + n, half + 3.6)], { paint: PAINT.lattice, width: .07 });
   for (const [from, to] of [[57.4, 63.2], [65.2, 71.6]]) s.bed([p.at(from, half + .5), p.at(to, half + .5), p.at(to, half + 1.1), p.at(from, half + 1.1)], PAINT.soil, .1);
 }
 
