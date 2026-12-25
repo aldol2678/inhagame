@@ -10,6 +10,8 @@ import { strokesOf } from '../src/anime-canal/lettering.js';
 import { FLIGHT, FLIGHTS, flightSides, frontOf, raisedLevel, RAMP, TERRACE } from '../src/anime-canal/library-front.js';
 import { backLevel, backOf, BRIDGE, CLIMB, EAST, PATH, STAIRS, WEST } from '../src/anime-canal/hall-back.js';
 import { hillWalk } from '../src/anime-canal/raised-ground.js';
+import { BEDS, towerOf, towerWalk } from '../src/anime-canal/tower-square.js';
+import { within } from '../src/anime-canal/real-map.js';
 import { finish } from '../src/anime-canal/steps.js';
 
 // The sheets the anime look lays over today's ground: roads, lots, beds, paint and letters.
@@ -36,6 +38,8 @@ const behindHall = (x, z) => { const [u, b] = backOf(x, z); return u > -36 && u 
 const onBackSteps = (u, b, rim = .3) => (b > CLIMB.top - rim && b < CLIMB.foot + rim && STAIRS.some(([u0, u1]) => u > u0 - rim && u < u1 + rim)) || (b > PATH.foot - rim && b < PATH.head + rim && u > PATH.sides[0] - rim && u < PATH.sides[1] + rim) || (b > BRIDGE.pier - rim && u > BRIDGE.sides[0] - rim && u < BRIDGE.sides[1] + rim);
 /** The floors of the terraces reach half a step below the walls of the great hall. */
 const belowHall = (u, b) => (u > WEST.end - .05 && u < WEST.end + .55 && b < 21.05) || (u > EAST.end - .55 && u < EAST.end + .05 && b < CLIMB.top + .05);
+/** Soil lies below the planters around 비룡탑, where nobody sees it. */
+const inPlanter = (x, z) => BEDS.some(({ ring }) => within(towerOf(x, z), ring));
 const walked = (x, z) => hillWalk(x, z, () => 0);
 const { base } = new CampusChunkRenderer(app, campus, new RenderChunkRegistry()), today = collectGround(base), scene = layRoads(today);
 /** The highest sheet at a place: a road may go on below the edge of a terrace, where nobody sees it. */
@@ -81,6 +85,9 @@ test('the sheets lie flat on the ground that people walk on', context => {
     if (back && belowHall(...back)) continue;
     if (back && (onBackSteps(...back) || backLevel(...back) !== null)) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(onBackSteps(...back) || (above > -.05 && above < highest + .1) || highestAt(mx, mz) - roadviewGroundHeight(mx, mz) > -.05, `${above} above the terrace behind 본관 at ${back}`); continue; }
     if (raised && !onStairs(mx, mz)) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(above > -.05 && above < highest + .1, `${above} above the terrace at ${frontOf(mx, mz)}`); continue; }
+    // The square of 비룡탑 has steps and floors of its own too.
+    if (inPlanter(mx, mz)) continue;
+    if (towerWalk(mx, mz) !== null) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(above > -.05 && above < highest + .1, `${above} above the square of 비룡탑 at ${mx}, ${mz}`); continue; }
     for (let k = 0; k < 9; k += 3) {
       const [x, y, z] = corners.subarray(k, k + 3), above = y - campusReliefHeight(x, z), deep = y - SPORTS_FLOOR;
       // On the sunken floor of the stadium the sheets lie further apart, because nothing spreads them there.
@@ -99,6 +106,7 @@ test('no sheet runs through a stair or a terrace', context => {
     if ([[108.7, -14.8, 5.6], [54, 75, 3]].some(([u, v, r]) => Math.hypot(x - u, z - v) < r)) continue;
     const back = behindHall(x, z);
     if (onStairs(x, z) || inWall(...frontOf(x, z)) || (back && (onBackSteps(...back) || (backLevel(...back) !== null && highestAt(x, z) - roadviewGroundHeight(x, z) > -.05)))) continue;
+    if (inPlanter(x, z)) continue;
     // The outer lane of the track goes on below the steps of the game's entries to the stadium.
     if (SPORTS_SIDE_ENTRIES.some(({ frame, u, width, run }) => { const p = frame.local({ x, z }); return Math.abs(p.u - u) < width / 2 + .5 && p.out < .5 && p.out > -run - .5; })) continue;
     // The greens of the open map go on below the terrace behind 9호관.

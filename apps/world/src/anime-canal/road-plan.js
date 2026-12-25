@@ -15,6 +15,7 @@ import { sports } from './sports-plan.js';
 import { finish } from './steps.js';
 import { studentSquare } from './student-plan.js';
 import { GATE_ISLAND } from './street-things.js';
+import { brickWalk, planeLane, ringLane, towerPlaza, towerSquare } from './tower-plan.js';
 
 // Where asphalt, parking bays, crossings and road lettering lie on the real
 // campus, read by eye from aerial photographs and brought onto the roads of the
@@ -267,18 +268,15 @@ function hallFront(s) {
   s.bays(f.at(89.3, 1.57), f.at(71.1, 1.57), { deep: 1.12, pitch: 2.6, front: true });
   s.line([f.at(74.4, -4.25), f.at(92.6, -4.25)], { paint: PAINT.yellow, width: .12 }); s.word('주/정/차/금/지', f.at(83.35, -3.75), f.at(0, -3.75), { size: .5, high: 1.15, gap: .52, paint: PAINT.yellow });
   s.limit(20, f.at(76.3, -2.7), f.at(0, -2.7), { radius: .8 }); s.word('천천히', f.at(74.55, -2.7), f.at(0, -2.7), { size: .45, high: 1.15, gap: .13 });
-  const ring = along([89.24, -29.38], [104.03, -1.22]), low = along([66.1, -69.9], [88, -31.61]);
+  const low = along([66.1, -69.9], [88, -31.61]);
   s.hump(low.at(39, -1.75), low.at(39, 1.75));
-  s.limit(20, ring.at(21.8), ring.at(30), { radius: .8 }); s.word('천천히', ring.at(23.5), ring.at(30), { size: .45, high: 1.15, gap: .13 }); s.arrow(ring.at(14.4), ring.at(17));
   const [near, words, tail, tip] = backRing([[46.75, -20], [46.75, -10], [46.8, -11.1], [46.8, -13.6]]);
   s.word('진입/금지', words, near, { size: .7, high: .7, gap: .14 }); s.arrow(tail, tip, { crossed: true });
-  s.zebra(ring.at(29, -1.9), ring.at(29, 1.9), 1.5);
   // The great stairs and the porch are drawn as solid steps; beside the porch lies pale paving.
   const { crown, toe, flights } = HALL_BANK, { half, from: porch } = HALL_PORCH;
   for (const [u0, u1] of flights) s.hole(hallStrip(u0 - .2, u1 + .2, crown - .4, toe + .15));
   s.hole(hallStrip(-half, half, .05, porch + .9));
   s.area(PAINT.slab, hallStrip(half - .1, 21.6, .4, 6.65), LEVEL.paving); s.area(PAINT.slab, hallStrip(-21.6, .1 - half, .4, 3.7), LEVEL.paving); s.area(PAINT.slab, hallStrip(-half - .8, .1 - half, 3.6, 6.65), LEVEL.paving);
-  s.area(PAINT.cobble, rounded([[102.7, -9.5], [113.3, -9.8], [109.8, -17], [107.5, -21.6], [104.9, -27.2], [102.7, -26.3], [103.6, -21.8], [100.3, -17.4]], .5), LEVEL.paving);
 }
 
 /** The yard and lots around the engineering buildings north of the main hall. */
@@ -336,10 +334,9 @@ function planeWalk(s) {
   s.area(PAINT.litter, [[80.4, -78.7], a.at(1.5), a.at(1.5, 3), ...HALLS_ROAD.slice(4, 8), [83.3, -76.6]]);
   s.area(PAINT.litter, [[80.4, -78.7], a.at(1.5), [66.6, -100.4], [57.4, -96.5], [54.5, -94.6], [54.5, -88.1], [58.6, -87.2], [61.8, -84.7], [66.9, -73.2]]);
   s.area(PAINT.litter, [[68.2, -68.8], [82.4, -74.9], [84.2, -76.8], ...HALLS_ROAD.slice(7, 11), p.at(33.6, 1.2), p.at(33.6, -4.4), p.at(42.6, -5.4), [90.7, -31.9], [89.5, -33.1]]);
-  s.area(PAINT.litter, [p.at(46.6, -5.6), p.at(46.6, half), p.at(p.length + 8.6, half), [119.6, -10.8], [116.7, -9.5], [115.2, -9.4], [100.4, -35.2]]);
+  s.area(PAINT.litter, [p.at(46.6, -5.6), p.at(46.6, half), p.at(p.length + 8.6, half), [119.6, -10.8], [116.7, -9.5], [115, -9.3], [100.1, -35.05]]);
   s.area(PAINT.road, [[79.4, -77.3], [80.8, -74.4], [83.2, -76.2], [81.8, -78.6]]);
   s.strip(PAINT.soil, [p.at(3, -1.6), [87.9, -65.5], [100.9, -41.3]], -.75, .75, LEVEL.lot);
-  s.strip(PAINT.soil, [[104, -35.6], [118.4, -10.4]], -.75, .75, LEVEL.lot);
   // The road for cars: one lane and cars along the houses, a strip of concrete at their feet. It passes the stairs of the yard.
   const yard = (u, out) => { const { x, z } = AGORA.frame.at(u, out); return [x, z]; }, { stairStart, stairEnd, run } = AGORA;
   s.area(PAINT.concrete, [...HALLS_ROAD.slice(4), [107, -51.4], [108.6, -50.4], [108.9, -51.9], [103.2, -61.3], yard(stairEnd, 0), yard(stairEnd, run - .1), yard(stairStart, run - .1), yard(stairStart, 0), [90, -86], [83.8, -96.5], [83.2, -97.6]], .031);
@@ -398,13 +395,13 @@ function collegeFront(s) {
   s.bays(f.at(24.6, 1.7), f.at(39.4, 1.7), row); s.bays(f.at(2, 1.7), f.at(13.9, 1.7), row); s.bays(f.at(40, 5.7), f.at(4.6, 5.7), row);
 }
 
-export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, libraryFront, libraryLawn, libraryGarden, fountainGarden, fountainRoads, lawRoad, gateRoad, hallFront, hallBack, upperRoad, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk });
+export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, gateSquare, libraryRoad, libraryFront, libraryLawn, libraryGarden, fountainGarden, fountainRoads, lawRoad, gateRoad, hallFront, hallBack, upperRoad, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk, ringLane, brickWalk, planeLane, towerSquare, towerPlaza });
 
-const ON_HILLS = new Set([libraryFront, libraryGarden, fountainGarden, hallBack]);
-/** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out, `hills: false` the terraces that need them and the gardens beside them. */
+const ON_HILLS = new Set([libraryFront, libraryGarden, fountainGarden, hallBack, towerSquare]), ON_FLAT = new Set([towerPlaza]);
+/** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out, `hills: false` the terraces that need them and the gardens beside them; 비룡탑 has its old plaza then. */
 export function* roadSteps(scene, { real = true, hills = true, westSosung = true, stationPaving = null } = {}) {
   const sheets = new Sheets(scene);
-  for (const zone of Object.values(ROAD_ZONES)) if (hills || !ON_HILLS.has(zone)) { zone(sheets); yield; }
+  for (const zone of Object.values(ROAD_ZONES)) if (!(hills ? ON_FLAT : ON_HILLS).has(zone)) { zone(sheets); yield; }
   if (real) for (const zone of Object.values(REAL_ZONES)) { yield* zone(sheets, {westSosung}); yield; }
   if (stationPaving) sheets.area(PAINT.cobble, stationPaving, .026);
   return yield* sheets.overSteps(scene);

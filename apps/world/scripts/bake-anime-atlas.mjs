@@ -20,6 +20,7 @@ const { layRoads } = await import('../src/anime-canal/road-plan.js');
 const { CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps } = await import('../src/anime-canal/campus-map.js');
 const { PLANT_DATA } = await import('../src/anime-canal/plant-data.js');
 const { growPlants, unpackPlants } = await import('../src/anime-canal/plant-list.js');
+const { PLANE_ROAD, towerRing } = await import('../src/anime-canal/tower-square.js');
 const { finish } = await import('../src/anime-canal/steps.js');
 const { realMap } = await import('../src/anime-canal/real-map.js');
 const { EXTERIOR_WORLD_BOUNDS: WORLD_BOUNDS } = await import('../src/world-exterior-bounds.js');
@@ -45,6 +46,8 @@ const FIELDS = {
   teal: ['#5fc5b8'], sage: ['#86b79b'], lime: ['#7dc96f', '#c9cf92', '#8fcf9f'], blue: ['#3c74d2', '#3f8fdc', '#4a93d8', '#73b3d6', '#8cc6f0']
 };
 const fields = new Map(Object.entries(FIELDS).flatMap(([name, paints]) => paints.map(paint => [paint, name])));
+/** Large slabs lie like bricks, but they are grey. */
+const isGrey = paint => { const rgb = [1, 3, 5].map(k => parseInt(paint.slice(k, k + 2), 16)); return Math.max(...rgb) - Math.min(...rgb) < 24; };
 /** What a sheet of the ground is on the map; kerbs and painted lines take after what lies beside them. */
 function classOf({ kind: own, paint, raised }) {
   if (fields.has(paint)) return codeOf(fields.get(paint));
@@ -52,8 +55,8 @@ function classOf({ kind: own, paint, raised }) {
   switch (own) {
     case KIND.grass: case KIND.soil: return codeOf('green');
     case KIND.asphalt: return codeOf('asphalt');
-    case KIND.brick: return codeOf('brick');
-    case KIND.paving: case KIND.plaza: return codeOf('square');
+    case KIND.brick: return codeOf(isGrey(paint) ? 'square' : 'brick');
+    case KIND.paving: case KIND.plaza: case KIND.setts: return codeOf('square');
     case KIND.court: throw new Error(`The map does not know the field ${paint}`);
     default: return NONE;
   }
@@ -125,11 +128,18 @@ for (let k = 1; ; k++) {
 
 // -------------------------------------------------------------------- ways --
 
+// Beside a road that the look draws from photographs (atlasWays() adds it) the open map's own line for it is left out.
+const [READ_FROM, READ_TO] = towerRing(PLANE_ROAD), READ_REACH = 2.6;
+const isReadAnew = (x, z) => {
+  const dx = READ_TO[0] - READ_FROM[0], dz = READ_TO[1] - READ_FROM[1], t = Math.max(0, Math.min(1, ((x - READ_FROM[0]) * dx + (z - READ_FROM[1]) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(READ_FROM[0] + dx * t - x, READ_FROM[1] + dz * t - z) < READ_REACH;
+};
 const asphalt = names.indexOf('asphalt'), paved = new Set(['asphalt', 'brick', 'square'].map(name => names.indexOf(name)));
 /** Where a street of the open map is drawn on the ground of the look: stretches from-to, null where all of it is. */
 function drawnStretches({ points, kind: use }) {
   const every = .5, on = [], walk = use === 'walk';
   const isDrawn = (x, z) => {
+    if (use === 'lane' && isReadAnew(x, z)) return false;
     if (x < WORLD_BOUNDS.minX + 1 || x > WORLD_BOUNDS.maxX - 1 || z < WORLD_BOUNDS.minZ + 1 || z > WORLD_BOUNDS.maxZ - 1) return true;
     const a = Math.floor((x - minX) / step), b = Math.floor((z - minZ) / step);
     for (let j = b - 1; j <= b + 1; j++) for (let i = a - 1; i <= a + 1; i++) { const there = seen[j * columns + i]; if (there === asphalt || walk && paved.has(there)) return true; }

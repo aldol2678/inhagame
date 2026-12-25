@@ -121,7 +121,7 @@ app.root.addChild(campusRoot);
 const drawn = surfaceSteps(layRoads(collectGround(new CampusChunkRenderer(app, campusRoot, new RenderChunkRegistry()).base), { real: false }));
 let surface;
 do surface = drawn.next(); while (!surface.done);
-const PAVED = new Set([KIND.paving, KIND.asphalt, KIND.plaza, KIND.brick, KIND.marking, KIND.court]);
+const PAVED = new Set([KIND.paving, KIND.asphalt, KIND.plaza, KIND.brick, KIND.setts, KIND.marking, KIND.court]);
 const kindAt = ([x, z]) => surface.value.kind[Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step) * CAMPUS_MAP.columns + Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step)];
 function openOf({ points, wide, look }) {
   const parts = [];

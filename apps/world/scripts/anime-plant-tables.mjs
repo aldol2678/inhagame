@@ -14,10 +14,12 @@ import { BENCH, frontAt, LAWN_BEDS, LOOKOUT } from '../src/anime-canal/library-f
 import { LOW_BED, measured } from '../src/anime-canal/library-garden.js';
 import { fromCanal } from '../src/anime-canal/pool-frame.js';
 import { inCourts, inStadium } from '../src/anime-canal/sports-ground.js';
+import { between } from '../src/anime-canal/library-frame.js';
+import { BEDS, PLANE_LANE, towerAt, TREES, walkAt } from '../src/anime-canal/tower-square.js';
 
 const at = (x, z) => ({ x, z });
 /** Rows of pots and a hedge in a kerb that stand on the paving on purpose: from, to. */
-export const ON_PAVING = Object.freeze({ gate: [-3.4, -72.6, 16.8, -83.9], lot: [48.1, -99.8, 61.9, -106], tower: [103.4, -9.1, 112.8, -9.4] });
+export const ON_PAVING = Object.freeze({ gate: [-3.4, -72.6, 16.8, -83.9], lot: [48.1, -99.8, 61.9, -106] });
 
 const list = numbers => { const out = []; for (let i = 0; i < numbers.length; i += 2) out.push(at(numbers[i], numbers[i + 1])); return out; };
 
@@ -80,11 +82,10 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   // A dense golden row along the east road; behind it dark pines and a few half-bare maples on fallen
   // leaves; then the brick walk between two rows of great planes, still green in November.
   row('ginkgo:gold*5 ginkgo:lemon*3 ginkgo:amber', { road: 'site_481241658', from: 5, to: 9 }, [-3.3, -4.6], 2.5, [.86, 1.06], { start: 1.6, tight: true });
-  row('hedge:shrub', { road: 'site_481241658', from: 6, to: 9 }, [-2.6, -3], 1.5, [.9, .9], { tight: true });
+  row('hedge:shrub', { road: 'site_481241658', from: 6, to: 8 }, [-2.6, -3], 1.5, [.9, .9], { tight: true });
   row('hedge:shrub', { road: 'site_481241658', from: 4, to: 5 }, [-3.05, -4], 1.5, [.9, .9], { start: 9 });
-  row('plane:olive*5 plane:leaf*3 plane:lime*2 plane:gold', { line: walk }, [2.15, 4.8], 3.7, [1.24, 1.42], { tight: true, start: 1 });
+  row('plane:olive*5 plane:leaf*3 plane:lime*2 plane:gold', { line: walk.slice(0, 2).concat(walk2(45)) }, [2.15, 4.8], 3.7, [1.24, 1.42], { tight: true, start: 1 });
   row('plane:olive*4 plane:leaf*4 plane:lime*2', { line: walk.slice(0, 2).concat(walk2(33)) }, [-2.05, -1.72], 3.7, [1.24, 1.42], { tight: true, start: 2.4, foot: .4 });
-  row('ginkgo:gold*3 ginkgo:lemon', { line: list([115.8, -29.2, 123.2, -18.4]) }, -.4, 3.4, [.6, .7], { paved: true, tight: true });
   for (const [from, to] of [[57.4, 63.2], [65.2, 71.6]]) row('hedge:shrub', { line: [walk2(from), walk2(to)] }, -2, 1.45, [.86, .86], { tight: true, paved: true });
   row('ginkgo:gold*4 ginkgo:lemon*2', { line: [walk2(4), walk2(31)] }, [6.2, 7.6], 3.1, [.72, .88], { tight: true });
   row('ginkgo:gold*4 ginkgo:lemon*2', { line: list([66.9, -72.4, 80.6, -78.3]) }, [-.6, -1.4], 3, [.7, .86], { tight: true });
@@ -146,9 +147,25 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   row('ball:shrub*5 ball:moss*2', { road: 'site_481241658', from: 8, to: 9 }, [4, 5.2], 1.6, [.98, 1.18], { start: 2 });
   row('ball:shrub*5 ball:moss*2', { road: 'site_481241658', from: 8, to: 9 }, [5.4, 6.9], 1.7, [.9, 1.1], { start: 2.8 });
   single('maple:crimson maple:rust maple:crimson maple:wine', backs([[30.3, -4], [32, -3.9], [33.8, -4.1], [37.6, -3.9], [41.2, -4], [42.9, -3.8]]), [.5, .6], { tight: true, foot: .4 });
-  row('ball:shrub*3 ball:moss', { line: list(ON_PAVING.tower) }, [.2, .9], 1.3, [.8, .95], { paved: true });
-  single('redwood:rust*2 redwood:bronze', [100.6, -26.6, 103.8, -24.6, 97.8, -30.4], [.9, 1.06], { tight: true });
-  grove('ginkgo:gold*4 plane:amber*2 maple:coral', [91.4, -29.8, 103.6, -36, 117, -10.6, 105, -4.6], 3.5, [.84, 1.0], { inset: 2 });
+  // The square of 비룡탑, in the frame of tower-square.js. Two clipped cushions swell over the walls of every planter along the lane; those along the walk hold a few thin shrubs.
+  const square = places => places.map(([u, v]) => towerAt(u, v)), inBeds = (side, shares) => BEDS.filter(({ id, ring }) => id.startsWith(side) && ring.length === 4).flatMap(({ ring: [a, b, c, d] }) => shares.map(t => [0, 1].map(k => ((a[k] + b[k]) * (1 - t) + (c[k] + d[k]) * t) / 2)));
+  const cushions = 'ball:moss ball:moss ball:olive ball:olive ball:shrub ball:shrub';
+  single(cushions, square(inBeds('lane', [.17, .37, .63, .83])), [-.03, .03], { exact: true });
+  single(cushions, square([[-6.06, -4.35], [-6.08, -4.75], [-6.12, -5.3], [-6.08, -5.7], [-5.5, -6.1], [-5.12, -6.16], [-4.72, -6.3]]), [-.03, .03], { exact: true });
+  single('ball:shrub ball:dusk ball:moss', square([...inBeds('walk', [.24, .7]), [3.75, -6.8], [4.5, -6.72], [5.12, -6.05], [5.25, -5.3]]), [-.08, 0], { exact: true });
+  // Plane trees: two in the paving before the road, and a row on either side of the road that runs beside the walk of brick, their crowns closed above it.
+  single('plane:amber', square(TREES.slice(0, 1).map(({ u, v }) => [u, v])), [1.1, 1.14], { exact: true }); single('plane:amber', square(TREES.slice(1).map(({ u, v }) => [u, v])), [1.28, 1.32], { exact: true });
+  single('plane:olive plane:gold plane:olive plane:amber plane:lime plane:olive plane:gold plane:olive', square([-4.8, -.9, 3.9, 6.9, 9.8, 12.5, 15.1, 17.8].map(v => [walkAt(v) + 1.02, v])), [1.14, 1.32], { exact: true });
+  single('plane:leaf plane:olive plane:gold plane:olive plane:lime plane:olive', square([[12.9, -6.5], ...[-3.2, .3, 3.6, 7, 10.1].map(v => [walkAt(v) + PLANE_LANE.far + .6, v])]), [1.14, 1.34], { exact: true });
+  // Young ginkgos in the paving before 드림센터, the smallest by the road.
+  for (const [v, size] of [[-.6, .56], [2.9, .62], [6, .84], [9.2, .92], [12.4, .9]]) single('ginkgo:gold ginkgo:gold ginkgo:lemon', square([[17.25 - v * .055, v]]), [size, size + .05], { exact: true });
+  // South of the steps: a low hedge and ginkgos along the lane, two great redwoods beside the path, a ginkgo as tall before the walk.
+  const hedgeAt = v => between([[-.6, -6.36], [2.5, -6.17], [7.9, -5.62], [12.4, -5.38], [20.2, -4.86]], v), turned = ([u0, v0], [u1, v1]) => { const [a, b] = square([[u0, v0], [u1, v1]]); return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, yaw: Math.atan2(b.z - a.z, b.x - a.x) }; };
+  single('hedge:shrub', [...[-.6, .9, 7.9, 9.4, 10.8, 14.2, 15.7, 17.2, 18.7].map(v => turned([hedgeAt(v), v], [hedgeAt(v + 1.5), v + 1.5])), turned([-3.5, 20.85], [-2, 21.05])], [.06, .1], { exact: true });
+  single('ginkgo:gold ginkgo:gold ginkgo:lemon ginkgo:gold ginkgo:gold', square([[-5.1, 8.95], [-5.1, 11.2], [-4.85, 15.9], [-4.45, 18.05], [-4.2, 20]]), [1.22, 1.3], { exact: true });      // the camera of the echo looks past the second one
+  single('redwood:rust redwood:rust redwood:bronze', square([[-1.5, 16.2], [-.45, 14.7], [3.7, 15.5]]), [1.3, 1.42], { exact: true }); single('ginkgo:gold', square([[4.6, 11.4]]), [1.4, 1.44], { exact: true });
+  single('maple:wine maple:crimson', square([[-3.75, 10.2], [3.9, 9.3]]), [.42, .5], { tight: true, foot: .3 }); single('ginkgo:gold ginkgo:amber', square([[1.9, 19.4], [6.3, 18.8]]), [1.05, 1.2], { tight: true, foot: .3 });
+  single('maple:coral maple:amber', [96.2, -30.2, 99.6, -31.6], [1, 1.12], { tight: true }); single('ginkgo:lemon', [106, -25.6], [.92, .98], { tight: true });
   row('plane:olive*3 plane:gold*2 plane:amber', { road: 'site_481241696', from: 2, to: 4 }, [-3.5, -5], 3.4, [1, 1.14]);
 
   // ------------------------------------------------------ 인경호 (the pond) ----
@@ -348,6 +365,6 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
 export const KEEP_CLEAR = [
   [-4.1, -84.6, 3], [40, -118, 4], [-12.1, 64.4, 4], [111.7, .5, 3], [110, -2.7, 3], [105.2, -19.1, 2],   // guest book, start, target, boats, 비룡이
   [128.9, 46, 2.4], [117.05, -3.8, 2.4],                                                                  // where the floats of the two fishing places land
-  [AIRCRAFT.x, AIRCRAFT.z, 5.6], [108.7, -14.8, 5.6], [102.2, -19.4, 3.2], [127.5, 37.3, 4.6], [26.1, -77.8, 3.4],      // aircraft, tower, its plaza, pavilion, 궁합나무
+  [AIRCRAFT.x, AIRCRAFT.z, 5.6], [127.5, 37.3, 4.6], [26.1, -77.8, 3.4],      // aircraft, pavilion, 궁합나무
   [78, -63.4, 3.4], [87, -70.6, 4.2], [-43, -23, 5], [7, -83, 4.4]                                        // clearing in the grove, way to the green deck, sculptures, gate paving
 ];

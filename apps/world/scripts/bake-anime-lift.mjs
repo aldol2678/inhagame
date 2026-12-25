@@ -95,7 +95,6 @@ const POOL_DEPTH = .6, POND_WATER = 2.1;
 const OPEN_REACH = 3, OPEN = [
   [backAt(31, 4), 1.7], [backAt(31, 14), 1.45], [backAt(37, 2), 1.6], [backAt(38, 16), 1.4],      // 우남호 stands in a hollow between three roads
   [backAt(-42.5, 7), 2.25],                                                    // a low mound west of 본관
-  [108.7, -14.8, 2.7], [104, -20, 2.5], [113, -16, 2.8],                       // 비룡탑
   // The lawns stay low until the bank under 본관's road.
   ...[-34, -26, -18].map(u => [hallPoint(u, 20.5), .3]), ...[14, 22, 30, 38].map(u => [hallPoint(u, 20.5), .45 + (u - 14) * .02])
 ].map(([a, b, c]) => c === undefined ? [a.x, a.z, b] : [a, b, c]);

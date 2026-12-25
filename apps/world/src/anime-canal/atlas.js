@@ -10,6 +10,7 @@ import { PLACED } from './placed-houses.js';
 import { realMap, sosungWestTransition, stretch } from './real-map.js';
 import { finish } from './steps.js';
 import { studentOutline } from './student-hall.js';
+import { BRICK_WALK, BRICK_WIDTH, PLANE_ROAD, PLANE_ROAD_WIDTH, towerRing } from './tower-square.js';
 
 // The campus as the maps on the screen show it while the look is on: the same
 // streets, houses, courts and trees people walk among. Both maps draw closed
@@ -39,7 +40,7 @@ export function atlasWays() {
     }
     return stations ? stations.flatMap((from, k) => k % 2 ? [] : [way(stretch(points, from / 10, stations[k + 1] / 10))]) : [way(points)];
   });
-  const added = [['lane', HALLS_ROAD_WIDTH, HALLS_ROAD], ['promenade', PLANE_WALK_WIDTH, PLANE_WALK], ['promenade', POND_WALK_WIDTH, POND_WALK], ['walk', 1.2, backRing(GROVE_PATH)]];
+  const added = [['lane', HALLS_ROAD_WIDTH, HALLS_ROAD], ['promenade', PLANE_WALK_WIDTH, PLANE_WALK], ['promenade', POND_WALK_WIDTH, POND_WALK], ['walk', 1.2, backRing(GROVE_PATH)], ['promenade', BRICK_WIDTH, towerRing(BRICK_WALK)], ['lane', PLANE_ROAD_WIDTH, towerRing(PLANE_ROAD)]];
   return ways = Object.freeze([...streets, ...added.map(([kind, wide, points]) => Object.freeze({ name: '', kind, wide, own: false, points }))]);
 }
 

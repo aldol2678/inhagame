@@ -141,7 +141,10 @@ const TABLE = {
   four: window({ pier: .2, glass: .18, side: .08, sill: .75, head: .45, panes: [3, 1], frame: '#dfe4e4', pane: '#2f5460' }),
   four_bars: window({ pier: .22, glass: .2, side: .04, sill: .55, head: .3, panes: [8, 2], line: .03, frame: '#8a9296', pane: '#3b4a50' }),
   four_small: window({ pier: .5, glass: .12, side: .2, sill: .62, head: .52, panes: [2, 1], frame: '#dfe2e0', pane: '#3a5058' }),
-  four_dark: window({ pier: .06, glass: .2, side: 0, sill: .35, head: .25, panes: [2, 1], fill: '#6d7577', frame: '#56636a', pane: '#22424f' })
+  four_dark: window({ pier: .06, glass: .2, side: 0, sill: .35, head: .25, panes: [2, 1], fill: '#6d7577', frame: '#56636a', pane: '#22424f' }),
+
+  // --- 비룡탑: stones set close together
+  ashlar: surface(KIND.wall, { line: .0075, fill: '#aaa394' })
 };
 
 export const STYLES = Object.freeze(TABLE);

@@ -1,3 +1,4 @@
+import { shownTower } from '../biryong/biryong-layout.js';
 import { OBSTACLES, WORLD_BOUNDS } from '../campus-layout.js';
 import { campusNavGraphData, createCampusNavigation } from '../navigation/campus-navigation.js';
 import { NAV_EDGE_KIND, createNavGraph, largestNavComponent } from '../navigation/nav-graph.js';
@@ -209,6 +210,7 @@ export function* guideSteps({extraSolids=[]}={}) {
     poiTarget(poi, space) {
       const target = guide.poiTarget(poi, space);
       if (target?.poiId === 'poi.jungseok') return Object.freeze({ ...target, approach: door, arrivalRadius: 2 });
+      if (target?.poiId === 'poi.biryong-tower') return Object.freeze({ ...target, x: shownTower().x, z: shownTower().z });
       return target?.poiId === 'poi.woonam-aircraft' ? Object.freeze({ ...target, x: AIRCRAFT.x, z: AIRCRAFT.z, approach: AIRCRAFT.view, arrivalRadius: 3 }) : target;
     },
     mapPointTarget(point, space) {

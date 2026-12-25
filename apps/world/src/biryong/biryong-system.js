@@ -6,8 +6,8 @@ import { createHumanAvatar } from '../../npc-factory/dev-human-avatar.mjs';
 import { playEchoStoneCue } from './biryong-audio.js';
 import { createBiryongCloudStatus } from './biryong-cloud-status.js';
 import {
-  BIRYONG_AXIS, BIRYONG_CENTER, BIRYONG_DISCOVER_RADIUS, BIRYONG_DRAGON_BASE_Y, BIRYONG_EVENT_NPC,
-  BIRYONG_PLACE_ID, BIRYONG_PLATFORM, ECHO_CENTER, distanceTo, isAtEchoCenter, isNearBiryong
+  BIRYONG_AXIS, BIRYONG_DISCOVER_RADIUS, BIRYONG_EVENT_NPC,
+  BIRYONG_PLACE_ID, ECHO_CENTER, distanceTo, isAtEchoCenter, isNearBiryong, shownTower
 } from './biryong-layout.js';
 import {
   BIRYONG_PLACE, BR01_EVENT, BR01_SCRIPT, BR01_STEP, CAMPUS_LORE, FIRST_SHOUT, SHOUT_POSE,
@@ -233,7 +233,7 @@ export function createBiryongSystem({
 
   // ---- Shout / echo ---------------------------------------------------------------------------
   function faceTower() {
-    const d = { x: BIRYONG_CENTER.x - player.getLocalPosition().x, z: BIRYONG_CENTER.z - player.getLocalPosition().z };
+    const tower = shownTower(), d = { x: tower.x - player.getLocalPosition().x, z: tower.z - player.getLocalPosition().z };
     player.setLocalEulerAngles(0, Math.atan2(d.x, d.z) * 180 / Math.PI, 0);
   }
 
@@ -299,19 +299,19 @@ export function createBiryongSystem({
 
   // ---- Camera ---------------------------------------------------------------------------------
   function cinematicPose(kind, t) {
-    const p = player.getLocalPosition();
+    const p = player.getLocalPosition(), tower = shownTower();
     const { toEcho } = BIRYONG_AXIS;
     if (kind === 'echo') {
       // Pull back a little on the lawn side so the tower joins the frame.
       const pull = ease(t / 0.9) * 1.4;
       const pos = { x: p.x + toEcho.x * (4.2 + pull), y: p.y + 1.6 + pull * 0.5, z: p.z + toEcho.z * (4.2 + pull) };
-      const look = { x: lerp(p.x, BIRYONG_CENTER.x, 0.55), y: lerp(p.y, BIRYONG_DRAGON_BASE_Y, 0.35), z: lerp(p.z, BIRYONG_CENTER.z, 0.55) };
+      const look = { x: lerp(p.x, tower.x, 0.55), y: lerp(p.y, tower.dragon, 0.35), z: lerp(p.z, tower.z, 0.55) };
       return { pos, look };
     }
     // Rise: low camera near the echo ring tilts up the column to the dragon over ~2 s.
     const pos = { x: ECHO_CENTER.x + toEcho.x * 3.4, y: 1.35, z: ECHO_CENTER.z + toEcho.z * 3.4 };
     const lift = ease((t - 0.25) / 2.0);
-    const look = { x: BIRYONG_CENTER.x, y: lerp(BIRYONG_PLATFORM.height + 1.2, BIRYONG_DRAGON_BASE_Y + 2.6, lift), z: BIRYONG_CENTER.z };
+    const look = { x: tower.x, y: lerp(tower.foot, tower.heart, lift), z: tower.z };
     return { pos, look };
   }
 

@@ -38,7 +38,7 @@ export function insideRing(x, z, ring) {
 
 export { campusLamps };
 
-const LAID_ON = new Set([KIND.brick, KIND.paving, KIND.plaza]);
+const LAID_ON = new Set([KIND.brick, KIND.paving, KIND.plaza, KIND.setts]);
 
 /** Calls `visit(index, y)` for every map point under a triangle seen from above; its corners begin in `list` at `at`. */
 function eachUnder(list, at, visit) {

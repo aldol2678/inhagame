@@ -3,9 +3,13 @@ import { GRASS_GLSL, GRASS_WGSL } from './grass-shader.js';
 import { GRASS_CARE } from './ground-kinds.js';
 import { ANIME_CANAL_SURFACES as C } from './palette.js';
 import { CANAL_FRAME } from './pool-frame.js';
+import { DRAGON, towerAt } from './tower-square.js';
 import {
   glColor, gl2, glNumber as n, LIT_AMBIENT_GLSL, LIT_AMBIENT_WGSL, LIT_DIFFUSE_GLSL, LIT_DIFFUSE_WGSL, LIT_GLSL, LIT_WGSL, wgColor, wg2, wgTexture
 } from './shader-common.js';
+
+/** The small stones on the square of 비룡탑 lie in rings around its pillar: its middle, and how wide and how long a stone is with its joint. */
+const PILLAR = towerAt(DRAGON.u, DRAGON.v), STONE = [.12, .15];
 
 // Grass, paving, asphalt, brick, courts, soil and field stones in one paint
 // function. What a surface is and its colour come with the vertices; where it
@@ -125,9 +129,17 @@ void getAlbedo() {
   } else if (kind < 8.5) {
     color = own * (.80 + wash * .22 + patchTone * .12 + (dab - .5) * .22 + (fine - .5) * .14);
     hold = .95;
-  } else {
+  } else if (kind < 9.5) {
     color = own * (.94 + (dab - .5) * .10);
     hold = .38;
+  } else {
+    vec2 spoke = p - ${gl2(PILLAR.x, PILLAR.z)};
+    float ring = length(spoke) * ${n(1 / STONE[0])}, count = floor((floor(ring) + .5) * ${n(Math.PI * 2 * STONE[0] / STONE[1])}) + 1.0;
+    vec2 cell = vec2((atan(spoke.y, spoke.x) * .15915494 + .5) * count + fract(floor(ring) * .5), ring);
+    vec2 grain = max(pixel.x, pixel.y) * ${gl2(1 / STONE[1], 1 / STONE[0])};
+    color = own * (.90 + wash * .16 + (acDice(cell) - .5) * .20 * (1.0 - smoothstep(.25, .8, grain.y)) + (dab - .5) * .06);
+    color = mix(color, color * vec3(.70, .70, .74), acJoint(cell, grain) * .62);
+    hold = .60;
   }
 
   float away = 1.0 / gl_FragCoord.w;
@@ -262,9 +274,18 @@ fn getAlbedo() {
   } else if (kind < 8.5) {
     color = own * (.80 + wash * .22 + patchTone * .12 + (dab - .5) * .22 + (fine - .5) * .14);
     hold = .95;
-  } else {
+  } else if (kind < 9.5) {
     color = own * (.94 + (dab - .5) * .10);
     hold = .38;
+  } else {
+    let spoke = p - ${wg2(PILLAR.x, PILLAR.z)};
+    let ring = length(spoke) * ${n(1 / STONE[0])};
+    let count = floor((floor(ring) + .5) * ${n(Math.PI * 2 * STONE[0] / STONE[1])}) + 1.0;
+    let cell = vec2f((atan2(spoke.y, spoke.x) * .15915494 + .5) * count + fract(floor(ring) * .5), ring);
+    let grain = max(pixel.x, pixel.y) * ${wg2(1 / STONE[1], 1 / STONE[0])};
+    color = own * (.90 + wash * .16 + (acDice(cell) - .5) * .20 * (1.0 - smoothstep(.25, .8, grain.y)) + (dab - .5) * .06);
+    color = mix(color, color * vec3f(.70, .70, .74), acJoint(cell, grain) * .62);
+    hold = .60;
   }
 
   let away = 1.0 / pcPosition.w;
