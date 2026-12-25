@@ -1,0 +1,79 @@
+// Life loop, stage A (local trial): its items, its recipes and the community project.
+//
+// These definitions live on this device only. They are deliberately not in the Item Catalog, whose
+// rows must equal the database mirror: a later stage registers them there. Until then no new ID here
+// may be one the game already uses. Only the campus leaf is the game's own item.
+import { ITEM_ID_PATTERN } from "../collection/item-catalog.js";
+import { normalizeInventoryMutationPlan } from "../collection/inventory-mutation-contract.js";
+
+export const LIFE_ITEM = Object.freeze({
+  LEAF: "material.campus_leaf",
+  FIBER: "material.plant_fiber",
+  FABRIC: "material.woven_fabric",
+  DYE: "material.leaf_dye",
+  TIMBER: "material.timber",
+  HARDWARE: "material.iron_hardware",
+  CUSHION: "furniture.crafted_fabric_cushion"
+});
+export const LIFE_ITEM_KIND = Object.freeze({ RAW: "RAW", PROCESSED: "PROCESSED", FURNITURE: "FURNITURE" });
+export const LIFE_STACK_LIMIT = 99;
+
+const item = (itemId, name, icon, kind, hint, obtainable = true) => {
+  if (!ITEM_ID_PATTERN.test(itemId)) throw new TypeError(`Invalid life loop itemId: ${itemId}`);
+  return Object.freeze({ itemId, name, icon, kind, hint, obtainable });
+};
+export const LIFE_ITEMS = Object.freeze([
+  item(LIFE_ITEM.FIBER, "식물섬유", "🌿", LIFE_ITEM_KIND.RAW, "중앙 잔디광장 실습장의 섬유풀에서 얻어요."),
+  item(LIFE_ITEM.LEAF, "낙엽", "🍂", LIFE_ITEM_KIND.RAW, "중앙 잔디광장 실습장의 낙엽 더미에서 얻어요."),
+  item(LIFE_ITEM.FABRIC, "직물", "🧵", LIFE_ITEM_KIND.PROCESSED, "작업대에서 식물섬유로 만들어요."),
+  item(LIFE_ITEM.DYE, "염료", "🎨", LIFE_ITEM_KIND.PROCESSED, "작업대에서 낙엽으로 만들어요. 쓰는 곳은 다음 단계의 의상 제작이에요."),
+  item(LIFE_ITEM.CUSHION, "직물 쿠션", "🛋️", LIFE_ITEM_KIND.FURNITURE, "작업대에서 직물로 만들어 내 방에 놓아요."),
+  // The project asks for these two, but felling and mining only come with the next stage.
+  item(LIFE_ITEM.TIMBER, "목재", "🪵", LIFE_ITEM_KIND.PROCESSED, "다음 단계의 벌목에서 얻을 재료예요.", false),
+  item(LIFE_ITEM.HARDWARE, "철물", "🔩", LIFE_ITEM_KIND.PROCESSED, "다음 단계의 채광에서 얻을 재료예요.", false)
+]);
+export const LIFE_ITEM_BY_ID = new Map(LIFE_ITEMS.map(entry => [entry.itemId, entry]));
+export const lifeItemName = itemId => LIFE_ITEM_BY_ID.get(itemId)?.name ?? itemId;
+/** The name with its subject particle: 직물이, 염료가. */
+export const lifeItemSubject = itemId => { const name = lifeItemName(itemId), code = name.charCodeAt(name.length - 1) - 0xac00; return `${name}${code >= 0 && code % 28 ? "이" : "가"}`; };
+
+const RECIPE_ID_PATTERN = /^recipe\.[a-z0-9_]+$/; // the shape the cooking recipes already have
+const recipe = ({ recipeId, name, mutationType, inputs, output, doneText }) => {
+  if (!RECIPE_ID_PATTERN.test(recipeId)) throw new TypeError(`Invalid life loop recipeId: ${recipeId}`);
+  const plan = normalizeInventoryMutationPlan({ consumes: inputs, grants: [output] });
+  for (const { itemId } of [...plan.consumes, ...plan.grants])
+    if (!LIFE_ITEM_BY_ID.get(itemId)?.obtainable) throw new TypeError(`Recipe ${recipeId} needs an item of this stage: ${itemId}`);
+  return Object.freeze({ recipeId, revision: 1, name, mutationType, plan, output: plan.grants[0], doneText });
+};
+export const LIFE_RECIPES = Object.freeze([
+  recipe({ recipeId: "recipe.plant_fiber_fabric", name: "직물 짜기", mutationType: "PROCESS",
+    inputs: [{ itemId: LIFE_ITEM.FIBER, quantity: 2 }], output: { itemId: LIFE_ITEM.FABRIC, quantity: 1 }, doneText: "직물을 짰어요." }),
+  recipe({ recipeId: "recipe.campus_leaf_dye", name: "낙엽 염료 우리기", mutationType: "PROCESS",
+    inputs: [{ itemId: LIFE_ITEM.LEAF, quantity: 3 }], output: { itemId: LIFE_ITEM.DYE, quantity: 1 }, doneText: "염료를 우렸어요." }),
+  recipe({ recipeId: "recipe.fabric_cushion", name: "직물 쿠션 만들기", mutationType: "CRAFT",
+    inputs: [{ itemId: LIFE_ITEM.FABRIC, quantity: 2 }], output: { itemId: LIFE_ITEM.CUSHION, quantity: 1 }, doneText: "직물 쿠션을 만들었어요!" })
+]);
+export const LIFE_RECIPE_BY_ID = new Map(LIFE_RECIPES.map(entry => [entry.recipeId, entry]));
+
+const need = (itemId, quantity) => Object.freeze({ itemId, quantity });
+const stage = (number, name, change, requirements) => Object.freeze({ number, name, change, requirements: Object.freeze(requirements) });
+/**
+ * The community build is a rehearsal: nobody else's work is shown and nothing is sent anywhere.
+ * It opens in the last stage with most of the material there, because fabric is the only thing
+ * this stage can make and the finished building has to be reachable in one sitting.
+ */
+export const LIFE_PROJECT = Object.freeze({
+  projectId: "project.happy_dorm_rehearsal",
+  revision: 1,
+  name: "행복기숙사 공동 건설",
+  stages: Object.freeze([
+    stage(1, "골조", "기초와 골조가 올라가요.", [need(LIFE_ITEM.TIMBER, 24), need(LIFE_ITEM.HARDWARE, 12)]),
+    stage(2, "외형", "벽과 지붕이 완성돼요.", [need(LIFE_ITEM.TIMBER, 36), need(LIFE_ITEM.HARDWARE, 18)]),
+    stage(3, "공용 라운지", "공용 공간에 불이 켜져요.", [need(LIFE_ITEM.TIMBER, 24), need(LIFE_ITEM.FABRIC, 12)])
+  ]),
+  start: Object.freeze({ stage: 3, received: Object.freeze({ [LIFE_ITEM.TIMBER]: 24, [LIFE_ITEM.FABRIC]: 8 }) })
+});
+export const projectStage = number => LIFE_PROJECT.stages.find(entry => entry.number === number) ?? null;
+
+/** What the fabric is for once the first cushion lies in the room; the player chooses. Selling comes with a later stage. */
+export const LIFE_GOAL = Object.freeze({ BUILD: "BUILD", CUSHION: "CUSHION" });

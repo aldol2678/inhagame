@@ -276,6 +276,7 @@ const {
   npcObservedConversationMode, npcSocialBehaviorPreviewMode, npcSocialPreviewMode, npcSocialProductionMode, npcSocialMode, npcEnabled
 } = resolveNpcStartupModes(location.hostname, startupParams, previewHost);
 const campusLifePreview = previewHost && startupParams.get('campusLife') === 'p0a';
+const lifeLoopPreview = previewHost && startupParams.get('life') === 'loop';
 // Approved public-lobby activation. The inner gate still requires a fresh server grant;
 // no Production query parameter grants access. The resolver stays fail-closed when unconfigured,
 // and jsl-b visual preview is restricted to exact loopback hostnames, never deployment aliases.
@@ -1506,7 +1507,9 @@ rooms = createRoomTransition({
   // The lobby doors are static meshes. This is a UI door-opening illustration, with no
   // animation timer gating readiness or delaying a fast room load.
   fade: (run, context) => context?.prepared ? run() : fadeSwitch(run),
-  prepareRoom: context => context.roomId === "ROOM_PERSONAL_BASIC"
+  // Preparing reads the saved room of an account. The life loop trial also opens the empty room to somebody
+  // without one, on a preview host only: there is nothing to read then, and nothing is saved.
+  prepareRoom: context => context.roomId === "ROOM_PERSONAL_BASIC" && !(lifeLoopPreview && !context.metadata && !online?.userId)
     ? preparePersonalRoom.prepare(context) : undefined,
   onPreparationChange: regionBindings.roomPreparationChange,
   onError: regionBindings.roomError,
@@ -3008,6 +3011,17 @@ if (campusLifePreview) {
       app, campusRoot, player, orbit, isInsideRoom: () => rooms.insideRoom
     }))
     .catch(error => console.warn('Campus student prototype unavailable:', error));
+}
+// Life loop trial (?life=loop on a preview host): gather, craft and place, kept on this device alone.
+if (lifeLoopPreview) {
+  import("./life-loop/start.js")
+    .then(module => module.startLifeLoop({
+      app, canvas, camera, campusRoot, player, controller, orbit, character, contextActions, interactionAction,
+      inputFocus, rooms, personalRoom, personalRoomScene, roomFurniture, seats, combatRuntime, photoMode, cinematic,
+      lobbyWorld, lobbyTransition, biryongRealm, online, showWorldStatus, guideToDorm1, reducedMotion,
+      groundAt: roadviewGroundHeight
+    }))
+    .catch(error => console.warn("Life loop trial unavailable:", error));
 }
 
 let editorWorldStatus = editorWorldRequested ? { state: 'loading' } : null;
