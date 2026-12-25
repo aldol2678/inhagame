@@ -1,122 +1,85 @@
-/* Presentation only: the existing loader owns progress, recovery and the first-frame gate. */
-#world-loading .world-loading-card {
-  width: min(440px, 100%);
-  min-width: 0;
+/* Original schematic paper illustration; the boot controller owns actual readiness.
+   Landmarks are progress signposts, not a literal navigation route. No new requests. */
+#world-loading { background: radial-gradient(ellipse at 50% 25%, #306a67 0, #152f37 52%, #0b1f2a 100%); }
+#world-loading .world-loading-card { width: min(510px, 100%); min-width: 0; }
+.induck-journey-map {
+  --journey-progress: 6%;
+  position: relative; isolation: isolate; box-sizing: border-box;
+  width: min(100%, 500px); height: clamp(132px, 31vh, 226px);
+  color: #274a4b; background: #fbf5e2 url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20600%20280%22%3E%0A%3Cdefs%3E%3Cpattern%20id%3D%22grid%22%20width%3D%2224%22%20height%3D%2224%22%20patternUnits%3D%22userSpaceOnUse%22%3E%3Cpath%20d%3D%22M24%200H0V24%22%20fill%3D%22none%22%20stroke%3D%22%238ca69b%22%20stroke-opacity%3D%22.14%22%20stroke-width%3D%22.8%22%2F%3E%3C%2Fpattern%3E%3Cg%20id%3D%22tree%22%3E%3Cellipse%20cy%3D%2210%22%20rx%3D%2211%22%20ry%3D%225%22%20fill%3D%22%238a9771%22%20opacity%3D%22.25%22%2F%3E%3Crect%20x%3D%22-1.8%22%20y%3D%22-2%22%20width%3D%223.6%22%20height%3D%2215%22%20rx%3D%221%22%20fill%3D%22%23a0835b%22%2F%3E%3Ccircle%20cy%3D%22-3%22%20r%3D%2211.5%22%20fill%3D%22%23668f75%22%2F%3E%3Ccircle%20cx%3D%22-3%22%20cy%3D%22-7%22%20r%3D%227.5%22%20fill%3D%22%2390b18a%22%2F%3E%3C%2Fg%3E%3Cg%20id%3D%22window%22%3E%3Crect%20width%3D%2213%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23597d92%22%2F%3E%3Cpath%20d%3D%22M6.5%201v13M1%207.5h11%22%20stroke%3D%22%23b8d3d7%22%20stroke-width%3D%221%22%2F%3E%3C%2Fg%3E%3C%2Fdefs%3E%0A%3Crect%20width%3D%22600%22%20height%3D%22280%22%20fill%3D%22%23fbf5e2%22%2F%3E%3Crect%20width%3D%22600%22%20height%3D%22280%22%20fill%3D%22url%28%23grid%29%22%2F%3E%3Cpath%20d%3D%22M18%2042Q140%2020%20215%2076T350%2060%20586%2043L586%20203Q480%20190%20414%20225T203%20206%2014%20227Z%22%20fill%3D%22%23dce7bf%22%2F%3E%0A%3Cpath%20d%3D%22M21%20110Q136%2057%20242%20101T421%2090%20590%2078M20%20180Q132%20159%20246%20190T415%20166%20586%20152%22%20fill%3D%22none%22%20stroke%3D%22%23bfce95%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3Cpath%20d%3D%22M41%20174Q111%20151%20180%20172T315%20177%20441%20169%20569%20187%22%20fill%3D%22none%22%20stroke%3D%22%23edcda1%22%20stroke-width%3D%2218%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3Cpath%20d%3D%22M41%20174Q111%20151%20180%20172T315%20177%20441%20169%20569%20187%22%20fill%3D%22none%22%20stroke%3D%22%23f8e6c1%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3C%21--%20Jeongseok%3A%20layered%20library%20--%3E%0A%3Cg%20transform%3D%22translate%2866%2077%29%22%3E%3Cpath%20d%3D%22M-10%2078%20102%2078%20130%2065%2017%2065Z%22%20fill%3D%22%23799477%22%20opacity%3D%22.22%22%2F%3E%3Cpath%20d%3D%22M0%208%2092%208%20112%200%2020%200Z%22%20fill%3D%22%23d8e0db%22%2F%3E%3Cpath%20d%3D%22M92%208%20112%200%20112%2064%2092%2075Z%22%20fill%3D%22%235e8492%22%2F%3E%3Crect%20y%3D%228%22%20width%3D%2292%22%20height%3D%2267%22%20rx%3D%222%22%20fill%3D%22%23a9c3c5%22%20stroke%3D%22%23557d88%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M0%2026H92M0%2047H92M23%209V74M46%209V74M69%209V74%22%20stroke%3D%22%23f8f0da%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M42%2055H54V75H42Z%22%20fill%3D%22%23436778%22%2F%3E%3Cpath%20d%3D%22M-2%207H94%22%20stroke%3D%22%23f6e7c5%22%20stroke-width%3D%225%22%2F%3E%3C%2Fg%3E%0A%3C%21--%20Inkyung%20pond%20--%3E%0A%3Cg%20transform%3D%22translate%28245%20102%29%22%3E%3Cpath%20d%3D%22M-52%2023C-66%200-31-34-1-27S54-37%2063-12%2045%2027%2020%2034-32%2051-52%2023Z%22%20fill%3D%22%2379b6ba%22%20stroke%3D%22%23b9d6c4%22%20stroke-width%3D%228%22%2F%3E%3Cpath%20d%3D%22M-39%205Q-18-14%204-5M9%2015Q32%203%2045%2013M-27%2022Q-8%2026%205%2020%22%20fill%3D%22none%22%20stroke%3D%22%23dceee3%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M-43-15%2043%2022%22%20stroke%3D%22%23b67c52%22%20stroke-width%3D%227%22%2F%3E%3Cpath%20d%3D%22M-43-15%2043%2022%22%20stroke%3D%22%23e7c08c%22%20stroke-width%3D%224%22%2F%3E%3C%2Fg%3E%0A%3C%21--%205th%20academic%20building%20--%3E%0A%3Cg%20transform%3D%22translate%28352%2061%29%22%3E%3Cpath%20d%3D%22M-9%2092H105L128%2080H14Z%22%20fill%3D%22%23799477%22%20opacity%3D%22.22%22%2F%3E%3Cpath%20d%3D%22M0%2016%20100%2016%20119%203%2018%203Z%22%20fill%3D%22%23b86b45%22%2F%3E%3Cpath%20d%3D%22M100%2016%20119%203%20119%2078%20100%2089Z%22%20fill%3D%22%23aa7858%22%2F%3E%3Crect%20y%3D%2216%22%20width%3D%22100%22%20height%3D%2273%22%20fill%3D%22%23e8bb8b%22%20stroke%3D%22%23b76f48%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M37%209H62V89H37Z%22%20fill%3D%22%23f3d8b1%22%2F%3E%3Cpath%20d%3D%22M49%200%2066%2010H32Z%22%20fill%3D%22%23b86b45%22%2F%3E%3Cuse%20href%3D%22%23window%22%20x%3D%2212%22%20y%3D%2230%22%2F%3E%3Cuse%20href%3D%22%23window%22%20x%3D%2212%22%20y%3D%2255%22%2F%3E%3Cuse%20href%3D%22%23window%22%20x%3D%2277%22%20y%3D%2230%22%2F%3E%3Cuse%20href%3D%22%23window%22%20x%3D%2277%22%20y%3D%2255%22%2F%3E%3Cpath%20d%3D%22M43%2063H56V89H43Z%22%20fill%3D%22%238b583c%22%2F%3E%3Ccircle%20cx%3D%2249.5%22%20cy%3D%2227%22%20r%3D%228%22%20fill%3D%22%23fff4d7%22%20stroke%3D%22%239d744a%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M49%2023v5l4%202%22%20fill%3D%22none%22%20stroke%3D%22%239d744a%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%0A%3C%21--%20Main%20gate%20silhouette%20--%3E%0A%3Cg%20transform%3D%22translate%28502%20101%29%22%3E%3Cellipse%20cy%3D%2253%22%20rx%3D%2258%22%20ry%3D%227%22%20fill%3D%22%23658474%22%20opacity%3D%22.22%22%2F%3E%3Cpath%20d%3D%22M-47%207H47V17H-47ZM-39%2015H-28V52H-39ZM28%2015H39V52H28Z%22%20fill%3D%22%234c7981%22%2F%3E%3Cpath%20d%3D%22M-53%207-39-4H39L53%207Z%22%20fill%3D%22%232f6270%22%2F%3E%3Crect%20x%3D%22-24%22%20y%3D%221%22%20width%3D%2248%22%20height%3D%2212%22%20rx%3D%223%22%20fill%3D%22%23f1ce8c%22%2F%3E%3Cpath%20d%3D%22M-19%207H19%22%20stroke%3D%22%235b7373%22%20stroke-width%3D%222%22%2F%3E%3C%2Fg%3E%0A%3Cuse%20href%3D%22%23tree%22%20x%3D%2239%22%20y%3D%22104%22%2F%3E%3Cuse%20href%3D%22%23tree%22%20x%3D%2247%22%20y%3D%22144%22%2F%3E%3Cuse%20href%3D%22%23tree%22%20x%3D%22183%22%20y%3D%2294%22%2F%3E%3Cuse%20href%3D%22%23tree%22%20x%3D%22177%22%20y%3D%22142%22%2F%3E%3Cuse%20href%3D%22%23tree%22%20x%3D%22306%22%20y%3D%2268%22%2F%3E%3Cuse%20href%3D%22%23tree%22%20x%3D%22313%22%20y%3D%22148%22%2F%3E%3Cuse%20href%3D%22%23tree%22%20x%3D%22482%22%20y%3D%2275%22%2F%3E%3Cuse%20href%3D%22%23tree%22%20x%3D%22568%22%20y%3D%22117%22%2F%3E%3Cuse%20href%3D%22%23tree%22%20x%3D%22564%22%20y%3D%22151%22%2F%3E%0A%3Cpath%20d%3D%22M12%20239H588%22%20stroke%3D%22%23c0b18f%22%20stroke-dasharray%3D%224%205%22%20opacity%3D%22.7%22%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat;
+  border: 1px solid #e7d5a3; border-radius: 16px; overflow: hidden;
+  box-shadow: 0 14px 36px #061b2255; pointer-events: none;
 }
-
-.world-loading-scene {
-  position: relative;
-  isolation: isolate;
-  width: min(100%, 410px);
-  height: clamp(114px, 24vh, 166px);
-  overflow: hidden;
-  border: 1px solid #dfdfb638;
-  border-radius: 16px;
-  background:
-    linear-gradient(0deg, #091c16b8, transparent 62%),
-    #264437 url("./induck-loading-lake.webp") 60% 65% / cover no-repeat;
-  box-shadow: 0 16px 36px #08171965;
-  pointer-events: none;
+.journey-map-caption {
+  position: absolute; top: 7%; left: 5%; right: 5%; display: flex;
+  justify-content: space-between; align-items: center; gap: 8px;
+  color: #3f6863; font: 800 clamp(8px, 1.7vw, 11px)/1.1 system-ui, sans-serif;
+  letter-spacing: .05em; text-shadow: 0 1px #fff9ea;
 }
-
-.world-loading-stepper {
-  position: absolute;
-  z-index: 1;
-  left: 62%;
-  bottom: 14%;
-  width: clamp(61px, 23%, 91px);
-  aspect-ratio: 1;
-  animation: induck-loading-walk 1.22s cubic-bezier(.2,.72,.36,1) both;
+.journey-map-caption span { font-weight: 650; letter-spacing: 0; white-space: nowrap; }
+.journey-route {
+  position: absolute; left: 8%; right: 8%; bottom: 24%; height: 7px;
+  border-radius: 8px; background: #c8b99e; box-shadow: inset 0 1px 1px #7b8c7155;
 }
-
-.world-loading-stepper span {
-  display: block;
-  width: 100%;
-  height: 100%;
+.journey-route-fill {
+  display: block; width: var(--journey-progress); height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, #477f7a, #e6a859); transition: width .24s ease-out;
+  box-shadow: 0 0 5px #e3ad5b55;
+}
+.journey-marker {
+  position: absolute; left: var(--journey-progress); bottom: -5px;
+  width: clamp(38px, 11%, 55px); aspect-ratio: 1;
+  transform: translateX(-50%); transition: left .24s ease-out;
+  filter: drop-shadow(0 3px 2px #335b5966);
+}
+.journey-marker i {
+  display: block; width: 100%; height: 100%;
   background: url("./induck-loading-walk.webp") 100% 0 / 400% 100% no-repeat;
-  filter: drop-shadow(0 4px 6px #081b17a8);
-  animation:
-    induck-loading-stride .38s steps(3, jump-end) 3,
-    induck-loading-rest 2.7s 1.24s ease-in-out infinite alternate;
 }
-
-.world-loading-tracks {
-  position: absolute;
-  left: 40%;
-  bottom: 19%;
-  display: flex;
-  gap: clamp(4px, 1.45vw, 8px);
-  transform: rotate(-9deg);
+.journey-landmarks {
+  position: absolute; left: 8%; right: 8%; bottom: 6%;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
 }
-
-.world-loading-tracks i {
-  width: 7px;
-  height: 8px;
-  background: #ffe1a6;
-  opacity: .78;
-  clip-path: polygon(50% 0, 65% 35%, 97% 18%, 87% 92%, 10% 100%, 8% 27%, 36% 38%);
-  animation: induck-loading-print .26s var(--print-delay, .1s) ease-out both;
+.journey-landmarks span {
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  color: #617973; font: 800 clamp(9px, 2vw, 12px)/1.25 system-ui, sans-serif;
+  white-space: nowrap;
 }
-
-.world-loading-tracks i:nth-child(even) { transform: translateY(-5px) rotate(12deg); }
-.world-loading-tracks i:nth-child(2) { --print-delay: .28s; }
-.world-loading-tracks i:nth-child(3) { --print-delay: .46s; }
-.world-loading-tracks i:nth-child(4) { --print-delay: .65s; }
-.world-loading-tracks i:nth-child(5) { --print-delay: .83s; }
-
-.world-loading-ripples i {
-  position: absolute;
-  left: 40%;
-  top: 72%;
-  width: 12%;
-  aspect-ratio: 3.6;
-  border: 1px solid #fff3c7;
-  border-radius: 50%;
-  opacity: .48;
-  animation: induck-loading-ripple 3.2s ease-out infinite;
+.journey-landmarks i {
+  display: block; width: 6px; height: 6px; border: 1px solid #8aa38e; border-radius: 50%; background: #f6ecd2;
 }
-
-.world-loading-ripples i:nth-child(2) {
-  left: 81%;
-  top: 62%;
-  width: 9%;
-  animation-delay: -1.4s;
+.journey-landmarks [data-reached="true"] { color: #634a29; }
+.journey-landmarks [data-reached="true"] i { background: #e7ac58; border-color: #aa7439; box-shadow: 0 0 5px #d5a45988; }
+#world-loading[data-state="ERROR"] .journey-route-fill, #world-loading[data-state="ERROR"] .journey-marker,
+#world-loading[data-state="DONE"] .journey-route-fill, #world-loading[data-state="DONE"] .journey-marker { transition: none; }
+.induck-journey-arrival {
+  display: none; position: fixed; inset: 0; z-index: 210; pointer-events: none;
+  place-items: center; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at center, #346c65, #0a1e2a);
+  color: #f9efda;
 }
-
-@keyframes induck-loading-walk {
-  from { transform: translateX(-97%) rotate(-5deg); }
-  to { transform: none; }
+body[data-cinematic="MAIN_GATE_REVEAL_V01"] > .induck-journey-arrival {
+  display: grid; animation: induck-arrival-reveal .82s ease-in both;
 }
-
-@keyframes induck-loading-stride {
-  from { background-position-x: 0%; }
-  to { background-position-x: 100%; }
+.journey-arrival-card {
+  display: grid; gap: 7px; justify-items: center; width: min(510px, 100%); text-align: center;
+  transform-origin: center 65%; animation: induck-arrival-fold .82s cubic-bezier(.24,.72,.4,1) both;
 }
-
-@keyframes induck-loading-rest {
-  to { transform: translateY(2%) rotate(2deg); }
+.journey-arrival-card .induck-journey-map { --journey-progress: 100%; }
+.journey-arrival-card > strong { font: 900 clamp(17px, 4vw, 26px)/1.2 system-ui, sans-serif; }
+.journey-arrival-card > span { font: 650 12px/1.2 system-ui, sans-serif; color: #e3d7b8; }
+@keyframes induck-arrival-fold {
+  0%, 18% { transform: perspective(800px) rotateX(0) scale(1); opacity: 1; }
+  100% { transform: perspective(800px) rotateX(35deg) scale(1.16); opacity: 0; }
 }
-
-@keyframes induck-loading-print {
-  from { opacity: 0; }
-}
-
-@keyframes induck-loading-ripple {
-  from { transform: scale(.24); opacity: .58; }
-  to { transform: scale(1.55); opacity: 0; }
-}
-
-.world-loading[data-state="ERROR"] .world-loading-scene *,
-.world-loading[data-state="DONE"] .world-loading-scene *,
-.world-loading.is-leaving .world-loading-scene * {
-  animation: none;
-}
-
+@keyframes induck-arrival-reveal { 0%, 20% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 @media (max-height: 500px) {
-  .world-loading-scene { width: min(100%, 355px); height: clamp(66px, 23vh, 112px); }
-  .world-loading-stepper { width: clamp(52px, 17vh, 75px); }
+  .induck-journey-map { height: clamp(100px, 35vh, 150px); width: min(100%, 360px); }
+  .journey-marker { width: clamp(35px, 10%, 49px); }
+  .journey-arrival-card { gap: 4px; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .world-loading-scene * { animation: none; }
+  .induck-journey-map *, .induck-journey-arrival, .journey-arrival-card { animation: none !important; transition: none !important; }
+  body[data-cinematic="MAIN_GATE_REVEAL_V01"] > .induck-journey-arrival { display: none; }
 }
