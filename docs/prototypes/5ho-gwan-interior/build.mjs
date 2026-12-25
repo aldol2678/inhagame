@@ -7,6 +7,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EDITS, floorPart, gamePart } from './src/building-v01.edits.mjs';
 import { horrorPart } from './src/horror-v05.0.edits.mjs';
+import { tempPart } from './src/temp-zones-v01.edits.mjs';
+import { gatePart } from './src/horror-gates-v05.4.edits.mjs';
+import { fixPart } from './src/horror-fixes-v05.5.edits.mjs';
+import { camcorderPart } from './src/horror-camcorder-v05.6.edits.mjs';
+import { hudPart } from './src/horror-hud-v05.7.edits.mjs';
 
 const BASE_SHA256 = '774be74bec0fb78312c9086cb3f729ccfff652c529b0c8ba04a8d4e76d8e82a6';
 const here = dirname(fileURLToPath(import.meta.url));
@@ -113,11 +118,47 @@ const targets = [
     modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.1.js'],
     part: horrorPart,
     intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 현장 사진을 보고 만든 모식이고, 이어지는지 확인하지 못한 계단은 막아 두었습니다. 532호 말고는 방 안에 들어갈 수 없습니다.',
+  },  { // v05.1에 묶음 2(불빛잡이, 마지막 줄)를 얹은 것
+    name: '5ho-gwan-horror-v05.2', shell: 'shell-horror-v05.2.html', main: 'horror-v05.2.js', title: '5호관: 없는 복도 v05.2 (불빛과 뒷줄)',
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.2.js', 'ghost-art-v05.2.js', 'ghost-sound-v05.2.js'],
+    part: horrorPart,
+    intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 현장 사진을 보고 만든 모식이고, 이어지는지 확인하지 못한 계단은 막아 두었습니다. 532호 말고는 방 안에 들어갈 수 없습니다.',
+  },
+  { // v05.2에 임시 구역(근거 없음)을 끼운 것. 본체와 셸은 v05.2의 것을 그대로 읽고 temp-zones-v01.edits.mjs의 줄만 바꾼다
+    name: '5ho-gwan-horror-v05.3', shell: 'shell-horror-v05.2.html', main: 'horror-v05.2.js', title: '5호관: 없는 복도 v05.3 (임시 구역)', whole: true,
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.2.js', 'ghost-art-v05.2.js', 'ghost-sound-v05.2.js', 'b1-v02.js', 'temp-zones-v01.js'],
+    part: tempPart,
+    intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 현장 사진을 보고 만든 모식입니다. 이름에 "임시"가 붙은 곳은 자료가 없어 지어낸 구조라 실제와 다릅니다. 532호와 소강당 말고는 방 안에 들어갈 수 없습니다.',
+  },
+  { // v05.3의 계단을 모두 잇고(맵: stairs-open-v01), 게임 쪽에서 기믹으로 막은 것(horror-gates-v05.4)
+    name: '5ho-gwan-horror-v05.4', shell: 'shell-horror-v05.2.html', main: 'horror-v05.2.js', title: '5호관: 없는 복도 v05.4 (막힌 계단)', whole: true,
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.2.js', 'ghost-art-v05.2.js', 'ghost-sound-v05.2.js', 'b1-v02.js', 'temp-zones-v01.js', 'stairs-open-v01.js', 'sogang-hall-v01.js', 'horror-gates-v05.4.js'],
+    part: gatePart,
+    intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 사진을 보고 만든 모식입니다. 이름에 "임시"가 붙은 곳은 지어낸 구조라 실제와 다르고, 막힌 계단은 게임의 설정입니다. 방은 532호와 소강당만 들어갈 수 있습니다.',
+  },
+  { // v05.4에 검수에서 나온 세 가지를 고친 것(horror-fixes-v05.5)
+    name: '5ho-gwan-horror-v05.5', shell: 'shell-horror-v05.2.html', main: 'horror-v05.2.js', title: '5호관: 없는 복도 v05.5 (막힌 계단)', whole: true,
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.2.js', 'ghost-art-v05.2.js', 'ghost-sound-v05.2.js', 'b1-v02.js', 'temp-zones-v01.js', 'stairs-open-v01.js', 'sogang-hall-v01.js', 'horror-gates-v05.4.js', 'horror-fixes-v05.5.js'],
+    part: fixPart,
+    intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 사진을 보고 만든 모식입니다. 이름에 "임시"가 붙은 곳은 지어낸 구조라 실제와 다르고, 막힌 계단은 게임의 설정입니다. 방은 532호와 소강당만 들어갈 수 있습니다.',
+  },
+  { // v05.6: camera HUD, same v05.5 gameplay
+    name: '5ho-gwan-horror-v05.6', shell: 'shell-horror-v05.2.html', main: 'horror-v05.2.js', title: '5호관: 없는 복도 v05.6 (캠코더 HUD)', whole: true,
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.2.js', 'ghost-art-v05.2.js', 'ghost-sound-v05.2.js', 'b1-v02.js', 'temp-zones-v01.js', 'stairs-open-v01.js', 'sogang-hall-v01.js', 'horror-gates-v05.4.js', 'horror-fixes-v05.5.js'],
+    part: camcorderPart,
+    intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 사진을 보고 만든 모식입니다. 이름에 "임시"가 붙은 곳은 지어낸 구조라 실제와 다르고, 막힌 계단은 게임의 설정입니다. 방은 532호와 소강당만 들어갈 수 있습니다.',
+  },
+  { // v05.6에서 서로 가리던 글, 지도, 신호의 자리를 나눈 것(horror-hud-v05.7)
+    name: '5ho-gwan-horror-v05.7', shell: 'shell-horror-v05.2.html', main: 'horror-v05.2.js', title: '5호관: 없는 복도 v05.7 (캠코더 HUD)', whole: true,
+    modules: ['kit.js', 'world-core.js', 'floor-kit.js', 'floor-parts-v03.js', 'building-stairs-v01.js', 'floor-1f-v03.js', 'floor-2f-v03.js', 'floor-3f-v03.js', 'floor-4f-v03.js', 'floor5f-v04.0.js', 'room532-v04.0.js', 'floor-5f-b01.js', 'building-v01.js', 'horror-data-v05.2.js', 'ghost-art-v05.2.js', 'ghost-sound-v05.2.js', 'b1-v02.js', 'temp-zones-v01.js', 'stairs-open-v01.js', 'sogang-hall-v01.js', 'horror-gates-v05.4.js', 'horror-fixes-v05.5.js'],
+    part: hudPart,
+    intro: '이 이야기는 지어낸 것이며 실제 인물, 사건과 관계가 없습니다. 건물은 도면과 사진을 보고 만든 모식입니다. 이름에 "임시"가 붙은 곳은 지어낸 구조라 실제와 다르고, 막힌 계단은 게임의 설정입니다. 방은 532호와 소강당만 들어갈 수 있습니다.',
   },
 ];
 for (const t of targets) {
-  const game = fill(src(t.main).replace('%%MODULES%%', () => t.modules.map((f) => t.part ? t.part(f, src(f)) : src(f)).join('\n\n'))) + '\n';
-  const page = src(t.shell).replaceAll('%%TITLE%%', t.title || '').replace('%%INTRO%%', t.intro || '').replace('%%VENDOR%%', () => vendor).replace('%%GAME%%', () => game) + '\n';
+  const read = (f) => t.whole ? t.part(f, src(f)) : src(f); // whole: 본체와 셸에도 바꿔 끼우는 줄이 있다
+  const game = fill(read(t.main).replace('%%MODULES%%', () => t.modules.map((f) => t.part ? t.part(f, src(f)) : src(f)).join('\n\n'))) + '\n';
+  const page = read(t.shell).replaceAll('%%TITLE%%', t.title || '').replace('%%INTRO%%', t.intro || '').replace('%%VENDOR%%', () => vendor).replace('%%GAME%%', () => game) + '\n';
   if (/%%(TITLE|INTRO|VENDOR|GAME|MODULES)%%/.test(page)) throw new Error('채우지 않은 자리표시자가 남았습니다');
   if (/%%\w+/.test(page.slice(page.indexOf(game)))) throw new Error('채우지 않은 자리표시자가 남았습니다');
   writeFileSync(join(out, `${t.name}.game.js`), game);
