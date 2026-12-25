@@ -4,9 +4,14 @@
 //
 // It already keeps the rules a server will have to keep. Every change is one transaction under a request
 // key: it happens completely or not at all, and the same key again returns the same receipt and changes
-// nothing. A refused request changes nothing either and leaves no receipt. The entry is read again before
-// each change, so a second tab can neither harvest a plant twice nor spend the same fabric again; what a
-// second tab changes shows here as soon as the browser tells of it.
+// nothing. A refused request changes nothing either and leaves no receipt.
+//
+// Two windows of the World share the entry. It is read again before each change, and what the other window
+// changes shows here as soon as the browser tells of it. That is no lock, though: when both write at the
+// same moment, or one of them hung and still knows the old entry, the later entry replaces the earlier one
+// whole. So a window that misses its own change in an entry of the other applies it again, under its old
+// key and time. Nothing is lost that way and nothing is there twice; only when the other window has used up
+// the same plant or fabric is the change taken back. A server will do all of this in one transaction.
 import { INVENTORY_MUTATION_KEY_PATTERN, validateInventoryMutationRequest } from "../collection/inventory-mutation-contract.js";
 import { LIFE_GOAL, LIFE_ITEM, LIFE_ITEM_BY_ID, LIFE_ITEM_KIND, LIFE_PROJECT, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT, projectStage } from "./life-loop-catalog.js";
 import { LIFE_NODE_BY_ID, LIFE_NODES } from "./life-loop-places.js";
@@ -70,15 +75,15 @@ const freeze = value => {
 const refuse = (code, details = {}) => ({ code, ...details });
 
 export function createLifeLoopStore({ storage = null, now = Date.now, windowRef = null } = {}) {
-  const listeners = new Set();
-  let persistent = Boolean(storage), lastRaw = null, state = null;
+  const listeners = new Set(), own = []; // `own`: changes made here that no entry of another window has shown yet
+  let persistent = Boolean(storage), lastRaw = null, state = null, undone = 0;
 
   /** What the entry says now. Not for questions of every frame: a long ledger takes its time to compare. */
   function read() {
     if (persistent) {
       let raw = null;
       try { raw = storage.getItem(LIFE_LOOP_STORAGE_KEY); } catch { persistent = false; }
-      if (persistent && (!state || raw !== lastRaw)) { lastRaw = raw; state = freeze(readLifeState(raw, now())); }
+      if (persistent && (!state || raw !== lastRaw)) { lastRaw = raw; state = freeze(readLifeState(raw, now())); addMissing(); }
     }
     return state ??= freeze(freshLifeState(now()));
   }
@@ -90,17 +95,42 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
     // Storage that is full or switched off: this visit goes on in memory and says so.
     try { storage.setItem(LIFE_LOOP_STORAGE_KEY, raw); lastRaw = raw; } catch { persistent = false; }
   }
+  /** `undone` is how many changes of this window the other one made impossible since the last time. */
   function tell(change) {
-    for (const listener of [...listeners]) try { listener(change); } catch (error) { console.warn("Life loop listener failed:", error); }
+    const told = { ...change, undone };
+    undone = 0;
+    for (const listener of [...listeners]) try { listener(told); } catch (error) { console.warn("Life loop listener failed:", error); }
+  }
+  /** One change on a copy of the ledger: the copy with its receipt, or why it cannot be. */
+  function settle(ledger, { type, key, print, at, apply }) {
+    const draft = structuredClone(ledger), outcome = apply(draft, at);
+    if (outcome.code) return { refusal: outcome };
+    const receipt = { type, key, at, ...outcome };
+    draft.receipts = [...draft.receipts, { key, print, receipt }].slice(-LIFE_RECEIPT_LIMIT);
+    return { draft, receipt };
+  }
+  /** The entry is one that another window wrote. What it did not know of yet is added. */
+  function addMissing() {
+    const { receipts, milestones } = state, there = new Set(receipts.map(({ key }) => key));
+    // Older than the ledger: it was started over. Older than all it remembers: nobody can tell any more.
+    const since = receipts.length < LIFE_RECEIPT_LIMIT ? milestones.startedAt : time(receipts[0].receipt.at) ?? Infinity;
+    let next = state;
+    for (const change of own.splice(0)) {
+      if (there.has(change.key) || change.at <= since) continue;
+      const { draft, refusal } = settle(next, change);
+      if (refusal) { undone++; continue; }
+      next = draft; own.push(change);
+    }
+    if (next !== state) write(next);
   }
   function transact(type, key, request, apply) {
     if (typeof key !== "string" || !INVENTORY_MUTATION_KEY_PATTERN.test(key)) return { ok: false, code: "INVALID_KEY" };
     const current = read(), print = JSON.stringify([type, request]), before = current.receipts.find(entry => entry.key === key);
     if (before) return before.print === print ? { ok: true, replayed: true, receipt: before.receipt } : { ok: false, code: "KEY_REUSED" };
-    const draft = structuredClone(current), at = now(), outcome = apply(draft, at);
-    if (outcome.code) return { ok: false, ...outcome };
-    const receipt = { type, key, at, ...outcome };
-    draft.receipts = [...draft.receipts, { key, print, receipt }].slice(-LIFE_RECEIPT_LIMIT);
+    const change = { type, key, print, at: now(), apply }, { draft, receipt, refusal } = settle(current, change);
+    if (refusal) return { ok: false, ...refusal };
+    own.push(change);
+    if (own.length > LIFE_RECEIPT_LIMIT) own.shift();
     write(draft);
     tell({ type, receipt });
     return { ok: true, replayed: false, receipt };
@@ -195,7 +225,7 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
     tell({ type: "GOAL", receipt: null });
     return true;
   }
-  function reset() { write(freshLifeState(now())); tell({ type: "RESET", receipt: null }); }
+  function reset() { own.length = 0; write(freshLifeState(now())); tell({ type: "RESET", receipt: null }); }
 
   const onStorage = event => {
     if (event.storageArea && event.storageArea !== storage) return;

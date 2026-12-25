@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIFE_GOAL, LIFE_ITEM, LIFE_PROJECT, LIFE_STACK_LIMIT } from '../src/life-loop/life-loop-catalog.js';
+import { LIFE_GOAL, LIFE_ITEM, LIFE_PROJECT, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT } from '../src/life-loop/life-loop-catalog.js';
 import { LIFE_NODES, LIFE_NODE_KIND } from '../src/life-loop/life-loop-places.js';
 import { CRAFTED_PLACEMENT_LIMIT } from '../src/life-loop/crafted-furniture-rules.js';
 import { createLifeLoopStore, freshLifeState, LIFE_LOOP_STORAGE_KEY, LIFE_LOOP_VERSION, LIFE_RECEIPT_LIMIT, readLifeState } from '../src/life-loop/life-loop-store.js';
@@ -181,6 +181,137 @@ test('two tabs share one ledger: one plant, one harvest; one fabric, one use', (
   assert.deepEqual(b.heard, ['CRAFT', 'OTHER_TAB'], 'only our own entry matters');
   b.store.dispose();
   assert.equal(listeners.size, 0);
+});
+
+/**
+ * Two windows of one browser as they really are: each works on a copy of the entry of its own, and what one
+ * writes reaches the other only later, when `arrive` is called. The last entry written is the one that counts.
+ */
+function twoWindows(bag = {}, limit = 40) {
+  const clock = { at: START }, written = [], start = JSON.stringify({ ...freshLifeState(START), bag });
+  let n = 0;
+  const windows = ['a', 'b'].map(name => {
+    const hears = new Set(), storage = { copy: start, getItem: () => storage.copy, setItem(_, raw) { storage.copy = raw; written.push({ name, raw }); } };
+    const store = createLifeLoopStore({ storage, now: () => clock.at, windowRef: { addEventListener: (_, hear) => hears.add(hear), removeEventListener: (_, hear) => hears.delete(hear) } }), told = { undone: 0 };
+    store.subscribe(({ undone }) => { told.undone += undone; });
+    return { name, storage, store, told, hears, asleep: false };
+  });
+  function arrive() {
+    let rounds = 0;
+    for (; written.length; rounds++) {
+      assert.ok(rounds < limit, 'the two windows come to rest');
+      const news = written.splice(0);
+      for (const { storage, asleep } of windows) if (!asleep) storage.copy = news.at(-1).raw;
+      for (const { name, hears, storage, asleep } of windows) if (!asleep) for (const _ of news.filter(entry => entry.name !== name)) for (const hear of hears) hear({ key: LIFE_LOOP_STORAGE_KEY, storageArea: storage });
+    }
+    return rounds;
+  }
+  clock.at += 1000;
+  return { a: windows[0], b: windows[1], windows, clock, arrive, id: () => `w-${++n}` };
+}
+/** What a bag must hold after exactly these receipts, worked out apart from the ledger. */
+function replayed(receipts, bag) {
+  const held = { ...bag }, add = (itemId, quantity) => { held[itemId] = (held[itemId] ?? 0) + quantity; };
+  for (const { receipt } of receipts) {
+    if (receipt.type === 'HARVEST') for (const { itemId, quantity } of receipt.grants) add(itemId, quantity);
+    if (receipt.type === 'CRAFT') { const { plan } = LIFE_RECIPE_BY_ID.get(receipt.recipeId); for (const { itemId, quantity } of plan.consumes) add(itemId, -quantity); for (const { itemId, quantity } of plan.grants) add(itemId, quantity); }
+    if (receipt.type === 'CONTRIBUTE') add(receipt.itemId, -receipt.quantity);
+    if (receipt.type === 'PLACE' && !receipt.moved) add(receipt.placement.itemId, -1);
+    if (receipt.type === 'TAKE_BACK') add(receipt.placement.itemId, 1);
+  }
+  return Object.fromEntries(Object.entries(held).filter(([, quantity]) => quantity).sort());
+}
+const sorted = bag => Object.fromEntries(Object.entries(bag).sort());
+/** All that a window shows. A time that has passed already means nothing, whether it is still written down or not. */
+const shown = store => ({ ...store.state, readyAt: LIFE_NODES.filter(({ nodeId }) => !store.nodeReady(nodeId)).map(({ nodeId }) => [nodeId, store.nodeReadyAt(nodeId)]) });
+
+test('two windows at the same moment: what the later entry replaced is added again, once', () => {
+  for (const [first, second] of [['a', 'b'], ['b', 'a']]) {
+    const two = twoWindows(), { arrive, id } = two;
+    assert.ok(two[first].store.settleHarvest({ attemptId: id(), nodeId: fibres[0].nodeId }).ok);
+    assert.ok(two[second].store.settleHarvest({ attemptId: id(), nodeId: leaves[0].nodeId }).ok);
+    assert.equal(two[first].store.held(LIFE_ITEM.LEAF) + two[second].store.held(LIFE_ITEM.FIBER), 0, 'neither knows of the other yet');
+    arrive();
+    for (const { store, told } of two.windows) {
+      assert.deepEqual([sorted(store.state.bag), store.state.receipts.length, told.undone], [sorted({ [LIFE_ITEM.FIBER]: 1, [LIFE_ITEM.LEAF]: 1 }), 2, 0]);
+      assert.deepEqual([store.nodeReadyAt(fibres[0].nodeId), store.nodeReadyAt(leaves[0].nodeId)], [START + 1000 + fibres[0].regrowMs, START + 1000 + leaves[0].regrowMs], 'the plants grow from when they were harvested');
+    }
+    assert.equal(two.a.storage.copy, two.b.storage.copy);
+    assert.equal(arrive(), 0, 'and that is the end of it');
+  }
+});
+
+test('two windows that want the same plant or the same fabric: one gets it, and the other is told', () => {
+  const plant = twoWindows();
+  for (const { store } of plant.windows) assert.ok(store.settleHarvest({ attemptId: plant.id(), nodeId: fibres[0].nodeId }).ok);
+  plant.arrive();
+  assert.deepEqual(plant.windows.map(({ store, told }) => [store.held(LIFE_ITEM.FIBER), store.state.receipts.length, told.undone]), [[1, 1, 1], [1, 1, 0]]);
+  const fabric = twoWindows({ [LIFE_ITEM.FABRIC]: 2 });
+  assert.ok(fabric.a.store.craft({ requestId: 'sew', recipeId: CUSHION }).ok);
+  assert.ok(fabric.b.store.contribute({ requestId: 'give', itemId: LIFE_ITEM.FABRIC, quantity: 1 }).ok);
+  fabric.arrive();
+  for (const { store } of fabric.windows) assert.deepEqual([store.state.bag, store.state.project.contributed, store.state.receipts.map(({ key }) => key)], [{ [LIFE_ITEM.FABRIC]: 1 }, 1, ['give']], 'the cushion would have needed both');
+  assert.deepEqual([fabric.a.told.undone, fabric.b.told.undone], [1, 0]);
+  assert.equal(fabric.a.store.craft({ requestId: 'sew', recipeId: CUSHION }).code, 'NOT_ENOUGH', 'what was taken back is not a success any more');
+  // The same wish under the same key in both windows is one wish.
+  const same = twoWindows({ [LIFE_ITEM.FIBER]: 6 });
+  for (const { store } of same.windows) assert.ok(store.craft({ requestId: 'one-wish', recipeId: FABRIC }).ok);
+  same.arrive();
+  for (const { store, told } of same.windows) assert.deepEqual([sorted(store.state.bag), told.undone], [sorted({ [LIFE_ITEM.FABRIC]: 1, [LIFE_ITEM.FIBER]: 4 }), 0]);
+});
+
+test('a window that hung for a while writes an old entry back, and nothing of the other one is lost', () => {
+  const two = twoWindows({ [LIFE_ITEM.CUSHION]: 1 }), { a, b, clock, arrive, id } = two;
+  b.asleep = true;
+  for (const { nodeId } of fibres.slice(0, 4)) { clock.at += 2000; assert.ok(a.store.settleHarvest({ attemptId: id(), nodeId }).ok); arrive(); }
+  assert.ok(a.store.craft({ requestId: id(), recipeId: FABRIC }).ok);
+  assert.ok(a.store.place({ requestId: id(), placement: cushionAt(1, -1.5, -.25) }).ok); arrive();
+  assert.ok(b.store.settleHarvest({ attemptId: id(), nodeId: leaves[0].nodeId }).ok, 'it still knows nothing of all this');
+  b.asleep = false; arrive();
+  for (const { store, told } of two.windows) assert.deepEqual([sorted(store.state.bag), store.state.placements, store.state.receipts.length, told.undone], [sorted({ [LIFE_ITEM.FIBER]: 2, [LIFE_ITEM.FABRIC]: 1, [LIFE_ITEM.LEAF]: 1 }), [cushionAt(1, -1.5, -.25)], 7, 0]);
+  assert.ok(a.store.state.milestones.firstPlacedAt, 'nor a milestone');
+});
+
+test('a ledger that was started over in one window is not filled up again from the other', () => {
+  const { a, b, clock, arrive, id } = twoWindows();
+  for (const { nodeId } of fibres) assert.ok(a.store.settleHarvest({ attemptId: id(), nodeId }).ok);
+  arrive(); clock.at += 5000;
+  assert.ok(b.store.settleHarvest({ attemptId: id(), nodeId: leaves[0].nodeId }).ok); // `a` hears of this only together with the reset
+  clock.at += 5000; b.store.reset(); arrive();
+  assert.deepEqual([a.store.state, b.store.state], [freshLifeState(clock.at), freshLifeState(clock.at)]);
+  clock.at += 5000; a.store.settleHarvest({ attemptId: id(), nodeId: leaves[1].nodeId }); arrive();
+  assert.deepEqual(b.store.state.bag, { [LIFE_ITEM.LEAF]: 1 });
+});
+
+test('whatever two windows do and whenever they hear of it, no material appears or disappears', () => {
+  let seed = 7, collisions = 0, taken = 0;
+  const random = n => { seed = seed * 1103515245 + 12345 & 0x7fffffff; return (seed >> 8) % n; };
+  for (let run = 0; run < 120; run++) {
+    const bag = { [LIFE_ITEM.FIBER]: 5, [LIFE_ITEM.FABRIC]: 3, [LIFE_ITEM.CUSHION]: 1 }, two = twoWindows(bag), done = new Set();
+    for (let k = 0; k < 24; k++) {
+      const { store } = two.windows[random(2)], key = two.id(), { placements } = store.state;
+      const wish = [
+        () => store.settleHarvest({ attemptId: key, nodeId: LIFE_NODES[random(LIFE_NODES.length)].nodeId }),
+        () => store.craft({ requestId: key, recipeId: [FABRIC, CUSHION, DYE][random(3)] }),
+        () => store.contribute({ requestId: key, itemId: LIFE_ITEM.FABRIC, quantity: 1 }),
+        () => store.place({ requestId: key, placement: cushionAt(run * 100 + k, ...[[-1.5, -.25], [-1.5, -1.5], [1.5, -1.5], [2.75, -1.5]][random(4)]) }),
+        () => placements.length ? store.takeBack({ requestId: key, placementId: placements[random(placements.length)].id }) : { ok: false }
+      ][random(5)];
+      if (wish().ok) done.add(key);
+      two.clock.at += random(20) * 1000 + 1;
+      if (random(3) === 0) two.arrive(); else collisions++;
+    }
+    two.arrive();
+    const { state } = two.a.store, undone = two.a.told.undone + two.b.told.undone;
+    assert.deepEqual(shown(two.b.store), shown(two.a.store), `run ${run}: both windows show the same`);
+    assert.deepEqual(sorted(state.bag), replayed(state.receipts, bag), `run ${run}: the bag is what the receipts say`);
+    assert.equal(new Set(state.receipts.map(({ key }) => key)).size, state.receipts.length, `run ${run}: nothing is there twice`);
+    const missing = [...done].filter(key => !state.receipts.some(entry => entry.key === key));
+    assert.equal(missing.length, undone, `run ${run}: whatever is missing was announced`);
+    assert.ok(state.receipts.every(({ key }) => done.has(key)), `run ${run}: nothing nobody wanted`);
+    taken += undone;
+  }
+  assert.ok(collisions > 1000 && taken > 50, `${collisions} moments apart, ${taken} changes taken back`);
 });
 
 test('what the next fabric is for is kept, and only what there is to choose', () => {

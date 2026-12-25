@@ -180,7 +180,10 @@ export async function startLifeLoop({
   function interrupt(reason) { gathering.cancel(reason); placement.stop(); panel.close({ restoreFocus: false }); }
   let account;
   const stops = [
-    store.subscribe(() => { view.setProject(store.state.project); panel.render(); }),
+    store.subscribe(({ undone }) => {
+      view.setProject(store.state.project); panel.render();
+      if (undone) showWorldStatus("다른 창에서 한 일과 겹쳐서 이 창에서 한 일을 되돌렸어요.");
+    }),
     // Another window of the World that takes the input closes ours instead of lying below or above it.
     inputFocus.subscribe(({ topOwners }) => { if (panel.view && topOwners.join() !== LIFE_PANEL_OWNER_ID) panel.close({ restoreFocus: false }); }),
     rooms.onChange(() => { placement.stop(); if (panel.view) panel.close({ restoreFocus: false }); }),
