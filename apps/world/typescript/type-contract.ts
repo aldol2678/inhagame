@@ -233,3 +233,66 @@ updateWorldContextActions(worldContextDeps, "0.05", {x:0,y:2,z:1}, false, false,
 updateWorldFrameReadbacks(worldReadbackDeps, .05, {x:0,z:1}, false);
 // @ts-expect-error camera cannot use context-only dependencies
 updateWorldFrameReadbacks(worldContextDeps, .05, {x:0,y:2,z:1}, false);
+
+import {createWorldPhotoBindings, createWorldPhonePresentationBindings, type WorldPhotoBindingsOptions, type WorldPhonePresentationOptions} from "../src/photo/world-photo-bindings.js";
+declare const photoOptionsM16: WorldPhotoBindingsOptions<"emote","interaction",{blob:Blob},{epoch:number},{id:string},Promise<{id:string}|null>,readonly string[]>;
+const extractedPhotoBindings = createWorldPhotoBindings(photoOptionsM16);
+const exactPhotoReadback: Promise<{id:string}|null> = extractedPhotoBindings.onCaptured({blob:new Blob()}, {roomStoryTicket:{epoch:1}});
+extractedPhotoBindings.floorHeight(1,2);
+// @ts-expect-error coordinate must be numeric
+extractedPhotoBindings.floorHeight("1",2);
+// @ts-expect-error pass original typed room story ticket
+extractedPhotoBindings.onCaptured({blob:new Blob()}, {roomStoryTicket:{epoch:"wrong"}});
+// @ts-expect-error persisted must be boolean
+extractedPhotoBindings.pageHide({persisted:"true"},{close(){},destroy(){}},{destroy(){}},{destroy(){}});
+declare const phoneOptionsM16: WorldPhonePresentationOptions<"interaction",{id:string},{id:string},"day"|"night",number,string>;
+const extractedPhoneBindings = createWorldPhonePresentationBindings(phoneOptionsM16);
+const phoneCanOpenM16: boolean = extractedPhoneBindings.canOpen();
+extractedPhoneBindings.albumViewed({id:"photo"});
+// @ts-expect-error photo record ID must be text
+extractedPhoneBindings.albumViewed({id:1});
+
+import {loadWorldNpcRuntime, type WorldNpcStartupDeps} from "../src/runtime/world-npc-startup.js";
+declare const worldNpcStartupDeps: WorldNpcStartupDeps;
+void loadWorldNpcRuntime(worldNpcStartupDeps);
+// @ts-expect-error auth getter must return token or null, not a boolean
+void loadWorldNpcRuntime({...worldNpcStartupDeps,getAiSession:async()=>true});
+// @ts-expect-error flags have bounded three-state outcomes
+void loadWorldNpcRuntime({...worldNpcStartupDeps,probeFeatureFlag:async()=>"UNKNOWN"});
+// @ts-expect-error NPC sign-in is boolean
+void loadWorldNpcRuntime({...worldNpcStartupDeps,npcAiSignedIn:"true"});
+
+
+// M18 online presentation/lifecycle probes.
+import { createOnlinePresentation, bindWorldOnlineEvents, startPopulationLifecycle, bindPopulationPageHide } from "../src/online/world-online-bindings.js";
+import type { OnlinePresentationOptions, PopulationLifecycleOptions, PopulationCallbacks } from "../src/online/world-online-bindings.js";
+declare const m18Presentation: OnlinePresentationOptions;
+const m18Avatar = createOnlinePresentation(m18Presentation).avatarOptions("app", "parent", "camera", "canvas");
+m18Avatar.onInspect("session-id");
+// @ts-expect-error session identifiers are strings
+m18Avatar.onInspect(123);
+declare const m18Population: PopulationLifecycleOptions<{ initialPulse: Promise<void> }, { stop(): void }>;
+startPopulationLifecycle(m18Population);
+bindPopulationPageHide(window, m18Population.getCount);
+// @ts-expect-error heartbeat snapshot space must be a fixed population category
+const m18BadPopulationSnapshot: PopulationCallbacks = { onRevoked() {}, getSnapshot: () => ({ placeZoneId: null, space: "forbidden" }) };
+// @ts-expect-error lifecycle requires late account-independent getter
+startPopulationLifecycle({ ...m18Population, online: null });
+declare const m18Events: Parameters<typeof bindWorldOnlineEvents<readonly string[]>>[0];
+bindWorldOnlineEvents(m18Events, { chatPanel: () => ({ renderFeed(entries: readonly string[]) { return entries.length; } }), follow: { notifyTeleport(id) { return id; } }, accompany: () => null });
+// @ts-expect-error feed entries must follow the declared feed type
+bindWorldOnlineEvents<readonly string[]>(m18Events, { chatPanel: () => ({ renderFeed(entries: number) { return entries; } }), follow: { notifyTeleport(id) { return id; } }, accompany: () => null });
+// @ts-expect-error pagehide count must be read lazily
+bindPopulationPageHide(window, { stop() {} });
+
+// Append after adding environment/world-environment-scene.ts to the strict allowlist.
+import { bindWorldCampusWeather } from "../src/environment/world-environment-scene.js";
+declare const campusWeatherFixture: Parameters<typeof bindWorldCampusWeather>[0];
+const environmentSnowProbe: number = bindWorldCampusWeather(campusWeatherFixture).snowWeatherEffects.getAccumulation();
+void environmentSnowProbe;
+// @ts-expect-error graphics tier must be a string
+bindWorldCampusWeather({...campusWeatherFixture, graphics: {tier: 1}});
+// @ts-expect-error mount gate is boolean
+bindWorldCampusWeather({...campusWeatherFixture, getController: () => ({mounted: "false"})});
+// @ts-expect-error optional room state still uses boolean authority
+bindWorldCampusWeather({...campusWeatherFixture, getRooms: () => ({insideRoom: 1})});

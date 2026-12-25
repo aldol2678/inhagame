@@ -1,3 +1,6 @@
+import { readFileSync as readNpcStartupFile } from "node:fs";
+const npcStartupSource = readNpcStartupFile(new URL("../src/runtime/world-npc-startup.ts", import.meta.url), "utf8");
+const npcStartupBody = npcStartupSource.slice(npcStartupSource.indexOf("export async function loadWorldNpcRuntime")).replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "").replace("worldClock: worldClock,", "worldClock,");
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -27,7 +30,7 @@ test('main wires one blocking Quest Journal that closes competing modal surfaces
 });
 
 test('Quest Runtime consumes legacy state changes without owning quest writes', () => {
-  assert.match(main, /onQuestStateChange: progress => \{[\s\S]*?nextDiscovery\?\.syncProgress\(progress\)/);
+  assert.match(npcStartupBody, /onQuestStateChange: progress => \{[\s\S]*?nextDiscovery\?\.syncProgress\(progress\)/);
   assert.match(main, /onProgress: progress => questRuntime\.update\(progress\)/);
   assert.doesNotMatch(runtime, /fetch\s*\(|supabase|rpc\s*\(/i);
   assert.doesNotMatch(journal, /fetch\s*\(|supabase|rpc\s*\(/i);
