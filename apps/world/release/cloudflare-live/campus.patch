@@ -32,7 +32,7 @@
 -  </script>
 -  <link rel="stylesheet" href="/src/rooms/room-loading-overlay.css" />
 +    <link rel="stylesheet" href="/src/rooms/room-loading-overlay.css" />
-   <link rel="stylesheet" href="/src/lobby/induck-loading-scene.css?v=e2f1d350f58b" />
+   <link rel="stylesheet" href="/src/lobby/induck-loading-scene.css?v=d114e2be1ada" />
    <link rel="stylesheet" href="/src/lobby/lobby-entry.css" />
  </head>
 @@ -119,7 +114,7 @@
