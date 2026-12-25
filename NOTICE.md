@@ -143,3 +143,8 @@ Creative Commons Zero (CC0 1.0, https://ambientcg.com/info/license/).
 The asset is not subject to the project's All Rights Reserved terms.
 Source and derived SHA-256 values are documented in
 `apps/world/assets/rooms/personal-v2/README.md`.
+
+
+### Induck campus pop-up intro (Draft preview)
+
+The three miniature paper campus motifs are original AI-generated decorative illustrations made for the project from descriptive text. They are not an accurate building survey, navigation map, official university artwork, or university endorsement. The asset is recorded in ASSET_PROVENANCE.json.
