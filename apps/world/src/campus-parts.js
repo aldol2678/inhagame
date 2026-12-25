@@ -17,7 +17,7 @@ export const REDRAWN_PARTS = Object.freeze({
     bldg_01: all, bldg_continuing: all, bldg_dorm1: all, lmk_woonam_aircraft_details: all, central_lawn_planting: all,
     lmk_biryong_tower_details: all, lmk_biryong_tower_NEAR: all, lmk_biryong_tower_DETAIL: all,
     lmk_heidegger_forest_details: only('#41694b', '#567f48', '#6c5942'), lmk_matching_tree_details: only('#5c8144', '#65894b'),
-    main_gate_stone_paving_booth_detail: only('#496443'),
+    main_gate_stone_paving_booth_detail: all, main_gate_names: all, main_gate_editor_walls: all, gate_roadview: but('#d5bc65'),
     pond_surroundings_base: only('#527745', '#64854a', '#66834c', '#6c5942'), inkyung_north_shore: only('#636e41', '#7f884d')
   },
   // Halls 2, 4 and 5, the 60th anniversary hall, the back gate and its streets

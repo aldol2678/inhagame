@@ -1,6 +1,7 @@
 import { aircraft, AIRCRAFT } from './aircraft.js';
 import { Shell, wallFrom } from './building-shapes.js';
 import { GATE_LANE } from './campus-ways.js';
+import { gateHouse, gateYardSteps } from './house-gate.js';
 import { frontAt } from './library-front.js';
 
 // Small things beside the roads that belong to no house. Heights count from the
@@ -43,11 +44,12 @@ function board(s, at, from, { wide = .7, low = .62, high = 1.12, color = '#2f6fa
 
 /** Small things follow the ground under each of their corners; what is stiff and large stands `at` one place. */
 export function* streetSteps() {
-  const gate = new Shell(), south = new Shell(), plane = new Shell();
-  gateBarrier(gate); yield;
+  const gate = new Shell(), south = new Shell(), plane = new Shell(), yards = new Shell();
+  gateBarrier(gate); gateHouse(gate); yield;
+  yield* gateYardSteps(yards);
   board(south, frontAt(-24.72, 19.2), frontAt(-30, 24), { wide: .5, low: .8, high: 1.2, color: '#48606f' });
   board(south, frontAt(-23.75, -7.05), frontAt(-27, -7.05));
   yield;
   aircraft(plane); yield;
-  return [{ id: 'street_gate', shell: gate }, { id: 'street_south', shell: south }, { id: 'street_aircraft', shell: plane, at: AIRCRAFT.wheels }];
+  return [{ id: 'street_gate', shell: gate }, { id: 'street_yards', shell: yards }, { id: 'street_south', shell: south }, { id: 'street_aircraft', shell: plane, at: AIRCRAFT.wheels }];
 }

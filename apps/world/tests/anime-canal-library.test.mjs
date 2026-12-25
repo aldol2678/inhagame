@@ -11,8 +11,8 @@ import { canOccupy, moveAroundObstacles } from '../src/world-collision.js';
 
 // The terrace before 정석, the gardens beside it and the stairs of 로스쿨관: where people walk on other ground than today while the look is shown.
 await nullApp();
-const [front, { createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }, garden, { isOldAircraft }, { isOldStudent }, { isOldTower }] = await Promise.all([
-  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden', 'fountain-garden', 'aircraft', 'student-hall', 'tower-square'
+const [front, { createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }, garden, { isOldAircraft }, { isOldStudent }, { isOldTower }, { isOldGate }] = await Promise.all([
+  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden', 'fountain-garden', 'aircraft', 'student-hall', 'tower-square', 'gate-front'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
 const { FLIGHT, FLIGHTS, FRONT_DOOR, FRONT_WAYS, PODIUM_END, TERRACE, WAY, frontAt, frontGround, frontOf, frontWalk, isOldFront, raisedLevel } = front;
 const { lawAt, lawWalk, RAMP: LAW_RAMP, STAIRS, STAIRS_FOOT } = law;
@@ -40,11 +40,12 @@ test('without the look nothing of the terrace is there', () => {
   assert.ok(above.some((y, i) => Math.abs(y - today[i]) > 1));
   assert.deepEqual(places.map(({ x, z }) => roadviewGroundHeight(x, z)), today);
   setRaisedGround(() => 3); assert.equal(roadviewGroundHeight(0, 0), 3); setRaisedGround(); assert.notEqual(roadviewGroundHeight(0, 0), 3);
-  // Only today's own guards and beds before the house make room for it, 로스쿨관 and 우남호, which move, the upper floors of 학생회관, and the pillars and benches of 비룡탑.
-  const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft), upper = OBSTACLES.filter(isOldStudent), tower = OBSTACLES.filter(isOldTower);
+  // Only today's own guards and beds before the house make room for it, 로스쿨관 and 우남호, which move, the upper floors of 학생회관, the pillars and benches of 비룡탑, and the booth and the two walls at the main gate.
+  const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft), upper = OBSTACLES.filter(isOldStudent), tower = OBSTACLES.filter(isOldTower), gate = OBSTACLES.filter(isOldGate);
   assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_')) && moved.length > 0 && moved.every(({ id }) => id.startsWith('bldg_lawschool_')));
   assert.ok(flown.length > 3 && flown.every(({ id }) => id.startsWith('aircraft_')));
-  assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length - flown.length - upper.length - tower.length);
+  assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length - flown.length - upper.length - tower.length - gate.length);
+  assert.deepEqual(gate.map(({ id }) => id).sort(), ['gate_security_booth', 'gate_wall_-1', 'gate_wall_1']);
   // The 18 stones of 울림돌 stay where they are; on flat ground the old tower does too.
   assert.deepEqual(tower.map(({ id }) => id.replace(/_\d$/, '')).sort(), ['biryong_bench', 'biryong_bench', 'biryong_lower_pillar', 'biryong_lower_pillar', 'biryong_lower_pillar', 'biryong_lower_pillar', 'biryong_main_pillar']);
   assert.equal(keptSolids(OBSTACLES).filter(({ id }) => id.startsWith('echo_stone_')).length, 18); assert.ok(tower.every(solid => keptSolids(OBSTACLES, { hills: false }).includes(solid)));

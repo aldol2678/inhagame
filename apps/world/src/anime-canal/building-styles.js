@@ -144,7 +144,12 @@ const TABLE = {
   four_dark: window({ pier: .06, glass: .2, side: 0, sill: .35, head: .25, panes: [2, 1], fill: '#6d7577', frame: '#56636a', pane: '#22424f' }),
 
   // --- 비룡탑: stones set close together
-  ashlar: surface(KIND.wall, { line: .0075, fill: '#aaa394' })
+  ashlar: surface(KIND.wall, { line: .0075, fill: '#aaa394' }),
+
+  // --- the guard's booth at the main gate, where somebody is always awake
+  booth: window({ pier: .12, glass: .3, side: .05, sill: .02, head: .1, panes: [2, 1], frame: '#4c585c', pane: '#26373e', lit: 1, blind: 0 }),
+  // --- the tall house beside 소성로: pale panels on its dark base
+  panels: window({ pier: .24, glass: .02, side: 0, sill: .16, head: .3, panes: [1, 1], line: 0, mirror: 0, frame: '#d6d8d5', pane: '#e2e3df', lit: 0, blind: 0 })
 };
 
 export const STYLES = Object.freeze(TABLE);

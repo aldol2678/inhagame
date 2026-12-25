@@ -42,7 +42,7 @@ const { kind, look } = finish(surfaceSteps(scene));
 const NONE = 255, names = ['open'], codeOf = name => { if (!names.includes(name)) names.push(name); return names.indexOf(name); };
 const CITY = new Set(['#c5c0b3', '#cdc7b7']);      // between the houses of the town
 const FIELDS = {
-  sand: ['#cfb182', '#dea271'], turf: ['#58a464', '#63ad6c', '#4b9a62', '#7cc49a', '#4fa583', '#63b08e', '#5fae86'], track: ['#df8a7d', '#d9857a', '#b9625f', '#da8267'], rose: ['#c79a90', '#e39a94'],
+  square: ['#cbbfa4'], sand: ['#cfb182', '#dea271'], turf: ['#58a464', '#63ad6c', '#4b9a62', '#7cc49a', '#4fa583', '#63b08e', '#5fae86'], track: ['#df8a7d', '#d9857a', '#b9625f', '#da8267'], rose: ['#c79a90', '#e39a94'],
   teal: ['#5fc5b8'], sage: ['#86b79b'], lime: ['#7dc96f', '#c9cf92', '#8fcf9f'], blue: ['#3c74d2', '#3f8fdc', '#4a93d8', '#73b3d6', '#8cc6f0']
 };
 const fields = new Map(Object.entries(FIELDS).flatMap(([name, paints]) => paints.map(paint => [paint, name])));

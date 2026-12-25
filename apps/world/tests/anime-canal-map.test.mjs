@@ -13,8 +13,8 @@ import { studentCenterFrontPoint } from '../src/student-center-front.js';
 
 // Both maps on the screen while the look is shown: the corrected campus, its names and a guide who knows its streets.
 await nullApp();
-const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }, { AIRCRAFT }, { backAt, hallOutline, NO_WAYS, REAR, ROAD_MOVES }, { POND_WALK }] = await Promise.all([
-  'atlas', 'atlas-shapes', 'guide', 'map-names', 'map-view', 'solids', 'steps', 'aircraft', 'hall-back', 'campus-ways'
+const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }, { AIRCRAFT }, { backAt, hallOutline, NO_WAYS, REAR, ROAD_MOVES }, { POND_WALK }, { LANE_MOVES, NO_LANE }] = await Promise.all([
+  'atlas', 'atlas-shapes', 'guide', 'map-names', 'map-view', 'solids', 'steps', 'aircraft', 'hall-back', 'campus-ways', 'gate-front'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
 const points = list => list.reduce((sum, { rings }) => sum + rings.reduce((all, ring) => all + ring.length, 0), 0);
 const within = ({ x, z }, { minX, maxX, minZ, maxZ }, rim = 0) => x > minX + rim && x < maxX - rim && z > minZ + rim && z < maxZ - rim;
@@ -68,15 +68,15 @@ test('every name stands where it belongs and leaves room for the markers', () =>
 
 test('the guide keeps every path it knew, joins the real streets and leads through no wall', () => {
   const today = campusNavGraphData(), { data } = finish(guideGraphSteps()), at = new Map(data.nodes.map(node => [node.id, node]));
-  // Only the corners of the road behind 본관 lie where the road really runs.
-  const moves = ROAD_MOVES.map(line => line.map(([u, b]) => backAt(u, b))), moved = [];
+  // Only the corners of the road behind 본관 and of the lane east of the gate lie where the road really runs.
+  const moves = [...ROAD_MOVES.map(line => line.map(([u, b]) => backAt(u, b))), ...LANE_MOVES.map(line => line.map(([x, z]) => ({ x, z })))], moved = [];
   for (const { id, x, z } of today.nodes) {
     const to = moves.find(([from]) => Math.hypot(from.x - x, from.z - z) < .1)?.[1] ?? { x, z };
     if (to.x !== x) moved.push(id);
     assert.ok(at.get(id)?.x === to.x && at.get(id).z === to.z, `${id} is missing`);
   }
   assert.equal(moved.length, moves.length);
-  for (const line of NO_WAYS) { const [p, q] = line.map(([u, b]) => backAt(u, b)); assert.ok(!data.edges.some(({ a, b }) => [[a, b], [b, a]].some(([c, d]) => Math.hypot(at.get(c).x - p.x, at.get(c).z - p.z) < .3 && Math.hypot(at.get(d).x - q.x, at.get(d).z - q.z) < .3)), 'a way that is none any more'); }
+  for (const [p, q] of [...NO_WAYS.map(line => line.map(([u, b]) => backAt(u, b))), NO_LANE.map(([x, z]) => ({ x, z }))]) { assert.ok(!data.edges.some(({ a, b }) => [[a, b], [b, a]].some(([c, d]) => Math.hypot(at.get(c).x - p.x, at.get(c).z - p.z) < .3 && Math.hypot(at.get(d).x - q.x, at.get(d).z - q.z) < .3)), 'a way that is none any more'); }
   assert.ok(data.nodes.length > today.nodes.length * 1.8);
   const next = new Map(data.nodes.map(({ id }) => [id, []]));
   for (const { a, b } of data.edges) { next.get(a).push(b); next.get(b).push(a); }

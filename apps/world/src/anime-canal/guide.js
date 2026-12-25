@@ -8,6 +8,7 @@ import { AIRCRAFT } from './aircraft.js';
 import { atlasWays } from './atlas.js';
 import { FOUNTAIN_WAYS } from './fountain-garden.js';
 import { BACK_WAYS, NO_WAYS, ROAD_MOVES, backAt } from './hall-back.js';
+import { EAST_LANE, LANE_MOVES, NO_LANE } from './gate-front.js';
 import { FRONT_DOOR, FRONT_WAYS, frontAt } from './library-front.js';
 import { addedSolids, keptSolids } from './solids.js';
 import { finish } from './steps.js';
@@ -15,7 +16,8 @@ import { finish } from './steps.js';
 // Where the guide of the map may lead while the look is on: every path it knows
 // today, joined with the real streets around the campus. The game's own network is
 // taken as it is, but for two roads behind 본관: one runs a few metres farther from
-// the house here, the other is a path through a grove.
+// the house here, the other is a path through a grove; and for the lane from the gate
+// to 6·9호관, which lies south of the lawn here instead of crossing it.
 
 const CELL = 16, MEET = .6;            // squares of the ground, and how near two lines lie that are meant to touch
 const RIM = 1, CLEAR = .3;             // how far a street keeps from the edge of the world, and a walker from a wall
@@ -84,9 +86,9 @@ function inside(points) {
 export function* guideGraphSteps({extraSolids=[]}={}) {
   const today = campusNavGraphData(), solid = yield* solidPlaces(extraSolids);
   yield;
-  const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares(), todays = place => { const p = backAt(...place); return nodes.find(node => away(node, p) < MEET); };
-  const gaps = NO_WAYS.map(line => line.map(todays));
-  for (const [node, to] of ROAD_MOVES.map(([from, to]) => [todays(from), backAt(...to)])) Object.assign(node, to);
+  const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares(), nodeOf = p => nodes.find(node => away(node, p) < MEET), todays = place => nodeOf(backAt(...place));
+  const gaps = [...NO_WAYS.map(line => line.map(todays)), NO_LANE.map(place => nodeOf(spot(place)))];
+  for (const [node, to] of [...ROAD_MOVES.map(([from, to]) => [todays(from), backAt(...to)]), ...LANE_MOVES.map(([from, to]) => [nodeOf(spot(from)), spot(to)])]) Object.assign(node, to);
   for (const node of nodes) at.put(node, node.x, node.x, node.z, node.z);
   const nodeAt = p => {
     let best = null, least = MEET;
@@ -122,7 +124,7 @@ export function* guideGraphSteps({extraSolids=[]}={}) {
     if (n % 16 === 15) yield;
   }
   // Up to the doors of 정석, through the garden beside it and over the terraces behind 본관, which today's guide leaves to the people themselves.
-  const ways = [...[...FRONT_WAYS, ...FOUNTAIN_WAYS].map(way => way.map(place => frontAt(...place))), ...BACK_WAYS.map(way => way.map(place => backAt(...place)))];
+  const ways = [...[...FRONT_WAYS, ...FOUNTAIN_WAYS].map(way => way.map(place => frontAt(...place))), ...BACK_WAYS.map(way => way.map(place => backAt(...place))), EAST_LANE.slice(0, 3).map(spot)];
   for (const [n, way] of ways.entries()) way.map(nodeAt).forEach((node, i, chain) => { if (i) lay(chain[i - 1], node, { kind: NAV_EDGE_KIND.PATH, source: 'ANIME_ATLAS', lineId: `terrace_${n}` }); });
   yield;
 

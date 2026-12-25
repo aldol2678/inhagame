@@ -82,7 +82,7 @@ void getAlbedo() {
   float slab = acJoint(q * .95, pixel * .95);
   vec2 course = vec2(q.x * 1.5 + step(1.0, mod(floor(q.y * 3.0), 2.0)) * .5, q.y * 3.0);
   float seam = acJoint(course, pixel * vec2(1.5, 3.0));
-  float overgrown = 0.0, isGrass = 0.0, hold = .74;       // hold: how well snow stays
+  float isGrass = 0.0, hold = .74;       // hold: how well snow stays
   vec3 color = own;
   if (kind < .5) {
     color = grass;
@@ -96,11 +96,7 @@ void getAlbedo() {
     color = mix(color, color * vec3(.74, .76, .82), slab * .58);
     color = mix(color, ${glColor(C.curb)} * 1.10, curb);
     color = mix(color, color * .72, lip);
-    // Grass from the lawn beside grows over the outer edge of a path.
-    overgrown = kind < 1.5 ? smoothstep(.74, .82, path + ragged) * (1.0 - smoothstep(1.32, 1.42, path)) * smoothstep(.002, .010, plan.b) : 0.0;
-    color = mix(color, grass, overgrown);
-    isGrass = overgrown;
-    hold = mix(.74 - slab * .3, 1.0, overgrown);
+    hold = .74 - slab * .3;
   } else if (kind < 2.5) {
     color = own * (.86 + smoothstep(.10, .90, wash * .6 + patchTone * .4) * .16);
     color *= .98 + (fine - .5) * .08 + (dab - .5) * .05;
@@ -228,7 +224,6 @@ fn getAlbedo() {
   let row = floor(q.y * 3.0);
   let course = vec2f(q.x * 1.5 + step(1.0, row - 2.0 * floor(row * .5)) * .5, q.y * 3.0);
   let seam = acJoint(course, pixel * vec2f(1.5, 3.0));
-  var overgrown = 0.0;
   var isGrass = 0.0;
   var hold = .74;
   var color = own;
@@ -243,10 +238,7 @@ fn getAlbedo() {
     color = mix(color, color * vec3f(.74, .76, .82), slab * .58);
     color = mix(color, ${wgColor(C.curb)} * 1.10, curb);
     color = mix(color, color * .72, lip);
-    overgrown = select(0.0, smoothstep(.74, .82, path + ragged) * (1.0 - smoothstep(1.32, 1.42, path)) * smoothstep(.002, .010, plan.b), kind < 1.5);
-    color = mix(color, grass, overgrown);
-    isGrass = overgrown;
-    hold = mix(.74 - slab * .3, 1.0, overgrown);
+    hold = .74 - slab * .3;
   } else if (kind < 2.5) {
     color = own * (.86 + smoothstep(.10, .90, wash * .6 + patchTone * .4) * .16);
     color = color * (.98 + (fine - .5) * .08 + (dab - .5) * .05);

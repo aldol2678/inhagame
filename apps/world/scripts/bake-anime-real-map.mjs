@@ -19,10 +19,10 @@ const load = async names => Object.assign({}, ...await Promise.all(names.map(nam
 const {
   geoToWorld, BUILDINGS, FACILITIES, OBSTACLES, WORLD_BOUNDS, campusNavPolylines, CAMPUS_ROADS, SITE_FEATURES, CAMPUS_PATH_WIDTHS, BACK_ROADS, BACK_APPROACH_ROADS, SHUTTLE_ROUTE,
   MARKET_BUILDINGS, CULTURE_BUILDINGS, BACK_ALLEY_BLOCKS, INTERIOR_BUILDINGS, INTERIOR_PATHS, BACK_WEST_BUILDINGS, BACKGATE_TRANSIT_CONNECTOR, CAMPUS_HELICOPTER_PAD, POND_RING, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps,
-  CampusChunkRenderer, RenderChunkRegistry, KIND, collectGround, layRoads, rightWay
+  CampusChunkRenderer, RenderChunkRegistry, KIND, collectGround, layRoads, rightWay, eastWay, YARDS, NEIGHBOUR
 } = await load(['geo-coordinates', 'basic-campus', 'campus-facilities', 'campus-layout', 'navigation/campus-navigation', 'campus-road-layout', 'back-gate-layout', 'back-approach-layout', 'mobility/transit-runtime',
   'back-market-layout', 'culture-street-layout', 'back-alley-layout', 'market-interior-layout', 'market-interior-plan', 'back-west-layout', 'transit/backgate-transit-layout', 'mounts/campus-helicopter-world', 'roadview-layout', 'anime-canal/campus-map',
-  'campus-chunk-renderer', 'render-chunk-registry', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/hall-back']);
+  'campus-chunk-renderer', 'render-chunk-registry', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/hall-back', 'anime-canal/gate-front']);
 const OUT = new URL('../src/anime-canal/real-map-data.js', import.meta.url);
 const source = JSON.parse(readFileSync(new URL('../data/reality/evidence/surroundings/source.json', import.meta.url), 'utf8'));
 
@@ -103,7 +103,7 @@ function known(points, reach) {
   for (let i = 1; i < points.length; i++) { const long = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]), n = Math.max(1, Math.round(long / 2)); for (let k = 0; k <= n; k++) { all++; const p = mix(points[i - 1], points[i], k / n); if (own.some(line => toLine(p, line) < reach)) hit++; } }
   return hit / all > .85;
 }
-const joined = joinStreets(source.streets.map(streetOf).filter(Boolean)).flatMap(s => clipLine(s.points, RING).map(points => ({ ...s, points: rightWay(points).map(p => p.map(round)) }))).filter(({ points }) => lengthOf(points) > 1.5);
+const joined = joinStreets(source.streets.map(streetOf).filter(Boolean)).flatMap(s => clipLine(s.points, RING).map(points => ({ ...s, points: eastWay(rightWay(points)).map(p => p.map(round)) }))).filter(({ points }) => lengthOf(points) > 1.5);
 // Points where streets meet stay in both lines; the others go where the line is straight without them.
 const meets = new Map();
 for (const { points } of joined) for (const key of new Set(points.map(String))) meets.set(key, (meets.get(key) ?? 0) + 1);
@@ -118,16 +118,18 @@ const streets = joined.map(s => ({ ...s, points: lean(s.points), own: known(s.po
 const campusRoot = new pc.Entity('CampusCoordinateFrame');
 campusRoot.setLocalScale(1, 1, -1);
 app.root.addChild(campusRoot);
-const drawn = surfaceSteps(layRoads(collectGround(new CampusChunkRenderer(app, campusRoot, new RenderChunkRegistry()).base), { real: false }));
-let surface;
-do surface = drawn.next(); while (!surface.done);
+const { base: today } = new CampusChunkRenderer(app, campusRoot, new RenderChunkRegistry());
+const surfaceOf = options => { const steps = surfaceSteps(layRoads(collectGround(today), { real: false, ...options })); let step; do step = steps.next(); while (!step.done); return step.value; };
+// The sheets of the main gate lie over both ends of 소성로 as well. The street of the open map still ends where the game's own road begins (sosungWestTransition).
+const drawn = surfaceOf(), beforeGate = surfaceOf({ gate: false });
 const PAVED = new Set([KIND.paving, KIND.asphalt, KIND.plaza, KIND.brick, KIND.setts, KIND.marking, KIND.court]);
-const kindAt = ([x, z]) => surface.value.kind[Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step) * CAMPUS_MAP.columns + Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step)];
-function openOf({ points, wide, look }) {
+const kindAt = ([x, z], { kind } = drawn) => kind[Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step) * CAMPUS_MAP.columns + Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step)];
+function openOf({ points, wide, look, name }) {
+  const ground = name === '소성로' ? beforeGate : drawn;
   const parts = [];
   let s = 0, from = null, last = 0;
   const visit = (p, u, d) => {
-    const sides = look === 'walk' ? [0] : [0, -.32, .32], bare = inBox(p, FRAME) && sides.filter(k => { const q = [p[0] - u[1] * k * wide, p[1] + u[0] * k * wide]; return inBox(q, FRAME) && PAVED.has(kindAt(q)); }).length < sides.length / 2;
+    const sides = look === 'walk' ? [0] : [0, -.32, .32], bare = inBox(p, FRAME) && sides.filter(k => { const q = [p[0] - u[1] * k * wide, p[1] + u[0] * k * wide]; return inBox(q, FRAME) && PAVED.has(kindAt(q, ground)); }).length < sides.length / 2;
     if (bare) { from ??= d; last = d; } else if (from !== null) { parts.push([from, last]); from = null; }
   };
   for (let i = 1; i < points.length; i++) {
@@ -164,7 +166,7 @@ const grown = (ring, by) => { const [x, z] = centre(ring); return ring.map(p => 
 
 // ------------------------------------------------------------------- houses --
 
-const LOOKS = ['villa', 'block', 'school', 'flats', 'tower', 'hall', 'church', 'shed', 'market', 'cafe', 'office'];
+const LOOKS = ['villa', 'block', 'school', 'flats', 'tower', 'hall', 'church', 'shed', 'market', 'cafe', 'office', 'strips', 'grey', 'glass'];
 const areas = source.areas.map(({ use, name = '', ring }) => ({ use, name, ring: ring.map(at) }));
 const campus = areas.find(({ name, use }) => name === '인하대학교' && use === 'university').ring;
 const withinArea = (p, test) => areas.some(a => test(a) && inside(p, a.ring));
@@ -175,9 +177,10 @@ const greenAt = ([x, z]) => { const i = Math.floor((x - west) / CELL), j = Math.
 const COUNTED = {
   w218017288: ['school', 4], w218017289: ['school', 5], w218036943: ['school', 5], w568420967: ['school', 5], w218036946: ['school', 4], w218018325: ['school', 4], w218040150: ['school', 5], w218040082: ['school', 4],
   w218041095: ['school', 5], w218041096: ['school', 4], w218018326: ['school', 4], w568420973: ['school', 3], w218186243: ['school', 4], w218086165: ['hall', 2], w218041568: ['school', 4], w218041567: ['school', 4],
-  w218042319: ['school', 4], w218085342: ['hall', 2], w528022022: ['church', 3], w905755439: ['block', 3], w475562025: ['church', 3], w217947345: ['market', 4], w1534982816: ['tower', 9], w782271763: ['hall', 2]
+  w218042319: ['school', 4], w218085342: ['hall', 2], w528022022: ['church', 3], w905755439: ['block', 3], w475562025: ['church', 3], w217947345: ['market', 4], w1534982816: ['glass', 9], w782271763: ['hall', 2],
+  w1098546963: ['strips', 14]
 };
-const MISSING = { w575176169: ['cafe', 3], w219982954: ['office', 2], w797050851: ['hall', 2], w1098539003: ['shed', 1] };
+const MISSING = { w575176169: ['cafe', 3], w219982954: ['office', 2], w797050851: ['hall', 2] };
 const HOMES = new Set(['apartments', 'residential']);
 
 /** What a house is and how many floors it has, as far as the source does not say. */
@@ -203,7 +206,8 @@ for (const row of source.houses) {
   if (ring.length < 3 || area(ring) < 3) continue;
   const middle = centre(ring), near = inBox(middle, FRAME, 1);
   if (!inBox(middle, RING, 1)) continue;
-  if (inside(middle, campus) && !MISSING[row.osm]) { count.own++; continue; }
+  // The guard's booth and the yards across from the main gate are drawn from photographs (house-gate.js).
+  if ((inside(middle, campus) && !MISSING[row.osm]) || inside(middle, YARDS)) { count.own++; continue; }
   if (crowds(ring, built) > -.05 && houses.some(house => gap(ring, house.ring) === 0 && inside(middle, house.ring))) { count.dropped++; continue; }
   // The outlines of the source and the lines of the streets are a little off each other: a house that reaches into a street is drawn smaller.
   const own = taken.near(ring).some(({ ring: other, line }) => !line && other.length > 2 && inside(middle, other));
@@ -217,6 +221,8 @@ for (const row of source.houses) {
   put({ ring, look, floors, high: row.height ?? 0, near, made: false });
   count.mapped++;
 }
+
+{ const ring = NEIGHBOUR.ring.map(p => [...p]); if (signedArea(ring) < 0) ring.reverse(); put({ ring, look: NEIGHBOUR.look, floors: NEIGHBOUR.floors, high: NEIGHBOUR.high, near: true, made: false }); }
 
 // Old quarters between the mapped houses: rows of small lots along the streets.
 const FREE = new Set(['park', 'wood', 'forest', 'pitch', 'school', 'university', 'construction', 'retail', 'parking', 'plaza', 'water', 'pond', 'playground', 'hospital']);

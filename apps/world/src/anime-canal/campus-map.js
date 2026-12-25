@@ -12,10 +12,9 @@ export const CAMPUS_FRAME = Object.freeze({ minX: -192, minZ: -192, width: 512, 
 export const CAMPUS_MAP = Object.freeze({ columns: 1024, rows: 896, step: .5 });
 export const POOL_ID = 'site_218220690';
 export const PATH_RANGE = 2;      // red: campus units from the asphalt edge, +-2
-// Blue is one of these codes: 0 no grass, NEAR paving with grass right beside it,
-// from FIRST on grass: how it is kept (row of GRASS_CARE) and its height from -1 to +1.
+// Blue is 0 where no grass is, from FIRST on grass: how it is kept (row of GRASS_CARE) and its height from -1 to +1.
 // Beds that lie higher than that get no tufts, which would stick out of their walls.
-export const GRASS_CODE = Object.freeze({ near: 4, first: 8, heights: 61, step: 30 });
+export const GRASS_CODE = Object.freeze({ first: 8, heights: 61, step: 30 });
 export const SLOPE_RANGE = .75;   // relief: how far the ground climbs per unit, +-.75
 
 const clamp01 = value => Math.min(1, Math.max(0, value));
@@ -182,19 +181,12 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
     glow[k] = Math.min(1, glow[k] + (d < 1 ? (1 - d * d) ** 2 * .78 : 0));
   });
   yield;
-  const besideGrass = (i, j) => {
-    for (let b = Math.max(0, j - 1); b <= Math.min(rows - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(columns - 1, i + 1); a++) if (kind[b * columns + a] === KIND.grass) return true;
-    return false;
-  };
-  for (let j = 0; j < rows; j++) {
-    if (j % 64 === 63) yield;
-    for (let i = 0, k = j * columns; i < columns; i++, k++) {
-      const grass = kind[k] === KIND.grass;
-      data[k * 4] = Math.round(clamp01((isRoad(k) ? -near[k] : near[k]) / PATH_RANGE * .5 + .5) * 255);
-      data[k * 4 + 1] = Math.round(foot[k] * 255);
-      data[k * 4 + 2] = grass && Math.abs(top[k]) <= 1 ? grassCode(paints[look[k]].paint, top[k]) : grass || besideGrass(i, j) ? GRASS_CODE.near : 0;
-      data[k * 4 + 3] = Math.round(glow[k] * 255);
-    }
+  for (let k = 0; k < count; k++) {
+    if (k % 65536 === 65535) yield;
+    data[k * 4] = Math.round(clamp01((isRoad(k) ? -near[k] : near[k]) / PATH_RANGE * .5 + .5) * 255);
+    data[k * 4 + 1] = Math.round(foot[k] * 255);
+    data[k * 4 + 2] = kind[k] === KIND.grass && Math.abs(top[k]) <= 1 ? grassCode(paints[look[k]].paint, top[k]) : 0;
+    data[k * 4 + 3] = Math.round(glow[k] * 255);
   }
 }
 

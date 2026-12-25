@@ -25,6 +25,7 @@ import { pondMirrorSteps } from './pond-mirror.js';
 import { createAnimePond } from './pond.js';
 import { createAnimeGrass, createAnimePlanting } from './plants.js';
 import { createAnimeLamps } from './lamps.js';
+import { createAnimeSignals } from './signals.js';
 import { animeBuildingSteps } from './buildings.js';
 import { animeFacadeSteps } from './facades.js';
 import { viewOf } from './view-cull.js';
@@ -104,7 +105,7 @@ function* lookSteps(world) {
     yield;
     const pond = keep(createAnimePond({ app, picture: yield* pondMirrorSteps({ plants, lamps: lampPosts, prisms }), material: trees.material, groundAt }));
     yield;
-    const planting = keep(createAnimePlanting({ app, material: trees.material, groundAt })), grass = keep(createAnimeGrass({ app })), lamps = keep(createAnimeLamps({ app, groundAt }));
+    const planting = keep(createAnimePlanting({ app, material: trees.material, groundAt })), grass = keep(createAnimeGrass({ app })), lamps = keep(createAnimeLamps({ app, groundAt })), signals = keep(createAnimeSignals({ app }));
     yield;
     const cars = keep(createParkedCars({ app, material: trees.material, groundAt }));
     yield;
@@ -124,7 +125,7 @@ function* lookSteps(world) {
     if (lift) for (const root of [base, ...parent.children.filter(({ name }) => name?.startsWith('RC_'))]) yield* lift.prepare(root, ground.covers, isDrawnAnew);
     yield* warmUp({ app, camera, roots: app.root.children.filter(({ name }) => /^Anime/.test(name)), facades });
     yield NEXT_FRAME;
-    const look = runLook({ ...world, rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, station, mapView, undo });
+    const look = runLook({ ...world, rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, signals, cars, buildings, facades, solids, station, mapView, undo });
     whole = true;
     return look;
   } finally { if (!whole) undo(); }
@@ -133,9 +134,9 @@ function* lookSteps(world) {
 /** Shows what was made, and goes on seeing to it every frame. */
 function runLook({
   app, chunkRenderer, camera, lightEntity, getPlayerPosition, getGraphicsTier, isOutdoors = () => true, tiers = null, covered,
-  rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, station, mapView, undo
+  rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, signals, cars, buildings, facades, solids, station, mapView, undo
 }) {
-  const device = app.graphicsDevice, { scope } = device, parts = [ground, town, trees, water, pond, planting, grass, lamps, cars, buildings, facades, solids, ...(station?[station]:[]), ...mapView];
+  const device = app.graphicsDevice, { scope } = device, parts = [ground, town, trees, water, pond, planting, grass, lamps, signals, cars, buildings, facades, solids, ...(station?[station]:[]), ...mapView];
   const oldSky = app.root.findByName('EnvironmentSkyVisuals'), shown = new Set();
   // The rooms and the realm of 비룡 lie in the same space as the campus, which the game
   // switches off while somebody is there. Whatever the look has added goes with it.
@@ -149,7 +150,7 @@ function runLook({
   // campus every mixture of old and new fits together; the hills rise last, under
   // everything at once. A lean campus has no houses or trees to mix with.
   const show = (...some) => () => { for (const part of some) { part.setActive(true); shown.add(part); } };
-  const entrances = [show(ground), show(water), show(pond), show(buildings, solids, ...(station?[station]:[])), show(trees), show(planting), show(facades), show(grass), show(lamps, cars), () => { raised = true; }, show(town), show(...mapView)];
+  const entrances = [show(ground), show(water), show(pond), show(buildings, solids, ...(station?[station]:[])), show(trees), show(planting), show(facades), show(grass), show(lamps, signals, cars), () => { raised = true; }, show(town), show(...mapView)];
   let entered = 0;
   const allowed = () => requested && (!tiers || tiers.includes(getGraphicsTier()));
 

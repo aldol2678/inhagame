@@ -2,11 +2,11 @@ import * as pc from 'playcanvas';
 import { buildCampusFacilities } from './facility-blockout.js';
 import { buildCampusLandmarks } from './campus-landmark-candidate-selector.js';
 import { buildCampusGrounds, buildCampusLandforms, buildCampusTrees } from './campus-grounds.js';
-import { buildGateBlockout } from './gate-blockout.js';
+import { buildGateBlockout, buildGateWalls } from './gate-blockout.js';
 import { buildMainGateDetail } from './main-gate-detail.js';
 import { buildCentralBlockout } from './central-blockout.js';
 import { WORLD_BOUNDS } from './campus-layout.js';
-import { buildPondShore } from './roadview-details.js';
+import { buildGateRoadview, buildPondShore } from './roadview-details.js';
 import { buildCampusRoads, buildBackStreetDetails } from './campus-road-blockout.js';
 import { buildLibraryGardenBase, buildLibraryGardenDetail } from './library-garden-geometry.js';
 import { buildCampusTerrain } from './campus-terrain.js';
@@ -69,7 +69,7 @@ export class CampusChunkRenderer {
     if(!this.lean)return;
     const {base,parts:{rest}}=this,before=count(this.parent);
     this.parts=EVERY_PART;
-    buildCampusRoads(base,rest);buildMainGateDetail(base,rest);buildPondSurroundingsBase(base,rest);
+    buildCampusRoads(base,rest);buildGateRoadview(base,rest);buildGateWalls(base,rest);buildMainGateDetail(base,rest);buildPondSurroundingsBase(base,rest);
     buildLibraryGardenBase(base);buildLibraryRoute(base);
     this.#chunksOf(base,rest);
     for(const handle of this.handles)for(const [layer,tier] of [[handle.near,'NEAR'],[handle.detail,'DETAIL']])if(layer){
