@@ -70,13 +70,17 @@ const TABLE = {
   lib_lobby: window({ pier: .12, glass: .16, side: 0, sill: .05, head: .2, panes: [2, 2], line: .04, frame: '#aeb8b4', pane: '#2b5753', lit: .75, blind: 0 }),
   lib_small: window({ pier: .3, glass: .16, side: 0, sill: 1.05, head: .75, panes: [1, 1], frame: '#8c918b', pane: '#3b5753', blind: 0 }),
 
-  // --- 학생회관: long bands of green glass between broad cream parapets
+  // --- 학생회관: long bands of green glass between broad cream parapets, a floor with lilac curtains
   stu_strip: window({ pier: .035, glass: .2, side: 0, sill: .62, head: .22, panes: [2, 1], line: .045, frame: '#dce9e2', pane: '#3f8d80', lit: .5, blind: .12 }),
-  stu_soft: window({ pier: .035, glass: .2, side: 0, sill: .62, head: .22, panes: [2, 1], line: .045, frame: '#eceaf2', pane: '#7f86a6', lit: .5, blind: .5 }),
+  stu_ribbon: window({ pier: .03, glass: .16, side: 0, sill: 0, head: 0, panes: [4, 2], line: .035, frame: '#e2ede6', pane: '#3f9184', lit: .5, blind: .1 }),
+  stu_band: window({ pier: .02, glass: .14, side: 0, sill: 0, head: 0, panes: [12, 2], line: .03, frame: '#e2ede6', pane: '#3f9184', lit: .6, blind: 0 }),
+  stu_lilac: window({ pier: .02, glass: .14, side: 0, sill: 0, head: 0, panes: [9, 3], line: .045, frame: '#f4f2f6', pane: '#8b8eb6', lit: .6, blind: 0 }),
+  stu_house: window({ pier: .02, glass: .01, side: 0, sill: .02, head: .02, panes: [1, 2], line: .02, frame: '#83887c', pane: '#c4c7a4', lit: 0, blind: 0 }),
+  stu_white: window({ pier: .03, glass: .01, side: 0, sill: .03, head: .03, panes: [1, 2], line: .03, frame: '#f4f5f1', pane: '#b9cbc9', lit: 0, blind: 0 }),
   stu_small: window({ pier: .42, glass: .17, side: .02, sill: .8, head: .5, panes: [2, 1], line: .045, frame: '#dce6e0', pane: '#3f8579', blind: .24 }),
   stu_lobby: window({ pier: .1, glass: .1, side: 0, sill: .06, head: .16, panes: [2, 1], line: .04, frame: '#cdd8d1', pane: '#2c5c58', lit: .8, blind: 0 }),
   stu_slit: window({ pier: .02, glass: .14, side: 0, sill: .3, head: .3, panes: [1, 2], line: .035, frame: '#a9bdb6', pane: '#33605c', blind: 0 }),
-  stu_tower: window({ pier: .04, glass: .12, side: 0, sill: .1, head: .12, panes: [2, 1], line: .04, frame: '#c6d6cf', pane: '#336a66', lit: .5, blind: 0 }),
+  stu_slot: window({ pier: .3, glass: .2, side: 0, sill: .3, head: .3, panes: [1, 2], line: .035, frame: '#cdd6cd', pane: '#3a5f5b', lit: .4, blind: 0 }),
 
   // --- 6·9호관
   six_arch: window({ pier: .15, glass: .55, side: 0, sill: .02, head: .02, arch: 1, panes: [5, 11], line: .035, frame: '#4c443c', pane: '#2d2825', mirror: .55, lit: .3, blind: 0 }),

@@ -1,168 +1,234 @@
 import { STUDENT_CONNECTED } from '../student-center-connected-data.js';
-import { studentConnectedFrame } from '../student-center-frame.js';
-import { block, partOf, wallFrom, wallsOf } from './building-shapes.js';
-import { RIM } from './house-kit.js';
+import { moved, wallFrom, wallsOf } from './building-shapes.js';
+import { COLUMNS, EAST, END, FOURTH, MIDDLE, MIDDLE_ABOVE, PILLARS, PINK, SHAFT, THIRD, TIER, TOP, WEST, WING, endRing, hallAt, landingEdge, pinkAt, shaftEnd } from './student-hall.js';
 
 // 학생회관. People walk through its two lower floors, so every wall, stair, bench
 // and counter down there stays where it is and only gets the colours of the photographs.
-// Nobody reaches what lies higher; the folded bands of windows, the round
-// tower, the white roofs and the pink stair are drawn after the photographs.
+// Nobody reaches what lies higher: the decks that step back, the bands of windows, the
+// tall end, the pink stair and the wing stand where student-hall.js puts them.
 
-const CREAM = '#e8dcc6', STONE = '#eee6d6', WHITE = '#f3f1ea', ROOF = '#ebebe7', PINK = '#e8a193', STEP = '#d9d3c6', INSIDE = '#ddd0b8', DARK = '#4a5351';
+const CREAM = '#ead9c1', STONE = '#eee5d4', WHITE = '#f5f3ec', ROOF = '#ecebe7', DECK = '#dcd7cc', PINK_WALL = '#e8a596', STEP = '#d9d3c6', INSIDE = '#ddd0b8', DARK = '#4a5351', BELOW = '#d8cbb4', SHADED = '#e4dfd4';
 const COLOR = Object.freeze({
   concrete: STONE, warm: CREAM, wall: CREAM, oldWall: CREAM, culture: CREAM, service: CREAM, dark: DARK, terrace: '#cfc8ba', floor: '#d2c4a6', shop: '#c2b58f',
-  metal: '#8b9896', table: '#8a6a4c', yellow: '#f0c95c', glass: '#4b827e', red: PINK, plazaStair: STEP, roofService: ROOF
+  metal: '#eef0ec', table: '#8a6a4c', yellow: '#f0c95c', glass: '#4b827e', plazaStair: STEP
 });
-/** Parts of today's upper floors and today's skin of the front, all drawn anew below. */
-const ANEW = /^SC[3-6]_|^Terrace[3-5]Lip|^ShadowLine|^Rail_[34]F|^Pilotis(Shadow|Column)|^PondLeftWing|^RoofService|^CandidateRedCore|^RoundedCoreTower|^(QA|Wayfinding_|CoreGuide)/;
+/** Parts of today's upper floors, of today's wing and of today's skin of the front, all drawn anew below. */
+const ANEW = /^SC[3-6]_|^Terrace[3-5]Lip|^ShadowLine|^HorizontalBand|^Rail_[34]F|^Pilotis(Shadow|Column)|^PondLeftWing|^RoofService|^CandidateRedCore|^(QA|Wayfinding_|CoreGuide)/;
+const cream = { color: CREAM }, stone = { color: STONE }, white = { color: WHITE };
 
-/** Everything here is given in metres in the frame of the building: x along its front, z towards the pond. */
+/** Everything here is given in metres in the frame of the building, x along its front, z towards the pond, and in campus units above its floor. */
 export function studentCenter(s) {
-  const { toWorld } = studentConnectedFrame(), P = (x, z) => { const [a, , b] = toWorld([x, 0, z]); return { x: a, z: b }; }, ringOf = list => list.map(([x, z]) => P(x, z));
-  const F = wallFrom(P(0, 0), P(-2, 0)), U = x => -x / 2, V = z => z / 2;                         // the front seen from the pond: +x lies on the left
-  const box = (x0, x1, z0, z1, y0, y1, look) => s.box(F, [U(x1), U(x0)], [V(z0), V(z1)], [y0 / 2, y1 / 2], look);
-  const line = (a, b) => wallFrom(P(...a), P(...b));
-  const cream = { color: CREAM }, stone = { color: STONE };
+  const ringOf = list => list.map(place => hallAt(...place)), line = (a, b) => wallFrom(hallAt(...a), hallAt(...b));
+  const F = wallFrom(hallAt(0, 0), hallAt(-2, 0)), U = x => -x / 2, V = z => z / 2;               // the front seen from the pond: +x lies on the left
+  const box = (x0, x1, z0, z1, y0, y1, look) => s.box(F, [U(x1), U(x0)], [V(z0), V(z1)], [y0, y1], look);
+  const { terrace, third, fourth, top, wing } = TIER, FOOT = -.6;
 
   // --- the two floors people walk through
   for (const p of STUDENT_CONNECTED.prisms) {
-    if (ANEW.test(p.sourceName)) continue;
-    const ring = p.polygon, y0 = p.minY / 2, y1 = p.maxY / 2, inside = p.section.startsWith('interior'), sunk = p.minY < .06;
-    let color = COLOR[p.material] ?? CREAM, lid = null;
-    if (p.sourceName === 'HorizontalBand') { color = STONE; lid = { color: WHITE }; }           // a long planter on the terrace
-    if (p.sourceName === 'SC2_TERRACE') { color = STONE; lid = { color: COLOR.terrace }; }
-    if (p.sourceName.startsWith('ExtStep')) color = STEP;
-    if (p.sourceName.startsWith('StairCheek')) { color = STONE; lid = { color: WHITE }; }
-    if (p.sourceName.startsWith('TerraceRail')) lid = { color: WHITE };
+    const name = p.sourceName, inside = p.section.startsWith('interior'), sunk = p.minY < .06;
+    if (ANEW.test(name) || name === 'SC2_MainMass' && p.minY > 8 || name === 'RoundedCoreTower' && p.minY > 6) continue;
+    let y1 = p.maxY / 2, color = COLOR[p.material] ?? CREAM, lid = null;
+    if (name === 'SC2_TERRACE') { color = STONE; lid = { color: COLOR.terrace }; }
+    if (name.startsWith('ExtStep')) color = STEP;
+    if (name.startsWith('StairCheek')) { color = STONE; lid = white; }
+    if (name.startsWith('TerraceRail')) { color = CREAM; lid = white; }
     if (inside && color === CREAM) color = INSIDE;
-    if (p.sourceName === 'CandidateCoreB' || p.sourceName === 'CoreBMass') color = CREAM;
-    s.body(ring.map(({ x, z }) => P(x, z)), y0, y1, { color, style: p.material === 'glass' ? 'pane' : 'plain', lid, under: !sunk && p.maxY - p.minY > .15 });
+    if (name === 'CandidateCoreB' || name === 'CoreBMass') color = CREAM;
+    if (name === 'CandidateCoreB' || name === 'RoundedCoreTower' && !sunk) { y1 = third[0]; lid = false; }
+    s.body(ringOf(p.polygon.map(({ x, z }) => [x, z])), p.minY / 2, y1, { color, style: p.material === 'glass' ? 'pane' : 'plain', lid, under: !sunk && p.maxY - p.minY > .15 });
   }
 
-  // The front below the terrace: glass between cream columns, set back under a white edge.
+  // The front below the terrace: glass between cream columns, set back under the broad parapet.
   const lobby = { ...stone, style: 'stu_lobby', floors: 1 };
-  for (const [x0, x1, bays] of [[-28, -18, 4], [-9, 9, 7], [14, 28, 5]]) box(x0, x1, 11.1, 11.4, .25, 3.45, { color: '#3f6f6c', style: 'pane', walls: ({ index }) => index === 3 ? {} : { ...lobby, bays: index === 1 ? bays : 1 } });
-  for (const x of [-28, -23, -18, -8, -3, 3, 8, 15, 21, 27]) box(x - .4, x + .4, 10.3, 11.1, 0, 3.6, { ...stone, lid: false });
-  for (const [x0, x1] of [[-31, -6.04], [6.04, 31]]) {
-    box(x0, x1, 12.97, 13.12, 3.48, 4.045, { ...stone, under: true });
-    box(x0, x1, 12.97, 13.16, 4.035, 4.08, { color: WHITE });
-  }
-  // Windows of the second floor above the planter, and on the back.
-  const strip = { ...cream, style: 'stu_strip', bay: 1.5 }, soft = { ...cream, style: 'stu_soft', bay: 1.5 };
-  s.wall(line([-7.9, .84], [-19.4, .84]), 5.35 / 2, 8.4 / 2, { ...strip, floors: 1 });
-  s.wall(line([22.3, .84], [10.9, .84]), 5.35 / 2, 8.4 / 2, { ...strip, floors: 1 });
-  s.wall(line([-19.4, -28.84], [2.6, -28.84]), 4.6 / 2, 8.7 / 2, { ...strip, floors: 1 });
-  s.wall(line([9.6, -28.84], [22.4, -28.84]), 4.6 / 2, 8.7 / 2, { ...cream, style: 'stu_small', bays: 5, floors: 1 });
+  for (const [x0, x1, bays] of [[-28, -18, 4], [-9, 9, 7], [14, 28, 5]]) box(x0, x1, 11.1, 11.4, .12, 1.73, { color: '#3f6f6c', style: 'pane', walls: ({ index }) => index === 3 ? {} : { ...lobby, bays: index === 1 ? bays : 1 } });
+  for (const x of [-28, -23, -18, -8, -3, 3, 8, 15, 21, 27]) box(x - .4, x + .4, 10.3, 11.1, 0, 1.8, { ...stone, lid: false });
+  const parapet = { ...cream, lid: white, under: true };
+  for (const [x0, x1] of [[-31.1, -29.6], [-19.8, -7.04], [7.04, 16]]) box(x0, x1, 12.3, 13.1, terrace[0], terrace[2], parapet);
+  box(-31.1, -30.75, .9, 12.3, terrace[0], terrace[2], parapet); box(30.75, 31.1, 1, 12.3, terrace[0], terrace[2], parapet);
+  // The second floor: windows above a long planter, and windows at the back.
+  const strip = { ...cream, style: 'stu_strip', bay: 1.5, floors: 1 }, small = { ...cream, style: 'stu_small', floors: 1 }, ribbon = { style: 'stu_band', bay: 4.6, floors: 1 }, lilac = { style: 'stu_lilac', bay: 3.7, floors: 1 };
+  for (const [x0, x1] of [[-30.7, -.9], [.9, 30.7]]) box(x0, x1, -.1, 2.3, terrace[1], 2.66, { ...stone, lid: white });
+  s.wall(line([-7.9, .84], [-19.4, .84]), 2.68, 4.2, strip);
+  s.wall(line([22.3, .84], [10.9, .84]), 2.68, 4.2, strip);
+  s.wall(line([-19.4, -28.84], [2.6, -28.84]), 2.3, 4.35, strip);
+  s.wall(line([13.2, -28.84], [22.4, -28.84]), 2.3, 4.35, { ...small, bays: 4 });
   for (const [a, b] of [[[-9.9, -26.03], [-17.6, -26.03]], [[13.6, -26.03], [.4, -26.03]], [[28.83, -4], [28.83, -21]]]) {
-    const w = line(a, b), wall = w.out.x * (P(0, -10).x - w.at(0).x) + w.out.z * (P(0, -10).z - w.at(0).z) > 0 ? line(b, a) : w;
-    s.wall(wall, .35, 1.75, { ...cream, style: 'stu_small', bay: 2.2, floors: 1 });
+    const w = line(a, b), middle = hallAt(0, -10), wall = w.out.x * (middle.x - w.at(0).x) + w.out.z * (middle.z - w.at(0).z) > 0 ? line(b, a) : w;
+    s.wall(wall, .35, 1.75, { ...small, bay: 2.2 });
   }
-
   s.shades([ringOf([[31, 13], [31, .5], [-31, .5], [-31, 13]])], 2);
 
-  // --- the three floors above: a front with gentle folds, every floor a little further back
-  const FRONT = [[25, -1.2], [15, 1.5], [-6, 2.2], [-18, .7], [-25.4, -1.6]], LEVEL = [8.75, 12.85, 16.95, 21.05];
-  const BACK = [[-25.4, -26.7], [-19.7, -26.7], [-19.7, -29], [22.7, -29], [22.7, -26.7], [25, -26.7]];
-  const back = [0, 1.25, 2.3];
-  back.forEach((by, k) => {
-    const [y0, y1] = [LEVEL[k] / 2, LEVEL[k + 1] / 2], last = k === 2, high = last ? y1 + RIM : y1, front = FRONT.map(([x, z]) => [x, z - by]), ring = ringOf([...front, ...BACK]);
-    for (const wall of wallsOf(ring)) {
-      const i = wall.index, long = wall.length;
-      if (i < 4) {                                                                                 // the front
-        const look = k === 1 ? soft : strip;
-        if (last && i < 2) s.front(wall, [y1, high, y0], cream, i ? [[long * .55, { style: 'stu_small', bays: 3, floors: 1 }], [0, { style: 'stu_strip', bay: 1.5, floors: 1 }]] : [[0, { style: 'stu_small', bays: 2, floors: 1 }]]);
-        else s.rows(wall, y0, last ? [[y1, { ...look, floors: 1 }], [high, cream]] : [[y1, { ...look, floors: 1 }]]);
-      } else {
-        const windows = i === 4 ? [[.6], [long - 4.6, { style: 'stu_strip', bay: 1.5, floors: 1 }], [0]]
-          : i === 7 ? [[.4], [10.9, { style: 'stu_strip', bay: 1.5, floors: 1 }], [14.2], [-.4, { style: 'stu_small', bays: k === 1 ? 3 : 4, floors: 1 }], [0]] : [[0]];
-        s.front(wall, [y1, high, y0], cream, windows);
+  /** A stretch [u0, u1] of a wall along a line of points whose corners look rounded. */
+  const bent = (points, [u0, u1], y0, y1, { bays = 1, floors = 1, turned = false, ...look }) => {
+    const walls = points.slice(1).map((q, i) => wallFrom(points[i], q)), size = [(u1 - u0) / bays, (y1 - y0) / floors];
+    const lean = (a, b) => { const x = a.x + b.x, z = a.z + b.z, by = (turned ? -1 : 1) / (Math.hypot(x, z) || 1); return [x * by, 0, z * by]; };
+    const normals = points.map((_, i) => lean((walls[i - 1] ?? walls[i]).out, (walls[i] ?? walls[i - 1]).out));
+    let run = 0;
+    walls.forEach((wall, i) => {
+      const a = Math.max(u0, run), b = Math.min(u1, run + wall.length), at = u => { const t = (u - run) / wall.length, p = wall.at(u - run); return { p, n: normals[i].map((v, k) => v + (normals[i + 1][k] - v) * t), c: (u - u0) / size[0] }; };
+      if (b - a > 1e-3) {
+        const [l, r] = turned ? [at(b), at(a)] : [at(a), at(b)];
+        s.face([[l.p.x, y0, l.p.z], [r.p.x, y0, r.p.z], [r.p.x, y1, r.p.z], [l.p.x, y1, l.p.z]], [l.n, r.n, r.n, l.n], { ...look, cells: [[l.c, 0], [r.c, 0], [r.c, floors], [l.c, floors]], size, many: [bays, floors], seed: 7 + Math.round(y0 * 5) % 40 });
       }
-    }
-    if (last) s.roof([ring], y1, { color: ROOF, cap: WHITE, rim: RIM });
-    else {                                                                                         // the floor of the balcony before the next floor, with a thin rail
-      const next = FRONT.map(([x, z]) => [x, z - back[k + 1]]);
-      s.level([ringOf([...front, ...[...next].reverse()])], y1, { color: '#dedbd2' });
-      for (let i = 1; i < front.length; i++) {
-        const wall = line(front[i - 1], front[i]);
-        s.wall(partOf(wall, 0, wall.length, -.04), y1, y1 + .16, { color: WHITE });
-        s.wall(wallFrom(wall.at(wall.length, -.1), wall.at(0, -.1)), y1, y1 + .16, { color: WHITE });
-        s.box(wall, [0, wall.length], [-.1, -.04], [y1 + .16, y1 + .2], { color: WHITE });
-        s.box(wall, [0, wall.length], [-.09, -.05], [y1 + .42, y1 + .47], { color: '#b7c9c4', under: true });
-      }
-    }
-    if (!k) s.level([ring], y0, { up: false, color: '#cbbfa8', open: .5 });
-  });
-  const top = LEVEL[3] / 2, roofBox = (x0, x1, z0, z1, high, look) => box(x0, x1, z0, z1, LEVEL[3], LEVEL[3] + high, look);
-  // Two rows of coolers, a pergola near the tower and the stair tower at the back.
-  s.coolers(F, [U(4), U(-22)], [V(-7), V(-3.2)], top, { step: 1.15 });
-  roofBox(8, 14, -24, -18, 2.6, { ...cream, lid: { color: ROOF } });
-  roofBox(16.5, 19, -12, -9.5, 1.3, { color: '#d5d8d6' });
-  const stair = ringOf([[3.4, -29.4], [8.8, -29.4], [8.8, -19], [3.4, -19]]), high = 23.5 / 2;
-  for (const wall of wallsOf(stair)) {
-    if (wall.index) s.wall(wall, top, high + RIM, cream);
-    else s.front(wall, [high - .5, high + RIM, 2.3], cream, [[1], [-1, { style: 'stu_slit', bays: 1, floors: 5 }], [0]]);
-  }
-  for (const x of [3.4, 8.8]) s.wall(x < 5 ? line([x, -29], [x, -29.4]) : line([x, -29.4], [x, -29]), 2.3, high + RIM, cream);
-  s.roof([stair], high, { color: ROOF, cap: WHITE, rim: RIM, shade: .5 });
-
-  // --- the round tower at the corner of the square, with one tall strip of windows, and the shaft behind it
-  const u = U(-30), v = V(-10), tall = 24.2 / 2, turn = a => a * Math.PI / 180;
-  for (const p of STUDENT_CONNECTED.prisms.filter(({ sourceName, minY }) => sourceName === 'RoundedCoreTower' && minY < 7)) s.body(p.polygon.map(({ x, z }) => P(x, z)), p.minY / 2, Math.min(p.maxY, 7) / 2, { ...cream, lid: false });
-  s.post(F, u, v, [3.5, tall + RIM], 2.3, { color: CREAM, sides: 20, lid: false });
-  s.post(F, u, v, [.5, tall - .7], 2.335, { color: CREAM, sides: 3, from: turn(8), to: turn(34), lid: false, style: 'stu_tower', bays: 1, floors: 6 });
-  s.roof([Array.from({ length: 20 }, (_, k) => { const a = -k * Math.PI / 10; return F.at(u + Math.sin(a) * 2.3, v + Math.cos(a) * 2.3); })], tall, { color: ROOF, cap: WHITE, rim: RIM, wide: .22, shade: .5 });
-  const shaft = ringOf([[-25.4, -11], [-29.4, -11], [-29.4, -20.4], [-25.4, -20.4]]);
-  for (const wall of wallsOf(shaft)) if (wall.index) s.front(wall, [LEVEL[3] / 2, top + RIM, 8.6 / 2], cream, wall.index === 1 ? [[1.4], [-.7, { style: 'stu_strip', bay: 1.5, floors: 3 }], [0]] : [[0]]);
-  s.roof([shaft], top, { color: ROOF, cap: WHITE, rim: RIM, shade: .5 });
-  s.level([shaft], 8.6 / 2, { up: false, color: '#cbbfa8', open: .5 });
-
-  // --- the pink stair between the two wings: a slanted slab, with white landings that wind around it
-  const slab = (x, facing) => {
-    const p = [P(x, -7.9), P(x, 2.6)], [a, b] = facing > 0 ? p : [p[1], p[0]], side = wallFrom(b, a), points = facing > 0 ? [[0, 8.3], [5.25, 8.3], [5.25, 17.2], [0, 15.2]] : [[0, 8.3], [5.25, 8.3], [5.25, 15.2], [0, 17.2]];
-    s.shape(side, points.map(([q, y]) => [q, y / 2]), { color: PINK });
+      run += wall.length;
+    });
+    return run;
   };
-  slab(28.4, 1); slab(27.2, -1);
-  box(27.2, 28.4, -7.9, -3.7, 3.5, 8.3, { color: PINK, lid: false });
-  s.wall(line([28.4, 2.6], [27.2, 2.6]), 8.3 / 2, 15.2 / 2, { color: PINK });
-  s.wall(line([27.2, -7.9], [28.4, -7.9]), 8.3 / 2, 17.2 / 2, { color: PINK });
-  s.level([ringOf([[27.2, -3.7], [28.4, -3.7], [28.4, 2.6], [27.2, 2.6]])], 8.3 / 2, { up: false, color: PINK, open: .5 });
-  s.face([P(27.2, -7.9), P(28.4, -7.9), P(28.4, 2.6), P(27.2, 2.6)].map(({ x, z }, i) => [x, (i < 2 ? 17.2 : 15.2) / 2, z]), [F.out.x * .18, .98, F.out.z * .18], { color: '#f0b5a8' });
-  s.wall(line([29.8, -2.48], [25.1, -2.48]), 3.35 / 2, 14.6 / 2, { color: PINK });
-  [[29.05, 4.45], [27.6, 8.4], [27.6, 12.35]].forEach(([cx, y], k) => {
-    const curve = (grow, steps = 14) => Array.from({ length: steps + 1 }, (_, i) => { const a = i * Math.PI / steps; return [cx + (4.1 + grow) * Math.cos(a), -2.38 + (6.72 + grow) * Math.sin(a)]; });
-    const outer = curve(0), inner = curve(-.35), low = (y - .7) / 2, floor = y / 2, high = (y + (k ? 1.05 : .02)) / 2;
-    for (let i = 1; i < outer.length; i++) {
-      s.wall(line(outer[i - 1], outer[i]), low, high, { color: WHITE });
-      if (k) s.wall(line(inner[i], inner[i - 1]), floor, high, { color: '#e2ddd2' });
-    }
-    const flat = (points, y2, look) => { const middle = P(cx, -2.38); for (let i = 1; i < points.length; i++) s.face([middle, P(...points[i - 1]), P(...points[i])].map(q => [q.x, y2, q.z]), [0, look.up === false ? -1 : 1, 0], look); };
-    flat(outer, low, { up: false, color: '#d8cfbf', open: .6 });
-    flat(k ? inner : outer, floor, { color: '#e6e1d6' });
-    if (k) for (let i = 1; i < outer.length; i++) s.face([outer[i - 1], outer[i], inner[i], inner[i - 1]].map(q => { const p = P(...q); return [p.x, high, p.z]; }), [0, 1, 0], { color: WHITE });
-  });
-  for (const [x0, x1, y] of [[31.6, 23.6, 4.45], [23.6, 31.6, 8.4], [31.6, 23.6, 12.35]]) {
-    const flight = [[U(x0), (y - .8) / 2], [U(x1), (y + 1.35) / 2]];
-    s.plate(F, flight[0][0] < flight[1][0] ? flight : [...flight].reverse(), .16, [V(-4.3), V(-2.1)], { top: { color: '#e6e1d6' }, under: { color: '#d88f82', open: .6 }, rim: { color: PINK } });
-  }
+  const longOf = points => points.slice(1).reduce((sum, q, i) => sum + Math.hypot(q.x - points[i].x, q.z - points[i].z), 0);
+  /** A thin white rail on a parapet. */
+  const rail = (wall, y) => {
+    s.box(wall, [0, wall.length], [-.11, -.05], [y + .13, y + .18], { ...white, under: true });
+    for (let u = .5; u < wall.length; u += 2.4) s.box(wall, [u, u + .05], [-.1, -.05], [y, y + .13], { color: '#d9dcd6', lid: false });
+  };
+  /** A deck with its parapet. `hidden` names the edges that lie inside other parts, `rails` those with a rail. */
+  const deck = (places, [low, floor, high], { hidden = [], rails = [] }) => {
+    const ring = ringOf(places), walls = wallsOf(ring);
+    for (const wall of walls) if (!hidden.includes(wall.index)) s.wall(wall, low, high, cream);
+    s.roof([ring], floor, { color: DECK, cap: WHITE, rim: high - floor, wide: .13, shade: .6 });
+    s.level([ring], low, { up: false, color: BELOW, open: .55 });
+    for (const wall of walls) if (rails.includes(wall.index)) rail(wall, high);
+  };
+  const windows = (y0, y1, from, to) => look => [[from, {}], [to, look], [y1, {}]];
 
-  // --- the wing towards the north: two bands of windows above a glazed ground floor behind columns
-  const WING = [[28.1, -9.1], [37.6, -1.1], [48.4, -1.9], [65.7, -1.9], [65.7, 33.2], [48.4, 32.6], [37.6, 19.5], [28.1, -6.6]], wing = ringOf(WING), low = 4.65 / 2, split = 9.2 / 2, wingTop = 13.4 / 2, wingHigh = 14.3 / 2;
-  for (const wall of wallsOf(wing)) {
-    const i = wall.index, neck = i === 0 || i === 6 || i === 7, y0 = neck ? 8.05 / 2 : low, glazed = { style: 'stu_strip', bay: 1.5, floors: 1 };
-    const rows = look => neck ? [[split, {}], [wingTop, look]] : [[split, look], [wingTop, look]];
-    if (i >= 3 && i <= 6) s.front(wall, [wingTop, wingHigh, y0], cream, i === 3 ? [[3], [9.5, rows({ style: 'stu_small', bays: 3, floors: 1 })], [-.8, rows(glazed)], [0]] : [[.7], [-.7, rows(glazed)], [0]]);
-    else s.front(wall, [wingTop, wingHigh, y0], cream, i === 7 ? [[0]] : [[.8], [-.8, rows({ style: 'stu_small', bay: 2.6, floors: 1 })], [0]]);
+  // --- the decks, every one a little further back, on beige columns over the terrace
+  deck(THIRD, third, { hidden: [3, 4, 18, 19], rails: [0, 1, 2] });
+  deck(FOURTH, fourth, { hidden: [3, 4, 10, 11, 12], rails: [0, 1, 2] });
+  for (const [x, z] of COLUMNS) box(x - .28, x + .28, z - .28, z + .28, terrace[1], third[0], { ...cream, lid: false });
+  // The fourth floor: a white grid with lilac curtains, white doors where the front bends.
+  const mid = windows(third[1], fourth[0], 5.3, 6.6), midLook = {
+    0: [[.9, mid({ style: 'stu_lobby', bays: 1, floors: 1 })], [2, mid({})], [0, mid(lilac)]], 1: [[6.4, mid(lilac)], [8.2, mid({ color: WHITE, style: 'slabs', bays: 3, floors: 1 })], [0, mid({ style: 'stu_ribbon', bays: 2, floors: 1 })]],
+    2: [[4.4, mid(lilac)], [4.9], [9.2, mid(ribbon)], [9.7], [-.5, mid(lilac)], [0]], 8: [[1], [-6.5, mid(ribbon)], [0]]
+  };
+  for (const wall of wallsOf(moved(ringOf(FOURTH), -.5))) if (![3, 4, 10, 11, 12, 13].includes(wall.index)) s.front(wall, [fourth[0], fourth[0], third[1]], cream, midLook[wall.index] ?? [[0]]);
+  // The fifth: green glass all along, under the edge of the top floor.
+  const inset = moved(ringOf(TOP), -.4), all = ringOf(TOP), fifth = [all[0], hallAt(16.3, 6.24), inset[2], inset[3], inset[4], ...all.slice(5)], high = windows(fourth[1], top[0], 7.5, 8.75);
+  const highLook = {
+    1: [[3, high({ ...ribbon, color: '#dfe7d6' })], [3.4], [0, high(ribbon)]], 2: [[-1.4, high(ribbon)], [-.8, high({ color: WHITE, style: 'stu_lobby', bays: 1, floors: 1 })], [0, high(ribbon)]], 3: [[-.3, high(ribbon)], [0]],
+    8: [[.2], [11.8, [[7.75, {}], [8.6, ribbon], [top[0], {}]]], [-.1, [[7.75, {}], [8.6, { color: WHITE, style: 'slabs', bays: 2, floors: 1 }], [top[0], {}]]], [0]]
+  };
+  for (const wall of wallsOf(fifth)) if (![0, 4, 10, 11].includes(wall.index)) s.front(wall, [top[0], top[0], fourth[1]], cream, highLook[wall.index] ?? [[0]]);
+
+  // --- the top floor with its long ribbon; towards the wing only single windows
+  const [bottom, roof, edge] = top, band = look => [[9.9, {}], [11, look], [edge, {}]], one = { style: 'stu_ribbon', bays: 1, floors: 1 };
+  const topLook = {
+    1: [[1.1], [2.2, band(one)], [3.1], [4.2, band(one)], [5.1], [6.2, band(one)], [0]], 2: [[.6], [0, band(ribbon)]], 3: [[-2.1, band(ribbon)], [-1.7], [-.2, band(one)], [0]],
+    5: [[.2], [2.8, band(ribbon)], [0]], 8: [[.2], [11.8, band(ribbon)], [-.1, band({ color: WHITE, style: 'slabs', bays: 2, floors: 1 })], [0]]
+  };
+  for (const wall of wallsOf(all)) {
+    const i = wall.index;
+    if (i === 4) continue;
+    if (i === 0) s.front(wall, [edge, edge, wing[1]], cream, [[2], [3.1, [[9.9, {}], [11, one], [edge, {}]]], [6], [7.1, [[9.9, {}], [11, one], [edge, {}]]], [0]]);
+    else if (i === 11) s.wall(wall, third[1], edge, cream);
+    else if (i !== 10) s.front(wall, [edge, edge, bottom], cream, topLook[i] ?? [[0]]);
+    else {
+      // The slanted back is one flat wall with three rows of small windows, no two alike.
+      const cuts = [[[.3, 1.7], [2.75, 4.05], [5.2, 6.5], [7.6, 8.9], [10.1, 11.4]], [[1.6, 2.6], [3, 5.9], [6.3, 7.3], [7.8, 10.6], [11, 11.95]], [[1, 3.6], [4.6, 5.8], [6.8, 8.05], [9.1, 10.4]]];
+      let from = third[1];
+      for (const [k, y0, y1, to] of [[2, 5.75, 6.4, 7.2], [1, 8, 8.7, 9.3], [0, 10.1, 10.8, edge]]) {
+        s.wall(wall, from, y0, cream); s.wall(wall, y1, to, cream);
+        s.front(wall, [y1, y1, y0], cream, [...cuts[k].flatMap(([a, b]) => [[a], [b, { style: 'stu_ribbon', bays: Math.max(1, Math.round((b - a) / 1.4)), floors: 1 }]]), [0]]);
+        from = to;
+      }
+    }
   }
-  s.roof([wing], wingTop, { color: ROOF, cap: WHITE, rim: RIM });
-  s.level([ringOf([WING[1], WING[2], WING[3], WING[4], WING[5], WING[6]])], low, { up: false, color: '#d3c8b3', open: .55 });
-  s.level([ringOf([WING[0], WING[1], WING[6], WING[7]])], 8.05 / 2, { up: false, color: '#d3c8b3', open: .55 });
-  s.wall(line(WING[6], WING[1]), low, 8.05 / 2, cream);
-  const ground = ringOf([[38, 1.1], [48.4, .3], [64, .3], [64, 25.4], [48.4, 23.6], [38, 11.5]]);
-  for (const wall of wallsOf(ground)) s.front(wall, [low, low], cream, wall.index === 3 || wall.index === 4 ? [[.35], [-.35, [[.3, {}], [1.85, { style: 'stu_lobby', bay: 2, floors: 1 }], [low, {}]]], [0]] : [[.8], [-.8, [[.35, {}], [1.85, { style: 'stu_small', bay: 2.4, floors: 1 }], [low, {}]]], [0]]);
-  for (const [x, z] of [[39.6, 18], [45, 24.15], [51, 30.6], [57, 31.05], [63.7, 31.18]]) box(x - .28, x + .28, z - .31, z + .31, 0, 4.65, { ...stone, lid: false });
-  // Its roof: a long skylight, two rows of coolers, vents.
-  s.gable(wallFrom(P(54.5, 24), P(54.5, 8)), [0, 8], [-1.2, 1.2], wingTop + .3, .75, { color: '#b9c48f', end: '#d8d4c6', over: 0, style: 'skylight' });
-  s.box(wallFrom(P(54.5, 24), P(54.5, 8)), [-.1, 8.1], [-1.3, 1.3], [wingTop, wingTop + .3], { color: '#c98a5a' });
-  s.coolers(wallFrom(P(46.4, 27), P(46.4, 7)), [0, 10], [-1.4, 1.4], wingTop, { step: 1.15 });
-  for (const [x, z] of [[36, 6], [41, 12], [59.5, 6], [60, 19], [40, 2.5]]) box(x - .5, x + .5, z - .5, z + .5, 13.4, 14.5, { color: '#d5d8d6' });
+  s.level([all], bottom, { up: false, color: BELOW, open: .6 });
+  s.roof([all], roof, { color: ROOF, cap: WHITE, rim: edge - roof, wide: .24 });
+  // Rows of coolers with their pipes along the south-western half of the roof.
+  for (const [x0, x1, z0, z1] of [[-22.2, -3.5, -8.1, -6.3], [-27.5, -18, -10.4, -8.6], [-9.1, -3.7, -10.3, -8.5]]) s.coolers(F, [U(x1), U(x0)], [V(z0), V(z1)], roof, { step: 1.02 });
+  box(-27.6, -3, -6.2, -5.8, roof, roof + .12, { color: '#b98d6c' });
+
+  // --- the tall end: a round corner with a slit and broad windows, a slanted glass roof, a column of windows on the side of the road
+  const outline = endRing(6), bend = ringOf(outline.slice(0, -2)), round = longOf(bend), group = { ...cream, style: 'stu_ribbon' }, slit = { ...cream, style: 'stu_slit', bays: 1 };
+  bent(bend, [0, .25], FOOT, END.low, cream); bent(bend, [2.05, round], FOOT, END.low, cream);
+  let from = FOOT;
+  for (const [to, look] of [[.5, cream], [1.9, group], [2.9, slit], [4.1, group], [5.2, slit], [6.4, group], [11.2, slit], [END.low, cream]]) {
+    if (look === slit) { bent(bend, [.25, .95], from, to, cream); bent(bend, [.95, 1.35], from, to, { ...slit, floors: Math.max(1, Math.round((to - from) / 1.2)) }); bent(bend, [1.35, 2.05], from, to, cream); }
+    else bent(bend, [.25, 2.05], from, to, look);
+    from = to;
+  }
+  const west = line(outline.at(-3), [END.west, END.back]), at = z => (outline.at(-3)[1] - z) / 2, [z0, z1] = END.slope, pale = { color: '#bccdc0' };
+  s.front(west, [END.low, END.low, FOOT], cream, [[at(-7.9)], [at(-10.6), [[.5, {}], [1.7, group], [2.5, pale], [3.8, group], [4.7, pale], [6, group], [6.9, pale], [8.2, group], [9.1, pale], [11.6, { ...group, floors: 2 }], [END.low, {}]]], [0]]);
+  s.shape(west, [[at(z0), END.low], [west.length, END.low], [west.length, END.high], [at(z1), END.high]], cream);
+  s.shape(west, [[.1, 8.55], [at(-6.3), 8.55], [at(-6.3), 11.6], [.1, 11.6]], { color: '#eceee9', style: 'slabs', out: .05 });
+  const east = line([END.east, END.back], [END.east, -.4]), back = line([END.west, END.back], [END.east, END.back]);
+  s.wall(wallFrom(east.at(0), east.at(2.1)), fourth[1], END.low, cream); s.wall(wallFrom(east.at(2.1), east.at(east.length)), roof, END.low, cream);
+  s.shape(east, [[0, END.low], [(z0 - END.back) / 2, END.low], [(z1 - END.back) / 2, END.high], [0, END.high]], cream);
+  s.wall(wallFrom(back.at(0), back.at(.65)), FOOT, END.high, cream); s.wall(wallFrom(back.at(.65), back.at(back.length)), third[1], END.high, cream);
+  s.wall(line([END.east, -1.2], [END.east, -.4]), third[1], top[0], cream);
+  const wide = (END.east - END.west) / 2;
+  s.sheet(west, [[at(z0), END.low], [at(z1), END.high]], [-wide, 0], { color: WHITE, style: 'stu_white' });
+  s.roof([ringOf([...outline.slice(0, -2), [-45.6, z0], [END.east, z0]])], END.low - .35, { color: ROOF, cap: WHITE, rim: .35, wide: .2, shade: 0 });
+  s.roof([ringOf([[END.west, z1], [END.west, END.back], [END.east, END.back], [END.east, z1]])], END.high - .3, { color: ROOF, cap: WHITE, rim: .3, wide: .2, shade: 0 });
+
+  // --- beside the terrace the house stands on the ground
+  const ground = { 0: [[.4], [2.3, [[1.05, { color: '#b39067', style: 'shutter' }], [2.9, {}], [4.2, group]]], [2.7], [-.2, [[1.05, { ...white, style: 'slabs', bays: 2 }], [2.9, {}], [4.2, group]]], [0]], 3: [[0]], 4: [[0]] };
+  for (const wall of wallsOf(ringOf(WEST))) if (ground[wall.index]) s.front(wall, [third[0], third[0], FOOT], cream, ground[wall.index]);
+  s.wall(line([-31, -18.6], [-31, -.7]), terrace[1], third[0], cream);
+  box(-40.5, -31, -.7, -.15, terrace[0], terrace[2], parapet);
+
+  // --- the stair tower at the back, with a slit all the way up its round end
+  const shaft = [...SHAFT.body, ...shaftEnd().reverse()], half = ringOf(shaftEnd().reverse()), turn = longOf(half), foot = ringOf(shaftEnd(30, 150, 6).reverse());
+  for (const wall of wallsOf(ringOf(shaft))) if (wall.index < 4 || wall.index === shaft.length - 1 || wall.index === 4) s.wall(wall, third[1], SHAFT.high, cream);
+  const slot = [turn / 2 - .24, turn / 2 + .24];
+  bent(half, [0, slot[0]], third[1], SHAFT.high, cream); bent(half, [slot[1], turn], third[1], SHAFT.high, cream);
+  bent(half, slot, third[1], 13, { ...slit, floors: 6 }); bent(half, slot, 13, SHAFT.high, cream);
+  const lower = longOf(foot), gap = [lower / 2 - .24, lower / 2 + .24];
+  bent(foot, [0, gap[0]], FOOT, third[1], cream); bent(foot, [gap[1], lower], FOOT, third[1], cream);
+  bent(foot, gap, FOOT, 1.2, cream); bent(foot, gap, 1.2, third[1], { ...slit, floors: 3 });
+  s.roof([ringOf(shaft)], SHAFT.roof, { color: ROOF, cap: WHITE, rim: SHAFT.high - SHAFT.roof, shade: .5 });
+
+  // --- the pink wall and the white landings of the stair that winds around it
+  const flat = pts => ringOf(pts), P = (q, t) => hallAt(...pinkAt(q, t));
+  s.body([P(0, PINK.half), P(PINK.long, PINK.half), P(PINK.long, -PINK.half), P(0, -PINK.half)], FOOT, PINK.high, { color: PINK_WALL, lid: { color: '#f2bfb2' } });
+  const outer = flat(landingEdge(PINK.reach, 10)), within = flat(landingEdge(PINK.reach - .22, 10)), around = longOf(outer), along = longOf(within), decks = [terrace[1], third[1], fourth[1]];
+  const platform = flat([...landingEdge(PINK.reach, 10), pinkAt(PINK.from, PINK.half), pinkAt(0, PINK.half), pinkAt(0, -PINK.half), pinkAt(4.6, -PINK.half)]);
+  PINK.landings.forEach((y, k) => {
+    const under = k ? y - .5 : FOOT, high = y + .9, to = PINK.flights[k], rise = decks[k] - y, start = to - rise / .62 * 2, side = wallFrom(P(PINK.from, PINK.reach), P(to, PINK.reach)), bendAt = (start - PINK.from) / 2;
+    bent(outer, [0, around], under, high, k ? white : cream);
+    bent(within, [0, along], y, high, { color: SHADED, turned: true });
+    outer.slice(1).forEach((q, i) => { const p = outer[i], a = within[i], b = within[i + 1]; s.face([p, q, b, a].map(({ x, z }) => [x, high, z]), [0, 1, 0], white); });
+    s.level([platform], y, { color: '#e2dccf' });
+    if (k) s.level([platform], under, { up: false, color: BELOW, open: .6 });
+    // From the landing the parapet goes on level, then climbs with the flight to the deck.
+    const profile = [[0, y], [bendAt, y], [side.length, decks[k]]], deep = (PINK.reach - PINK.half) / 2;
+    s.sheet(side, profile, [-deep, 0], { color: '#ddd6c8' });
+    s.sheet(side, [...profile].reverse().map(([u, h]) => [u, h - .5]), [-deep, 0], { color: BELOW, open: .6 });
+    const climb = [[0, y + .2], [bendAt, y + .2], [side.length, decks[k] + .2]];
+    s.band(side, climb, .7, [-.11, 0], k ? white : cream);
+    const facing = wallFrom(P(to, PINK.reach - .22), P(PINK.from, PINK.reach - .22)), back = u => side.length - u;
+    s.shape(facing, [[back(bendAt), y], [back(0), y], [back(0), high], [back(bendAt), high]], { color: SHADED });
+    s.shape(facing, [[0, decks[k]], [back(bendAt), y], [back(bendAt), high], [0, decks[k] + .9]], { color: SHADED });
+  });
+  // The lane between the pink wall and the wing, level with the upper landing.
+  s.body(flat([pinkAt(4.6, -PINK.half), pinkAt(13.1, -PINK.half), WING[1], pinkAt(4.6, -PINK.reach)]), 5.8, PINK.landings[2], { ...cream, lid: { color: '#d3d0c8' }, under: true });
+
+  // --- the wing: one storey on pillars, with a ribbon of green glass
+  const [low, wingRoof, wingEdge] = wing, glazed = [[5.4, {}], [6.35, ribbon], [wingEdge, {}]], wings = ringOf(WING);
+  const louvres = [[4.5, {}], [4.8, white], [5.9, {}], [6.2, white], [wingEdge, {}]], pair = [[2.6, {}], [3.3, one], [5.3, {}], [6, one], [wingEdge, {}]];
+  const wingLook = { 1: [[1.5, glazed], [0]], 2: [[.3], [0, glazed]], 3: [[.2], [5.6, glazed], [0]], 4: [[.3], [-.3, glazed], [0]], 8: [[.2], [1.2, pair], [0]], 10: [[.2], [1.4, louvres], [2.4], [3.6, louvres], [6.9], [7.9, pair], [0]] };
+  for (const wall of wallsOf(wings)) {
+    const i = wall.index;
+    if (i === 13 || i === 14) continue;
+    s.front(wall, [wingEdge, wingEdge, i > 5 && i < 11 ? FOOT : low], cream, wingLook[i] ?? [[0]]);      // its north-eastern end and its back stand on the ground
+  }
+  s.roof([wings], wingRoof, { color: ROOF, cap: WHITE, rim: wingEdge - wingRoof, wide: .24 });
+  s.level([wings], low, { up: false, color: BELOW, open: .5 });
+  // Its closed block beside the stair has two rows of upright slots, the one beyond the passage a glazed front.
+  const slots = [[.9, {}], [2.6, { style: 'stu_slot', bay: .95, floors: 1 }], [3.3, {}], [4.05, { style: 'stu_slot', bay: .95, floors: 1 }], [low, {}]];
+  for (const wall of wallsOf(ringOf(MIDDLE))) if (wall.index < 4) s.front(wall, [wall.index % 3 ? low : 1.75, wall.index % 3 ? low : 1.75, FOOT], cream, wall.index % 3 ? [[.3], [-.3, slots], [0]] : [[0]]);
+  for (const wall of wallsOf(ringOf(MIDDLE_ABOVE))) if (!(wall.index === 1 || wall.index === 2)) s.wall(wall, 1.75, low, cream);
+  for (const wall of wallsOf(ringOf(EAST))) {
+    const i = wall.index, facade = [[.35, {}], [3.9, { style: 'stu_lobby', bay: 1.8, floors: 2 }], [low, {}]];
+    if (i < 2 || i > 5) s.front(wall, [low, low, FOOT], cream, i === 7 || i === 8 ? [[.35], [-.35, facade], [0]] : [[0]]);
+  }
+  for (const [x, z] of PILLARS) box(x - .28, x + .28, z - .31, z + .31, FOOT, low, { ...stone, lid: false });
+  // Its roof: a greenhouse with its pipes, a double row of coolers, vents. A pale glass roof leans against its back above the passage.
+  const house = line([50.6, 19.7], [50.6, 7.3]), cooler = line([50.1, 36.6], [50.1, 22.8]);
+  s.box(house, [-.05, house.length + .05], [-.95, .95], [wingRoof, wingRoof + .35], { color: '#cfc6b0' });
+  s.gable(house, [0, house.length], [-.9, .9], wingRoof + .35, .8, { color: '#c9cdb0', end: '#c9cfae', over: 0, style: 'stu_house' });
+  box(47.6, 48.2, 4.2, 20.9, wingRoof, wingRoof + .14, { color: '#b9754c' }); box(42.3, 47.6, 4.2, 4.8, wingRoof, wingRoof + .14, { color: '#b9754c' });
+  s.coolers(cooler, [0, cooler.length], [-1.15, 1.15], wingRoof, { step: 1.02 });
+  for (const [x, z] of [[24, 20.7], [38.4, 18.2], [42.8, 25.7], [46, 23.3], [55.6, 26.2], [59.4, 25.5], [58.8, 18.7], [56.1, 11.3], [58.9, 5.1], [45.9, .4]]) box(x - .4, x + .4, z - .4, z + .4, wingRoof, wingRoof + .5, { color: '#d5d8d6' });
+  const [a, b, c, d] = [[33.9, 7.3], [41.5, 7.9], [41.5, 4.9], [33.9, 4.9]].map(place => hallAt(...place)), up = wallFrom(d, c), tilt = [up.out.x * .55, .83, up.out.z * .55];
+  s.face([[d.x, third[2], d.z], [c.x, third[2], c.z], [b.x, 6.5, b.z], [a.x, 6.5, a.z]], tilt, { color: '#c3d1c3', style: 'seam', cells: [[0, 0], [5, 0], [5, 2], [0, 2]], size: [.76, .9], many: [5, 2] });
 }
