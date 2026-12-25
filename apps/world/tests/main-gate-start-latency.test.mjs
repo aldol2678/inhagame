@@ -1,3 +1,6 @@
+import { readFileSync as readNpcStartupFile } from "node:fs";
+const npcStartupSource = readNpcStartupFile(new URL("../src/runtime/world-npc-startup.ts", import.meta.url), "utf8");
+const npcStartupBody = npcStartupSource.slice(npcStartupSource.indexOf("export async function loadWorldNpcRuntime")).replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "").replace("worldClock: worldClock,", "worldClock,");
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -188,9 +191,9 @@ test("runtime wiring: lobby hold, staged startup and quest-only lobby readback",
   assert.match(runtime, /isSimulationHeld = \(\) => false/);
   assert.match(runtime, /function update\(dt\) \{\n\s+if \(isSimulationHeld\(\) \|\| !stepStartup\(\)\) return;/,
     "the held lobby returns before any simulation work");
-  assert.match(main, /isSimulationHeld: \(\) => lobbyWorld\.active/);
+  assert.match(npcStartupBody, /isSimulationHeld: \(\) => lobbyWorld\.active/);
   assert.match(main, /getQuest: npcQuestStatus,/, "lobby quest highlight uses the light quest readback");
-  assert.doesNotMatch(main, /createNpcNavigator\(/, "main.js never builds a navigator in a click handler");
+  assert.doesNotMatch(main + npcStartupBody, /createNpcNavigator\(/, "main.js never builds a navigator in a click handler");
 });
 
 test("NPC dwell bounds prefilter is exactly equivalent to the full polygon check", () => {

@@ -531,7 +531,10 @@ assert.match(lobbySpawnRegistrySource, /BACK_GATE[\s\S]*unlockType:\s*SPAWN_UNLO
   "P1.5 registry binds Back Gate unlock to the authored Main 1 quest id");
 assert.match(lobbyBackGateSource, /canStart:\s*\(\) => canStartSpawn\(refresh\(\)\)/,
   "P1.5 Back Gate startability refreshes the shared Spawn Registry contract");
-assert.match(mainSource, /spawnProgressContext[\s\S]*QUEST_ID[\s\S]*backGateLock\.refresh\(\)/,
+assert.match(mainSource, /spawnProgressContext[\s\S]*QUEST_ID[\s\S]*return loadWorldNpcRuntime\(\{[\s\S]*?get backGateLock\(\) \{ return backGateLock; \}/,
+  "P1.5 Main 1 progress and Back Gate lock are connected to NPC startup");
+const npcStartupSource = readFileSync(new URL("./src/runtime/world-npc-startup.js", import.meta.url), "utf8");
+assert.match(npcStartupSource, /d\.questRuntime\.update\([\s\S]*d\.backGateLock\.refresh\(\)/,
   "P1.5 Main 1 completion is re-read before Back Gate is offered as a start point");
 assert.match(lobbyTransitionSource, /fadeSeconds:\s*0\.16/,
   "P0.6 fades lobby chrome before the world handoff");
@@ -688,10 +691,10 @@ assert.match(campusCss, /\.shop-panel-wallet\[hidden\] \{ display: none; \}/, "t
 assert.match(campusCss, /\.shop-panel-titles \{ min-width: 0; \}/, "the shop header titles can shrink at 360px");
 console.log("Student Center shop wallet balance static contracts PASS");
 // Student Center shop world entry: withdrawn together with its marker and vendors.
-assert.doesNotMatch(m3MainSource + frameReadbacksSource, /contextActions\.set\("student-center-shop"|shopEntry|createShopWorldInteraction|createStudentVendorInteraction/,
+assert.doesNotMatch(m3MainSource + frameReadbacksSource + npcStartupSource, /contextActions\.set\("student-center-shop"|shopEntry|createShopWorldInteraction|createStudentVendorInteraction/,
   "no Student Center world entry competes in the shared interaction slot");
 assert.doesNotMatch(campusHtml, /id="shop-world-label"/, "the Student Center world marker is gone");
-assert.match(m3MainSource, /studentCenterVendors: false/, "the NPC runtime does not pin Student Center vendors");
+assert.match(npcStartupSource, /studentCenterVendors: false/, "the NPC runtime does not pin Student Center vendors");
 assert.match(frameReadbacksSource, /contextActions\.set\("dorm-furniture-shop", dormShop\.contextAction\(\)\)/,
   "the dormitory counter keeps its place in the shared interaction slot");
 console.log("Student Center shop world entry retirement static contracts PASS");
@@ -742,7 +745,7 @@ console.log("Mobility Book P0.8 static contracts PASS");
   assert.match(m3MainSource, /onPurchase: commerceBindings\.purchase/);
   const commerceSource = readFileSync(new URL("./src/inventory/world-commerce-panel-bindings.js", import.meta.url), "utf8");
   assert.match(commerceSource, /purchase\(\) \{\s*const inventoryRead = d\.inventory\.refresh\("purchase"\);\s*void d\.loadout\.refresh\("purchase"\);\s*return inventoryRead;/, "shop purchase returns the server Inventory read for ownership confirmation");
-  assert.match(m3MainSource, /void inventory\.refresh\("reward"\)/, "MCM reward re-reads the inventory");
+  assert.match(npcStartupSource, /if \(reward.entries.some\(entry => entry.grantType === "ITEM"\)\)\s*void d\.inventory\.refresh\("reward"\)/, "NPC item reward re-reads the inventory");
   assert.match(campusCss, /body\[data-lobby-shell="true"\] > #inventory-panel,/, "the lobby shell hides the inventory panel");
 }
 console.log("Inventory P0 static contracts PASS");

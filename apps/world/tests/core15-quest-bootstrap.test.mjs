@@ -219,8 +219,9 @@ test('Main 2 can be switched on after the runtime is built', async () => {
 
 test('wiring: NPCs never wait on an unbounded flag, and a late quest flag reaches the runtime', () => {
   const main = read('../src/main.js');
-  const loader = main.slice(main.indexOf('async function loadOptionalNpcRuntime'),
-    main.indexOf('places.onPlaceZoneChanged'));
+  assert.match(main, /return loadWorldNpcRuntime\(\{/);
+  const source = read('../src/runtime/world-npc-startup.ts');
+  const loader = source.slice(source.indexOf('export async function loadWorldNpcRuntime')).replace(/\(0, d\.(\w+)\)/g, '$1').replace(/\bd\./g, '');
   assert.doesNotMatch(loader, /fetch\('\/api\/(npc-ai|world-quest)'/, 'flags go through the bounded probe');
   assert.match(loader, /probeFeatureFlag\('\/api\/npc-ai'\)/);
   assert.match(loader, /probeFeatureFlag\('\/api\/world-quest'\)/);
