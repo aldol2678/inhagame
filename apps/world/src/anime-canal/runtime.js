@@ -15,6 +15,7 @@ import { buildingOutlines } from './building-outlines.js';
 import { PLANT_DATA } from './plant-data.js';
 import { growPlants, unpackPlants } from './plant-list.js';
 import { isOldPlant } from './old-plants.js';
+import { isOldWeather } from './old-weather.js';
 import { createAnimeTrees } from './trees.js';
 import { animeTownSteps } from './town.js';
 import { landHeight, townPlan } from './town-plan.js';
@@ -155,7 +156,7 @@ function runLook({
   // Buildings and today's trees are rebuilt whenever a chunk streams in. Both are
   // seen to in the same frame, so today's look never shows for a moment. Moving
   // what is drawn anew to no layer leaves its own state alone.
-  const isGone = entity => (shown.has(trees) && isOldPlant(entity.name)) || (shown.has(buildings) && buildings.replaces(entity));
+  const isGone = entity => (shown.has(trees) && isOldPlant(entity.name)) || (shown.has(buildings) && buildings.replaces(entity)) || (shown.has(ground) && isOldWeather(entity.name));
   const hidden = new Map(), layers = createLayerWatch(chunkRenderer.parent, () => Boolean(chunkRenderer.lean));
   function takeOverLayers() {
     if (!layers.changed()) return;
