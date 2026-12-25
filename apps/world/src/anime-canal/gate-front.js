@@ -1,4 +1,5 @@
 import { moved, wallFrom } from './building-shapes.js';
+import { LANE_MOUTH } from './canal-roads.js';
 
 // The main gate and both sides of 소성로 before it as they really lie: kerbs,
 // islands, the guard's booth, the two low walls with the name of the university, and
@@ -46,9 +47,9 @@ export const EAST_LAWN = Object.freeze([[15.7, -83.5], [14.8, -84.8], [14.35, -8
 
 /** The lane from the gate to the wood before 6·9호관. In the game it runs up to four units farther north, across the lawn. Its middle line, for the maps and the guide. */
 export const EAST_LANE = Object.freeze([[14.6, -89.25], [51.2, -89.4], [55.3, -87.9], [58.1, -85.2], [59.8, -81.8]].map(Object.freeze)), EAST_LANE_WIDTH = 2.6;
-/** Where the game has that lane: the straight line across the lawn, and its three points with the places they have here. */
+/** Where the game has that lane: the straight line across the lawn, and its three points with the places they have here; at last the mouth of the lane across the western lawns. */
 export const NO_LANE = Object.freeze([[14.6, -87.61], [57.44, -85.62]].map(Object.freeze));
-export const LANE_MOVES = Object.freeze([[NO_LANE[0], EAST_LANE[0]], [NO_LANE[1], EAST_LANE[2]], [Object.freeze([59.8, -83.95]), EAST_LANE[4]]].map(Object.freeze));
+export const LANE_MOVES = Object.freeze([[NO_LANE[0], EAST_LANE[0]], [NO_LANE[1], EAST_LANE[2]], [Object.freeze([59.8, -83.95]), EAST_LANE[4]], LANE_MOUTH].map(Object.freeze));
 /** A road of the open map as it really runs east of the gate; every other line is left as it is. */
 export function eastWay(line) {
   const [from, to, bend] = LANE_MOVES.map(([old]) => old), near = (p, q) => !!p && Math.hypot(p[0] - q[0], p[1] - q[1]) < .3;

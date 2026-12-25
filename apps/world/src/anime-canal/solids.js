@@ -5,6 +5,7 @@ import { setRaisedGround } from '../roadview-layout.js';
 import { setDetours } from '../walk-ways.js';
 import { setAddedObstacles } from '../world-collision.js';
 import { aircraftSolids, isOldAircraft } from './aircraft.js';
+import { LAWN_PLANTER } from './canal-roads.js';
 import { carSolids } from './car-list.js';
 import { backSolids, rearSolids } from './hall-back.js';
 import { lawSolids, lawWalk } from './law-front.js';
@@ -30,10 +31,12 @@ import { isOldTower, SHOWN_TOWER, towerSolids } from './tower-square.js';
 
 // `finite` keeps the camera out of the outline itself, not of the strip of empty ground in line with a long fence.
 const frozen = solid => Object.freeze({ ...solid, finite: true, polygon: Object.freeze(solid.polygon.map(({ x, z }) => Object.freeze({ x, z }))) });
+/** The bowl of shrubs before 정석, as an outline of twelve sides. */
+const bowl = () => { const { x, z, radius, high } = LAWN_PLANTER; return { id: 'lawn_bowl', polygon: Array.from({ length: 12 }, (_, k) => { const a = (k + .5) / 12 * 2 * Math.PI; return { x: x + Math.cos(a) * radius, z: z + Math.sin(a) * radius }; }), minY: 0, maxY: high }; };
 /** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. Terraces and gardens need their hills. */
 export const builtSolids = ({ hills = true } = {}) => [
   ...neighbourHouses().filter(({ id }) => id.startsWith('real_')).flatMap(house => solidParts(house).map((part, k) => ({ id: `${house.id}_${k}`, ...part }))),
-  ...addedSports(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...studentSolids(), ...gateSolids(), ...(hills ? [...frontSolids(), ...gardenSolids(), ...backSolids(), ...towerSolids()] : [])
+  ...addedSports(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...studentSolids(), ...gateSolids(), bowl(), ...(hills ? [...frontSolids(), ...gardenSolids(), ...backSolids(), ...towerSolids()] : [])
 ].map(frozen);
 /** All of it. */
 export const addedSolids = options => [...builtSolids(options), ...carSolids().map(frozen)];

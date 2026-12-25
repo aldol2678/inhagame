@@ -54,6 +54,9 @@ vec2 acPool(vec2 d) { return vec2(dot(d, ${gl2(...CANAL_FRAME.rowA)}), dot(d, ${
 // here instead of coming from screen derivatives.
 vec4 acPaint(vec2 p, float scale) { return texture2DLod(uAcPaint, p * scale, max(0.0, log2(256.0 * scale * acPixel))); }
 
+// A line on the floor, so wide to each side of its middle, no thinner than a pixel.
+float acLine(float d, float wide) { return acFall(wide, wide + acPixel * 1.4 + .01, abs(d)) * min(1.0, wide * 2.6 / max(acPixel, 1e-4)); }
+
 float acWallTime(vec2 q, vec2 r) {
   vec2 t = (HALF - q * sign(r)) / (abs(r) + 1e-5);
   return min(t.x, t.y);
@@ -170,7 +173,7 @@ void main(void) {
     vec2 f = s + bent.xz * under;
     float wash = acPaint(f, .048).r;
     vec4 near = acPaint(f, .31);
-    float gateward = acFall(-30.0, 8.0, f.x);
+    float coat = acFall(17.0, 23.0, f.x + wash * 8.0 - 4.0);
     vec3 floorColor = mix(${glColor(C.waterFloor)}, ${glColor(C.waterFloorDeep)}, smoothstep(.30, .66, wash)) * (.80 + near.g * .40);
 #ifdef AC_LITE
     float curl = wash - .5;
@@ -178,10 +181,16 @@ void main(void) {
     float curl = acPaint(f + 3.1, .13).r - .5;
 #endif
     float flakes = acPaint(f + vec2(curl, -curl) * 5.2, .066).r + (near.a - .5) * .10;
-    // Old turquoise paint: loose strokes near the hall, whole patches towards the gate.
+    // Turquoise paint: loose strokes of an old coat before the hall, a fresh one over all the rest.
     float strokes = acFall(.006, .034, abs(flakes - .50)) * smoothstep(.42, .62, wash + near.g * .10);
-    float patches = smoothstep(.70 - gateward * .44, .80 - gateward * .36, flakes);
-    floorColor = mix(floorColor, ${glColor(C.waterPaint)} * (.80 + near.g * .34), clamp(max(strokes * .80, patches), 0.0, 1.0) * mix(.42, .90, gateward));
+    float patches = smoothstep(.70, .80, flakes);
+    vec3 paint = ${glColor(C.waterPaint)} * (.80 + near.g * .34) * mix(1.0, .84 + wash * .30, coat);
+    floorColor = mix(floorColor, paint, max(clamp(max(strokes * .80, patches), 0.0, 1.0) * .42, coat * .97));
+    // Across it lies the low sill between both basins, along it a drain and a hose.
+    float seam = max(acLine(f.x - 1.35, .05), acLine(f.y, .028) * step(-20.0, f.x) * step(f.x, 21.0) * .7);
+    floorColor *= 1.0 - seam * .50;
+    floorColor = mix(floorColor, paint * 1.35, acLine(f.x, .04) * .6);
+    floorColor = mix(floorColor, vec3(.26, .29, .19), acLine(f.y + 1.55, .035) * step(f.x, 0.0) * .7);
 #ifndef AC_LITE
     float pebble = acPaint(f + 1.7, .92).g;                                   // stones and fallen leaves
     floorColor = mix(floorColor, mix(vec3(.13, .09, .05), vec3(.46, .25, .10), step(.5, fract(wash * 23.0))), smoothstep(.81, .87, pebble) * .60);
@@ -192,7 +201,7 @@ void main(void) {
     web *= acPaint(f - vec2(time * .035, time * .053), .17).b * 1.7;
 #endif
     vec3 body = floorColor * (uAcFillSky * .68 + uAcKeyColor * sunny * (.58 + web * .34));
-    body = mix(body, vec3(.050, .250, .270) * (uAcFillSky + uAcKeyColor * .55 * sunny), clamp(under * .16, 0.0, .34) * (.35 + gateward * .85));
+    body = mix(body, mix(vec3(.050, .250, .270), vec3(.025, .330, .420), coat) * (uAcFillSky + uAcKeyColor * .55 * sunny), clamp(under * .16, 0.0, .34) * (.35 + coat * .45));
 
     vec3 water = mix(body, mirror, clamp(fresnel, 0.0, 1.0));
     float edge = min(HALF.x - abs(s.x), HALF.y - abs(s.y));
@@ -254,6 +263,8 @@ fn acPool(d: vec2f) -> vec2f { return vec2f(dot(d, ${wg2(...CANAL_FRAME.rowA)}),
 fn acPaint(p: vec2f, scale: f32) -> vec4f { return textureSampleLevel(uAcPaint, uAcPaintSampler, p * scale, max(0.0, log2(256.0 * scale * acPixel))); }
 
 fn acMirror(u: f32, v: f32, row: f32) -> vec4f { return textureSampleLevel(uAcMirror, uAcMirrorSampler, vec2f(u, row + v * .5), 0.0); }
+
+fn acLine(d: f32, wide: f32) -> f32 { return acFall(wide, wide + acPixel * 1.4 + .01, abs(d)) * min(1.0, wide * 2.6 / max(acPixel, 1e-4)); }
 
 fn acWallTime(q: vec2f, r: vec2f) -> f32 {
   let t = (HALF - q * sign(r)) / (abs(r) + vec2f(1e-5));
@@ -373,7 +384,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     let f = s + bent.xz * under;
     let wash = acPaint(f, .048).r;
     let near = acPaint(f, .31);
-    let gateward = acFall(-30.0, 8.0, f.x);
+    let coat = acFall(17.0, 23.0, f.x + wash * 8.0 - 4.0);
     var floorColor = mix(${wgColor(C.waterFloor)}, ${wgColor(C.waterFloorDeep)}, smoothstep(.30, .66, wash)) * (.80 + near.g * .40);
 #ifdef AC_LITE
     let curl = wash - .5;
@@ -382,8 +393,13 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
 #endif
     let flakes = acPaint(f + vec2f(curl, -curl) * 5.2, .066).r + (near.a - .5) * .10;
     let strokes = acFall(.006, .034, abs(flakes - .50)) * smoothstep(.42, .62, wash + near.g * .10);
-    let patches = smoothstep(.70 - gateward * .44, .80 - gateward * .36, flakes);
-    floorColor = mix(floorColor, ${wgColor(C.waterPaint)} * (.80 + near.g * .34), clamp(max(strokes * .80, patches), 0.0, 1.0) * mix(.42, .90, gateward));
+    let patches = smoothstep(.70, .80, flakes);
+    let paint = ${wgColor(C.waterPaint)} * (.80 + near.g * .34) * mix(1.0, .84 + wash * .30, coat);
+    floorColor = mix(floorColor, paint, max(clamp(max(strokes * .80, patches), 0.0, 1.0) * .42, coat * .97));
+    let seam = max(acLine(f.x - 1.35, .05), acLine(f.y, .028) * step(-20.0, f.x) * step(f.x, 21.0) * .7);
+    floorColor = floorColor * (1.0 - seam * .50);
+    floorColor = mix(floorColor, paint * 1.35, acLine(f.x, .04) * .6);
+    floorColor = mix(floorColor, vec3f(.26, .29, .19), acLine(f.y + 1.55, .035) * step(f.x, 0.0) * .7);
 #ifndef AC_LITE
     let pebble = acPaint(f + 1.7, .92).g;
     floorColor = mix(floorColor, mix(vec3f(.13, .09, .05), vec3f(.46, .25, .10), step(.5, fract(wash * 23.0))), smoothstep(.81, .87, pebble) * .60);
@@ -394,7 +410,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     web = web * acPaint(f - vec2f(time * .035, time * .053), .17).b * 1.7;
 #endif
     var body = floorColor * (uniform.uAcFillSky * .68 + uniform.uAcKeyColor * sunny * (.58 + web * .34));
-    body = mix(body, vec3f(.050, .250, .270) * (uniform.uAcFillSky + uniform.uAcKeyColor * .55 * sunny), clamp(under * .16, 0.0, .34) * (.35 + gateward * .85));
+    body = mix(body, mix(vec3f(.050, .250, .270), vec3f(.025, .330, .420), coat) * (uniform.uAcFillSky + uniform.uAcKeyColor * .55 * sunny), clamp(under * .16, 0.0, .34) * (.35 + coat * .45));
 
     var water = mix(body, mirror, clamp(fresnel, 0.0, 1.0));
     let edge = min(HALF.x - abs(s.x), HALF.y - abs(s.y));

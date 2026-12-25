@@ -141,9 +141,9 @@ function openOf({ points, wide, look, name }) {
   const joined = parts.reduce((out, [a, b]) => { if (out.length && a - out.at(-1)[1] < 2) out.at(-1)[1] = b; else out.push([a, b]); return out; }, []);
   return joined.filter(([a, b]) => b - a > 1.2).map(([a, b]) => [round(Math.max(0, a - .5)), round(Math.min(s, b + .5))]);
 }
-// The way between 인경호 and 학생회관 is a brick walk under planes. The look draws it where photos show it, a little beside this line.
-const WALKS = new Set(['w481241661']);
-for (const s of streets) s.open = WALKS.has(s.osm) ? [] : openOf(s);
+// The way between 인경호 and 학생회관 is a brick walk under planes, and the lane across the western lawns a narrow one between kerbs. The look draws both where photos show them, a little beside these lines.
+const LAID = new Set(['w481241661', 'w481241690']);
+for (const s of streets) s.open = LAID.has(s.osm) ? [] : openOf(s);
 
 // -------------------------------------------------------- what keeps its place --
 

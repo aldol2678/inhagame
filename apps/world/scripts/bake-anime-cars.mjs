@@ -93,11 +93,11 @@ function park({ x, z, yaw }, share, mix, options) {
 const sheets = new Sheets(today);
 for (const lay of Object.values(ROAD_ZONES)) finish((function* () { yield* lay(sheets) ?? []; })());
 let coaches = 0;
-for (const { ring: [a, b, c, d], blue } of sheets.stalls) {
+for (const { ring: [a, b, c, d], blue, share } of sheets.stalls) {
   const at = { x: (a[0] + b[0] + c[0] + d[0]) / 4, z: (a[1] + b[1] + c[1] + d[1]) / 4 }, wide = Math.hypot(b[0] - a[0], b[1] - a[1]), deep = Math.hypot(d[0] - a[0], d[1] - a[1]);
   if (wide > 5) { const car = { ...at, yaw: Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI, kind: 'coach', colour: ['sky', 'red', 'red'][coaches++ % 3] }; if (!trouble(car, { ground: false })) cars.push(car); }
-  else if (wide > deep) { const right = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) < 0; park({ ...at, yaw: Math.atan2(b[1] - a[1], b[0] - a[0]) + (right ? Math.PI : 0) }, .68, ON_CAMPUS, { ground: false }); }
-  else park({ ...at, yaw: Math.atan2(a[1] - d[1], a[0] - d[0]) + (dice(a[0], d[1])() < .24 ? Math.PI : 0) }, blue ? .3 : .76, ON_CAMPUS, { ground: false });
+  else if (wide > deep) { const right = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) < 0; park({ ...at, yaw: Math.atan2(b[1] - a[1], b[0] - a[0]) + (right ? Math.PI : 0) }, share ?? .68, ON_CAMPUS, { ground: false }); }
+  else park({ ...at, yaw: Math.atan2(a[1] - d[1], a[0] - d[0]) + (dice(a[0], d[1])() < .24 ? Math.PI : 0) }, blue ? .3 : share ?? .76, ON_CAMPUS, { ground: false });
 }
 const bays = cars.length;
 // One side of the streets around the campus, in groups. Nobody stops near the great crossings or before the main gate,

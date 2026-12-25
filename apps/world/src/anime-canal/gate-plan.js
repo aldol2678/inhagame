@@ -1,4 +1,5 @@
 import { GATE_LANE } from './campus-ways.js';
+import { CANAL_ENDS, CANAL_SIDES, canalAt } from './canal-roads.js';
 import {
   CHEVRON, EAST_KERB, EAST_LAWN, EAST_YARD, FOOTPATH, FOOTPATH_LINK, FOOTPATH_WIDTH, GRASS_ISLAND, HALF_MOON, HEDGE_ISLANDS, LAWN_TIP, REFUGE, SOUTH_KERB, STREET_END, streetAt, streetRing, TREE_STRIP, WEST_KERB, WEST_YARD, YARD_MOUTH
 } from './gate-front.js';
@@ -43,8 +44,8 @@ export function gateSquare(s) {
   // One sheet of asphalt from kerb to kerb, over the straight road of the game and its markings. In the east it laps over the street of the open map.
   s.area(PAINT.road, [...WEST_KERB, lane.at(9.35), ...LAWN_TIP, ...line, ...EAST_LAWN, [59.6, -80.4], [64.6, -69.3], [66.4, -71.6], ...EAST_KERB, ...[...SOUTH_KERB].reverse()]);
   s.area(PAINT.road, streetRing([[STREET_END - 1, -4.96], [END, -4.55], [END, 5.3], [STREET_END - 1, 4.96]])); seam(s);
-  s.area(PAINT.lawn, [...LAWN_TIP, line[0], [-2.3, -73.81], [-1.38, -71.98], [-3.2, -70.2], [-8, -68.6]]);
-  s.area(PAINT.lawn, [[18.78, -82.74], ...EAST_LAWN, [58.4, -82.3], [56.9, -83.2], [20, -85.1]]);
+  s.area(PAINT.lawn, [...LAWN_TIP, line[0], canalAt(CANAL_ENDS.gate, CANAL_SIDES.west.lawn), canalAt(CANAL_ENDS.gate + 1, -12.6), [-8, -68.6]]);
+  s.area(PAINT.lawn, [canalAt(CANAL_ENDS.gate, CANAL_SIDES.east.lawn), line[1], ...EAST_LAWN, [58.4, -82.3], [56.9, -83.2], [20, -85.1], canalAt(CANAL_ENDS.gate, 12.5)]);
 
   // The half-moon, and crossings to both sides of it.
   s.area(PAINT.red, [line[0], ...bow, line[1]], LEVEL.paving);
@@ -54,7 +55,6 @@ export function gateSquare(s) {
   s.arrow([-10.15, -75.25], [-9.1, -77]);                         // the word behind it stands half under a tree
   s.word('일방통행', [7.55, -88.9], [11, -88.95], { size: .33, high: 1.08, gap: .08, width: .06 }); s.arrow([8.35, -89.1], [10.6, -89.15]);
   s.word('출구', [7.87, -75.33], [4.9, -74.2], { size: .4, high: 1.5, gap: .12, width: .075 }); s.arrow([6.8, -75.3], [4.9, -74.15]);
-  s.word('출구', [16.45, -75.5], [14.4, -78.7], { size: .38, high: 1.45, gap: .12, width: .075 }); s.arrow([15.6, -77], [14.4, -78.7]);
 
   // Lanes out of the gate: one turns off to the west behind the yellow lines, two wait for the light.
   for (let k = 0; k < 8; k++) { const t = k / 7, a = [-14.55 + 3.4 * t, -92.6 - 1.9 * t]; s.line([a, [a[0] + 1.9, a[1] + .75]], { width: .2 }); }

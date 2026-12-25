@@ -1,6 +1,7 @@
 import { aircraft, AIRCRAFT } from './aircraft.js';
 import { Shell, wallFrom } from './building-shapes.js';
 import { GATE_LANE } from './campus-ways.js';
+import { canalAt, LAWN_PLANTER, POOL_STONE } from './canal-roads.js';
 import { gateHouse, gateYardSteps } from './house-gate.js';
 import { frontAt } from './library-front.js';
 
@@ -9,7 +10,7 @@ import { frontAt } from './library-front.js';
 // way of a route, through them.
 
 const point = ([x, z]) => ({ x, z });
-const WHITE = '#e8ecec', STEEL = '#cfd6d8', PANEL = '#4a76b8', GLASS = '#4c9dbb';
+const WHITE = '#e8ecec', STEEL = '#cfd6d8', PANEL = '#4a76b8', GLASS = '#4c9dbb', BOWL = '#d6ccb6', RED = ['#7a3b35', '#8a463a', '#6b3431'];
 
 /** The island between the two lanes at the barrier, on the last stretch of GATE_LANE: from, to along it, and its sides. */
 export const GATE_ISLAND = Object.freeze({ from: 4.7, to: 9.1, sides: Object.freeze([-.05, .65]) });
@@ -42,14 +43,25 @@ function board(s, at, from, { wide = .7, low = .62, high = 1.12, color = '#2f6fa
   s.shape(wall, [[.04, low + .04], [wide - .04, low + .04], [wide - .04, high - .04], [.04, high - .04]], { color, out: .024 });
 }
 
+/** On the lawns of the canal: a great round bowl of dark red shrubs where the western lane begins, and the low stone between the pool and the main gate, with a dark plate let into it. */
+function lawnThings(s) {
+  const { x, z, radius, high } = LAWN_PLANTER, turn = (r, many, shift = .5) => Array.from({ length: many }, (_, k) => { const a = (k + shift) / many * 2 * Math.PI; return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }; });
+  const [outside, inside] = [turn(radius, 16), turn(radius - .17, 16)];
+  s.around(outside, -.12, high, { color: BOWL, open: [.74, .74, .97, .97] }); s.around(inside, high - .2, high, { color: BOWL, open: .7 }, { hole: true });
+  s.strip(outside, inside, high, high, () => [0, 1, 0], { color: '#efe9db' }); s.level([inside], high - .16, { color: '#4b3a30', open: .8 });
+  for (const [k, place] of [{ x, z }, ...turn(radius * .56, 6, .2)].entries()) s.bush(place, high - .2, k ? .43 : .52, RED[k % RED.length]);
+  const { a, b, half, long, high: top } = POOL_STONE, f = wallFrom(point(canalAt(a - long, b)), point(canalAt(a + long, b)));
+  s.box(f, [0, long * 2], [-half, half], [-.1, top], { color: '#dcd8cc', lid: { color: '#ece9df' } }); s.box(f, [.3, 1.02], [-.2, .2], [top - .02, top + .035], { color: '#46525c' });
+}
+
 /** Small things follow the ground under each of their corners; what is stiff and large stands `at` one place. */
 export function* streetSteps() {
-  const gate = new Shell(), south = new Shell(), plane = new Shell(), yards = new Shell();
+  const gate = new Shell(), south = new Shell(), plane = new Shell(), yards = new Shell(), lawns = new Shell();
   gateBarrier(gate); gateHouse(gate); yield;
   yield* gateYardSteps(yards);
   board(south, frontAt(-24.72, 19.2), frontAt(-30, 24), { wide: .5, low: .8, high: 1.2, color: '#48606f' });
   board(south, frontAt(-23.75, -7.05), frontAt(-27, -7.05));
   yield;
-  aircraft(plane); yield;
-  return [{ id: 'street_gate', shell: gate }, { id: 'street_yards', shell: yards }, { id: 'street_south', shell: south }, { id: 'street_aircraft', shell: plane, at: AIRCRAFT.wheels }];
+  aircraft(plane); lawnThings(lawns); yield;
+  return [{ id: 'street_gate', shell: gate }, { id: 'street_lawns', shell: lawns }, { id: 'street_yards', shell: yards }, { id: 'street_south', shell: south }, { id: 'street_aircraft', shell: plane, at: AIRCRAFT.wheels }];
 }

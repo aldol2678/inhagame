@@ -8,12 +8,12 @@
 // which kinds they are is made up.
 import { AIRCRAFT } from '../src/anime-canal/aircraft.js';
 import { LAW_AISLE, LAW_ROAD, PLANE_WALK, YARD_BED } from '../src/anime-canal/campus-ways.js';
-import { PLANTERS as GATE_TROUGHS, streetAt, TREE_STRIP } from '../src/anime-canal/gate-front.js';
+import { canalAt, LAWN_KERB } from '../src/anime-canal/canal-roads.js';
+import { LAWN_TIP, PLANTERS as GATE_TROUGHS, streetAt, TREE_STRIP } from '../src/anime-canal/gate-front.js';
 import { eastKerb, GINKGO_BED, HEDGE_SQUARE, LAWNS as GARDEN_LAWNS, OLIVE_BED, PLANTERS, SHRUB_SQUARE } from '../src/anime-canal/fountain-garden.js';
 import { backAt, CORNER_BED, LANE_BED, POND_PATH, TROUGHS } from '../src/anime-canal/hall-back.js';
-import { BENCH, frontAt, LAWN_BEDS, LOOKOUT } from '../src/anime-canal/library-front.js';
+import { BENCH, frontAt, LAWN_BEDS } from '../src/anime-canal/library-front.js';
 import { LOW_BED, measured } from '../src/anime-canal/library-garden.js';
-import { fromCanal } from '../src/anime-canal/pool-frame.js';
 import { inCourts, inStadium } from '../src/anime-canal/sports-ground.js';
 import { between } from '../src/anime-canal/library-frame.js';
 import { BEDS, PLANE_LANE, towerAt, TREES, walkAt } from '../src/anime-canal/tower-square.js';
@@ -44,39 +44,51 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   /** The brick walk under the planes, and a place on its long straight part. */
   const walk = PLANE_WALK.map(([x, z]) => at(x, z)), walk2 = u => at(82.2 + u * .5664, -77 + u * .8241);
 
-  // ------------------------------------------------------------------ canal --
-  // Clipped pines on the crest between the water and the canal roads, singles and pairs.
-  const water = [fromCanal(-32, 0), fromCanal(32, 0)], crest = { gap: 64, foot: .2, tight: true };
-  row('dome:pine*3 shelf:pine*2 round:pine', { line: water }, [3.62, 3.3], crest.gap, [.54, .66], { ...crest, stations: [2.6, 8.8, 11, 17.6, 24, 30.4, 32.7, 39.4, 45.8, 52, 54.2, 60.8] });
-  row('dome:pine*3 shelf:pine*2 round:pine', { line: water }, [-2.95, -3.2], crest.gap, [.5, .62], { ...crest, stations: [4.2, 6.4, 13, 19.6, 26, 28.2, 35, 41.6, 43.8, 50.2, 56.8, 61.4] });
-
-  // ------------------------------------------------------- the four lawns ----
-  // Pines clipped into clouds along the kerbs, one every five metres, with low hedges between them on the road to the gate.
-  const clouds = 'dome:pine*4 shelf:pine*2 round:pine';
-  for (const [road, from, to, offset, kerb, start] of [['road_481241685', 3, 5, [2.9, 3.5], 2.3, 4], ['road_1098491076', 0, 3, [2.7, 3.3], 1.95, 1.2], ['road_481241683', 2, 4, [3.5, 4], 2.85, 1.6]]) {
-    row(clouds, { road, from, to }, offset, 2.6, [.46, .56], { tight: true, start });
-    row('hedge:moss*2 hedge:shrub', { road, from, to }, kerb, 2.6, [.42, .42], { tight: true, foot: .1, start: start + 1.3 });
-  }
-  // The same behind the cars along both sides of the canal.
-  row(clouds, { road: 'site_481241657' }, [6.1, 6.9], 3.1, [.46, .58], { tight: true, start: 4 });
-  row(clouds, { road: 'site_258995842' }, [-6.1, -6.9], 3.1, [.46, .58], { tight: true, start: 4 });
+  // ------------------------------------------- the canal and its four lawns --
+  // Read one by one from the newest official aerial photo; whatever leans in it because it is high has been set back on its foot.
+  const set = (mix, size, places) => single(mix, places, [size * .95, size * 1.05], { tight: true });
+  // Pines clipped into domes, hardly higher than a man: eleven on each bank of the canal, a row behind the cars on either side of it, and the kerb of the road to the gate.
+  // Those at the far end of the pool have their needles in flat layers.
+  const domes = (places, mix = 'dome:pine*5 round:pine') => single(mix, places, [.35, .375], { tight: true, foot: .2 }), pool = (b, stations) => stations.map(a => at(...canalAt(a, b)));
+  domes(pool(-4.12, [-30.2, -24.6, -17.7, -9.8, -4.8, -1.6, 4, 10.8, 17.8])); domes(pool(4.05, [-30.7, -24.3, -17.5, -10.3, -4.5, -.9, 3.9, 11.2, 17.8]));
+  domes([...pool(-4.1, [25.8, 28.8]), ...pool(4, [26.3, 28.9])], 'shelf:pine');
+  domes(pool(-11.4, [4.2, 5.5, 8.6, 11.9, 15.1, 18.7, 21.1, 22.9, 25.8, -6.7, -8.8, -12.5, -16.3, -19.6, -23.1, -26.3, -30.1, -33.4])); domes(pool(-12.05, [-.3]));
+  domes(pool(11.5, [27.1, 22.3, 19.5, 16.3, 13.2, 9.3, 6.4, 4.5, -5.5, -8, -11.6, -15.2, -17.6, -19.2, -21.8, -25.1, -28.4, -32, -35.1])); domes([...pool(11.95, [-.2]), ...pool(15.2, [.7])]);
+  domes([-14.5, -28.1]); row('dome:pine*5 round:pine', { line: [...LAWN_KERB, ...LAWN_TIP.slice(1, 3)].map(([x, z]) => at(x, z)) }, 1.2, 1, [.35, .375], { tight: true, foot: .2, stations: [3.3, 6.2, 8.6, 11.2, 13.4, 15.9, 18.9, 21.4, 24.5, 26.9, 29.3, 31.7, 33.7, 36.7, 39.2, 41.6, 44, 46.3, 49.1, 51.3, 54, 56.2, 58.8] });
+  set('ball:shrub', 1.3, [...pool(-2.85, [-33.2]), ...pool(2.1, [-33.2])]);
   single('fork:leaf', shore.matching, [1, 1], { exact: true });
-  const LAWNS = ['site_218215618', 'site_218220046', 'site_218221011', 'site_258995412'];
-  for (const id of LAWNS) row('ball:shrub*5 ball:moss*2 ball:dusk', { edge: lawn(id) }, [.35, 4.6], 2.5, [.86, 1.12]);
-  // Dark red maples with many stems in the middle of each, one or two pines beside them.
-  for (const [x, z] of [[11.4, -17.6], [-5.2, -50.6], [59.4, -40], [41, -71.6]]) {
-    single('clump:wine*3 clump:crimson clump:bronze', [at(x - 1.9, z - .4), at(x + 1, z + 1.5), at(x + .3, z - 2.4), at(x + 3.1, z - .7)], [1, 1.3], { tight: true });
-    single('round:pine dome:pine', [at(x - 4.6, z + 2.2), at(x + 4.4, z + 2.9)], [.56, .66]);
-  }
-  for (const id of LAWNS) {
-    grove('round:pine*6 dome:pine*4 shelf:pine*3 ball:moss*2 ball:olive maple:coral', lawn(id), 6.4, [.44, .62], { inset: 4.2, clear: 5 });
-  }
+  // Great maples, dark red-brown, with many stems and leaves down to the grass.
+  const great = [-3.6, -45.2, 8.1, -16.3, 13.9, -16, 56.9, -39, 56.7, -45.7, 41.5, -72.3, 47.2, -70.5];
+  set('clump:wine*3 clump:rust', 1.56, great); set('maple:wine*3 maple:bronze', .84, great);
+  set('clump:wine', 1.1, [-9.9, -45.6, -5.9, -47.3, -.2, -44.6, 37.3, -72.3]); set('clump:crimson', 1.05, [-7.9, -45]);
+  set('clump:rust', .92, [10.5, -25.1, 56.1, -41.8, 56.2, -51.9]); set('clump:coral clump:bronze', 1, [27, -6, 30, -7]); set('clump:bronze', .9, [-6.5, -50.1, -3.5, -75.1, 37.5, -74.3]);
+  // Low maples that spread over the grass where the lanes meet, nearly bare.
+  set('clump:umber*2 clump:wine', 1.24, [15.9, -37.7, 37.5, -49.4, 29.1, -13, 50.5, -23.4]);
+  // Smaller trees, each in its own colour.
+  set('maple:amber', .62, [-7, -39.3]); set('maple:rust', .56, [-13.6, -47]); set('maple:gold', .8, [-7.3, -69]); set('maple:gold', .44, [-3.3, -58.7, 45.4, -69.4]); set('maple:bronze', .7, [12.1, -12.8]); set('maple:coral', .44, [56.4, -26.9]);
+  set('round:moss', .94, [11.8, -20.5]); set('round:pine', 1, [55.8, -32.5]); set('ginkgo:umber ginkgo:olive', .45, [3.1, -20, 14.8, -24.3]); set('ginkgo:crimson', .42, [15.3, -8.9]); set('ginkgo:gold', .44, [57.5, -58]);
+  set('pine:pine', .8, [66.5, -47.9, 63.3, -54.9, 61.4, -60]); set('shelf:dusk', .6, [-14.9, -51.6]); set('shelf:pine', .64, [20.3, -6.8, 6.2, -3.4, 49.8, -79.5]);
+  set('dome:pine*2 shelf:pine', .5, [-13.2, -34.2, -16.5, -43.8, -9.7, -60, -5.8, -71.3, -3.7, -54.5, -10.4, -63.7, -19.9, -41.9, 45.8, -48.4, 36.5, -57.3, 41, -67.2, 58.6, -52.9, 60.7, -49.3, 62.4, -48, 56.1, -72.8, 57, -49.2]);
+  // Shrubs clipped into balls all over the grass, no two of quite the same green.
+  set('ball:olive*3 ball:sage', 1.95, [-14.8, -32.2, -11.9, -35.5, -21.7, -43.8, -12.4, -40.9, -.6, -37.5, -8.5, -55.8, -5.9, -25.3, .2, -28.3, 19.9, -13.1, 6.1, -33.7, 52.8, -30.2, 67.1, -33.6, 46.1, -55, 36.3, -66.8]);
+  set('ball:moss*2 ball:lime', 1.95, [-16.8, -35.5, -12, -57.2, -4.9, -51.5, -14, -53.4, -9.4, -48.1, -.8, -46.8, .8, -42.8, 8, -24.8, 7.1, -4.5, 53.2, -24.1, 42.9, -79.4]);
+  set('ball:lime', 1.8, [-17.9, -51.8, -5.7, -54.1, -3.6, -71.8, 21.7, -7.3]); set('ball:lime*2 ball:olive', 2.35, [-.4, -60.9, 6.6, -50, 11.5, -27.8]);
+  set('ball:dusk*2 ball:shrub', 2.15, [-4.4, -49.4, -6.3, -40.8, 16.7, -28.2, 20.1, -19.6, 22.5, -10.5, 30.7, -8.7, 10.2, -.2, 49.8, -36, 53.3, -31.8, 56, -24.6, 57.3, -54.4, 33.6, -64.6, 30.9, -68.8]);
+  set('ball:dusk', 1.4, [-6.3, -60, -3.2, -66.8, -7.2, -65.9]); set('ball:olive ball:sage', 1.35, [.3, -57.8, -11.7, -46.9, 21.9, -14.2]); set('clump:shrub', .84, [-3.7, -63.5]);
+  set('ball:wine', 2.1, [1.2, -21.6, 61.7, -42.3]); set('ball:wine', 1.4, [-.6, -22.8, 4.9, -21.3, 14.8, -16.7, 55.8, -55.6]); set('ball:wine', 1.05, [-3.8, -47.9, 2.9, -43, 4.1, -43.7]);
+  set('ball:umber*2 ball:amber', 1.45, [-6.7, -52.5, -4.7, -38.2, -21.1, -39.5, 63.1, -62.4, 29.3, -79.5]);
+  // The south-eastern one runs out in a mixed wood towards the gate: gold, lime and dark red by turns, with balls between the trunks.
+  set('maple:lime', 1.02, [31.1, -77.6, 54.6, -82.4, 57.4, -78.2]); set('maple:olive*2 maple:gold', 1.3, [40.2, -79.2, 59.3, -74]); set('maple:wine*2 maple:rust', 1.1, [51.6, -77.5, 46.6, -84.4, 52.7, -80.4]);
+  set('maple:amber maple:lime maple:gold', .5, [20.7, -82.2, 24.5, -85.4, 33.4, -85.4, 21.1, -85.5, 40.1, -86]); set('maple:crimson', .46, [22.3, -81.6]);
+  set('ball:shrub*3 ball:moss*2 ball:dusk', 1.7, [25.8, -79.4, 26.2, -83.7, 30.2, -85, 33.3, -82.1, 37, -84.7, 44.5, -82.5, 45.4, -82.7, 51, -78.6, 57.4, -72, 46.8, -84.8, 13.4, -75.6]);
   // Round trees on the lawns along the east road, green and gold by turns.
   row('maple:lime*4 maple:leaf*2 maple:olive', { road: 'site_481241658', from: 6, to: 7 }, [3.6, 5.6], 4.1, [.78, .94], { start: 4 });
   row('maple:amber*2 maple:lime*2 maple:coral', { road: 'site_481241658', from: 5, to: 6 }, [3.6, 5.6], 4.6, [.62, .74], { start: 2.4 });
-  single('maple:gold maple:lemon', [56, -81.6, 51.5, -82.2], [.6, .7]);
-  // Hedge along the hall road.
-  row('hedge:shrub', { line: list([1.5, 11.2, 9.1, 7.6, 34, -5.6]) }, [-.2, -1.6], 1.5, [1, 1]);
+  // The edge towards the car park of the hall: slim yellow-green cones along the kerb, a broad clipped hedge gone brown behind them, a hanging tree at its end.
+  const edge = list([5.9, 12.6, 36, -4.4]);
+  row('hedge:rust*2 hedge:umber*2 hedge:wine', { line: edge.slice(0, 1).concat(at(24, 2.38)) }, -1.45, 1.1, [1.5, 1.6], { tight: true, foot: .1 });
+  single('ginkgo:moss*3 ginkgo:lime', [.6, 1.9, 4.2, 7.2, 9.2, 14.6, 17.4, 19.6].map(u => at(5.9 + u * .8707 - .98 * .4918, 12.6 - u * .4918 - .98 * .8707)), [.36, .42], { tight: true, foot: .2 });
+  set('willow:lime', .84, [26.6, -1.6]);
 
   // ------------------------------- east road, grove and avenue of planes ----
   // A dense golden row along the east road; behind it dark pines and a few half-bare maples on fallen
@@ -286,10 +298,9 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   for (const [from, to, shift] of [[[66.9, -27.6], [76.4, -27.6], .4], [[67.4, -25.8], [76.6, -25.6], 1.2], [[66.7, -24], [76.4, -23.8], .5], [[73, -22], [73.5, -11.4], .8], [[74.7, -21.4], [75.1, -11.8], 1.4], [[76.3, -22], [76.7, -11.6], .6]]) row(wood, { line: spots([from, to]) }, [0, .3], 1.85, [.72, .94], { ...close, start: shift });
   row('ball:shrub*3 ball:dusk*2 ball:moss', { line: spots([[56.2, -28.3], [76, -28.3]]) }, [0, .2], 1.45, [.7, .84], loose);
   row('ball:shrub*3 ball:dusk*2 ball:moss', { line: spots([[66.4, -22.9], [72.4, -22.6], [72.6, -11.2]]) }, 0, 1.3, [.66, .84], loose); row('ball:dusk*2 ball:shrub*2 ball:wine', { line: spots([[76.3, -27.6], [77.25, -11.2]]) }, [0, .3], 1.35, [.7, .9], loose);
-  // Across the road: parallel clipped hedges in two beds, with a dark red ball at the end beside the lane.
-  for (const { from, to } of LAWN_BEDS) for (const [n, v] of [15.55, 16.45, 17.35].entries()) row('hedge:shrub', { line: [lib(from + .5 + (from > LOOKOUT.middle ? .5 * (2 - n) : 0), v), lib(to - .5 - (to < LOOKOUT.middle ? .5 * (2 - n) : 0), v)] }, 0, 1.45, [.74, .74], { tight: true, foot: .1 });
-  single('shelf:pine', [lib(6.3, 16.3)], [.5, .54], { tight: true });
-  single('ball:wine', [lib(6.9, 16.9), lib(5.9, 16.9)], [.62, .7], { tight: true });
+  // Across the road: two beds of clipped shrubs like low clouds, the northern one yellow-green, and round bushes on the nose of the lawn beside the bowl.
+  for (const [k, { from, to }] of LAWN_BEDS.entries()) for (const [n, v] of [15.4, 16.1, 16.8, 17.45].entries()) row(k ? 'hedge:moss*3 hedge:lime' : 'hedge:shrub*3 hedge:moss', { line: [lib(from + .5 + (k ? .4 * (3 - n) : 0), v), lib(to - .5 - (k ? 0 : .4 * (3 - n)), v)] }, 0, 1.3, [.66, .76], { tight: true, foot: .1, start: n % 2 * .5 });
+  single('ball:shrub*2 ball:moss', [-13.6, -21.9, -13.9, -23, -13, -23.9, -12.75, -22.7, -12.6, -21.7], [1.05, 1.3], { tight: true });
   for (const colour of ['617449', '637449', '71834d']) swap(`hawaii_junction_${colour}`, 'ball:shrub ball:moss');
   // The garden south of the library lies open; cherry trees close it off towards the road and the yard, wine red in autumn.
   const garden = (...places) => measured(places).map(([u, v]) => lib(u, v)), cherries = 'cherry:wine*3 cherry:rust*2 cherry:crimson';
