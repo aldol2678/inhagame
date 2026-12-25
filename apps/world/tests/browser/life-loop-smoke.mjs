@@ -211,24 +211,54 @@ try {
     if (mobile) assert.deepEqual(await page.evaluate(() => { const { state } = window.__INHAGAME_LIFE_LOOP__.store; return [state.placements.length, state.project.received["material.woven_fabric"], state.project.contributed, state.goal]; }), [1, 9, 1, "CUSHION"], "still there after a reload");
   }
 
-  /** A second window that hung and still knows an old entry writes it back over what was done here since. */
+  /** The active World owns the origin's rehearsal lock. Use a light page of the same origin
+   * so that a second viewport's GPU work is not mistaken for save-race timing. */
   async function otherWindow() {
-    const other = await smoke.context.newPage(), ledger = () => page.evaluate(() => { const { state } = window.__INHAGAME_LIFE_LOOP__.store; return [state.bag["material.plant_fiber"] ?? 0, state.bag["material.campus_leaf"] ?? 0, state.receipts.length]; });
-    await other.goto(`${smoke.origin}/src/life-loop/life-loop.css`); // any small page of the same origin
-    /** Harvests here and then, from the old entry, over there. Tells what this window shows after it has heard of it. */
-    async function collide(here, there) {
-      const [old, before] = await page.evaluate(async here => { const { LIFE_LOOP_STORAGE_KEY: key } = await import("/src/life-loop/life-loop-store.js"), { store } = window.__INHAGAME_LIFE_LOOP__, old = localStorage.getItem(key); if (!store.settleHarvest({ attemptId: crypto.randomUUID(), nodeId: here }).ok) throw new Error(`${here} is empty`); return [old, store.state.receipts.length]; }, here);
-      await other.evaluate(async ([old, nodeId]) => { const { createLifeLoopStore } = await import("/src/life-loop/life-loop-store.js"); if (!createLifeLoopStore({ storage: { getItem: () => old, setItem: (key, raw) => localStorage.setItem(key, raw) } }).settleHarvest({ attemptId: crypto.randomUUID(), nodeId }).ok) throw new Error(`${nodeId} is empty`); }, [old, there]);
-      await until("this window hears of the other", ([here, there, before]) => { const { store } = window.__INHAGAME_LIFE_LOOP__; const line = document.getElementById("follow-status"); return here === there ? !line.hidden && /다른 창에서 한 일과 겹쳐서/.test(line.textContent) : store.state.receipts.length === before + 1; }, [here, there, before]);
-      return ledger();
-    }
-    const [fibre, leaf, receipts] = await ledger(), node = await page.evaluate(() => ["fiber_tuft_03", "leaf_pile_01", "leaf_pile_02"].map(id => `gathering.practice_yard.${id}`).filter(id => window.__INHAGAME_LIFE_LOOP__.store.nodeReady(id)));
-    assert.equal(node.length, 3, "three plants that have grown again");
-    assert.deepEqual(await collide(node[0], node[1]), [fibre + 1, leaf + 1, receipts + 2], "both harvests are there");
-    await sharp(true);
-    assert.deepEqual(await collide(node[2], node[2]), [fibre + 1, leaf + 2, receipts + 3], "one plant, one harvest");
-    await photo("other-window");
-    await other.close();
+    const other = await smoke.context.newPage();
+    await other.goto(`${smoke.origin}/src/life-loop/life-loop.css`);
+    const readLedger = () => page.evaluate(async () => {
+      const { LIFE_LOOP_STORAGE_KEY } = await import("/src/life-loop/life-loop-store.js");
+      return localStorage.getItem(LIFE_LOOP_STORAGE_KEY);
+    });
+    const before = await readLedger();
+    const denied = await other.evaluate(async () => {
+      const { claimLifeLoopSession } = await import("/src/life-loop/life-loop-session.js"), session = await claimLifeLoopSession();
+      if (session.ok) { session.release(); return { ok: true }; }
+      return session;
+    });
+    assert.deepEqual(denied, { ok: false, code: "BUSY" }, "a second same-origin rehearsal cannot become a writer");
+    await other.close(); // no storage event needed in the losing page
+    assert.equal(await readLedger(), before, "the refused window wrote nothing, even if it closes");
+    // The original world remains playable while the losing window leaves, and its next write persists.
+    const changed = await page.evaluate(async () => {
+      const { LIFE_NODES } = await import("/src/life-loop/life-loop-places.js"), { store } = window.__INHAGAME_LIFE_LOOP__;
+      const node = LIFE_NODES.find(node => store.nodeReady(node.nodeId));
+      if (!node) throw Error("need an available resource");
+      return store.settleHarvest({ attemptId: crypto.randomUUID(), nodeId: node.nodeId });
+    });
+    assert.equal(changed.ok, true);
+    const saved = await readLedger();
+    await photo("other-window-denied");
+    // Only after teardown of the first runtime may another page acquire and use the shared save.
+    await page.evaluate(() => window.__INHAGAME_LIFE_LOOP__.stop());
+    await page.waitForFunction(async () => {
+      const { LIFE_LOOP_SESSION_LOCK } = await import("/src/life-loop/life-loop-session.js");
+      return !(await navigator.locks.query()).held.some(lock => lock.name === LIFE_LOOP_SESSION_LOCK);
+    });
+    const next = await smoke.context.newPage();
+    await next.goto(`${smoke.origin}/src/life-loop/life-loop.css`);
+    try {
+      const resumed = await next.evaluate(async key => {
+        const { claimLifeLoopSession } = await import("/src/life-loop/life-loop-session.js");
+        const { createLifeLoopStore, LIFE_LOOP_STORAGE_KEY } = await import("/src/life-loop/life-loop-store.js");
+        const session = await claimLifeLoopSession();
+        if (!session.ok) return session;
+        const store = createLifeLoopStore({ storage: localStorage });
+        try { return { ok: true, found: store.state.receipts.some(entry => entry.key === key), raw: localStorage.getItem(LIFE_LOOP_STORAGE_KEY) }; }
+        finally { store.dispose(); session.release(); }
+      }, changed.receipt.key);
+      assert.deepEqual(resumed, { ok: true, found: true, raw: saved }, "new owner resumes exact prior save");
+    } finally { await next.close(); }
   }
 
   /** Whatever ends a hold early gives nothing and leaves the plant; one whole hold then gives one. */

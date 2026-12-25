@@ -23,6 +23,7 @@ import { createLifeLoopPanel, LIFE_PANEL_OWNER_ID } from "./life-loop-panel.js";
 import { LIFE_PROJECT_BOARD, LIFE_WORKBENCH, pushedOutOfProps } from "./life-loop-places.js";
 import { nextLifeStep, projectProgress } from "./life-loop-progress.js";
 import { createLifeLoopStore } from "./life-loop-store.js";
+import { claimLifeLoopSession, LIFE_LOOP_SESSION_NOTICE } from "./life-loop-session.js";
 import { placeOfStep, wayTo } from "./life-loop-way.js";
 import { createLifeLoopWorldView } from "./life-loop-world-view.js";
 import { createProjectView } from "./project-view.js";
@@ -40,12 +41,71 @@ function loadStyle(doc) {
 }
 function deviceStorage(windowRef) { try { return windowRef.localStorage; } catch { return null; } }
 
-export async function startLifeLoop({
+function showSessionNotice(doc, code, showWorldStatus) {
+  let notice = doc.getElementById("life-loop-session-notice");
+  if (!notice) {
+    notice = doc.createElement("output");
+    notice.id = "life-loop-session-notice";
+    notice.className = "life-chip life-session-notice";
+    notice.setAttribute("role", "status");
+    doc.body.append(notice);
+  }
+  notice.textContent = LIFE_LOOP_SESSION_NOTICE[code];
+  showWorldStatus?.(notice.textContent);
+}
+
+// Never open the shared store before the origin-wide lock has been granted. On pagehide
+// tear down the runtime before releasing the lock; BFCache must not revive a writer that
+// another tab has since replaced. Startup failure retains the lock until the page leaves.
+export async function startLifeLoop(options) {
+  const { doc = document, windowRef = window, showWorldStatus } = options;
+  let session, api, left = false, runtimeStarted = false, style;
+  const onHide = event => {
+    left = true;
+    if (event.persisted) windowRef.addEventListener("pageshow", () => {
+      // The old runtime and its style were removed. Do not silently reacquire on restore.
+      loadStyle(doc).then(() => showSessionNotice(doc, "RETURNED", showWorldStatus));
+    }, { once: true });
+    if (api) api.stop();
+    else {
+      style?.remove();
+      // A partially installed runtime on a cached page has not proved teardown.
+      if (!runtimeStarted) session?.release?.();
+    }
+  };
+  windowRef.addEventListener("pagehide", onHide, { once: true });
+  let locks = null;
+  try { locks = windowRef.navigator?.locks ?? null; } catch { /* denied secure-context capability */ }
+  session = await claimLifeLoopSession(locks);
+  if (left) { session.release?.(); return null; }
+  style = await loadStyle(doc);
+  if (left) { style.remove(); session.release?.(); return null; }
+  if (!session.ok) {
+    showSessionNotice(doc, session.code, showWorldStatus);
+    windowRef.removeEventListener("pagehide", onHide);
+    return null;
+  }
+  try {
+    runtimeStarted = true;
+    api = startLifeLoopRuntime({ ...options, doc, windowRef, style, releaseSession() {
+      windowRef.removeEventListener("pagehide", onHide);
+      session.release();
+    } });
+    return api;
+  } catch (error) {
+    // A partially installed feature may still hold listeners; keep its lock until pagehide
+    // or document destruction rather than admitting another writer alongside it.
+    showSessionNotice(doc, "UNAVAILABLE", showWorldStatus);
+    throw error;
+  }
+}
+
+function startLifeLoopRuntime({
   app, canvas, camera, campusRoot, player, controller, orbit, character, contextActions, interactionAction, inputFocus,
   rooms, personalRoom, personalRoomScene, roomFurniture, seats, combatRuntime, photoMode, cinematic, lobbyWorld, lobbyTransition,
-  biryongRealm, online, showWorldStatus, guideToDorm1, reducedMotion, groundAt, doc = document, windowRef = window
+  biryongRealm, online, showWorldStatus, guideToDorm1, reducedMotion, groundAt, doc, windowRef, style, releaseSession
 }) {
-  const style = await loadStyle(doc), still = () => reducedMotion.matches, createId = () => windowRef.crypto.randomUUID();
+  const still = () => reducedMotion.matches, createId = () => windowRef.crypto.randomUUID();
   const touch = windowRef.matchMedia("(pointer: coarse)").matches, sound = id => requestSound(doc.body, id);
   const store = createLifeLoopStore({ storage: deviceStorage(windowRef), windowRef });
 
@@ -193,23 +253,25 @@ export async function startLifeLoop({
     if (event.code !== "KeyB" || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.target?.closest?.("input, textarea, select, [contenteditable]")) return;
     if (panel.view === "bag") panel.close(); else if (!chip.element.hidden) openBag();
   };
-  const onHide = () => interrupt("PAGE_HIDDEN");
   windowRef.addEventListener("keydown", onKey);
-  windowRef.addEventListener("pagehide", onHide);
   view.setProject(store.state.project);
   app.on("update", frame);
 
+  let stopped = false;
   const api = Object.freeze({
     store, panel, gathering, placement, view, layer,
     status: () => ({ step: nextLifeStep(store.state), panel: panel.view, holding: holding && { nodeId: holding.node.nodeId, progress: holding.progress }, placing: placement.status, room: layer.status(), yard: view.counts(), persistent: store.persistent }),
     stop() {
+      if (stopped) return;
+      stopped = true;
       interrupt("STOPPED");
       app.off("update", frame);
-      windowRef.removeEventListener("keydown", onKey); windowRef.removeEventListener("pagehide", onHide);
+      windowRef.removeEventListener("keydown", onKey);
       for (const stop of stops) stop?.();
       for (const part of [gathering, hold, placement, layer, tool, view, marks, chip, panel, store]) part.dispose();
       for (const id of [GUEST_DOOR_ACTION_ID, ...props.map(prop => prop.id)]) contextActions.clear(id);
       style.remove(); delete windowRef.__INHAGAME_LIFE_LOOP__;
+      releaseSession();
     }
   });
   windowRef.__INHAGAME_LIFE_LOOP__ = api;
