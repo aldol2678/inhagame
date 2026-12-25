@@ -40,9 +40,9 @@ test('without the look nothing of the terrace is there', () => {
   assert.ok(above.some((y, i) => Math.abs(y - today[i]) > 1));
   assert.deepEqual(places.map(({ x, z }) => roadviewGroundHeight(x, z)), today);
   setRaisedGround(() => 3); assert.equal(roadviewGroundHeight(0, 0), 3); setRaisedGround(); assert.notEqual(roadviewGroundHeight(0, 0), 3);
-  // Only today's own guards and beds before the house make room for it, 로스쿨관 and 우남호, which move, the upper floors of 학생회관, the pillars and benches of 비룡탑, and the booth and the two walls at the main gate.
+  // Only today's own guards and beds before the house make room for it, 로스쿨관 and 우남호, which move, the walls of 5호관, whose court is wider, the upper floors of 학생회관, the pillars and benches of 비룡탑, and the booth and the two walls at the main gate.
   const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft), upper = OBSTACLES.filter(isOldStudent), tower = OBSTACLES.filter(isOldTower), gate = OBSTACLES.filter(isOldGate);
-  assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_')) && moved.length > 0 && moved.every(({ id }) => id.startsWith('bldg_lawschool_')));
+  assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_')) && moved.length > 0 && moved.every(({ id }) => /^bldg_(lawschool|05)_/.test(id)) && keptSolids(OBSTACLES).some(({ id }) => id === 'bldg_05_clock_core'));
   assert.ok(flown.length > 3 && flown.every(({ id }) => id.startsWith('aircraft_')));
   assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length - flown.length - upper.length - tower.length - gate.length);
   assert.deepEqual(gate.map(({ id }) => id).sort(), ['gate_security_booth', 'gate_wall_-1', 'gate_wall_1']);

@@ -13,8 +13,8 @@ import { studentCenterFrontPoint } from '../src/student-center-front.js';
 
 // Both maps on the screen while the look is shown: the corrected campus, its names and a guide who knows its streets.
 await nullApp();
-const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }, { AIRCRAFT }, { backAt, hallOutline, NO_WAYS, REAR, ROAD_MOVES }, { POND_WALK }, { LANE_MOVES, NO_LANE }] = await Promise.all([
-  'atlas', 'atlas-shapes', 'guide', 'map-names', 'map-view', 'solids', 'steps', 'aircraft', 'hall-back', 'campus-ways', 'gate-front'
+const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }, { AIRCRAFT }, { backAt, hallOutline, NO_WAYS, REAR, ROAD_MOVES }, { POND_WALK }, { LANE_MOVES, NO_LANE }, { FIVE_MOVES }] = await Promise.all([
+  'atlas', 'atlas-shapes', 'guide', 'map-names', 'map-view', 'solids', 'steps', 'aircraft', 'hall-back', 'campus-ways', 'gate-front', 'five-front'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
 const points = list => list.reduce((sum, { rings }) => sum + rings.reduce((all, ring) => all + ring.length, 0), 0);
 const within = ({ x, z }, { minX, maxX, minZ, maxZ }, rim = 0) => x > minX + rim && x < maxX - rim && z > minZ + rim && z < maxZ - rim;
@@ -68,8 +68,8 @@ test('every name stands where it belongs and leaves room for the markers', () =>
 
 test('the guide keeps every path it knew, joins the real streets and leads through no wall', () => {
   const today = campusNavGraphData(), { data } = finish(guideGraphSteps()), at = new Map(data.nodes.map(node => [node.id, node]));
-  // Only the corners of the road behind 본관 and of the lane east of the gate lie where the road really runs.
-  const moves = [...ROAD_MOVES.map(line => line.map(([u, b]) => backAt(u, b))), ...LANE_MOVES.map(line => line.map(([x, z]) => ({ x, z })))], moved = [];
+  // Only the corners of the road behind 본관, of the lane east of the gate and of the lane before 5호관 lie where the road really runs.
+  const moves = [...ROAD_MOVES.map(line => line.map(([u, b]) => backAt(u, b))), ...[...LANE_MOVES, ...FIVE_MOVES].map(line => line.map(([x, z]) => ({ x, z })))], moved = [];
   for (const { id, x, z } of today.nodes) {
     const to = moves.find(([from]) => Math.hypot(from.x - x, from.z - z) < .1)?.[1] ?? { x, z };
     if (to.x !== x) moved.push(id);

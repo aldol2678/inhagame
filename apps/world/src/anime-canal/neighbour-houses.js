@@ -161,15 +161,28 @@ function block(s, h) {
   if (sizeOf(ring) > 55 && front.length > 7 && deep > 6) s.box(front, [front.length * .38, front.length * .62], [-deep * .78, -deep * .62], [high - .42, high + .3], { color: '#c9cfce' });
 }
 
-/** The café between 5호관 and 60주년기념관: glass below, a closed box of red brick on it, a white roof. */
-function cafe(s, { ring, walls, front, low, high }) {
-  const first = high * .42;
+/**
+ * The café between 5호관 and 60주년기념관: two storeys of green glass whose panes differ, a dark
+ * band for the sign on the side towards the avenue, coloured panels below it; set back on
+ * top a closed box of red-brown boards with a white roof. The sign stays blank here.
+ */
+function cafe(s, { ring, walls, front, low, high, d }) {
+  const glass = high * .6, back = .34, outer = moved(ring, 0), inner = moved(ring, -back), upper = inner.map((p, i) => wallFrom(p, inner[(i + 1) % inner.length], walls[i].index));
   for (const wall of walls) {
-    skin(s, wall, low, 0, first, { color: '#dfe6e3', style: 'shop', bay: 2.1 });
-    skin(s, wall, first, first, high, { color: '#87584c', style: 'plain' });
+    const many = Math.round(wall.length / .74), wide = wall.length / many;
+    for (let k = 0; k < many; k++) skin(s, partOf(wall, k * wide, (k + 1) * wide), low, 0, glass, { color: '#9dbcae', style: d(wall.index * 17 + k) < .42 ? 'cafe_dark' : 'cafe_light', bay: 9, floors: 2, least: 0 });
   }
-  bump(s, front, [.2, front.length - .2], .5, [first - .12, first + .06], { color: '#e9e6dc', under: true });
-  flat(s, ring, high, '#eceae2', { rim: .3, wide: .22, cap: '#f4f2ea' });
+  const slope = (p, q) => { const { out } = wallFrom(p, q); return [out.x * .7, .7, out.z * .7]; };
+  s.strip(outer, inner, glass, glass + .26, slope, { color: '#8ea297' });
+  const boards = 7, tall = (high - glass - .2) / boards;
+  for (const wall of upper) for (let k = 0; k < boards; k++) s.wall(wall, glass + .2 + k * tall, glass + .2 + (k + 1) * tall, { color: k % 2 ? '#a2614a' : '#ad6b51' });
+  const box = upper[walls.indexOf(front)], side = upper[(walls.indexOf(front) + 1) % upper.length];
+  for (const [wall, u0, u1] of [[box, .4, 1.45], [side, side.length * .58, side.length * .86]]) s.wall(partOf(wall, u0, u1, .015), glass + .62, glass + 1.3, { color: '#39403f' });
+  bump(s, front, [.12, front.length - .12], .09, [glass * .47, glass * .63], { color: '#5e3430' });
+  ['#efc93f', '#c9d64e', '#f3f1ea', '#c9557f'].forEach((color, k) => s.wall(partOf(front, .2 + k * .6, .74 + k * .6, .025), .05, .92, { color }));
+  door(s, front, front.length - 1.1, d, { roof: false });
+  flat(s, inner, high, '#f3f4f2', { rim: .16, wide: .2, cap: '#a5b2a6' });
+  s.box(side, [side.length * .7, side.length * .84], [-.95, -.55], [high - .16, high + .05], { color: '#4c5452' });
 }
 /** The low white annex in the yard behind 60주년기념관. */
 const office = (s, h) => block(s, { ...h, color: '#e6e6df', roof: '#e4e2da' });
@@ -282,7 +295,7 @@ function shed(s, h) {
 }
 
 /** Height of a floor and of what comes on top of the last one, for a house whose height nobody measured. */
-const TALL = Object.freeze({ villa: [1.5, .35], block: [1.62, .5], school: [1.95, .5], flats: [1.42, .4], tower: [1.55, .8], hall: [1.9, .6], market: [2.35, .8], church: [1.8, 0], shed: [1.35, .15], cafe: [1.45, .3], office: [1.62, .5], strips: [2, 0], grey: [1.6, .45], glass: [2.4, 0] });
+const TALL = Object.freeze({ villa: [1.5, .35], block: [1.62, .5], school: [1.95, .5], flats: [1.42, .4], tower: [1.55, .8], hall: [1.9, .6], market: [2.35, .8], church: [1.8, 0], shed: [1.35, .15], cafe: [1.8, .35], office: [1.62, .5], strips: [2, 0], grey: [1.6, .45], glass: [2.4, 0] });
 const highOf = (look, floors) => floors * TALL[look][0] + TALL[look][1];
 export const heightOf = ({ look, floors, height }) => height || highOf(look, floors);
 /** How the windows of a far house lie: rooms, bands of balconies, hardly any. */

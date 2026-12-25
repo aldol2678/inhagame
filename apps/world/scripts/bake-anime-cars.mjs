@@ -15,9 +15,9 @@ const load = async names => Object.assign({}, ...await Promise.all(names.map(nam
 const {
   OBSTACLES, WORLD_BOUNDS, polygonOverlap, campusNavPolylines, createMiniMapDataSource, SHUTTLE_ROUTE, CampusChunkRenderer, RenderChunkRegistry,
   KIND, collectGround, layRoads, surfaceSteps, CAMPUS_FRAME, CAMPUS_MAP, Sheets, ROAD_ZONES, campusLamps, unpackPlants, PLANT_DATA, PLANT_SHAPES, realMap, stretch, within, CORE,
-  neighbourHouses, carPlaces, builtSolids, keptSolids, footOf, packCars, unpackCars, guideGraphSteps, finish
+  neighbourHouses, carPlaces, builtSolids, keptSolids, footOf, packCars, unpackCars, guideGraphSteps, finish, fiveWay
 } = await load(['campus-layout', 'polygon-collision', 'navigation/campus-navigation', 'minimap/minimap-data', 'mobility/transit-runtime', 'campus-chunk-renderer', 'render-chunk-registry',
-  ...['ground-tiles', 'road-plan', 'road-tools', 'campus-map', 'plant-list', 'plant-data', 'plant-shapes', 'real-map', 'neighbours', 'neighbour-houses', 'solids', 'car-list', 'guide', 'steps'].map(name => `anime-canal/${name}`)]);
+  ...['ground-tiles', 'road-plan', 'road-tools', 'campus-map', 'plant-list', 'plant-data', 'plant-shapes', 'real-map', 'neighbours', 'neighbour-houses', 'solids', 'car-list', 'guide', 'steps', 'five-front'].map(name => `anime-canal/${name}`)]);
 const { WALK_SHAPE } = await import('../src/player-dimensions.js'), spawn = await import('../src/campus-spawn.js'), OUT = new URL('../src/anime-canal/car-data.js', import.meta.url);
 
 // ------------------------------------------------------- what is in the way --
@@ -44,7 +44,9 @@ function nearby(entries, reach) {
 const lines = list => list.flatMap(points => points.slice(1).map((p, i) => ({ points: [points[i], p] })));
 const walls = nearby([...keptSolids(OBSTACLES).map(({ polygon, minX, maxX, minZ, maxZ, minY = 0 }) => ({ low: minY, points: polygon ?? [{ x: minX, z: minZ }, { x: maxX, z: minZ }, { x: maxX, z: maxZ }, { x: minX, z: maxZ }] })), ...builtSolids().map(({ polygon, minY }) => ({ low: minY, points: polygon }))].filter(({ low }) => low < 1), 6);
 const { data: ways } = finish(guideGraphSteps()), node = new Map(ways.nodes.map(place => [place.id, place]));
-const routes = nearby(lines([...campusNavPolylines().map(({ points }) => points), ...ways.edges.map(({ a, b }) => [node.get(a), node.get(b)])]), 6);
+// The game's own lines too, the one before 5호관 as the look leads it.
+const led = points => fiveWay(points.map(({ x, z }) => [x, z])).map(([x, z]) => ({ x, z }));
+const routes = nearby(lines([...campusNavPolylines().map(({ points }) => led(points)), ...ways.edges.map(({ a, b }) => [node.get(a), node.get(b)])]), 6);
 const shuttle = lines([[{ x: 0, z: Math.min(...SHUTTLE_ROUTE.stations.map(({ z }) => z)) - 2 }, { x: 0, z: Math.max(...SHUTTLE_ROUTE.stations.map(({ z }) => z)) + 2 }]]);
 const places = [
   ...Object.values(spawn).filter(p => Number.isFinite(p?.x + p?.z)), ...SHUTTLE_ROUTE.stations.flatMap(({ platform }) => [platform]), ...createMiniMapDataSource().poiRegistry().list({ includeHidden: true }),

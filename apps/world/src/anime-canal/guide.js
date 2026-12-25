@@ -8,6 +8,7 @@ import { AIRCRAFT } from './aircraft.js';
 import { atlasWays } from './atlas.js';
 import { FOUNTAIN_WAYS } from './fountain-garden.js';
 import { BACK_WAYS, NO_WAYS, ROAD_MOVES, backAt } from './hall-back.js';
+import { FIVE_MOVES } from './five-front.js';
 import { EAST_LANE, LANE_MOVES, NO_LANE } from './gate-front.js';
 import { FRONT_DOOR, FRONT_WAYS, frontAt } from './library-front.js';
 import { addedSolids, keptSolids } from './solids.js';
@@ -88,7 +89,7 @@ export function* guideGraphSteps({extraSolids=[]}={}) {
   yield;
   const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares(), nodeOf = p => nodes.find(node => away(node, p) < MEET), todays = place => nodeOf(backAt(...place));
   const gaps = [...NO_WAYS.map(line => line.map(todays)), NO_LANE.map(place => nodeOf(spot(place)))];
-  for (const [node, to] of [...ROAD_MOVES.map(([from, to]) => [todays(from), backAt(...to)]), ...LANE_MOVES.map(([from, to]) => [nodeOf(spot(from)), spot(to)])]) Object.assign(node, to);
+  for (const [node, to] of [...ROAD_MOVES.map(([from, to]) => [todays(from), backAt(...to)]), ...[...LANE_MOVES, ...FIVE_MOVES].map(([from, to]) => [nodeOf(spot(from)), spot(to)])]) Object.assign(node, to);
   for (const node of nodes) at.put(node, node.x, node.x, node.z, node.z);
   const nodeAt = p => {
     let best = null, least = MEET;

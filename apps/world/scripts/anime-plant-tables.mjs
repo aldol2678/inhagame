@@ -9,6 +9,7 @@
 import { AIRCRAFT } from '../src/anime-canal/aircraft.js';
 import { LAW_AISLE, LAW_ROAD, PLANE_WALK, YARD_BED } from '../src/anime-canal/campus-ways.js';
 import { canalAt, LAWN_KERB } from '../src/anime-canal/canal-roads.js';
+import { fiveAt } from '../src/anime-canal/five-front.js';
 import { LAWN_TIP, PLANTERS as GATE_TROUGHS, streetAt, TREE_STRIP } from '../src/anime-canal/gate-front.js';
 import { eastKerb, GINKGO_BED, HEDGE_SQUARE, LAWNS as GARDEN_LAWNS, OLIVE_BED, PLANTERS, SHRUB_SQUARE } from '../src/anime-canal/fountain-garden.js';
 import { backAt, CORNER_BED, LANE_BED, POND_PATH, TROUGHS } from '../src/anime-canal/hall-back.js';
@@ -241,12 +242,20 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   for (const u of [-56.55, -55.8]) row('hedge:shrub*3 hedge:moss', { line: backs([[u, 28.2], [u, 37]]) }, 0, 1.45, [.5, .5], { tight: true, foot: .1 });
 
   // ------------------------------------------------- 5호관 and the north road ----
-  row('plane:amber*4 plane:bronze*2 plane:olive*2', { road: 'road_481241675', to: 4 }, [-3.6, -5.6], 3.3, [.88, 1.04]);
   row('plane:amber*4 plane:gold plane:olive*2', { road: 'road_481241662', from: 0, to: 6 }, [3.6, 5.4], 3.3, [.88, 1.04], { start: 34 });
   row('plane:amber*3 plane:olive*3', { road: 'road_481241662', from: 0, to: 4 }, [-3.6, -5.6], 3.4, [.84, 1.0], { start: 20 });
-  single('clump:wine clump:crimson clump:bronze', shore.fiveFront, [1.0, 1.15], { exact: true });
-  grove('maple:crimson*2 maple:wine*2 plane:amber*2 plane:leaf*2 ginkgo:gold*4 pine:pine ball:shrub*3 clump:wine', [-33, 111.5, -18.4, 138, 21.6, 117, 8, 91], 3.9, [.7, .96], { inset: 2.4 });
-  row('ball:shrub*4 ball:moss', { building: building('bldg_05') }, [-1.0, -2.2], 2.6, [.95, 1.2]);
+  // Below its street front: clipped mounds in the bed of the north-western wing and one narrow conifer, low hedges with balls beside the niche and at the other end.
+  const five = places => places.map(([u, v]) => at(...fiveAt(u, v))), neat = { tight: true, foot: .3 };
+  single('ball:moss*2 ball:lime*2 ball:olive', five(Array.from({ length: 12 }, (_, k) => [-33.05 + 1.85 * k, -1.35])), [1.9, 2.1], neat); single('redwood:dusk', five([[-10.6, -1.75]]), [1.1, 1.1], neat);
+  for (const [u0, u1, v] of [[-2.1, 6.2, -.95], [36.1, 43.9, -.62]]) row('hedge:shrub*3 hedge:moss', { line: five([[u0, v], [u1, v]]) }, 0, 1.45, [.36, .36], { tight: true, foot: .1 });
+  single('ball:moss ball:lime', five([[.5, -.85], [3.9, -.85]]), [1.45, 1.6], neat); single('ball:shrub', five([[37.8, -.6], [42, -.6]]), [1.15, 1.25], neat);
+  // Between its lane and the avenue: evergreens clipped into flat layers on both sides of the stairs, and small maples and bushes farther to the north-west.
+  single('shelf:moss*2 shelf:shrub', five([[2.6, -7.9], [4.9, -7.3], [7.3, -7.3], [9.7, -7.3], [12.9, -7.3], [15.6, -7.3], [18.2, -7.4], [26.8, -7.3], [28.9, -7.3], [31.2, -7.3], [35.3, -7.3], [37.7, -7.3], [40, -7.3], [-18.5, -7.4], [-14.3, -7.6], [-11.5, -9.4], [-26.8, -10.4]]), [.42, .5], { tight: true, foot: .2 });
+  single('ball:moss ball:sage', five([[-26.9, -6.9], [-24.6, -6.9], [-22.4, -7], [-33.4, -7], [-12.4, -10.9]]), [1.5, 1.9], neat);
+  single('maple:wine', five([[-29.9, -8.45]]), [.54, .58], { tight: true }); single('maple:olive', five([[-26.4, -8.6]]), [.54, .58], { tight: true }); single('maple:coral maple:amber', five([[-20.4, -8.9], [-16.2, -9.3]]), [.52, .58], { tight: true });
+  // The wood in its court, and shrubs below the outer walls.
+  grove('maple:crimson*2 maple:wine*2 plane:amber*2 plane:leaf*2 ginkgo:gold*4 pine:pine ball:shrub*3 clump:wine', five([[-15.6, 17.2], [29.7, 17.2], [29.7, 50], [-15.6, 50]]), 3.9, [.7, .96], { inset: 1.7 });
+  row('ball:shrub*4 ball:moss', { line: five([[47.9, 17], [47.9, 61.9], [45.6, 71.7], [-22.5, 67.4], [-33.1, 57.5], [-33.4, 2]]) }, [-1.0, -2.2], 2.6, [.95, 1.2]);
 
   // --------------------------------------- 정석학술정보관, garden and park ----
   single('plane:amber plane:olive ginkgo:gold', shore.garden, [.7, .8], { exact: true });

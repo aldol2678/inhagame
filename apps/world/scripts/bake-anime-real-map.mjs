@@ -19,10 +19,10 @@ const load = async names => Object.assign({}, ...await Promise.all(names.map(nam
 const {
   geoToWorld, BUILDINGS, FACILITIES, OBSTACLES, WORLD_BOUNDS, campusNavPolylines, CAMPUS_ROADS, SITE_FEATURES, CAMPUS_PATH_WIDTHS, BACK_ROADS, BACK_APPROACH_ROADS, SHUTTLE_ROUTE,
   MARKET_BUILDINGS, CULTURE_BUILDINGS, BACK_ALLEY_BLOCKS, INTERIOR_BUILDINGS, INTERIOR_PATHS, BACK_WEST_BUILDINGS, BACKGATE_TRANSIT_CONNECTOR, CAMPUS_HELICOPTER_PAD, POND_RING, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps,
-  CampusChunkRenderer, RenderChunkRegistry, KIND, collectGround, layRoads, rightWay, eastWay, YARDS, NEIGHBOUR
+  CampusChunkRenderer, RenderChunkRegistry, KIND, collectGround, layRoads, rightWay, eastWay, fiveWay, YARDS, NEIGHBOUR
 } = await load(['geo-coordinates', 'basic-campus', 'campus-facilities', 'campus-layout', 'navigation/campus-navigation', 'campus-road-layout', 'back-gate-layout', 'back-approach-layout', 'mobility/transit-runtime',
   'back-market-layout', 'culture-street-layout', 'back-alley-layout', 'market-interior-layout', 'market-interior-plan', 'back-west-layout', 'transit/backgate-transit-layout', 'mounts/campus-helicopter-world', 'roadview-layout', 'anime-canal/campus-map',
-  'campus-chunk-renderer', 'render-chunk-registry', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/hall-back', 'anime-canal/gate-front']);
+  'campus-chunk-renderer', 'render-chunk-registry', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/hall-back', 'anime-canal/gate-front', 'anime-canal/five-front']);
 const OUT = new URL('../src/anime-canal/real-map-data.js', import.meta.url);
 const source = JSON.parse(readFileSync(new URL('../data/reality/evidence/surroundings/source.json', import.meta.url), 'utf8'));
 
@@ -57,6 +57,8 @@ const CAMPUS_WAYS = { w481241675: 3.5, w937727088: 3.5, w481241697: 3.4, w481241
 
 // A road and a path up to 2호관 are one path through a grove in the photographs (hall-back.js).
 const REPLACED = new Set(['w481241665', 'w1098496332']);
+// The short road from the avenue up to the doors of 5호관 is a stair there (five-plan.js).
+const STAIRS = new Set(['w481241676']);
 
 function streetOf({ osm, class: kind, part, name = '', oneway, tunnel, line }) {
   // Pavements belong to their street here, and the road under 5호관 is a passage through the house.
@@ -66,7 +68,7 @@ function streetOf({ osm, class: kind, part, name = '', oneway, tunnel, line }) {
   if (part === 'link') row = { name, look: 'lane', wide: 3.5, walk: 0 };
   else if (part === 'parking_aisle') row = { name, look: 'lane', wide: 2.6, walk: 0 };
   else if (oneway && look === 'main') row = { name, look: 'half', wide: 5.6, walk: 1.4 };
-  if (gameWidths.has(osm)) row.wide = gameWidths.get(osm); else if (CAMPUS_WAYS[osm]) row.wide = CAMPUS_WAYS[osm];
+  if (STAIRS.has(osm)) [row.look, row.wide, row.walk] = CLASSED.footway; else if (gameWidths.has(osm)) row.wide = gameWidths.get(osm); else if (CAMPUS_WAYS[osm]) row.wide = CAMPUS_WAYS[osm];
   return { ...row, osm, oneway: !!oneway, points: line.map(at).filter((p, i, all) => !i || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > .15) };
 }
 
@@ -103,7 +105,7 @@ function known(points, reach) {
   for (let i = 1; i < points.length; i++) { const long = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]), n = Math.max(1, Math.round(long / 2)); for (let k = 0; k <= n; k++) { all++; const p = mix(points[i - 1], points[i], k / n); if (own.some(line => toLine(p, line) < reach)) hit++; } }
   return hit / all > .85;
 }
-const joined = joinStreets(source.streets.map(streetOf).filter(Boolean)).flatMap(s => clipLine(s.points, RING).map(points => ({ ...s, points: eastWay(rightWay(points)).map(p => p.map(round)) }))).filter(({ points }) => lengthOf(points) > 1.5);
+const joined = joinStreets(source.streets.map(streetOf).filter(Boolean)).flatMap(s => clipLine(s.points, RING).map(points => ({ ...s, points: fiveWay(eastWay(rightWay(points))).map(p => p.map(round)) }))).filter(({ points }) => lengthOf(points) > 1.5);
 // Points where streets meet stay in both lines; the others go where the line is straight without them.
 const meets = new Map();
 for (const { points } of joined) for (const key of new Set(points.map(String))) meets.set(key, (meets.get(key) ?? 0) + 1);
@@ -180,7 +182,7 @@ const COUNTED = {
   w218042319: ['school', 4], w218085342: ['hall', 2], w528022022: ['church', 3], w905755439: ['block', 3], w475562025: ['church', 3], w217947345: ['market', 4], w1534982816: ['glass', 9], w782271763: ['hall', 2],
   w1098546963: ['strips', 14]
 };
-const MISSING = { w575176169: ['cafe', 3], w219982954: ['office', 2], w797050851: ['hall', 2] };
+const MISSING = { w575176169: ['cafe', 3, 2], w219982954: ['office', 2], w797050851: ['hall', 2] };
 const HOMES = new Set(['apartments', 'residential']);
 
 /** What a house is and how many floors it has, as far as the source does not say. */
@@ -218,7 +220,7 @@ for (const row of source.houses) {
   if (scale < 1) { ring = grown(ring, scale).map(p => p.map(round)); count.shifted++; }
   const [look, floors] = kindOf(row, ring, middle);
   if (signedArea(ring) < 0) ring.reverse();
-  put({ ring, look, floors, high: row.height ?? 0, near, made: false });
+  put({ ring, look, floors, high: row.height ?? 0, near, made: false, facing: MISSING[row.osm]?.[2] });   // the café looks at the avenue, not at the lane beside it
   count.mapped++;
 }
 
@@ -261,7 +263,7 @@ for (const house of houses) if (house.near) {
     }
   });
   if (best.cost === Infinity) best.index = ring.reduce((k, p, i) => { const long = j => { const q = ring[(j + 1) % ring.length]; return Math.hypot(q[0] - ring[j][0], q[1] - ring[j][1]); }; return long(i) > long(k) ? i : k; }, 0);
-  house.front = best.index;
+  house.front = house.facing ?? best.index;
   house.busy = best.main && best.far < 5;
 }
 

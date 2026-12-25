@@ -7,6 +7,7 @@ import { setAddedObstacles } from '../world-collision.js';
 import { aircraftSolids, isOldAircraft } from './aircraft.js';
 import { LAWN_PLANTER } from './canal-roads.js';
 import { carSolids } from './car-list.js';
+import { fiveSolids } from './five-front.js';
 import { backSolids, rearSolids } from './hall-back.js';
 import { lawSolids, lawWalk } from './law-front.js';
 import { frontSolids, isOldFront } from './library-front.js';
@@ -36,7 +37,7 @@ const bowl = () => { const { x, z, radius, high } = LAWN_PLANTER; return { id: '
 /** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. Terraces and gardens need their hills. */
 export const builtSolids = ({ hills = true } = {}) => [
   ...neighbourHouses().filter(({ id }) => id.startsWith('real_')).flatMap(house => solidParts(house).map((part, k) => ({ id: `${house.id}_${k}`, ...part }))),
-  ...addedSports(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...studentSolids(), ...gateSolids(), bowl(), ...(hills ? [...frontSolids(), ...gardenSolids(), ...backSolids(), ...towerSolids()] : [])
+  ...addedSports(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...studentSolids(), ...gateSolids(), ...fiveSolids(), bowl(), ...(hills ? [...frontSolids(), ...gardenSolids(), ...backSolids(), ...towerSolids()] : [])
 ].map(frozen);
 /** All of it. */
 export const addedSolids = options => [...builtSolids(options), ...carSolids().map(frozen)];

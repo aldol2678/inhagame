@@ -142,12 +142,12 @@ export class Sheets {
     for (let k = 0; k <= count; k++) {
       this.line([foot(k), tip(k)], { paint });
       const next = k + Math.sign(lean);
-      if (lean && next >= 0 && next <= count) {
+      if (lean && !front && next >= 0 && next <= count) {
         const reach = pitch * deep / long;      // the bays are rectangles, so their fronts stand like the teeth of a saw
         this.line([tip(k), f.at(first + k * pitch + lean + Math.sign(lean) * reach * deep / long, deep - reach * Math.abs(lean) / long)], { paint });
       }
     }
-    if (front) this.line([f.at(first, deep), f.at(f.length - first, deep)], { paint });
+    if (front) this.line([f.at(first + lean, deep), f.at(f.length - first + lean, deep)], { paint });
     for (let k = 0; k < count; k++) this.stalls.push({ ring: [foot(k), foot(k + 1), tip(k + 1), tip(k)], blue: blue.some(n => (n < 0 ? count + n : n) === k), share });
     for (const k of blue.map(n => n < 0 ? count + n : n)) {
       this.lay(PAINT.sign, LEVEL.fill, [foot(k), tip(k), tip(k + 1), foot(k), tip(k + 1), foot(k + 1)]);

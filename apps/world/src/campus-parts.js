@@ -22,7 +22,7 @@ export const REDRAWN_PARTS = Object.freeze({
   },
   // Halls 2, 4 and 5, the 60th anniversary hall, the back gate and its streets
   north: {
-    bldg_02_south: all, bldg_02_north: all, bldg_04: all, bldg_05: all, bldg_60th: all, bldg_seoho: all, bldg_nabille: all,
+    bldg_02_south: all, bldg_02_north: all, bldg_04: all, bldg_05: all, bldg_05_details: all, bldg_60th: all, bldg_60th_details: all, bldg_seoho: all, bldg_nabille: all,
     back_street_base: all, back_street_near: all, back_street_detail: all, back_alley_base: all, back_alley_near: all, back_alley_detail: all,
     back_west_base: but('#d6d1bf'), back_west_near: all, back_west_detail: all, back_market_base: all, back_market_near: all, back_market_detail: all,
     market_interior_base: but('#747d7b', '#92968e', '#aaa899', '#b6b2a0', '#c1bfb1', '#d6d1bf'), market_interior_near: all, market_interior_detail: all,

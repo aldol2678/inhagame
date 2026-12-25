@@ -3,6 +3,7 @@ import { HALL_FOUNDATION_HEIGHT } from '../main-hall-approach.js';
 import { Shell } from './building-shapes.js';
 import { mainHall, mainHallFront } from './houses-center.js';
 import { dorm2, dream1, dream2, dream3, gym, hall6, hall9, hallC, hitech } from './houses-east.js';
+import { hall5 } from './house-five.js';
 import { fountainGarden } from './house-fountain.js';
 import { libraryGarden } from './house-garden.js';
 import { lawSchool } from './house-law.js';
@@ -10,7 +11,7 @@ import { library, libraryFront } from './house-library.js';
 import { hallTerraces } from './house-terraces.js';
 import { studentCenter } from './house-student.js';
 import { tower } from './house-tower.js';
-import { hall2North, hall2South, hall4, hall5, hall60 } from './houses-north.js';
+import { hall2North, hall2South, hall4, hall60 } from './houses-north.js';
 import { continuing, dorm1, nabille, rotc, westHall } from './houses-west.js';
 import { placed } from './placed-houses.js';
 

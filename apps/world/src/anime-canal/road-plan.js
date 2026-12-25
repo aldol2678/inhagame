@@ -16,6 +16,7 @@ import { REAL_ZONES } from './real-ground.js';
 import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
 import { sports } from './sports-plan.js';
 import { finish } from './steps.js';
+import { fiveCourt, fiveLane } from './five-plan.js';
 import { studentSquare } from './student-plan.js';
 import { GATE_ISLAND } from './street-things.js';
 import { brickWalk, planeLane, ringLane, towerPlaza, towerSquare } from './tower-plan.js';
@@ -410,7 +411,7 @@ function collegeFront(s) {
   s.bays(f.at(24.6, 1.7), f.at(39.4, 1.7), row); s.bays(f.at(2, 1.7), f.at(13.9, 1.7), row); s.bays(f.at(40, 5.7), f.at(4.6, 5.7), row);
 }
 
-export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, lawnLanes, lawnEdge, gateSquare, gatePavement, eastLane, gateYards, libraryRoad, libraryFront, libraryLawn, libraryGarden, fountainGarden, fountainRoads, lawRoad, gateRoad, hallFront, hallBack, upperRoad, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk, ringLane, brickWalk, planeLane, towerSquare, towerPlaza });
+export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, lawnLanes, lawnEdge, gateSquare, gatePavement, eastLane, gateYards, libraryRoad, libraryFront, libraryLawn, libraryGarden, fountainGarden, fountainRoads, lawRoad, gateRoad, hallFront, hallBack, upperRoad, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk, ringLane, brickWalk, planeLane, towerSquare, towerPlaza, fiveLane, fiveCourt });
 
 const ON_HILLS = new Set([libraryFront, libraryGarden, fountainGarden, hallBack, towerSquare]), ON_FLAT = new Set([towerPlaza]), AT_GATE = new Set([gateSquare, gatePavement, eastLane, gateYards]);
 /** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out, `hills: false` the terraces that need them and the gardens beside them; 비룡탑 has its old plaza then; `gate: false` the main gate. */
