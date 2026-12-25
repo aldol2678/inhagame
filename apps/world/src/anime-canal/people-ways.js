@@ -12,8 +12,8 @@ const at = (x, z) => Object.freeze({ x, z }), five = (u, v) => at(...fiveAt(u, v
 
 /** `across` lies over what is in the way. A way that crosses it is led along `via` instead, from whichever side it comes. */
 export const DETOURS = Object.freeze([
-  // the lawn between the gate and 6·9호관, where the game has a lane: over the footpath of brown brick beside the lane
-  detour({ across: [at(30, -84), at(30, -88.6)], via: [at(6.6, -90.4), at(9.6, -92.3), ...FOOTPATH.map(([x, z]) => at(x, z)), at(48.6, -92), at(53.6, -89.4), at(56.8, -86.9), at(59.4, -83.4)] }),
+  // the lawn between the gate and 6·9호관, where the game has a lane: past the bicycle and the booth, over the footpath of brown brick beside the lane
+  detour({ across: [at(30, -84), at(30, -88.6)], via: [at(5.9, -91.3), at(9.2, -91.6), at(9.6, -92.3), ...FOOTPATH.map(([x, z]) => at(x, z)), at(48.6, -92), at(53.6, -89.4), at(56.8, -86.9), at(59.4, -83.4)] }),
   // 우남호 and the corner bed behind 본관: over the footpath between them and the house, up its stair, along the road to the corner of 2호관
   detour({ across: [at(78.6, -10.8), at(91.6, -17.6)], via: [at(75.4, -21), ...[[27.95, -5], [27.95, 11.2], [27.4, 13.6], [27.4, PATH.foot], [27.4, PATH.head + .3]].map(([u, b]) => Object.freeze(backAt(u, b))), at(88.4, 8.3), at(97.4, 3.4), at(98.9, 6), at(99.6, 20.7)] }),
   // the walls and ramps of the garden with the fountain: along the road beside them
