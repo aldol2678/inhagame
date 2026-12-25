@@ -45,7 +45,20 @@ test('C04 inspection camera runs on the actual PlayCanvas pre-render event',()=>
   assert.match(smoke,/d\.app\.on\('prerender',window\.__C04_CAMERA__\)/);
   assert.doesNotMatch(smoke,/['"]postupdate['"]/);
   assert.match(smoke,/assert.equal\(afterScreenshot.actor.phase,phase/);
-  assert.match(smoke,/arrivalById\[id\]-20/);
+  assert.match(smoke,/arrivalById\[id\]-APPROACH_LEAD_SECONDS/);
+  assert.match(smoke,/const APPROACH_LEAD_SECONDS=30,DEPARTURE_LEAD_SECONDS=50;/);
+});
+
+test('C04 short walk keeps every check, and only the reviewed pictures decide the graphics',()=>{
+  const smoke=read('./browser/npc-c04-living-smoke.mjs');
+  assert.match(smoke,/assert\.ok\(moving\.length>=3,/);
+  assert.match(smoke,/Math\.hypot\(x\.renderX-x\.x,x\.renderZ-x\.z\)<\.02/);
+  assert.match(smoke,/Math\.hypot\(moving\.at\(-1\)\.x-moving\[0\]\.x,moving\.at\(-1\)\.z-moving\[0\]\.z\)>\.5/);
+  assert.match(smoke,/<=2\*dt\+\.05/);
+  // The light setting always ends before a picture is taken: capture() itself never asks for it.
+  assert.match(smoke,/finally\{\s*await setGraphics\(original\.preference\);\s*assert\.deepEqual\(await graphics\(\),original,/);
+  const capture=smoke.slice(smoke.indexOf('async function capture('),smoke.indexOf('async function traceShortWalk('));
+  assert.ok(capture.length>1000);assert.doesNotMatch(capture,/withLightGraphics|setGraphics/);
 });
 
 test('C04 seat triangle SAT distinguishes penetration from surface contact',()=>{

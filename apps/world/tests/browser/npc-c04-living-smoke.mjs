@@ -29,9 +29,12 @@ const navigator=createNpcNavigator(batch),roster=bindSharedSchedule(createPurpos
 function arrival(id){let lo=0,hi=899;for(let i=0;i<30;i++){const mid=(lo+hi)/2;if(roster.get(id).controller.sample(E+2*P+mid*1000).phase==='MOVING')lo=mid;else hi=mid}return hi}
 const ids=['INKYUNG-NPC-009','INKYUNG-NPC-010'];
 const arrivalById=Object.fromEntries(ids.map(id=>[id,arrival(id)]));report.lunchArrivalSeconds=arrivalById;
+// How long before the NPC arrives or leaves a still observation starts. One reviewed picture takes up to
+// 28 seconds of World time on a slow runner and must end in the activity in which it began.
+const APPROACH_LEAD_SECONDS=30,DEPARTURE_LEAD_SECONDS=50;
 // A still 'approach' frame needs a walk that outlasts slow hosted rendering. A shorter real
 // walk (the Student Center dwell spot is now beside 010's bench) is traced frame by frame instead.
-const LONG_WALK_SECONDS=25,longWalk=id=>arrivalById[id]>LONG_WALK_SECONDS;
+const LONG_WALK_SECONDS=35,longWalk=id=>arrivalById[id]>LONG_WALK_SECONDS;
 assert.ok(ids.some(longWalk),'at least one NPC still walks far enough for a still approach frame');
 assert.ok(ids.every(id=>arrivalById[id]>1),'every NPC really walks to its lunch place');
 let smoke,page;let serverTime=E+2*P+799000,cycle=0;
@@ -53,11 +56,31 @@ try {
   await page.goto(smoke.origin+'/campus/?npcSync=ng2&envTime=day&envWeather=clear',{waitUntil:'domcontentloaded',timeout:120000});
   await Promise.race([page.waitForFunction(()=>{const n=window.__INHAGAME_P0__?.getStatus?.().npcTest;return n?.shared_schedule?.state==='SYNCED'&&n?.purposeful_count===46&&n.purposeful['INKYUNG-NPC-009']?.activity==='PHOTO'&&n.purposeful['INKYUNG-NPC-010']?.activity==='RESTING'},null,{timeout:120000}),fatal]);
   await page.evaluate(()=>{window.__C04_QA_FRAMES__=0;window.__INHAGAME_P0__.app.on('postrender',()=>window.__C04_QA_FRAMES__++)});
+  // Reviewed pictures always use the original graphics. Where only time or positions are read, the
+  // same live World is drawn with the game's own lowest setting instead: at 1.7 s for one full desktop
+  // frame, a hosted runner answers the World clock too late for the clock's own 2 s limit, and a
+  // walk of 4 seconds gets two or three frames by chance. No check is relaxed for it.
+  const graphics=()=>page.evaluate(()=>{const {fps,...status}=window.__INHAGAME_P0__.graphics.status(),g=window.__INHAGAME_P0__.app.graphicsDevice;return {...status,width:g.width,height:g.height}});
+  const setGraphics=value=>page.evaluate(value=>{if(!window.__INHAGAME_P0__.graphics.setPreference(value))throw Error('graphics setting refused: '+value);return window.__C04_QA_FRAMES__},value);
+  async function withLightGraphics(run){
+    const original=await graphics();
+    if(original.tier==='very_low')return run();
+    try{
+      const before=await setGraphics('very_low');
+      await Promise.race([page.waitForFunction(n=>window.__C04_QA_FRAMES__-n>=3,before,{timeout:60000}),fatal]);
+      return await run();
+    }finally{
+      await setGraphics(original.preference);
+      assert.deepEqual(await graphics(),original,'reviewed pictures use the original graphics again');
+    }
+  }
   async function syncTo(period,seconds){
     // Each observation advances one complete day. Never move the monotonic clock backwards.
     serverTime=E+(++cycle*5+period)*P+Math.round(seconds*1000);
-    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
-    await Promise.race([page.waitForFunction(target=>{const c=window.__INHAGAME_P0__?.getStatus?.().npcTest?.shared_schedule;return c?.state==='SYNCED'&&c.frameServerNowMs>=target&&c.frameServerNowMs<target+12000},serverTime,{timeout:15000}),fatal]);
+    await withLightGraphics(async()=>{
+      await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+      await Promise.race([page.waitForFunction(target=>{const c=window.__INHAGAME_P0__?.getStatus?.().npcTest?.shared_schedule;return c?.state==='SYNCED'&&c.frameServerNowMs>=target&&c.frameServerNowMs<target+12000},serverTime,{timeout:15000}),fatal]);
+    });
   }
   async function capture(id,phase,label){
     // Inspection camera only: retain the actual NPC, props, benches and every HUD.
@@ -131,16 +154,27 @@ try {
   }
   for(const id of ids)await capture(id,'ACTING','lunch');
   async function traceShortWalk(id){
-    // Begin before lunch so the whole walk, from its first step to the seat, is rendered live.
-    await syncTo(1,896);
-    await page.evaluate(id=>{const app=window.__INHAGAME_P0__.app;window.__C04_TRACE__=[];
-      window.__C04_TRACER__=()=>{const n=window.__INHAGAME_P0__.getStatus().npcTest,s=n.purposeful[id],v=app.root.findByName('NPC_TEST_HUMAN_'+id),p=v.getLocalPosition();
-        window.__C04_TRACE__.push({time:n.shared_schedule.frameServerNowMs,phase:s.phase,activity:s.activity,x:s.position.x,z:s.position.z,renderX:p.x,renderZ:p.z,visible:s.visible&&v.enabled});};
-      app.on('postrender',window.__C04_TRACER__);},id);
-    try{await Promise.race([page.waitForFunction(()=>{const t=window.__C04_TRACE__,i=t.findIndex(x=>x.phase==='MOVING');return i>=0&&t.slice(i).some(x=>x.phase==='ACTING')},null,{timeout:45000}),fatal]);}
-    finally{await page.evaluate(()=>window.__INHAGAME_P0__.app.off('postrender',window.__C04_TRACER__));}
-    const trace=await page.evaluate(()=>window.__C04_TRACE__),moving=trace.filter(x=>x.phase==='MOVING');
-    (report.shortWalks??=[]).push({id,seconds:arrivalById[id],trace});await flush();
+    // Begin before lunch so the whole walk, from its first step to the seat, is rendered live. The
+    // tracer is on before the clock moves, so a late answer of the page cannot hide the first steps.
+    let light;
+    const trace=await withLightGraphics(async()=>{
+      light=await graphics();
+      await page.evaluate(id=>{const app=window.__INHAGAME_P0__.app;window.__C04_TRACE__=[];
+        window.__C04_TRACER__=()=>{const n=window.__INHAGAME_P0__.getStatus().npcTest,s=n.purposeful[id],v=app.root.findByName('NPC_TEST_HUMAN_'+id),p=v.getLocalPosition();
+          window.__C04_TRACE__.push({time:n.shared_schedule.frameServerNowMs,phase:s.phase,activity:s.activity,x:s.position.x,z:s.position.z,renderX:p.x,renderZ:p.z,visible:s.visible&&v.enabled});};
+        app.on('postrender',window.__C04_TRACER__);},id);
+      try{
+        await syncTo(1,896);
+        // Frames before the jump belong to an earlier day.
+        await Promise.race([page.waitForFunction(target=>{const t=window.__C04_TRACE__.filter(x=>x.time>=target),i=t.findIndex(x=>x.phase==='MOVING');return i>=0&&t.slice(i).some(x=>x.phase==='ACTING')},serverTime,{timeout:45000}),fatal]);
+      }finally{await page.evaluate(()=>window.__INHAGAME_P0__.app.off('postrender',window.__C04_TRACER__));}
+      return page.evaluate(target=>window.__C04_TRACE__.filter(x=>x.time>=target),serverTime);
+    });
+    const moving=trace.filter(x=>x.phase==='MOVING');
+    (report.shortWalks??=[]).push({id,seconds:arrivalById[id],light,trace});await flush();
+    const gaps=trace.slice(1).map((b,i)=>Math.round(b.time-trace[i].time)).sort((a,b)=>a-b);
+    console.log('C04 short walk',JSON.stringify({id,viewport:name,movingFrames:moving.length,frames:trace.length,medianGapMs:gaps[gaps.length>>1],maxGapMs:gaps.at(-1),graphics:light.tier,drawn:[light.width,light.height]}));
+    assert.notEqual(trace[0].phase,'MOVING','the trace starts before the first step');
     assert.ok(moving.length>=3,'at least three real frames of the walk');
     assert.ok(moving.every(x=>x.visible&&Math.hypot(x.renderX-x.x,x.renderZ-x.z)<.02),'moving renderer follows actual shared position');
     assert.ok(Math.hypot(moving.at(-1).x-moving[0].x,moving.at(-1).z-moving[0].z)>.5,'the walk really covers ground');
@@ -149,12 +183,12 @@ try {
   }
   for(const id of ids){
     if(!longWalk(id)){await traceShortWalk(id);await capture(id,'ACTING','arrived');continue;}
-    await syncTo(2,arrivalById[id]-20);const a=await capture(id,'MOVING','approach');await page.waitForTimeout(250);const b=await page.evaluate(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return {state:n.purposeful[id],time:n.shared_schedule.frameServerNowMs}},id);const dt=(b.time-a.clock.frameServerNowMs)/1000;assert.ok(dt>=0&&Math.hypot(b.state.position.x-a.actor.position.x,b.state.position.z-a.actor.position.z)<=2*dt+.05,'approach is continuous');await page.waitForFunction(id=>window.__INHAGAME_P0__.getStatus().npcTest.purposeful[id]?.phase==='ACTING',id,{timeout:45000});await capture(id,'ACTING','arrived');}
-  for(const id of ids){await syncTo(2,880);await capture(id,'ACTING','before-departure');await page.waitForFunction(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return n.period==='evening'&&n.purposeful[id]?.phase==='MOVING'},id,{timeout:45000});const a=await capture(id,'MOVING','departure');await page.waitForTimeout(250);const b=await page.evaluate(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return {state:n.purposeful[id],time:n.shared_schedule.frameServerNowMs}},id);const dt=(b.time-a.clock.frameServerNowMs)/1000;assert.ok(dt>=0&&Math.hypot(b.state.position.x-a.actor.position.x,b.state.position.z-a.actor.position.z)<=2*dt+.05,'departure is continuous');}
+    await syncTo(2,arrivalById[id]-APPROACH_LEAD_SECONDS);const a=await capture(id,'MOVING','approach');await page.waitForTimeout(250);const b=await page.evaluate(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return {state:n.purposeful[id],time:n.shared_schedule.frameServerNowMs}},id);const dt=(b.time-a.clock.frameServerNowMs)/1000;assert.ok(dt>=0&&Math.hypot(b.state.position.x-a.actor.position.x,b.state.position.z-a.actor.position.z)<=2*dt+.05,'approach is continuous');await page.waitForFunction(id=>window.__INHAGAME_P0__.getStatus().npcTest.purposeful[id]?.phase==='ACTING',id,{timeout:45000});await capture(id,'ACTING','arrived');}
+  for(const id of ids){await syncTo(2,900-DEPARTURE_LEAD_SECONDS);await capture(id,'ACTING','before-departure');await page.waitForFunction(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return n.period==='evening'&&n.purposeful[id]?.phase==='MOVING'},id,{timeout:(DEPARTURE_LEAD_SECONDS+25)*1000});const a=await capture(id,'MOVING','departure');await page.waitForTimeout(250);const b=await page.evaluate(id=>{const n=window.__INHAGAME_P0__.getStatus().npcTest;return {state:n.purposeful[id],time:n.shared_schedule.frameServerNowMs}},id);const dt=(b.time-a.clock.frameServerNowMs)/1000;assert.ok(dt>=0&&Math.hypot(b.state.position.x-a.actor.position.x,b.state.position.z-a.actor.position.z)<=2*dt+.05,'departure is continuous');}
   report.clockAbortedAfterMs=await page.evaluate(()=>window.__C04_CLOCK_ABORTS__);
   if(report.clockAbortedAfterMs.length){
     console.log('World clock requests aborted after (ms)',JSON.stringify(report.clockAbortedAfterMs));
-    await page.waitForFunction(()=>window.__INHAGAME_P0__.getStatus().npcTest.shared_schedule.state==='SYNCED',null,{timeout:15000});
+    await withLightGraphics(()=>page.waitForFunction(()=>window.__INHAGAME_P0__.getStatus().npcTest.shared_schedule.state==='SYNCED',null,{timeout:15000}));
   }
   assert.deepEqual(withoutClockTimeouts(smoke.problems,report.clockAbortedAfterMs),[]);report.result='PASS';report.problems=smoke.problems;await flush();
   const hashes=[];for(const scene of report.scenes){const bytes=await readFile(path.join(output,scene.screenshot));hashes.push(createHash('sha256').update(bytes).digest('hex')+'  '+scene.screenshot)}await writeFile(path.join(output,'SHA256SUMS'),hashes.join('\n')+'\n');
