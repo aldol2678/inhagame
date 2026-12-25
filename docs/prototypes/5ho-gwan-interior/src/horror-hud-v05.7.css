@@ -1,0 +1,59 @@
+/* v05.7: v05.6 캠코더 화면에서 서로 가리던 것 네 가지만 자리를 나눈다. camcorder-v05.6.css 뒤에 붙고 body.fit로 앞 규칙을 이긴다.
+   :is(.touch,:not(.touch))는 항상 참이고, 앞 규칙의 .touch·.withMap과 무게를 맞추려고 쓴다. */
+body.camcorder.fit { --map:260px; --beside:calc(var(--map) + 10px + var(--pad) + 8px); } /* --beside: 지도 오른쪽 끝 + 틈 */
+body.camcorder.fit:has(#sideBtns.touch) { --map:min(150px,39vw); }
+body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #mapWrap #map { width:var(--map); height:var(--map); }
+
+/* 1. 글, 쪽지, 살펴보기 창이 떠 있어도 지도를 숨기지 않는다 */
+body.camcorder.fit:has(#infoPanel.show) #mapWrap,body.camcorder.fit:has(#gameMessage[style*="block"]) #mapWrap { visibility:visible; }
+
+/* 2. 글은 신호 두 줄과 지도를 비켜 선다. 큰 화면: 신호 위, 지도 오른쪽 */
+body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage,body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #infoPanel { bottom:calc(320px + var(--safe-b)); max-height:calc(100dvh - 484px); box-sizing:border-box; }
+body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage,body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #infoPanel { left:var(--beside); max-width:min(560px,calc(100vw - var(--beside) - var(--pad))); }
+body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #signals { left:calc((100vw + var(--beside) - var(--pad)) / 2); max-width:calc(100vw - var(--beside) - var(--pad)); }
+
+/* 3. 쪽지는 PC에서도 종이색 */
+body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage.note { background:#f3ead0; color:#2c2315; border-color:#b9a878; padding:12px 16px; }
+body.camcorder.fit #gameMessage.note small { font-size:13px; color:#5c4c2c; }
+
+@media (max-width:640px) and (min-height:501px) { /* 세로: 글은 위쪽 상태 칸 아래, 지도와 신호는 그 밑 */
+ body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage,body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #infoPanel,body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage,body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #infoPanel { top:calc(158px + var(--safe-t)); bottom:auto; left:var(--pad); max-width:calc(100vw - 2*var(--pad)); max-height:calc(100dvh - 502px); }
+ body.camcorder.fit { --map:min(150px,39vw); }
+ body.camcorder.fit:has(#sideBtns ~ #signals.show) #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage.note { top:calc(158px + var(--safe-t)); } /* 셸의 '신호가 뜨면 쪽지를 210px로'를 되돌린다 */
+ body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #signals { left:auto; right:var(--pad); transform:none; }
+}
+@media (max-width:640px) and (min-height:501px) and (max-height:620px) { /* 아주 작은 세로: 글이 뜬 동안 5층 방향을 쉬게 하고 지도를 조금 내린다 */
+ body.camcorder.fit:has(#gameMessage[style*="block"]) #routeHint,body.camcorder.fit:has(#infoPanel.show) #routeHint { visibility:hidden; }
+ body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage,body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #infoPanel,body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage,body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #infoPanel { top:calc(126px + var(--safe-t)); max-height:calc(100dvh - 430px); }
+ body.camcorder.fit:has(#sideBtns ~ #signals.show) #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage.note { top:calc(126px + var(--safe-t)); }
+ body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #mapWrap { bottom:calc(140px + var(--safe-b)); }
+}
+@media (max-height:500px) { /* 가로: 글은 상태 칸 아래(버튼보다 위), 지도 오른쪽 */
+ body.camcorder.fit,body.camcorder.fit:has(#sideBtns.touch) { --map:min(120px,34vh,calc(100vh - 230px)); }
+ body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage,body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #infoPanel { top:calc(71px + var(--safe-t)); bottom:auto; left:var(--pad); right:var(--pad); width:max-content; max-width:min(620px,calc(100vw - 2*var(--pad))); max-height:calc(100dvh - 240px); }
+ body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #infoPanel { width:auto; }
+ body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage,body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #infoPanel { left:var(--beside); max-width:calc(100vw - var(--beside) - var(--pad)); }
+ body.camcorder.fit #sideBtns:is(.touch,:not(.touch)) ~ #gameMessage.note { padding:7px 12px; }
+ body.camcorder.fit #gameMessage.note p { font-size:14px; line-height:1.4; } body.camcorder.fit #gameMessage.note small { margin-top:3px; font-size:12px; }
+ body.camcorder.fit:has(#mapWrap.show) #sideBtns:is(.touch,:not(.touch)) ~ #signals { left:var(--beside); right:calc(clamp(180px,34vw,246px) + 16px); transform:none; width:auto; max-width:none; }
+}
+
+/* 4. 작은 화면에서 시작 글이 한 화면에 다 들어가게 줄여, 아래에 붙은 시작 단추가 글을 덮지 않게 한다 */
+@media (max-height:700px) and (min-height:501px) and (max-width:640px) {
+ body.camcorder.fit #startOverlay { padding-top:8px; padding-bottom:8px; }
+ body.camcorder.fit #startOverlay h1 { margin:4px 0; }
+ body.camcorder.fit #startOverlay p { font-size:13px; line-height:1.55; margin:6px 0; }
+ body.camcorder.fit #startOverlay .note { font-size:12px; line-height:1.45; }
+}
+@media (max-height:620px) and (min-height:501px) and (max-width:640px) {
+ body.camcorder.fit #startOverlay { padding:2px 10px; } body.camcorder.fit #startOverlay h1 { font-size:17px; margin:0; }
+ body.camcorder.fit #startOverlay p { font-size:12px; line-height:1.4; margin:3px 0; max-width:none; } body.camcorder.fit #startOverlay .note { font-size:11px; line-height:1.35; }
+ body.camcorder.fit #startOverlay .calm { font-size:12px; min-height:24px; } body.camcorder.fit #startOverlay #startBtn { padding:8px 34px; box-shadow:0 0 0 4px rgba(9,9,8,.91); }
+}
+@media (max-height:340px) { body.camcorder.fit #startOverlay { padding:0 8px !important; } body.camcorder.fit #startOverlay h1 { font-size:14px; } body.camcorder.fit #startOverlay p { font-size:11px !important; line-height:1.3 !important; margin:1px 0 !important; } }
+@media (max-height:500px) {
+ body.camcorder.fit #startOverlay { padding-top:4px; padding-bottom:4px; }
+ body.camcorder.fit #startOverlay h1 { margin:0; }
+ body.camcorder.fit #startOverlay p { line-height:1.4; margin:2px 0; max-width:min(720px,calc(100vw - 24px)); }
+ body.camcorder.fit #startOverlay #startBtn { padding:8px 34px; margin-top:4px; box-shadow:0 0 0 4px rgba(9,9,8,.91); }
+}
