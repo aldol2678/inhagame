@@ -14,7 +14,7 @@ const only = (...colors) => color => colors.includes(color), but = (...colors) =
 export const REDRAWN_PARTS = Object.freeze({
   // Main hall, pond, canal and main gate
   center: {
-    bldg_01: all, bldg_continuing: all, bldg_dorm1: all, lmk_woonam_aircraft_details: all, central_lawn_planting: all,
+    bldg_01: all, bldg_continuing: all, bldg_dorm1: all, lmk_woonam_aircraft_details: all, lmk_pond_gazebo_details: all, central_lawn_planting: all,
     lmk_biryong_tower_details: all, lmk_biryong_tower_NEAR: all, lmk_biryong_tower_DETAIL: all,
     lmk_heidegger_forest_details: only('#41694b', '#567f48', '#6c5942'), lmk_matching_tree_details: only('#5c8144', '#65894b'),
     main_gate_stone_paving_booth_detail: all, main_gate_names: all, main_gate_editor_walls: all, gate_roadview: but('#d5bc65'),

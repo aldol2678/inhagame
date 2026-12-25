@@ -1,6 +1,6 @@
 import * as pc from 'playcanvas';
 import { CENTRAL_CANAL_COLORS } from '../campus-grounds.js';
-import { groundPaint, KIND, placePaint, slabLevel } from './ground-kinds.js';
+import { groundPaint, KIND, leftOut, placePaint, slabLevel } from './ground-kinds.js';
 import { cutTriangles } from './lift-cut.js';
 import { besidePond } from './pond-frame.js';
 
@@ -64,7 +64,9 @@ export function collectGround(base) {
       const { center: c, halfExtents: h } = instance.aabb;
       if (c.y + h.y > TOP || c.y - h.y < BOTTOM) continue;
       if (isCanalHedge(instance.material?.name)) { hedges.push(instance); continue; }
-      const group = groupOf(entity, base), paint = groundPaint(instance.material?.name, group);
+      const group = groupOf(entity, base);
+      if (leftOut(group)) { pieces.push(instance); continue; }
+      const paint = groundPaint(instance.material?.name, group);
       if (!paint || instance.mesh.primitive[0].type !== pc.PRIMITIVE_TRIANGLES) continue;
       const read = readTriangles(instance), thin = h.y * 2 < THIN;
       let level = 0, all = 0;

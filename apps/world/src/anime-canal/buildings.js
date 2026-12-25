@@ -85,7 +85,7 @@ export function* animeBuildingSteps({ app, hills = true, heightAt = null }) {
   const stairs = hills ? /^hall_(stone_foundation$|grand_stair_)|^library_(canonical_approaches|gate_route|garden_base|garden_detail)_|^lmk_hawaii_park_details_(?!8c8b83|666d69)|^lmk_biryong_tower_/ : /^$/;
   const own = /^bldg_(01|jungseok)(_roof|_windows_.*)?$|^hall_(candidate_.*|facade_[0-9a-f]{6})$|^library_(upper_pavilion|(photo|west)_.*)$|^student_connected_|^environment_night_windows_/;
   const parts = PLANNED.map(id => ({ shell: new RegExp(`^${id}_(body|roof)_|^${id}_(tower|clock_core)$`), boxes: `${id}_details_`, permanent: ['bldg_hitech', 'bldg_05', 'bldg_60th'].includes(id) ? null : id }));
-  const lettering = 'hitech_vertical_wordmark', aircraft = 'lmk_woonam_aircraft_details_';
+  const lettering = 'hitech_vertical_wordmark', aircraft = 'lmk_woonam_aircraft_details_', pavilion = 'lmk_pond_gazebo_';
   // The booth, both walls with their letters and the island of the main gate stand elsewhere here; its kerb lines are read as ground.
   const gate = /^gate_roadview_(?!d5bc65)|^main_gate_(editor_walls_|stone_paving_booth_detail_|names)/;
   return {
@@ -93,7 +93,7 @@ export function* animeBuildingSteps({ app, hills = true, heightAt = null }) {
     blocks,
     status: () => ({ houses: meshes.length - quarter.length - sports.length - street.length, sports: sports.length, quarter: quarter.length, street: street.length, triangles }),
     /** Whether a part of today's campus is drawn here instead, streamed parts too. */
-    replaces: ({ name, parent }) => name.startsWith(lettering) || name.startsWith(aircraft) || own.test(name) || OLD_QUARTER.test(name) || OLD_SPORTS.test(name) || gate.test(name) || stairs.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
+    replaces: ({ name, parent }) => name.startsWith(lettering) || name.startsWith(aircraft) || name.startsWith(pavilion) || own.test(name) || OLD_QUARTER.test(name) || OLD_SPORTS.test(name) || gate.test(name) || stairs.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
     setPolicy({ lite }) {
       if (material.getDefine('AC_LITE') === lite) return;
       material.setDefine('AC_LITE', lite);

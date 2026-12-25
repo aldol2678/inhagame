@@ -66,7 +66,8 @@ test('houses and fences hold people back while the look is shown, and let them p
 });
 
 test('the few obstacles near a place give the same answers as all of them', () => {
-  const whole = [...keptSolids(OBSTACLES), ...all], wide = WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX, deep = WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ;
+  // While the look is shown the camera is kept out of every outline itself, not of the empty ground behind its corners.
+  const outlined = solid => solid.polygon ? { ...solid, finite: true } : solid, whole = [...keptSolids(OBSTACLES).map(outlined), ...all], wide = WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX, deep = WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ;
   solids.setActive(true);
   let blocked = 0, held = 0;
   for (let i = 0; i < 700; i++) {
@@ -77,18 +78,33 @@ test('the few obstacles near a place give the same answers as all of them', () =
     assert.deepEqual(moveAroundObstacles(p, dx, dz), step);
     assert.equal(resolveHeight(p, p.y - 2), resolveHeight(p, p.y - 2, undefined, whole));
     const eye = [p.x, 1.4, p.z], camera = [p.x + Math.cos(turn) * far, 3, p.z + Math.sin(turn) * far];
-    // The camera's test sees slim outlines longer than they are, so an obstacle far away can stop it for nothing. That may only get less.
-    // The gate has a rule of its own that asks for the default list.
-    if (Math.hypot(p.x + 2, p.z + 100) > 40) {
-      const touched = cameraObstaclesNear({ x: (eye[0] + camera[0]) / 2, z: (eye[2] + camera[2]) / 2 }, far / 2, whole), seen = cameraSafeFraction(eye, camera);
-      assert.ok(seen >= cameraSafeFraction(eye, camera, whole) && seen <= cameraSafeFraction(eye, camera, touched), `${p.x}, ${p.z}`);
-    }
+    const touched = cameraObstaclesNear({ x: (eye[0] + camera[0]) / 2, z: (eye[2] + camera[2]) / 2 }, far / 2, whole), seen = cameraSafeFraction(eye, camera);
+    assert.ok(seen === cameraSafeFraction(eye, camera, whole) && seen === cameraSafeFraction(eye, camera, touched), `${p.x}, ${p.z}`);
     blocked += !free; held += Math.hypot(step.x - p.x - dx, step.z - p.z - dz) > 1e-6;
   }
   assert.ok(blocked > 60 && held > 20, `${blocked} blocked, ${held} held`);
   assert.equal(campusObstacles({ x: 10, z: 10 }), campusObstacles({ x: 11, z: 12 }));
   assert.ok(campusObstacles({ x: 10, z: 10 }).length < OBSTACLES.length / 4);
   solids.setActive(false);
+});
+
+test('a thin trunk pulls the camera in only when it stands between the camera and the player', () => {
+  const trunks = OBSTACLES.filter(({ id }) => id?.startsWith('inkyung_trunk_')), distance = 5, looks = Array.from({ length: 48 }, (_, k) => k * Math.PI / 24);
+  assert.equal(trunks.length, 11);
+  /** How many of all directions, seen from places 1.3 beside the trunks, bring the camera nearer than 1.6 without a trunk in the way, and with one. */
+  const pulled = () => {
+    let empty = 0, behind = 0;
+    for (const { center } of trunks) for (let k = 0; k < 12; k++) for (const look of looks) {
+      const a = k * Math.PI / 6, eye = [center.x + Math.cos(a) * 1.3, 1.15, center.z + Math.sin(a) * 1.3], to = [eye[0] + Math.cos(look) * distance, 2.6, eye[2] + Math.sin(look) * distance];
+      const along = (center.x - eye[0]) * Math.cos(look) + (center.z - eye[2]) * Math.sin(look), aside = Math.abs((center.x - eye[0]) * Math.sin(look) - (center.z - eye[2]) * Math.cos(look));
+      if (cameraSafeFraction(eye, to, trunks.filter(t => t.center === center).map(t => campusObstacles(center, 2).find(({ id }) => id === t.id) ?? t)) * distance >= 1.6) continue;
+      if (along > 0 && aside < .55) behind++; else empty++;
+    }
+    return { empty, behind };
+  };
+  solids.setActive(true);
+  try { const { empty, behind } = pulled(); assert.equal(empty, 0); assert.ok(behind > 400, `${behind}`); } finally { solids.setActive(false); }
+  assert.ok(OBSTACLES.every(({ finite }) => !finite));      // the game's own list stays as it is
 });
 
 test('one can walk under a house on pillars, through the gates of the fences and into the stadium', () => {

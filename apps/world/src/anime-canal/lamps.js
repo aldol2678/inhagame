@@ -5,6 +5,7 @@ import { createCulledDraw, instanceRows } from './trees.js';
 import { createSight, pickLevels } from './view-cull.js';
 import { addChunks } from './shader-common.js';
 import { hideFromCamera } from './hide.js';
+import { lanternPlace } from './pond-pavilion.js';
 import { LAMP_CHUNKS } from './plant-shader.js';
 
 // The pale lamps of the campus: one post, two half circles with spokes like a fan, a
@@ -76,7 +77,7 @@ export function createAnimeLamps({ app, groundAt = () => 0 }) {
   root.enabled = false;
   app.root.addChild(root);
   const draw = createCulledDraw({ device, root, name: 'anime_canal_lamps', mesh, material, rows: instanceRows(items), castShadows: true });
-  const sight = createSight(), hidden = new Map();
+  const sight = createSight(), hidden = new Map(), moved = new Map();
   return {
     count: lamps.length,
     follow(view) {
@@ -93,6 +94,15 @@ export function createAnimeLamps({ app, groundAt = () => 0 }) {
       } else {
         for (const [node, layers] of hidden) if (node.render) node.render.layers = layers;
         hidden.clear();
+      }
+      // The lights under the roof of the pavilion hang in its lantern.
+      for (const [node, place] of moved) node.setLocalPosition(place);
+      moved.clear();
+      if (active) for (let k = 0; k < 8; k++) {
+        const node = app.root.findByName(`inkyung_gazebo_fixture_${k}`), { x, y, z } = lanternPlace(k);
+        if (!node) continue;
+        moved.set(node, node.getLocalPosition().clone());
+        node.setLocalPosition(x, y, z);
       }
     },
     destroy() { this.setActive(false); draw.destroy(); root.destroy(); mesh.destroy(); material.destroy(); }

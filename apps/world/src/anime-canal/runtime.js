@@ -40,6 +40,8 @@ import { createStationModel } from './station-model.js';
 import { addedSolids } from './solids.js';
 
 const HERO_WINDOW = 1.7, CHEST = .65;   // radius of the opening in the leaves, and its middle below the player's own origin
+/** Parts of today's campus that have to be cut along the hills: the streamed chunks, and the one flat board that the game lays on the campus itself, at the landing of the boats. */
+const liesOnTheGround = ({ name }) => name === 'INKYUNG_DOCK' || Boolean(name?.startsWith('RC_'));
 
 /**
  * The anime look of the campus. The module is imported only when the switch asks
@@ -84,12 +86,12 @@ function* lookSteps(world) {
     yield;
     // The closed station exterior is part of the anime look only.
     const stationPlan=station4Plan();
-    const rawPlants = growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA), letter => letter.charCodeAt(0))), { hills: !!lift });
+    const rawPlants = growPlants(unpackPlants(Uint8Array.from(atob(PLANT_DATA), letter => letter.charCodeAt(0))), { hills: !!lift, groundAt });
     const plants=stationPlants(rawPlants,stationPlan);
     yield;
     const today = collectGround(base);
     yield;
-    const scene = yield* roadSteps(today, { hills: !!lift, stationPaving: stationPaint(stationPlan) }), buildings = keep(yield* animeBuildingSteps({ app, hills: !!lift, heightAt: groundAt }));
+    const scene = yield* roadSteps(today, { hills: !!lift, groundAt, stationPaving: stationPaint(stationPlan) }), buildings = keep(yield* animeBuildingSteps({ app, hills: !!lift, heightAt: groundAt }));
     const isDrawnAnew = entity => isOldPlant(entity.name) || buildings.replaces(entity);
     yield;
     const prisms = buildingOutlines(buildings.blocks), maps = keep(yield* paintedMapSteps({ app, scene, plants, prisms, field }));
@@ -122,7 +124,7 @@ function* lookSteps(world) {
     yield* trees.policySteps(policy);
     for (const part of [ground, town, water, pond, planting, grass, cars, buildings, facades]) { part.setPolicy?.(policy); yield; }
     yield* maps.prepare(rig.update(0, 0, [0, 0, 0, 0]), policy, getPlayerPosition());
-    if (lift) for (const root of [base, ...parent.children.filter(({ name }) => name?.startsWith('RC_'))]) yield* lift.prepare(root, ground.covers, isDrawnAnew);
+    if (lift) for (const root of [base, ...parent.children.filter(liesOnTheGround)]) yield* lift.prepare(root, ground.covers, isDrawnAnew);
     yield* warmUp({ app, camera, roots: app.root.children.filter(({ name }) => /^Anime/.test(name)), facades });
     yield NEXT_FRAME;
     const look = runLook({ ...world, rig, sky, lift, maps, ground, town, trees, water, pond, planting, grass, lamps, signals, cars, buildings, facades, solids, station, mapView, undo });
@@ -175,7 +177,7 @@ function runLook({
     lift?.prune();
     if (raised) {
       lift?.add(chunkRenderer.base, ground.covers);
-      for (const chunk of chunkRenderer.parent.children) if (chunk.name?.startsWith('RC_')) lift?.add(chunk);
+      for (const chunk of chunkRenderer.parent.children) if (liesOnTheGround(chunk)) lift?.add(chunk);
     }
     facades.scan();
   }

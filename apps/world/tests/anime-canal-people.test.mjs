@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { DAY_MS, peopleOfTheCampus } from './helpers/people-day.mjs';
+import { isInsideInkyungPond } from '../src/ambient-ducks-state.js';
 import { WALK_SHAPE } from '../src/player-dimensions.js';
 import { walkedSegments } from '../src/walk-ways.js';
 import { campusObstacles, canOccupy } from '../src/world-collision.js';
 
 // The 48 people of the campus while the look is shown: they go round what it puts in their way, and nothing else about their day changes.
 await nullApp();
-const [{ createSolids }, { DETOURS, leadAround }, { PLANT_DATA }, { unpackPlants }, { PLANT_SHAPES }, { backAt, BRIDGE }, { hillGround }, { ownGroundHeight, peopleGroundHeight, roadviewGroundHeight }] = await Promise.all([
-  'anime-canal/solids', 'anime-canal/people-ways', 'anime-canal/plant-data', 'anime-canal/plant-list', 'anime-canal/plant-shapes', 'anime-canal/hall-back', 'anime-canal/raised-ground', 'roadview-layout'
+const [{ createSolids }, { DETOURS, leadAround }, { PLANT_DATA }, { unpackPlants }, { PLANT_SHAPES }, { backAt, BRIDGE }, { hillGround }, { CANAL_FRAME, toCanal }, { ownGroundHeight, peopleGroundHeight, roadviewGroundHeight }] = await Promise.all([
+  'anime-canal/solids', 'anime-canal/people-ways', 'anime-canal/plant-data', 'anime-canal/plant-list', 'anime-canal/plant-shapes', 'anime-canal/hall-back', 'anime-canal/raised-ground', 'anime-canal/pool-frame', 'roadview-layout'
 ].map(name => import(`../src/${name}.js`)));
 
 const STEP = 400, MANY = DAY_MS / STEP, { radius, footOffset } = WALK_SHAPE;
@@ -68,6 +69,12 @@ test('going round they meet nothing of the game that is not on their way of toda
     return false;
   };
   assert.deepEqual([...met].filter(([, touch]) => !brushes(touch)).map(([pair, { x, z }]) => `${pair} at ${x.toFixed(1)}, ${z.toFixed(1)}`), []);
+});
+
+test('nobody walks over the water of the canal or of the pond', () => {
+  const { halfLength, halfWidth } = CANAL_FRAME, wading = rows => { const found = new Set(); each(rows, (id, x, z) => { const { a, b } = toCanal(x, z); if (Math.abs(a) < halfLength && Math.abs(b) < halfWidth || isInsideInkyungPond({ x, z })) found.add(id); }); return [...found]; };
+  assert.deepEqual(wading(shown), []);
+  assert.ok(wading(today).length > 2, 'on their ways of today some do');
 });
 
 test('nobody walks through a trunk, a shrub, a hedge or a boulder', () => {

@@ -3,7 +3,7 @@ import { POND_RING } from '../roadview-layout.js';
 import { ATLAS_DATA, ATLAS_HEIGHTS, ATLAS_WAYS } from './atlas-data.js';
 import { ATLAS_SHEET, thinned, unpackRings } from './atlas-shapes.js';
 import { canalPool } from './campus-map.js';
-import { HALLS_ROAD, HALLS_ROAD_WIDTH, PLANE_WALK, PLANE_WALK_WIDTH, POND_WALK, POND_WALK_WIDTH } from './campus-ways.js';
+import { HALLS_ROAD, HALLS_ROAD_WIDTH, PLANE_WALK, PLANE_WALK_WIDTH, POND_WALK, POND_WALK_WIDTH, SHORE_WALK, SHORE_WALK_WIDTH } from './campus-ways.js';
 import { BRIDGE, backRing, GROVE_PATH, hallOutline } from './hall-back.js';
 import { neighbourHouses } from './neighbours.js';
 import { PLACED } from './placed-houses.js';
@@ -40,7 +40,7 @@ export function atlasWays() {
     }
     return stations ? stations.flatMap((from, k) => k % 2 ? [] : [way(stretch(points, from / 10, stations[k + 1] / 10))]) : [way(points)];
   });
-  const added = [['lane', HALLS_ROAD_WIDTH, HALLS_ROAD], ['promenade', PLANE_WALK_WIDTH, PLANE_WALK], ['promenade', POND_WALK_WIDTH, POND_WALK], ['walk', 1.2, backRing(GROVE_PATH)], ['promenade', BRICK_WIDTH, towerRing(BRICK_WALK)], ['lane', PLANE_ROAD_WIDTH, towerRing(PLANE_ROAD)]];
+  const added = [['lane', HALLS_ROAD_WIDTH, HALLS_ROAD], ['promenade', PLANE_WALK_WIDTH, PLANE_WALK], ['promenade', POND_WALK_WIDTH, POND_WALK], ['walk', SHORE_WALK_WIDTH, SHORE_WALK], ['walk', 1.2, backRing(GROVE_PATH)], ['promenade', BRICK_WIDTH, towerRing(BRICK_WALK)], ['lane', PLANE_ROAD_WIDTH, towerRing(PLANE_ROAD)]];
   return ways = Object.freeze([...streets, ...added.map(([kind, wide, points]) => Object.freeze({ name: '', kind, wide, own: false, points }))]);
 }
 

@@ -47,19 +47,23 @@ const NO_GROUND = /furniture|signals|memorial|gazebo|biryong_tower|aircraft|heli
 // The old paths lie on a wider pale band. The real lanes have none: lawn runs up to their kerb.
 const BANDS = /^(site_\w+_sidewalk_|main_gate_campus_ground_links)/;
 // Round 인경호 today's look lays flat pieces for the stones of its banks. In this look boulders are planted there, and grass reaches the water.
-const BANK = /^(pond_surroundings_base|inkyung_north_shore)_8c8a7c$|^inkyung_north_shore_776750$/, SLAB = /^pond_surroundings_base_b8b4a5$/;
+const SLAB = /^pond_surroundings_base_b8b4a5$/;
+// The mounds of its bank and its promenade at the northern end are not drawn at all: a bank and the real way round the shore take their place (pond-plan.js). Its shrubs, in two greens, are plants of old.
+const SHORE = /^(pond_surroundings_base_8c8a7c|inkyung_north_shore_(?!636e41|7f884d)[0-9a-f]{6})$/;
 // Those paths are thick slabs; the others are thin sheets that meet and cross at one level.
 const SLABS = Object.freeze([[/^site_\w+_sidewalk_/, .01], [/^site_\d+_\d+$/, .025]]);
 
 /** Kind and paint for a material of today's campus, or null when it is not part of the ground. */
 export function groundPaint(materialName, group = '') {
-  if (BANK.test(group)) return { kind: KIND.grass, paint: LAWN };
   const hex = /^campus-material-.*(#[0-9a-f]{6})$/i.exec(materialName ?? '')?.[1].toLowerCase(), found = TABLE.get(hex);
   if (!found || NO_GROUND.test(group)) return null;
   if (found.kind === KIND.plaza && BANDS.test(group)) return { kind: KIND.grass, paint: LAWN };
   // The same green lies on the sports field and in the park beside the library.
   return found.paint === TURF && !/stadium/.test(group) ? { ...found, paint: LAWN } : found;
 }
+
+/** Is this part of today's ground left out of the look? */
+export const leftOut = (group = '') => SHORE.test(group);
 
 /** What a single piece of a mesh stands for, if that depends on its place: `beside(x, z)` tells whether it lies at the water of 인경호. */
 export const placePaint = (group = '', beside) => SLAB.test(group) ? (x, z) => beside(x, z) ? { kind: KIND.grass, paint: LAWN } : null : null;

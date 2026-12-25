@@ -110,8 +110,8 @@ export function* surfaceSteps({ faces, paints }) {
   const top = new Float32Array(count).fill(-Infinity), kind = new Uint8Array(count).fill(255), look = new Uint16Array(count), road = new Uint8Array(count);
   let work = 0;
   for (let t = 0; t < faces.count; t++) {
-    if (faces.normals[t * 3 + 1] < .8) continue;
-    const tag = faces.tags[t], own = paints[tag].kind;
+    const tag = faces.tags[t], { kind: own, shaped } = paints[tag];
+    if (faces.normals[t * 3 + 1] < (shaped ? .2 : .8)) continue;
     eachUnder(faces.corners, t * 9, (k, y) => {
       work++;
       if (own === KIND.asphalt) road[k] = 1;

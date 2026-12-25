@@ -6,6 +6,7 @@ import { ROUTE_MODE, createRouteSolver } from '../navigation/route-solver.js';
 import { polygonOverlap } from '../polygon-collision.js';
 import { AIRCRAFT } from './aircraft.js';
 import { atlasWays } from './atlas.js';
+import { SHORE_MOVES } from './campus-ways.js';
 import { FOUNTAIN_WAYS } from './fountain-garden.js';
 import { BACK_WAYS, NO_WAYS, ROAD_MOVES, backAt } from './hall-back.js';
 import { FIVE_MOVES } from './five-front.js';
@@ -17,13 +18,29 @@ import { finish } from './steps.js';
 // Where the guide of the map may lead while the look is on: every path it knows
 // today, joined with the real streets around the campus. The game's own network is
 // taken as it is, but for two roads behind 본관: one runs a few metres farther from
-// the house here, the other is a path through a grove; and for the lane from the gate
-// to 6·9호관, which lies south of the lawn here instead of crossing it.
+// the house here, the other is a path through a grove; for the lane from the gate to
+// 6·9호관, which lies south of the lawn here instead of crossing it; and for the walk
+// along the northern shore of 인경호, which lies nearer to the water.
 
 const CELL = 16, MEET = .6;            // squares of the ground, and how near two lines lie that are meant to touch
 const RIM = 1, CLEAR = .3;             // how far a street keeps from the edge of the world, and a walker from a wall
 const JOIN = 6;                        // a street that ends this near to another one, with nothing in between, leads on to it
 const BRIDGE = 40;                     // streets that meet only outside the world are joined over open ground, this far at most
+/**
+ * Short ways between two lines that run side by side with nothing in between. Without them
+ * the guide would lead to the next junction and back again: a loop on the map around whoever
+ * stands there.
+ */
+export const SHORTCUTS = Object.freeze([
+  [[98.1, 4.9], [97.95, 3.03]],         // the lane west of 인경호 runs straight into the road, not slanting to the east
+  [[117, -9.3], [119.38, -10.47]],      // from the brick walk by the square of 비룡탑 over the road beside it, at its northern end
+  [[113.8, -18.4], [115.15, -19.06]],   // and where the way from the square meets them
+  [[81.9, -76.7], [88.4, -75.8]],       // from the walk between the plane trees to the road before 6·9호관
+  [[94.78, -58.23], [97.9, -60.4]],
+  [[13.3, 52.5], [18.18, 49.85]],       // behind 본관, from the car park to the road up to 60주년기념관
+  [[27.5, 64.4], [25.7, 63.7], [28.2, 61.7]], // and where that road ends, to the paved square and to the lane east of it
+  [[74.6, 112.6], [75.95, 111.8]]       // the bend of the lane by the back gate
+].map(way => Object.freeze(way.map(Object.freeze))));
 
 const spot = ([x, z]) => ({ x, z });
 const away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -89,7 +106,7 @@ export function* guideGraphSteps({extraSolids=[]}={}) {
   yield;
   const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares(), nodeOf = p => nodes.find(node => away(node, p) < MEET), todays = place => nodeOf(backAt(...place));
   const gaps = [...NO_WAYS.map(line => line.map(todays)), NO_LANE.map(place => nodeOf(spot(place)))];
-  for (const [node, to] of [...ROAD_MOVES.map(([from, to]) => [todays(from), backAt(...to)]), ...[...LANE_MOVES, ...FIVE_MOVES].map(([from, to]) => [nodeOf(spot(from)), spot(to)])]) Object.assign(node, to);
+  for (const [node, to] of [...ROAD_MOVES.map(([from, to]) => [todays(from), backAt(...to)]), ...[...LANE_MOVES, ...FIVE_MOVES, ...SHORE_MOVES].map(([from, to]) => [nodeOf(spot(from)), spot(to)])]) Object.assign(node, to);
   for (const node of nodes) at.put(node, node.x, node.x, node.z, node.z);
   const nodeAt = p => {
     let best = null, least = MEET;
@@ -125,7 +142,7 @@ export function* guideGraphSteps({extraSolids=[]}={}) {
     if (n % 16 === 15) yield;
   }
   // Up to the doors of 정석, through the garden beside it and over the terraces behind 본관, which today's guide leaves to the people themselves.
-  const ways = [...[...FRONT_WAYS, ...FOUNTAIN_WAYS].map(way => way.map(place => frontAt(...place))), ...BACK_WAYS.map(way => way.map(place => backAt(...place))), EAST_LANE.slice(0, 3).map(spot)];
+  const ways = [...[...FRONT_WAYS, ...FOUNTAIN_WAYS].map(way => way.map(place => frontAt(...place))), ...BACK_WAYS.map(way => way.map(place => backAt(...place))), EAST_LANE.slice(0, 3).map(spot), ...SHORTCUTS.map(way => way.map(spot))];
   for (const [n, way] of ways.entries()) way.map(nodeAt).forEach((node, i, chain) => { if (i) lay(chain[i - 1], node, { kind: NAV_EDGE_KIND.PATH, source: 'ANIME_ATLAS', lineId: `terrace_${n}` }); });
   yield;
 

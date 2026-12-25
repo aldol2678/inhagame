@@ -12,6 +12,19 @@ export const PLANE_WALK_WIDTH = 2.4;
 export const POND_WALK = Object.freeze([[126.9, -11.3], [125.3, -7.2], [126.4, -3], [128.5, 2], [131.5, 8], [134, 14], [137.5, 20], [140.5, 26], [143, 32], [144.32, 34.04]].map(Object.freeze));
 export const POND_WALK_WIDTH = 2.6;
 /**
+ * The way round the western and northern shore of 인경호, from the corner of the road at its southern end to the walk
+ * behind 학생회관: slabs beside the road, trodden earth under the trees, and brown stone between low hedges around the
+ * northern end, where the last part follows the game's own promenade: people stop there. `SHORE_PARTS` are the
+ * first and the last point of each part.
+ */
+export const SHORE_WALK = Object.freeze([
+  [100.9, 4.9], [101.6, 7.5], [101.9, 9.8], [102.4, 12.1], [104.3, 14], [107.6, 15.7], [112.7, 17.9], [115.6, 20.8], [118.2, 23.6], [119.9, 25.8], [121.2, 28.2], [122.4, 31.8],
+  [122.9, 34.6], [122.6, 37.6], [121.4, 40.6], [121.4, 43.8], [123.1, 46], [124.9, 47.8], [127.3, 48.5], [130, 48.1], [133.3, 47.6], [136, 46.95], [138.7, 46.15], [141.5, 45.8], [143.75, 45.9]
+].map(Object.freeze));
+export const SHORE_WALK_WIDTH = 1.4, SHORE_PARTS = Object.freeze({ slabs: Object.freeze([0, 4]), earth: Object.freeze([4, 14]), stone: Object.freeze([14, 24]) });
+/** The corners of the game's promenade along the northern shore, and where they lie on this walk: for the guide. */
+export const SHORE_MOVES = Object.freeze([[[130.8, 50.16], SHORE_WALK[19]], [[133.45, 48.43], SHORE_WALK[20]], [[138.46, 46.14], SHORE_WALK[22]], [[141.4, 45.8], SHORE_WALK[23]]].map(Object.freeze));
+/**
  * The road for cars in front of 9호관 and 6호관; it ends in the lot of the gym. It
  * really runs straight along the houses. The stairs that lead up to their yard in
  * the game reach further out than the real ones, so it swings around them here, by
