@@ -208,6 +208,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
     content.append(widget,btn('기본 배치 복구',()=>{preferences.reset();selectedApp=null;void setWallpaper();render(true);}),btn('편집 완료',()=>{preferences.save();shell.home();}));
   }
   function renderStudent() {
+    let games;
     const p=student.snapshot(), side=preferences.snapshot().studentIdFace;const card=el('article','smartphone-student-card');card.dataset.face=side;
     if(side==='front'){
     card.append(el('p','smartphone-eyebrow','INHA WORLD DIGITAL STUDENT ID'),el('div','smartphone-student-avatar',p.avatar),el('h3','',p.nickname),el('p','',p.department),el('strong','',p.progression?.levelText||'Campus Level 확인 전'),el('p','',p.title));
@@ -220,12 +221,14 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
     if(p.progression?.ratio!=null){const progress=el('progress');progress.max=1;progress.value=p.progression.ratio;progress.setAttribute('aria-label','다음 Campus Level까지 EXP');card.append(progress);}
     const badges=el('div','smartphone-badges');for(const a of p.badges)badges.append(el('span','',`🏅 ${a.title}`));card.append(badges);
     if(p.badgeState==='UNAVAILABLE')content.append(el('p','','배지를 불러오지 못했어요.'));
-    if(p.playedGames!==null)content.append(el('p','',`플레이한 게임 ${p.playedGames}개`));
+    if(p.playedGames!==null){games=el('p','',`플레이한 게임 ${p.playedGames}개`);content.append(games);}
     }
-    content.append(btn(side==='front'?'뒷면 보기':'앞면 보기',()=>{preferences.face(side==='front'?'back':'front');render(true);}));
+    const flip=btn(side==='front'?'뒷면 보기':'앞면 보기',()=>{preferences.face(side==='front'?'back':'front');render(true);});
+    content.append(flip);
     if(jeongseok?.phoneView().enabled)content.append(btn('🏛️ 정석학술정보관 출입',()=>launch('student-id',{view:'jeongseok'})));
     if(p.state==='LOADING')content.append(el('p','','프로필을 불러오는 중…'));
     if(p.state==='UNAVAILABLE')content.append(el('p','','프로필을 불러오지 못했어요.'),btn('다시 불러오기',()=>{void student.refresh();}));
+    campusUi?.studentCard(card,p,flip,games);
   }
   const passTime=iso=>new Date(iso).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
   const passDuration=seconds=>seconds%3600===0?`${seconds/3600}시간`:seconds%60===0?`${seconds/60}분`:`${seconds}초`;
@@ -476,6 +479,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   campusUi = createCampusUi({
     doc, win, shell, registry, launch, redraw: () => render(true), btn, el,
     root, content, title, home, getName: () => student.snapshot().nickname,
+    mapSource: () => getMap()?.status().mapSourceId,
     unread: () => {
       const count = notifications.snapshot().unreadCount || 0;
       return { messages: messageUnread, notifications: count, total: count };

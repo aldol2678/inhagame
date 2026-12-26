@@ -1,3 +1,4 @@
+import { connectCommunity } from './campus-community.js';
 // Optional campus presentation. The phone shell and the original world panels retain
 // input ownership. No game state or personal launcher preferences are copied here.
 const MODES = [['classic', '기존'], ['hud', '산책 HUD'], ['phone', '인하폰']];
@@ -28,7 +29,7 @@ const TABS = [
 ];
 
 export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn, el,
-  root, content, title, home, getName, unread }) {
+  root, content, title, home, getName, mapSource, unread }) {
   let mode = campusUiMode(win?.location?.search);
   if (!mode) return null;
   const byId = id => doc.getElementById(id);
@@ -50,6 +51,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const listeners = new win.AbortController();
   const listen = (node, type, fn, capture = false) =>
     node.addEventListener(type, fn, { signal: listeners.signal, capture });
+  const community = connectCommunity({doc, win, el, btn, listen});
   let tab = 0, personal = false, last = '', pendingPanel = null;
   const integrated = () => mode === 'phone';
   function fold(open) {
@@ -212,7 +214,25 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     const hub = el('a', '', '메인허브');
     hub.href = doc.querySelector('.campus-topbar .return-home').href;
     tools.append(apps, action(['settings', '설정', 'settings']), hub);
-    content.append(card, tabs, grid, tools, comparison());
+    content.append(card, tabs, grid);
+    if (tab === 2) {
+      // Navigation only. Reading and writing remain proximity and account gated at the stand.
+      const atCampus = mapSource() === 'campus';
+      const guide = btn('', () => {
+        if (mapSource() !== 'campus') return;
+        last = 'guestbook-guide';
+        launch('maps', {mapSourceId:'campus', point:{poiId:'poi.main-gate'}});
+      }, atCampus ? '방명록 안내 · 지도에서 정문 보기' : '방명록 안내 · 캠퍼스에서 이용 가능');
+      guide.dataset.campusAction = 'guestbook-guide';
+      guide.className = 'campus-book-guide';
+      guide.disabled = !atCampus;
+      const copy = el('span');
+      copy.append(el('strong','','정문 방명록'), el('small','', atCampus ?
+        '정문 옆 방명록에서 로그인 후 글을 남겨요.' : '캠퍼스로 돌아와 정문을 찾아가세요.'));
+      guide.append(copy,el('span','',atCampus ? '지도 보기' : '실외 전용'));
+      content.append(guide);
+    }
+    content.append(tools, comparison());
     syncCounts();
   }
   function prepare(state) {
@@ -232,14 +252,14 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     return true;
   }
   return {
-    prepare, syncCounts, reset, backToLauncher,
+    prepare, syncCounts, reset, backToLauncher, studentCard:community.studentCard,
     goHome() { personal = false; },
     focusTarget() {
       if (!last || !root.classList.contains('campus-launcher')) return null;
       return content.querySelector('[data-campus-action="' + last + '"]');
     },
     destroy() {
-      listeners.abort();
+      listeners.abort(); community.destroy();
       mode = 'classic'; apply();
       expand.remove(); menuModes.remove(); apps.remove(); controls.remove(); style.remove();
     }
