@@ -3,10 +3,14 @@ import { Shell, wallFrom } from './building-shapes.js';
 import { GATE_LANE } from './campus-ways.js';
 import { canalAt, LAWN_PLANTER, POOL_STONE } from './canal-roads.js';
 import { fiveAt, FIVE_BIKES } from './five-front.js';
+import { DORM_COURT, DORM_PARAPET, DREAM_FRONT, DREAM_TERRACE, DREAM_YARD, HALLS_YARD, LAW_SIDE, TWO_FRONT, TWO_PATH, TWO_STRIP, WEST_FRONT, WEST_TERRACE } from './house-annexes.js';
 import { gateHouse, gateYardSteps } from './house-gate.js';
+import { hallsYard } from './house-halls.js';
+import { railing } from './house-kit.js';
 import { frontAt } from './library-front.js';
 import { PAVILION } from './pond-frame.js';
 import { pavilion, pavilionBridge } from './pond-pavilion.js';
+import { techAt } from './tech-square.js';
 import { WALKWAY_PROPS, WALKWAY_WALL_PROPS } from '../north-walkway-layout.js';
 
 // Small things beside the roads that belong to no house. Heights count from the
@@ -71,6 +75,13 @@ function bicycle(s, f, u, v, color) {
   s.box(f, [u - .15, u + .15], [v + .17, v + .21], [.48, .52], { color: TYRE }); s.box(f, [u - .09, u + .09], [v + .02, v + .16], [.31, .46], { color });
 }
 
+/** The yard between 6호관 and 9호관, and the bicycles that stand before it beside 6호관. */
+function hallsThings(s) {
+  hallsYard(s);
+  const front = wallFrom(HALLS_YARD.at(HALLS_YARD.length, 0), HALLS_YARD.at(0, 0));
+  for (let k = 0; k < 8; k++) bicycle(s, front, .8 + k * .72, 1, ['#3d4650', '#59636b', '#7d3b34', '#4d5a4a'][k % 4]);
+}
+
 /** The bicycles before 5호관; and along the walk between it and 60주년기념관 lamps with one globe each, a pergola, a wooden tub, some more bicycles and a rail. Today's game sets these up on level ground. */
 function northThings(s) {
   const front = wallFrom(point(fiveAt(0, 0)), point(fiveAt(44, 0)));
@@ -90,16 +101,78 @@ function northThings(s) {
   }
 }
 
+/** A tub with a round bush. */
+function tub(s, f, u, v, color, { radius = .3, high = .42, bush = .42, pot = '#a9785a' } = {}) {
+  s.post(f, u, v, [-.05, high], radius, { sides: 8, color: pot, lid: { color: '#4b3a30' } }); s.bush(f.at(u, v), high - .06, bush, color);
+}
+
+/** Bicycles along the wall of 로스쿨관, at the end towards the road. */
+function lawThings(s) {
+  for (let k = 0; k < 10; k++) bicycle(s, LAW_SIDE, LAW_SIDE.length - 1.1 - k * .46 - (k > 5 ? .5 : 0), .5, ['#3f4a55', '#6f4a46', '#8f9a9e', '#34506e', '#59636b'][k * 3 % 5]);
+}
+
+/** Before 서호관: the terrace of the shop with its railing and two white parasols, a white bench on the grass. */
+function westThings(s) {
+  const f = WEST_FRONT, { rails, high } = WEST_TERRACE, white = { color: '#f4f3ee' };
+  for (const line of rails) for (let k = 1; k < line.length; k++) {
+    const rail = wallFrom(f.at(...line[k - 1]), f.at(...line[k]));
+    s.box(rail, [-.04, rail.length + .04], [-.035, .035], [high - .07, high], { ...white, under: true }); s.box(rail, [0, rail.length], [-.02, .02], [.08, high - .16], { ...white, under: true });
+  }
+  for (const [u, v] of [[29.7, 4.95], [34.2, 5]]) {
+    s.post(f, u, v, [-.05, 1.32], .035, { sides: 5, color: STEEL, lid: false });
+    s.gable(f, [u - .95, u + .95], [v - .8, v + .8], 1.12, .24, { ...white, over: 0, style: 'plain' }); s.box(f, [u - .95, u + .95], [v - .8, v + .8], [1.06, 1.12], { ...white, under: true });
+    s.box(f, [u - .34, u + .34], [v - .28, v + .28], [.36, .4], { color: '#e7e2d6', under: true });
+    for (const side of [-1, 1]) s.box(f, [u + side * .66 - .13, u + side * .66 + .13], [v - .15, v + .15], [-.05, .24], { color: '#57514b' });
+  }
+  s.box(f, [31.6, 32.5], [9, 9.35], [-.05, .24], white);
+}
+
+/** In the western court of 제1생활관: tubs with clipped bushes, a glazed well, the white parapet towards the south. */
+function dormThings(s) {
+  const f = DORM_COURT, { line, high, half } = DORM_PARAPET, DARK = '#4f7d45', PALE = '#a9b34f';
+  for (const [u, v, color, bush] of [[4.85, 5.6, DARK, .5], [8.6, 7.25, DARK, .5], [8.6, 3.65, PALE, .46], [5.7, .6, PALE, .5], [2.65, .75, DARK, .52], [4.3, .8, '#a4574a', .3], [10, .75, '#8a7a4a', .4]]) tub(s, f, u, v, color, { bush });
+  s.box(f, [5.35, 6.85], [2.4, 3.3], [-.05, .3], { color: '#f1f1ec', lid: { color: '#e9ebe8' } }); s.box(f, [5.5, 6.7], [2.55, 3.15], [.28, .33], { color: '#33484d' });
+  for (let k = 1; k < line.length; k++) { const wall = wallFrom(f.at(...line[k - 1]), f.at(...line[k])); s.box(wall, [-half, wall.length + half], [-half, half], [-.3, high], { color: '#eceae4', lid: { color: '#f7f6f1' } }); }
+  for (const v of [7.8, 5.4, 3.3]) s.bush(f.at(v === 5.4 ? 12.75 : 11.75, v), .1, .3, DARK);
+}
+
+/** Before 드림센터 1관 the low white wall at the end of its slabs, behind it bicycles beside the other door. */
+function dreamThings(s) {
+  const { low, out } = DREAM_TERRACE;
+  for (const [k, u] of [8.6, 9, 9.4, 9.8, 11.9, 12.3, 12.7, 13.1].entries()) bicycle(s, DREAM_YARD, u, k < 4 ? 2.2 : 1.35, ['#4a5661', '#b9c0c2', '#6f4a46', '#4f7fb4'][k % 4]);
+  for (const v of [out - .1, out + .28]) s.box(DREAM_FRONT, low, [v, v + .1], [-.2, .2], { color: '#efece4' });
+}
+
+/** Behind 2호관: timber steps down the bank of 인경호, bicycles beside the stair tower. */
+function laneThings(s) {
+  const { u, half, from, to } = TWO_PATH;
+  for (let v = from; v < to; v += .39) s.box(TWO_FRONT, [u - half + .08, u + half - .08], [v, v + .11], [-.05, .13], { color: '#8b6a4c' });
+  // Before the corner of the house: the stair under its blue cover, a slim pillar on a white foot, bollards, a rail at the end of the bays.
+  const { cover, pillar: [pu, pv], posts } = TWO_STRIP, pale = { color: '#e9ebe8' }, place = (a, b) => TWO_FRONT.at(a, b);
+  s.box(TWO_FRONT, cover.us, cover.vs, [-.1, cover.high - .1], { ...pale, lid: { color: '#3f78b8' } }); railing(s, [place(cover.us[0], cover.vs[1]), place(cover.us[1], cover.vs[1]), place(cover.us[1], 0)], cover.high - .1, { high: .36, step: .7, color: '#eef0f1' });
+  s.box(TWO_FRONT, [pu - .3, pu + .3], [pv - .3, pv + .3], [-.1, .1], pale); s.box(TWO_FRONT, [pu - .14, pu + .14], [pv - .14, pv + .14], [.1, 1.3], { color: '#aebba4', style: 'slabs', lid: { color: '#dfe4e2' } });
+  for (const [a, b] of posts) { s.post(TWO_FRONT, a, b, [-.05, .42], .055, { color: '#f0f0ec', sides: 6 }); s.post(TWO_FRONT, a, b, [.24, .32], .062, { color: '#4a4f52', sides: 6 }); }
+  railing(s, [place(13.95, 6.1), place(13.95, 7.2)], 0, { high: .5, step: .55, color: '#dcdccf' });
+  for (let k = 0; k < 7; k++) bicycle(s, TWO_FRONT, 63.6 + k * .4, -.35, ['#b9c0c2', '#4f7fb4', '#c9574f', '#e3e2dc'][k % 4]);
+}
+
+/** A long row of bicycles before the wing of 하이테크센터, along the lawn beside its drive. */
+function techThings(s) {
+  const f = wallFrom(techAt(-23, -12.5), techAt(-15.6, -12.9));
+  for (let k = 0; k < 13; k++) bicycle(s, f, .5 + k * .52, .12, ['#3f4a55', '#8f9a9e', '#5b4038', '#3f4a55', '#4f7fb4'][k * 3 % 5]);
+}
+
 /** Small things follow the ground under each of their corners; what is stiff and large stands `at` one place. */
 export function* streetSteps() {
-  const gate = new Shell(), south = new Shell(), plane = new Shell(), yards = new Shell(), lawns = new Shell(), north = new Shell(), water = new Shell();
+  const gate = new Shell(), south = new Shell(), plane = new Shell(), yards = new Shell(), lawns = new Shell(), north = new Shell(), water = new Shell(), halls = new Shell(), tech = new Shell();
   gateBarrier(gate); gateHouse(gate); yield;
   yield* gateYardSteps(yards);
   board(south, frontAt(-24.72, 19.2), frontAt(-30, 24), { wide: .5, low: .8, high: 1.2, color: '#48606f' });
   board(south, frontAt(-23.75, -7.05), frontAt(-27, -7.05));
   yield;
-  aircraft(plane); lawnThings(lawns); yield;
-  northThings(north); yield;
+  aircraft(plane); lawnThings(lawns); lawThings(lawns); yield;
+  northThings(north); westThings(north); laneThings(north); dormThings(yards); dreamThings(yards); yield;
   pavilion(water); pavilionBridge(lawns); yield;
-  return [{ id: 'street_gate', shell: gate }, { id: 'street_lawns', shell: lawns }, { id: 'street_yards', shell: yards }, { id: 'street_south', shell: south }, { id: 'street_north', shell: north }, { id: 'street_aircraft', shell: plane, at: AIRCRAFT.wheels }, { id: 'street_pavilion', shell: water, at: PAVILION }];
+  hallsThings(halls); techThings(tech); yield;
+  return [{ id: 'street_gate', shell: gate }, { id: 'street_lawns', shell: lawns }, { id: 'street_yards', shell: yards }, { id: 'street_south', shell: south }, { id: 'street_north', shell: north }, { id: 'street_aircraft', shell: plane, at: AIRCRAFT.wheels }, { id: 'street_pavilion', shell: water, at: PAVILION }, { id: 'street_halls', shell: halls, at: HALLS_YARD.at(HALLS_YARD.length / 2, -8) }, { id: 'street_tech', shell: tech }];
 }

@@ -4,6 +4,7 @@ import {
   CHEVRON, EAST_KERB, EAST_LAWN, EAST_YARD, FOOTPATH, FOOTPATH_LINK, FOOTPATH_WIDTH, GRASS_ISLAND, HALF_MOON, HEDGE_ISLANDS, LAWN_TIP, REFUGE, SOUTH_KERB, STREET_END, streetAt, streetRing, TREE_STRIP, WEST_KERB, WEST_YARD, YARD_MOUTH
 } from './gate-front.js';
 import { groundPaint } from './ground-kinds.js';
+import { EVENING_EDGE } from './house-annexes.js';
 import { LEVEL, PAINT, along, rounded } from './road-tools.js';
 
 // The ground at the main gate: 소성로 between its real kerbs with its two crossings,
@@ -112,7 +113,7 @@ export function gatePavement(s) {
   s.area(PAINT.litter, [[7.1, -105], [7.9, -105.3], ...streetRing([[50, 5.35], [108, 5.35], [END, 5.9], [END, 5.2], [STREET_END - 1, 4.9], [108, 4.45], [60, 4.5]])], LEVEL.paving);
   // Leaves cover the ground of both woods.
   s.area(PAINT.litter, [[-6.65, -84], [-7.5, -85.2], [-8.6, -86.9], [-9.3, -87.2], [-11.6, -88.4], [-16.95, -90.45], [-19.2, -89.4], ...streetRing([[18.6, 5.3], [15.7, 5.15], [9, 5.55], [4, 6.4], [0, 7]]), [-36.4, -76.2], [-30, -71.6], [-24.6, -68.9], [-19.6, -65.6], [-10.9, -80.2], [-8.6, -83.9]]);
-  s.area(PAINT.litter, [[8.3, -103], [8.1, -102.5], [6.65, -98.75], [5.9, -96.85], [6.7, -96.6], [10.2, -95.6], [10.5, -93.1], [10.45, -90.75], [19.2, -90.6], [45.8, -90.65], [46, -93.8], [45.3, -95.1], [41.3, -100.8], [35.8, -97.9], [24.6, -104.4], [27.4, -109.6], ...streetRing([[73.5, 7.25], [50, 7.25]]), [9.1, -103.6]]);
+  s.area(PAINT.litter, [[8.3, -103], [8.1, -102.5], [6.65, -98.75], [5.9, -96.85], [6.7, -96.6], [10.2, -95.6], [10.5, -93.1], [10.45, -90.75], [19.2, -90.6], [45.8, -90.65], [46, -93.8], ...EVENING_EDGE, [24.6, -104.4], [27.4, -109.6], ...streetRing([[73.5, 7.25], [50, 7.25]]), [9.1, -103.6]]);
 }
 
 /** The lane from the gate to the wood before 6·9호관, where it really runs, and the narrow path of brown brick beside it. */

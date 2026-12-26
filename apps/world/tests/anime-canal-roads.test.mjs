@@ -13,6 +13,7 @@ import { backLevel, backOf, BRIDGE, CLIMB, EAST, PATH, STAIRS, WEST } from '../s
 import { hillWalk } from '../src/anime-canal/raised-ground.js';
 import { BANK_ROWS, bankHeight, BED, BRINK, toPond } from '../src/anime-canal/pond-bank.js';
 import { POND_LEVEL, POND_WATER_Y } from '../src/anime-canal/pond-frame.js';
+import { techWalk } from '../src/anime-canal/tech-square.js';
 import { BEDS, towerOf, towerWalk } from '../src/anime-canal/tower-square.js';
 import { within } from '../src/anime-canal/real-map.js';
 import { finish } from '../src/anime-canal/steps.js';
@@ -78,7 +79,7 @@ test('every part of the road plan lays or repaints something, and today\'s groun
 test('the sheets lie flat on the ground that people walk on', context => {
   setRaisedGround(walked); context.after(() => setRaisedGround());
   const highest = Math.max(...Object.values(LEVEL)), ring = SPORTS_CUT_RING;
-  for (let t = scene.faces.laid; t < scene.faces.count; t++) {
+  sheets: for (let t = scene.faces.laid; t < scene.faces.count; t++) {
     if (isShaped(t)) continue;
     const corners = scene.faces.corners.subarray(t * 9, t * 9 + 9), normal = scene.faces.normals.subarray(t * 3, t * 3 + 3);
     // What is laid on the terrace before 정석 lies on the floor people walk on there, in pieces of its own, some of them below the low steps of its way.
@@ -95,7 +96,7 @@ test('the sheets lie flat on the ground that people walk on', context => {
     if (raised && !onStairs(mx, mz)) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(above > -.05 && above < highest + .1, `${above} above the terrace at ${frontOf(mx, mz)}`); continue; }
     // The square of 비룡탑 has steps and floors of its own too.
     if (inPlanter(mx, mz)) continue;
-    if (towerWalk(mx, mz) !== null) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(above > -.05 && above < highest + .1, `${above} above the square of 비룡탑 at ${mx}, ${mz}`); continue; }
+    for (const [square, walk] of [['비룡탑', towerWalk], ['하이테크센터', techWalk]]) if (walk(mx, mz) !== null) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(above > -.05 && above < highest + .1, `${above} above the square of ${square} at ${mx}, ${mz}`); continue sheets; }
     for (let k = 0; k < 9; k += 3) {
       const [x, y, z] = corners.subarray(k, k + 3), above = y - campusReliefHeight(x, z), deep = y - SPORTS_FLOOR;
       // On the sunken floor of the stadium the sheets lie further apart, because nothing spreads them there.

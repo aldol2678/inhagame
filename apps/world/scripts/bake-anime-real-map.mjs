@@ -168,7 +168,7 @@ const grown = (ring, by) => { const [x, z] = centre(ring); return ring.map(p => 
 
 // ------------------------------------------------------------------- houses --
 
-const LOOKS = ['villa', 'block', 'school', 'flats', 'tower', 'hall', 'church', 'shed', 'market', 'cafe', 'office', 'strips', 'grey', 'glass'];
+const LOOKS = ['villa', 'block', 'school', 'flats', 'tower', 'hall', 'church', 'shed', 'market', 'cafe', 'office', 'strips', 'grey', 'glass', 'bricks'];
 const areas = source.areas.map(({ use, name = '', ring }) => ({ use, name, ring: ring.map(at) }));
 const campus = areas.find(({ name, use }) => name === '인하대학교' && use === 'university').ring;
 const withinArea = (p, test) => areas.some(a => test(a) && inside(p, a.ring));
@@ -178,7 +178,7 @@ const greenAt = ([x, z]) => { const i = Math.floor((x - west) / CELL), j = Math.
 // Floors of large houses next to the campus that the source does not name, counted in aerial photographs; and houses on the campus that the game lacks.
 const COUNTED = {
   w218017288: ['school', 4], w218017289: ['school', 5], w218036943: ['school', 5], w568420967: ['school', 5], w218036946: ['school', 4], w218018325: ['school', 4], w218040150: ['school', 5], w218040082: ['school', 4],
-  w218041095: ['school', 5], w218041096: ['school', 4], w218018326: ['school', 4], w568420973: ['school', 3], w218186243: ['school', 4], w218086165: ['hall', 2], w218041568: ['school', 4], w218041567: ['school', 4],
+  w218041095: ['school', 5], w218041096: ['school', 4], w218018326: ['school', 4], w568420973: ['school', 3], w218186243: ['school', 4], w218086165: ['hall', 2], w218041568: ['school', 4], w218041567: ['bricks', 4],
   w218042319: ['school', 4], w218085342: ['hall', 2], w528022022: ['church', 3], w905755439: ['block', 3], w475562025: ['church', 3], w217947345: ['market', 4], w1534982816: ['glass', 9], w782271763: ['hall', 2],
   w1098546963: ['strips', 14]
 };

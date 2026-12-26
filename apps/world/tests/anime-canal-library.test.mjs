@@ -11,8 +11,8 @@ import { canOccupy, moveAroundObstacles } from '../src/world-collision.js';
 
 // The terrace before 정석, the gardens beside it and the stairs of 로스쿨관: where people walk on other ground than today while the look is shown.
 await nullApp();
-const [front, { createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }, garden, { isOldAircraft }, { isOldStudent }, { isOldTower }, { isOldGate }, { isOldPavilion }] = await Promise.all([
-  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden', 'fountain-garden', 'aircraft', 'student-hall', 'tower-square', 'gate-front', 'pond-pavilion'
+const [front, { addedSolids, createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }, garden, { isOldAircraft }, { isOldStudent }, { isOldTower }, { isOldGate }, { isOldPavilion }, { isLowered }] = await Promise.all([
+  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden', 'fountain-garden', 'aircraft', 'student-hall', 'tower-square', 'gate-front', 'pond-pavilion', 'house-annexes'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
 const { FLIGHT, FLIGHTS, FRONT_DOOR, FRONT_WAYS, PODIUM_END, TERRACE, WAY, frontAt, frontGround, frontOf, frontWalk, isOldFront, raisedLevel } = front;
 const { lawAt, lawWalk, RAMP: LAW_RAMP, STAIRS, STAIRS_FOOT } = law;
@@ -41,10 +41,12 @@ test('without the look nothing of the terrace is there', () => {
   assert.deepEqual(places.map(({ x, z }) => roadviewGroundHeight(x, z)), today);
   setRaisedGround(() => 3); assert.equal(roadviewGroundHeight(0, 0), 3); setRaisedGround(); assert.notEqual(roadviewGroundHeight(0, 0), 3);
   // Only today's own guards and beds before the house make room for it, 로스쿨관 and 우남호, which move, the walls of 5호관, whose court is wider, the upper floors of 학생회관, the pillars and benches of 비룡탑, the booth and the two walls at the main gate, and the round pavilion in 인경호.
-  const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft), upper = OBSTACLES.filter(isOldStudent), tower = OBSTACLES.filter(isOldTower), gate = OBSTACLES.filter(isOldGate), pavilion = OBSTACLES.filter(isOldPavilion);
+  const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft), upper = OBSTACLES.filter(isOldStudent), tower = OBSTACLES.filter(isOldTower), gate = OBSTACLES.filter(isOldGate), pavilion = OBSTACLES.filter(isOldPavilion), lowered = OBSTACLES.filter(isLowered);
   assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_')) && moved.length > 0 && moved.every(({ id }) => /^bldg_(lawschool|05)_/.test(id)) && keptSolids(OBSTACLES).some(({ id }) => id === 'bldg_05_clock_core'));
   assert.ok(flown.length > 3 && flown.every(({ id }) => id.startsWith('aircraft_')));
-  assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length - flown.length - upper.length - tower.length - gate.length - pavilion.length);
+  assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length - flown.length - upper.length - tower.length - gate.length - pavilion.length - lowered.length);
+  // C호관 is far lower than its obstacle: a body as high as its railing takes the place of the old one.
+  assert.deepEqual(lowered.map(({ id }) => id), ['bldg_c_0']); assert.ok(addedSolids().some(({ id, maxY }) => id === 'annex_bldg_c_0' && maxY < 1.5 && lowered[0].maxY > 9));
   assert.ok(pavilion.length > 5 && pavilion.every(({ id }) => id.startsWith('gazebo_')) && pavilion.length === OBSTACLES.filter(({ id }) => id?.startsWith('gazebo')).length);
   assert.deepEqual(gate.map(({ id }) => id).sort(), ['gate_security_booth', 'gate_wall_-1', 'gate_wall_1']);
   // The 18 stones of 울림돌 stay where they are; on flat ground the old tower does too.

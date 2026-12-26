@@ -1,101 +1,159 @@
 import { NORTH_APPROACHES } from '../north-campus-layout.js';
 import { arc, block, inward, joined, partOf, wallFrom, wallsOf } from './building-shapes.js';
-import { doorSteps, FOOT, keep, LIME, METAL, MINT, PALE, RIM, wallsBy, WHITE } from './house-kit.js';
+import { doorSteps, FOOT, LIME, MINT, PALE, wallsBy, WHITE } from './house-kit.js';
+import { porchPosts, TWO_STEPS, TWO_YARD } from './house-annexes.js';
 
 // 2호관, 4호관 and 60주년기념관.
 
-/** 2호관 남관: fins and white slabs to the south-west, a white grid under a mint roof towards the pond. */
+const between = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+
+/** The low parts between the wing towards the pond and 4호관: roofs of three levels, a glass roof, a white pergola and a stair house. */
+function backYard(s, wall) {
+  const { us: [from, to], vs: [far, near] } = TWO_YARD, white = { color: '#eceae5' }, olive = { color: '#a3977a', style: 'roof' }, lid = (color, style = 'roof') => ({ lid: { color, style } });
+  s.box(wall, [from, 31], [-17.5, near], [0, 2.2], { ...white, lid: false }); s.roof([block(wall, [from, 31], [-17.5, near])], 2, { ...olive, rim: .3, cap: '#f0eee8' });
+  s.box(wall, [23.8, 30.1], [-17.5, -13.1], [2, 5.4], { color: '#c2c6b2', style: 'two_ridge', bay: .8, tall: .85, lid: { color: '#cfd3bf', style: 'two_ridge' } });
+  s.box(wall, [31, 35.8], [far, -10.9], [0, 4.5], { ...white, lid: false }); s.roof([block(wall, [31, 35.8], [far, -10.9])], 4.2, { ...olive, rim: .3, wide: .5, cap: '#f0eee8' });
+  for (let k = 0; k < 7; k++) s.box(wall, [28.9 + k * .82, 29.2 + k * .82], [-14.4, -11.4], [4.6, 4.85], { ...white, under: true });
+  s.box(wall, [28.7, 34.4], [-11.5, -11.3], [4.35, 4.6], white); s.box(wall, [28.7, 34.4], [-14.5, -14.3], [4.35, 4.6], white);
+  // At the car park: a lime roof with the stair house on it.
+  s.box(wall, [35.8, to], [far, near], [0, 4.4], { ...white, walls: ({ index }) => index === 1 ? { style: 'two_small', bay: 2.2, floors: 2 } : {}, lid: false }); s.roof([block(wall, [35.8, to], [far, near])], 4.1, { color: LIME, rim: .3, cap: '#f3f2ec' });
+  s.box(wall, [37.2, to], [-14.2, -11], [4.1, 6.3], { ...white, ...lid(PALE) }); s.box(wall, [35.2, to], [far, -16.3], [4.1, 6.1], { ...white, ...lid(PALE) });
+}
+
+/**
+ * 2호관 남관: a street wing of four floors with a raised middle, a wing of three
+ * floors behind a white grid towards the pond, and low parts in the yard. Places
+ * and heights come from two aerials, counted from the foot of the same walls.
+ */
 export function hall2South(s, { rings: [ring] }) {
-  const H = 11, tops = [H, H + RIM], white = { color: WHITE }, W = wallsBy(ring);
-  const street = joined(W(3), W(4)), west = joined(W(0), W(2)), pond = joined(W(5), W(6));
+  const H = 7.8, TOP = 8.2, WING = 7.5, tops = [H, TOP], white = { color: WHITE }, cream = { color: '#eeece6' }, W = wallsBy(ring);
+  const street = joined(W(3), W(4)), end = joined(W(0), W(2)), pond = joined(W(5), W(6));
+  const corner = pond.at(10.4), yard = end.at(6.75), far = W(10).at(5.3);
+  const main = [ring[3], ring[4], ring[5], corner, ring[13], ring[14], ring[18], ring[19], yard], wing = [corner, ring[6], ring[7], ring[8], far, ring[11], ring[12], ring[13]];
+  const low = [ring[19], ring[20], ring[0], ring[1], yard], tower = [ring[8], ring[9], ring[10], far], link = [between(ring[14], ring[18], .567), between(ring[15], ring[16], .568), ring[16], ring[17], ring[18]];
   s.plinth([ring], FOOT);
-  s.core(ring, H - .1);
+  s.core(main, H - .1); s.core(wing, WING - .1);
 
-  // The street front: strip, fins, middle slab, fins, slab.
-  const slots = { style: 'two_slot', floors: 4 }, stone = { color: '#e4dfd2' };
-  const fins = [[2.5, { ...stone, style: 'two_base', bay: 3.7 }], [2.8, stone], [10.6, { color: '#6d6a61', style: 'two_fins', bay: 1.86, floors: 3, top: 10.6, eave: .3 }]];
-  s.front(street, tops, white, [[1.5], [2.6, slots], [4.1], [22.3, fins, -.3], [34, null], [49.9, fins, -.3], [54.4], [55.5, slots], [0]]);
-  for (const range of [[4.1, 22.3], [34, 49.9]]) s.box(street, range, [-.3, .06], [10.6, tops[1]], { color: '#a7a398', lid: white, under: true });
-  // The middle: two blank slabs, between them a white one with paired openings, behind it a barrel roof and the lift tower.
-  s.box(street, [22.3, 34], [-1.6, .1], [0, 13.6], { color: '#eaecec', style: 'slabs', bay: 1.6, tall: 1.1 });
-  const pair = { style: 'two_slab', bays: 2 };
-  s.front(partOf(street, 25.4, 31, .1), [14.8, 14.8], white, [[0, [[2.6, { style: 'two_door', bays: 2 }], [3.1, {}], [5.4, { style: 'two_slab', bays: 1 }], [8.2, pair], [11, pair], [13, pair], [14.4, pair]], .2]]);
-  s.box(street, [25.4, 31], [-1.6, .1], [13.6, 14.8], white);
-  s.box(street, [25.4, 31], [.3, 1.5], [2.7, 2.95], { ...white, under: true });
-  s.box(street, [23.6, 32.8], [-7.6, -1.6], [H, 13], { ...white, style: 'two_slot', bay: 2.3 });
-  s.vault(inward(street, 24.2, -1.6, -7.6), [0, 6], [0, 8], 13, 1.5, { color: '#a9b0c4', end: '#c9cdd4' });
-  s.box(street, [24, 32.4], [-11.6, -7.6], [H, 16.2], { color: '#e2e4e5' });
+  // The street front: a blank end with the windows of its stair, eleven bays between fins, the raised middle, eleven bays, the other end.
+  const stair = [[1.55, {}], [7.25, { style: 'two_stair', bays: 1, floors: 6 }]], fins = [[1.95, { color: '#dedacf', style: 'two_base', bay: 1.87 }], [2.7, { color: '#ebe7dd' }], [TOP, { color: '#c3bbad', style: 'two_fins', bay: 1.87, floors: 3, top: TOP, eave: .3 }]];
+  s.front(street, tops, cream, [[1.51], [2.45, stair], [4.12], [24.68, fins, -.24], [32.93, null], [53.48, fins, -.24], [54.94], [55.99, stair], [0]]);
+  for (const range of [[4.12, 24.68], [32.93, 53.48]]) s.box(street, range, [-.24, .1], [TOP - .22, TOP], { color: '#a39a8c', lid: white, under: true });
+  for (const range of [[24.68, 26.35], [31.36, 32.93]]) s.box(street, range, [-1.2, .1], [0, 9.55], { color: '#dfe0de', style: 'slabs', bay: .56, lid: white });
+  for (const range of [[26.35, 26.65], [31.06, 31.36]]) s.wall(partOf(street, ...range, -.2), 0, 9.4, { color: '#b9bdbd', style: 'two_stair', bays: 1, floors: 9 });
+  const pair = { style: 'two_pair', bays: 2 }, middle = [26.65, 31.06];
+  s.front(partOf(street, ...middle, .14), [10.65, 10.65], white, [[0, [[.08, {}], [1.5, { style: 'two_door', bays: 3 }], [2.65, {}], [3.2, { style: 'two_pair', bays: 1 }], [4, {}], [5.05, pair], [5.8, {}], [6.9, pair], [7.65, {}], [8.25, pair], [8.6, {}], [9.9, pair]]]]);
+  s.box(street, middle, [-1.2, .14], [0, 10.65], { ...white, walls: ({ index }) => index === 0 ? null : {} });
+  s.box(street, [26.9, 30.8], [.14, 1.6], [2, 2.25], { ...white, under: true });
+  // Behind it a raised storey under a barrel roof, and the lift house with an aerial.
+  s.box(street, [24.8, 32.9], [-6.2, -1.2], [H, 10], { ...cream, walls: ({ index }) => index === 1 || index === 3 ? { style: 'two_small', bay: 1.15 } : {}, lid: { color: PALE, style: 'roof' } });
+  s.vault(inward(street, 25.9, -1.2, -6.2), [0, 5], [0, 5.5], 10, 1.05, { color: '#c5c4d8', end: '#e3e4ea', segments: 8 });
+  s.box(street, [26.4, 34.4], [-10.25, -6.2], [H, 10.3], { ...cream, lid: { color: '#d5d4cf', style: 'roof' } }); s.box(street, [31, 34.4], [-10.1, -6.4], [10.3, 11.5], { ...cream, lid: { color: PALE, style: 'roof' } });
+  s.post(street, 28.6, -8.3, [10.3, 15.6], .09, { color: '#8a9396', sides: 6 });
+  for (const y of [13.3, 14.1, 14.9]) s.post(street, 28.6, -8.3, [y, y + .07], .74, { color: '#a7afb1', sides: 9 });
+  for (const [a, b] of [[.7, .2], [-.6, .4], [.1, -.7], [-.3, -.6]]) s.post(street, 28.6 + a, -8.3 + b, [13.2, 15.4], .05, { color: '#c9cfd0', sides: 4 });
+  for (const u of [27.2, 29.8]) s.box(street, [u, u + .8], [-9.4, -7.6], [10.3, 11], { color: '#cfd3d3' });
 
-  // Towards 60주년.
-  s.front(west, tops, white, [[1], [3.1, { style: 'two_slot', bays: 2, floors: 4 }], [5.3], [9.4, { style: 'two_tall', bays: 2, floors: 4 }], [0]]);
-  s.number(west, 14.6, 9.5, 1.15, 2);
-  s.box(west, [3.9, 7.6], [0, 1.5], [2.5, 2.75], { ...white, under: true });
+  // The end towards 60주년기념관, and that towards the pond with a door at half height.
+  s.front(partOf(end, 6.75, 16.8), tops, cream, [[.35], [1.2, [[7.8, { style: 'two_small', bays: 1, floors: 4 }]]], [3.7], [6.3, [[7.8, { style: 'two_tall', bays: 2, floors: 4 }]]], [0]]);
+  s.number(end, 14.6, 6.3, .85, 2);
+  const grid = { ...cream, style: 'two_grid' }, brown = { color: '#6d5551' }, rows = look => [[1.15, { color: '#8d877c' }], [1.6, brown], [2.8, look], [3.5, brown], [4.9, look], [5.6, brown], [6.75, look], [7.3, brown], [WING + .3, white]];
+  s.front(pond, tops, cream, [[3.75], [6.35, [[.2, {}], [7.8, { style: 'two_tall', bays: 2, floors: 4 }]]], [8.9], [9.75, [[.2, {}], [7.8, { style: 'two_small', bays: 1, floors: 4 }]]], [10.4]]);
+  s.front(pond, [WING, WING + .3], white, [[10.4, null], [14.1, rows({ ...grid, bays: 4 }), -.36], [0, rows({ ...grid, bay: 1.195 }), -.36]]);
+  // The white grid before its windows: thin slabs in pairs with a dark band between them, and uprights every second window.
+  for (const [y, thick] of [[1.02, .3], [1.65, .13], [2.85, .13], [3.55, .13], [4.95, .13], [5.65, .13], [6.8, .13]]) s.box(pond, [10.4, pond.length], [-.36, 0], [y - thick / 2, y + thick / 2], { ...white, walls: ({ index }) => index === 0 ? {} : null, under: true });
+  s.box(pond, [10.4, pond.length], [-.36, .06], [7.32, WING + .3], { ...white, walls: ({ index }) => index === 0 ? {} : null, under: true });
+  const uprights = [10.47, 11.3, 12.25, 13.18, ...Array.from({ length: 21 }, (_, k) => 14.1 + k * 2.39)];
+  for (const u of uprights) s.box(pond, [u - .07, u + .07], [-.36, .12], [.9, WING + .3], { ...white, walls: ({ index }) => index === 2 ? null : {}, lid: false });
+  for (const [u, y] of [[16.9, 2.95], [22.4, 5.05], [31.6, 5.05], [33.9, 5.05], [36.6, 2.95], [38.9, 5.05], [41.5, 2.95], [46.4, 5.05], [51.3, 5.05], [53.1, 5.05], [55.6, 2.95], [58.6, 5.05]]) s.box(pond, [u, u + .55], [-.34, .04], [y, y + .42], { color: '#dfe0dc' });
+  // Its entrance under a white slab, up a few steps.
+  const { us: [a, b], out } = TWO_STEPS;
+  s.box(pond, [24.7, 29.6], [0, 2.9], [3.5, 3.72], { ...white, under: true });
+  s.wall(partOf(pond, a, b, .02), 1.17, 3.3, { ...white, style: 'two_door', bays: 3 });
+  for (let k = 0; k < 4; k++) s.box(pond, [a, b], [0, out * (k + 1) / 4], [-1, 1.17 - k * .25], { color: '#cfcbc1' });
+  for (const { before, places, half, high } of porchPosts('bldg_02_south')) for (const [u, v] of places) s.post(before, u, v, [-1, high], half, { color: '#e6e6e2', sides: 6, lid: false });
 
-  // Towards the pond: the end of the street wing, then the white grid with its entrance canopy.
-  const grid = { style: 'two_grid', bay: 1.86, floors: 4 };
-  s.front(pond, tops, white, [[4], [6.7, { style: 'two_tall', bays: 2, floors: 4 }], [9.1], [10, slots], [10.5], [27.4, grid], [32.7, [[2.7, { style: 'two_door', bays: 3 }], [H, { ...grid, floors: 3 }]]], [0, grid]]);
-  s.box(pond, [26.2, 31.6], [.02, 2.6], [2.75, 3.05], { ...white, under: true });
-  s.around(ring, 0, H, ({ index }) => index === 7 ? white : null);
+  // The sides of the yard: red-brown bands behind the wing, white walls behind the street front.
+  const bands = [[1.2, cream], [7.3, { ...white, style: 'two_brown', bay: 2.4, floors: 3 }], [WING + .3, white]], plain = [[TOP - .4, { ...white, style: 'two_north', bay: 3.4, floors: 4 }], [TOP, white]];
+  s.around(wing, 0, WING + .3, ({ index }) => index === 2 ? white : index > 3 && index < 7 ? bands : null);
+  s.around(main, 0, TOP, ({ index }) => index > 3 && index < 8 ? plain : null); s.around(main, WING, TOP, ({ index }) => index === 3 ? white : null);
+  s.around(tower, 0, 12.3, ({ index }) => index === 0 ? null : index === 1 ? [[.85, white], [10.05, { ...white, style: 'two_slot', bays: 1, floors: 5 }], [12.3, white]] : white);
+  const small = [[.85, {}], [10.05, { style: 'two_small', bays: 1, floors: 5 }]], face = wallsOf(tower).find(({ index }) => index === 0);
+  s.front(face, [12.3, 12.3], white, [[1.55], [2.35, small], [3.85], [4.65, small], [0]]);
+  s.number(face, 2.75, 10.75, .8, 2);
 
-  // The inner side: red-brown bands behind the wing, white walls behind the street front.
-  const brown = { ...white, style: 'two_brown', bay: 2.4, floors: 4 }, plain = { ...white, style: 'two_north', bay: 3, floors: 4 };
-  s.around(ring, 0, H, ({ index }) => index === 10 || index === 11 || index === 12 ? brown : index >= 13 ? plain : null);
-  s.around(ring, H, tops[1], ({ index }) => index >= 10 || index === 7 ? white : null);
+  // Roofs: white over the street wing, mint over the grid with a lime house in its middle.
+  s.roof([main], H, { color: PALE, rim: TOP - H });
+  s.roof([wing], WING, { color: MINT, rim: .3 });
+  s.roof([tower], 11.95, { color: PALE, rim: .35 });
+  s.box(pond, [28.1, 33.4], [-7.4, -.04], [WING, 10.1], { ...white, style: 'slabs', bay: 1.32, tall: .85, lid: { color: LIME, style: 'roof' } });
+  for (const u of [11.8, 16.5, 21.3, 26]) s.box(pond, [u, u + 1.5], [-5.4, -4.5], [WING, WING + .6], { color: '#e9e9e5', lid: { color: '#a79a8b' } });
+  s.box(pond, [51.8, 58.3], [-7.4, -4.4], [8.55, 8.75], { ...cream, under: true }); for (const u of [52.6, 55, 57.5]) s.box(pond, [u, u + .2], [-4.9, -4.7], [WING, 8.55], { ...cream, lid: false });
+  const ridge = { color: '#86a19c', end: '#b9c9c4', style: 'two_ridge', over: 0 };
+  for (const u of [9.6, 45.4]) s.gable(street, [u, u + 4.4], [-6.9, -4.6], H + .1, 1.15, ridge);
+  for (let k = 0; k < 5; k++) s.box(street, [50.3 + k * .6, 50.72 + k * .6], [-7.1, -5.8], [H, H + .95], { color: '#e6e8e5', walls: ({ index }) => index === 1 ? { color: '#5d686d' } : {} });
+  for (const range of [[13.8, 25], [34.4, 45.4]]) s.box(street, range, [-10.2, -10], [H, 9.15], { color: '#dfdcd4' });
 
-  // Roofs: white over the street wing, mint over the grid, a block of its own at the far end.
-  const inner = ring[13], far = W(10).at(5.3), a = [...ring.slice(0, 6), pond.at(10.5), inner, ...ring.slice(14)];
-  s.roof([a], H, { color: PALE });
-  s.roof([[pond.at(10.5), ring[6], ring[7], ring[8], far, ring[11], ring[12], inner]], H, { color: MINT, rim: RIM });
-  const block = [ring[8], ring[9], ring[10], far], small = { ...white, style: 'two_slot', bays: 2, floors: 5 };
-  s.around(block, 0, 13.4, wall => wall.index < 2 ? small : null);
-  s.around(block, 0, 13.85, wall => wall.index < 2 ? [[0.01, white], [13.4, small], [13.85, white]] : null);
-  s.around(block, H, 13.85, wall => wall.index > 1 ? white : null);
-  s.roof([block], 13.4, { color: PALE });
-  s.number(wallsOf(block)[0], 3.9, 11.9, 1, 2);
-  s.box(pond, [28.1, 33.9], [-6.2, -.1], [H, 13.7], { ...white, style: 'slabs', bay: 1.4, tall: .9, lid: { color: LIME, style: 'roof' } });
-  for (const u of [13.5, 18.5, 23.5, 38, 45, 52]) s.box(pond, [u, u + 1.6], [-8.6, -7.6], [H, H + .55], { color: '#d8d6cf' });
-  // On the white roofs: a glass gable on either wing and air conditioners.
-  for (const u of [8, 40]) s.gable(street, [u, u + 5.2], [-6.2, -3], H + .1, 1.5, { color: '#dfe9e8', end: '#a9cbc4', style: 'skylight', over: 0 });
-  s.coolers(street, [44, 49], [-8.6, -6], H); s.coolers(street, [13, 19.5], [-9.4, -7.4], H);
+  // Behind the street wing a low house with a glass ridge, an alley full of coolers between them, and the link to 4호관.
+  const garden = wallsOf(low).find(({ index }) => index === 1), alley = wallsOf(main).find(({ index }) => index === 7);
+  s.around(low, 0, 3, ({ index }) => index === 4 ? null : index === 1 ? { ...white, style: 'two_small', bay: 2.4, floors: 1 } : white);
+  s.roof([low], 2.75, { color: '#dfe2de', rim: .25 });
+  s.gable(garden, [3, 14.6], [-2.5, -.8], 2.8, .85, ridge);
+  s.level([block(alley, [.2, alley.length - .3], [.02, 1.3])], 2.8, { color: '#7c8283' }); s.coolers(alley, [.8, alley.length - .8], [.3, 1.1], 2.82, { step: 1.9, size: .66, high: .7 });
+  const pale = { color: '#d2e5dd', style: 'two_link' };
+  s.around(link, 0, 5.7, ({ index }) => index === 0 ? [[1.4, { ...pale, bays: 2 }], [5.4, { ...pale, bays: 3, floors: 3 }], [5.7, { color: '#a59a97' }]] : index === 2 || index === 3 ? [[5.4, { ...pale, bay: 1.3, floors: 4 }], [5.7, { color: '#a59a97' }]] : null);
+  s.roof([link], 5.5, { color: '#9b8d8b', rim: .2 });
+  backYard(s, pond);
 }
 
-/** 2호관 북관: five rows of green windows under pale barrel roofs. */
+/** 2호관 북관: five rows of wide green windows under two pairs of pale barrel roofs, which end at a white stair tower. */
 export function hall2North(s, { rings: [ring] }) {
-  const H = 11, top = H + .3, W = wallsBy(ring), white = { color: WHITE }, rows = { ...white, style: 'two_north', bay: 2.7, floors: 5 };
+  const H = 9.35, top = H + .2, W = wallsBy(ring), white = { color: WHITE }, wide = { ...white, style: 'two_north', floors: 5 }, small = [[H, { ...white, style: 'two_small', bays: 1, floors: 5 }]];
+  const front = W(4), long = W(6), end = W(5), tops = [H, top], metal = { color: '#c3c9d0', end: '#aeb6bf', segments: 12 };
   s.plinth([ring], FOOT);
   s.core(ring, H - .1);
-  s.around(ring, 0, top, ({ index }) => index === 7 ? [[H, { ...white, style: 'two_slot', bays: 3, floors: 5 }], [top, white]] : [[H, rows], [top, white]]);
-  s.roof([ring], H + .05, { color: '#dfe3e4', rim: .25 });
-  // Two barrels over the front part, two over the long part, and a plain block at the pond's end.
-  const front = W(4), long = W(6), metal = { color: METAL, end: '#eef0ee', segments: 12 };
-  s.vault(front, [.3, front.length - .3], [-6.6, -.3], H + .3, 1.5, metal);
-  s.vault(front, [.3, front.length - .3], [-13, -6.9], H + .3, 1.5, metal);
-  s.vault(long, [.2, long.length - 6], [-4.6, -.2], H + .3, 1.1, metal);
-  s.vault(long, [.2, long.length - 3.6], [-9.8, -4.9], H + .3, 1.6, metal);
-  s.box(long, [long.length - 3.6, long.length], [-10, 0], [H, 13.4], { ...white, style: 'two_slot', bay: 3.2, lid: { color: PALE, style: 'roof' } });
-  // The green glass canopy along the car park.
-  s.box(long, [0, 9.5], [.02, 1.9], [2.6, 2.75], { color: '#6fae9d', style: 'pane', under: true });
+  s.front(front, tops, white, [[2.7], [20.95, [[H, { ...wide, bays: 5 }]]], [21.3], [24.3, small], [0]]);
+  s.front(end, tops, white, [[2.1], [3.5, small], [4.65], [7.55, [[H, { ...wide, bays: 1 }]]], [8.3], [10.35, [[H, { ...wide, bays: 1 }]]], [0]]);
+  s.front(long, tops, white, [[20.1, [[H, { ...wide, bay: 3.65 }]]], [21.5], [22.3, small], [0]]);
+  s.around(ring, 0, top, ({ index }) => index === 4 || index === 5 || index === 6 ? null : index === 7 ? [[H, { ...white, style: 'two_slot', bays: 3, floors: 5 }], [top, white]] : [[H, { ...wide, bay: 3.65 }], [top, white]]);
+  for (const u of [4.1, 7.95]) s.box(end, [u - .06, u + .06], [0, .12], [0, H], { color: '#b9bdbc', lid: false });
+  s.roof([ring], H + .02, { color: '#dfe3e4', rim: .18 });
+  // Two barrels over the front part, two over the long part; the outer one starts beside a lift house.
+  s.vault(front, [.2, front.length], [-7.55, -.95], H + .1, 1.45, metal);
+  s.vault(front, [.2, front.length], [-13.3, -7.55], H + .1, 1.35, metal);
+  s.vault(long, [0, 20.4], [-5.1, -.1], H + .1, 1.15, metal);
+  s.vault(long, [-8, 21.6], [-10.2, -5.1], H + .1, 1.45, metal);
+  s.box(long, [-12.7, -8.2], [-10.1, -4.7], [H, H + 2], { ...white, lid: { color: PALE, style: 'roof' } });
+  s.box(long, [20.6, 24.2], [-5, -.05], [H, H + .45], { ...white, lid: { color: PALE, style: 'roof' } });
+  // The green glass canopy along the car park, around the corner.
+  s.box(end, [4.2, end.length], [.02, 1.9], [1.75, 1.88], { color: '#6fae9d', style: 'pane', under: true });
+  s.box(long, [-1.9, 9.5], [.02, 1.9], [1.75, 1.88], { color: '#6fae9d', style: 'pane', under: true });
+  for (const { before, places, half, high } of porchPosts('bldg_02_north')) for (const [u, v] of places) s.post(before, u, v, [0, high], half, { color: '#c6d2cd', sides: 5, lid: false });
 }
 
-/** 4호관: ground floor behind bars, a white band, an overhanging dark row of windows and a low metal roof. */
+/** 4호관: ground floor behind bars, a white band, an overhanging dark row of windows, and a set-back row of dark windows under a low metal roof. */
 export function hall4(s, { rings: [ring] }) {
-  const W = wallsBy(ring), white = { color: '#eceeed' }, yard = joined(W(5), W(6)), court = joined(W(1), W(2)), back = joined(W(3), W(4)), front = W(0);
+  const W = wallsBy(ring), white = { color: '#eceeed' }, yard = joined(W(5), W(6)), court = joined(W(1), W(2)), back = joined(W(3), W(4)), front = W(0), LID = 6, EAVE = 7;
   s.plinth([ring], FOOT);
-  s.core(ring, 7.6);
-  const low = [[.35, white], [2.6, { ...white, style: 'four_bars', bay: 2.3 }], [3.5, white], [5.1, { ...white, style: 'four', bay: 2.3 }], [5.35, white]];
-  for (const wall of [yard, back, court, front]) {
+  s.core(ring, LID - .15);
+  const low = [[.3, white], [2, { ...white, style: 'four_bars', bay: 2.3 }], [2.7, white], [3.9, { ...white, style: 'four', bay: 2.3 }], [4.15, white]];
+  for (const wall of [yard, back, front]) {
     s.rows(wall, 0, low);
-    s.wall(partOf(wall, 0, wall.length, .35), 5.35, 7.3, { color: '#c9c8bf', style: 'four_dark', bay: 2.3 });
-    s.wall(partOf(wall, 0, wall.length, .4), 7.3, 7.75, white);
+    s.wall(partOf(wall, 0, wall.length, .3), 4.15, 5.65, { color: '#c9c8bf', style: 'four_dark', bay: 2.3 });
+    s.wall(partOf(wall, 0, wall.length, .35), 5.65, LID, white);
   }
-  const wide = ring.slice(1, 3).length && [ring[0], ring[1], ring[3], ring[4], ring[5]];
-  s.level([wide], 7.75, { color: '#d9d8d0', style: 'roof' });
-  // The set-back storey under its roof, with the pipes at the corner.
-  const over = partOf(yard, 1.2, -1.2, -1.2), deep = 10;
-  s.box(yard, [1.2, yard.length - 1.2], [-1.2 - deep, -1.2], [7.75, 9.7], { ...white, style: 'four_small', bay: 2.2, lid: false });
-  s.gable(over, [0, over.length], [-deep, 0], 9.7, 1, { color: '#a8afb8', end: WHITE, over: .3 });
-  s.number(over, 3.2, 8.15, 1, 4);
-  for (const u of [.5, .95, 1.4]) s.post(yard, u, .62, [2.9, 9.4], .13, { color: '#e2e1da', sides: 6 });
+  s.rows(court, 0, [[1.1, white], [1.75, { ...white, style: 'four_dark', bay: 2.2 }], [2.8, white], [3.5, { ...white, style: 'four_dark', bay: 2.2 }], [LID, white]]);
+  const wide = [ring[0], ring[1], ring[3], ring[4], ring[5]];
+  s.level([wide], LID, { color: '#d9d8d0', style: 'roof' }); s.shades([wide], LID);
+  // The set-back storey under its roof with a white rim, a flat strip of roof towards 2호관, and bundles of pipes.
+  const over = partOf(yard, .6, -2.3, -.5), deep = 11.4, grey = { color: '#c9c9c4' };
+  s.box(over, [0, over.length], [-deep, 0], [LID, EAVE], { ...grey, walls: ({ index }) => index === 0 || index === 2 ? { style: 'four_row', bay: 2.1 } : white, lid: false });
+  s.gable(over, [0, over.length], [-deep, 0], EAVE, .55, { color: '#a2a7ab', end: WHITE, over: .22 }); s.shades([block(over, [0, over.length], [-deep, 0])], EAVE + .5);
+  for (const u of [-.1, over.length]) s.box(over, [u, u + .16], [-deep - .15, .15], [EAVE - .3, EAVE + .28], { color: '#eff0ee' });
+  s.box(over, [0, over.length], [-deep - .2, -deep - .05], [EAVE - .1, EAVE + .16], { color: '#eff0ee' });
+  s.box(over, [over.length + .16, over.length + 2], [-deep, 0], [LID, EAVE], { ...white, lid: { color: '#aeb8c0', style: 'roof' } });
+  for (const u of [1.7, 8.8]) s.box(court, [u, u + 1.2], [-.6, .3], [4, EAVE - .1], { color: '#bcc0c0', style: 'seam', bay: .24 });
+  s.number(over, 3.2, 6.35, .55, 4);
+  for (const u of [.5, .95, 1.4]) s.post(yard, u, .55, [2.4, 6.8], .12, { color: '#e2e1da', sides: 6 });
 }
 
 /**

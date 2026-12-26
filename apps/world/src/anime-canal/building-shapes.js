@@ -1,6 +1,7 @@
 import { partitionCourtyard } from '../campus-facilities.js';
 import { triangulatePolygon } from '../reality-adapter.js';
 import { styleId } from './building-styles.js';
+import { engravedStrokes } from './lettering.js';
 
 // Walls, roofs and the small things on them, collected in campus coordinates
 // (x east, z north, y up from the floor of the house). Everything here is plain
@@ -246,7 +247,7 @@ export class Shell {
   body(ring, y0, y1, { walls = null, lid = null, under = false, ...look }) {
     this.around(ring, y0, y1, walls ? wall => { const own = walls(wall); return Array.isArray(own) || !own ? own : { ...look, ...own }; } : look);
     if (lid !== false) this.level([ring], y1, { color: look.color, ...lid });
-    if (under) this.level([ring], y0, { up: false, color: look.color, open: .55 });
+    if (under) this.level([ring], y0, { up: false, color: look.color, open: .55, ...under });
   }
 
   /** A box in the frame of a wall. */
@@ -355,7 +356,7 @@ export class Shell {
   /** A word on a wall, `size` tall, from its upper left corner at `u`, `y`; `step` leads from letter to letter. */
   word(wall, u, y, size, text, { step = [size * 1.2, 0], color = '#3f78bd', wide = .13, out = .07 } = {}) {
     [...text].forEach((letter, k) => {
-      for (const stroke of LETTERS[letter]) {
+      for (const stroke of LETTERS[letter] ?? engravedStrokes(letter)) {
         const [left, right] = besides(stroke.map(([a, b]) => [u + step[0] * k + a * size, y + step[1] * k + (b - 1) * size]), wide * size / 2);
         for (let i = 1; i < left.length; i++) this.shape(wall, [right[i - 1], right[i], left[i], left[i - 1]], { color, out });
       }

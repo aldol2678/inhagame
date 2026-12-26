@@ -88,12 +88,14 @@ export function* animeBuildingSteps({ app, hills = true, heightAt = null }) {
   const lettering = 'hitech_vertical_wordmark', aircraft = 'lmk_woonam_aircraft_details_', pavilion = 'lmk_pond_gazebo_';
   // The booth, both walls with their letters and the island of the main gate stand elsewhere here; its kerb lines are read as ground.
   const gate = /^gate_roadview_(?!d5bc65)|^main_gate_(editor_walls_|stone_paving_booth_detail_|names)/;
+  // The yard between 6호관 and 9호관 keeps its floor, stairs and guards; how it looks is drawn here.
+  const yard = /^fac_agora_courtyard_|^agora_photo_rails_/;
   return {
     /** The bodies of every house, for the shade on the ground. */
     blocks,
     status: () => ({ houses: meshes.length - quarter.length - sports.length - street.length, sports: sports.length, quarter: quarter.length, street: street.length, triangles }),
     /** Whether a part of today's campus is drawn here instead, streamed parts too. */
-    replaces: ({ name, parent }) => name.startsWith(lettering) || name.startsWith(aircraft) || name.startsWith(pavilion) || own.test(name) || OLD_QUARTER.test(name) || OLD_SPORTS.test(name) || gate.test(name) || stairs.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
+    replaces: ({ name, parent }) => name.startsWith(lettering) || name.startsWith(aircraft) || name.startsWith(pavilion) || own.test(name) || OLD_QUARTER.test(name) || OLD_SPORTS.test(name) || gate.test(name) || yard.test(name) || stairs.test(name) || parts.some(({ shell, boxes, permanent }) => shell.test(name) || (name.startsWith(boxes) && parent?.name !== permanent)),
     setPolicy({ lite }) {
       if (material.getDefine('AC_LITE') === lite) return;
       material.setDefine('AC_LITE', lite);

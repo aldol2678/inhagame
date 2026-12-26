@@ -59,8 +59,7 @@ export function fiveLane(s) {
   const table = box(-7.25, -3.95, -10.2, -3.75);
   s.area(PAINT.tiles, table, LEVEL.paving); s.outline(box(-7.1, -4.1, -10.05, -3.9), { paint: PAINT.yellow, width: .3 });
   s.zebra(at(-7.62, -4.1), at(-7.62, -7.35), .7, { step: .64, bar: .34, y: LEVEL.letter });
-  // In the north-west the lane ends at pale paving, and steps lead down through the verge.
-  s.area(PAINT.tiles, ring([[-36.7, -1.95], [-36.7, -6.5], [-43.6, -10.25], [-43.6, -5.45]]), LEVEL.paving);
+  // In the north-west the lane ends at the forecourt of 서호관 (house-yards.js), and steps lead down through the verge.
   s.steps(at(-35.5, -6.35), at(-35.5, -10.6), 1.7, { step: .5 }); s.strip(PAINT.cobble, [at(-35.5, -10.55), at(-35.5, -16.9)], -.65, .65, LEVEL.paving);
 }
 

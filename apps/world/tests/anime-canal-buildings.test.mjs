@@ -85,10 +85,10 @@ test('nothing solid is drawn where people walk today', () => {
   const free = new Map(), open = new Map();      // for every half unit: whether it lies past the walls; and what is drawn there
   const isFree = (x, z) => {
     const here = key(x, z);
-    if (!free.has(here)) { const [u, v] = [x, z].map(n => Math.round(n * 2) / 2); free.set(here, !walls.some(({ ring, near }) => near(u, v) && (insideRing(u, v, ring) || ring.some((p, i) => segment(u, v, p, ring[(i + 1) % ring.length]) < .45)))); }
+    if (!free.has(here)) { const [u, v] = [x, z].map(n => Math.round(n * 2) / 2); free.set(here, !walls.some(({ ring, near }) => near(u, v) && (insideRing(u, v, ring) || ring.some((p, i) => segment(u, v, p, ring[(i + 1) % ring.length]) < .36)))); }
     return free.get(here);
   };
-  for (const [id, house] of houses) for (const corners of trianglesOf(house)) for (const [x, y, z] of Math.min(...corners.map(([, y]) => y)) > 2.8 ? [] : pointsOn(corners)) {
+  for (const [id, house] of houses) for (const corners of trianglesOf(house)) for (const [x, y, z] of Math.min(...corners.map(([, y]) => y)) > 2.8 ? [] : pointsOn(corners, .2)) {
     if (y < .3 || y > 2.8 || x < WORLD_BOUNDS.minX || x > WORLD_BOUNDS.maxX || z < WORLD_BOUNDS.minZ || z > WORLD_BOUNDS.maxZ || !isFree(x, z) || open.has(key(x, z)) || !inTheWay(x, y, z, groundAt(id, x, z))) continue;
     if (id !== 'bldg_01' || y > .9) open.set(key(x, z), `${id} at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`);
   }

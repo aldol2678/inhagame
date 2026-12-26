@@ -30,6 +30,7 @@ const { TERRACE } = await import('../src/anime-canal/library-front.js');
 const { FIVE_MIDDLE, fiveOf, LANE_KERB } = await import('../src/anime-canal/five-front.js');
 const { backAt } = await import('../src/anime-canal/hall-back.js');
 const { hillLift } = await import('../src/anime-canal/raised-ground.js');
+const { TECH_LANE, TECH_LANE_WIDTH } = await import('../src/anime-canal/tech-square.js');
 const { CANAL_FRAME, fromCanal } = await import('../src/anime-canal/pool-frame.js');
 const { wideHeight } = await import('../src/anime-canal/land-heights.js');
 const { LIFT_GRID } = await import('../src/anime-canal/lift-shader.js');
@@ -70,6 +71,7 @@ const ROADS = {
   // Between 인경호 and 학생회관: level with the square before the hall, then evenly up to the back gate; the way round the other shores stays close to the water
   pond_walk: [3.35, 3.25, 3.15, 3.1, 3.1, 3.1, 3.15, 3.2, 3.25, 3.3], student_walk: [3.3, 3.3, 3.5, 3.8, 4.9, 6.2, 7.2, 7.6, 8.05],
   shore_walk: [2.75, 2.75, 2.85, 2.95, 2.85, 2.6, 2.4, 2.35, 2.3, 2.3, 2.3, 2.3, 2.3, 2.35, 2.65, 2.9, 2.85, 2.7, 2.55, 2.5, 2.6, 2.8, 3, 3.25, 3.45],
+  tech_lane: [[0, 7], [.63, 4.75], [.9, 4.15], [1, 3.85]],
   anniversary_east_lane: [5.4, 7.15], anniversary_back_gate_link: [7.15, 7.2], anniversary_perimeter_join: [7, 7.2],
   // East side
   road_481241661: [.7, .85, 1.35, 2.2, 3.1], road_1098539002: [2.1, 2.2], road_1098489687: [.7, -.55],
@@ -151,6 +153,7 @@ const lines = [
   ...BACK_ROADS.map(r => ({ id: `back_${r.osmWayId}`, width: r.width, vertices: r.vertices })),
   { id: 'student_walk', width: STUDENT_BACK_GATE_WALK.width, pad: .9, vertices: STUDENT_BACK_GATE_WALK.points },
   { id: 'pond_walk', width: POND_WALK_WIDTH, vertices: POND_WALK.map(([x, z]) => ({ x, z })) }, { id: 'shore_walk', width: SHORE_WALK_WIDTH, pad: .9, vertices: SHORE_WALK.map(([x, z]) => ({ x, z })) },
+  { id: 'tech_lane', width: TECH_LANE_WIDTH, pad: .9, vertices: TECH_LANE.map(([x, z]) => ({ x, z })) },
   ...[...NORTH_LANES.slice(0, 1), ...ANNIVERSARY_BACK_GATE_LINKS].map(l => ({ id: l.id, width: l.width, vertices: [l.frame.at(0), l.frame.at(l.frame.length)] })),
   ...GATE_DORM_CORRIDORS
 ];
