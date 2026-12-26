@@ -13,6 +13,7 @@ import { lawSolids, lawWalk } from './law-front.js';
 import { frontSolids, isOldFront } from './library-front.js';
 import { gateSolids, isOldGate } from './gate-front.js';
 import { gardenSolids } from './library-garden.js';
+import { isOldPavilion, pavilionSolids, pavilionWalk } from './pond-pavilion.js';
 import { solidParts } from './neighbour-houses.js';
 import { neighbourHouses } from './neighbours.js';
 import { leadAround } from './people-ways.js';
@@ -30,22 +31,27 @@ import { isOldTower, SHOWN_TOWER, towerSolids } from './tower-square.js';
 // with the fountain, the square of 비룡탑 and the stairs of 로스쿨관. Everything counts in the
 // flat ground plan the game walks on.
 
-// `finite` keeps the camera out of the outline itself, not of the strip of empty ground in line with a long fence.
+// `finite` keeps the camera out of the outline itself, not of the strip of empty ground in line with a long fence or behind a thin trunk.
+// The game's own outlines get it as well while the look is shown: the ways round 인경호 lead close by its trees.
+const outlined = solid => solid.polygon && !solid.finite ? Object.freeze({ ...solid, finite: true }) : solid;
 const frozen = solid => Object.freeze({ ...solid, finite: true, polygon: Object.freeze(solid.polygon.map(({ x, z }) => Object.freeze({ x, z }))) });
 /** The bowl of shrubs before 정석, as an outline of twelve sides. */
 const bowl = () => { const { x, z, radius, high } = LAWN_PLANTER; return { id: 'lawn_bowl', polygon: Array.from({ length: 12 }, (_, k) => { const a = (k + .5) / 12 * 2 * Math.PI; return { x: x + Math.cos(a) * radius, z: z + Math.sin(a) * radius }; }), minY: 0, maxY: high }; };
 /** What is built, as the obstacles the game knows: { id, polygon, minY, maxY }. Terraces and gardens need their hills. */
 export const builtSolids = ({ hills = true } = {}) => [
   ...neighbourHouses().filter(({ id }) => id.startsWith('real_')).flatMap(house => solidParts(house).map((part, k) => ({ id: `${house.id}_${k}`, ...part }))),
-  ...addedSports(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...studentSolids(), ...gateSolids(), ...fiveSolids(), bowl(), ...(hills ? [...frontSolids(), ...gardenSolids(), ...backSolids(), ...towerSolids()] : [])
+  ...addedSports(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...studentSolids(), ...gateSolids(), ...fiveSolids(), ...pavilionSolids(), bowl(), ...(hills ? [...frontSolids(), ...gardenSolids(), ...backSolids(), ...towerSolids()] : [])
 ].map(frozen);
 /** All of it. */
 export const addedSolids = options => [...builtSolids(options), ...carSolids().map(frozen)];
 /** Of the game's own obstacles those that still stand while the look is shown. */
-export const keptSolids = (own, { hills = true } = {}) => own.filter(solid => !isMoved(solid) && !isOldAircraft(solid) && !isOldStudent(solid) && !isOldGate(solid) && !(hills && (isOldFront(solid) || isOldTower(solid))));
+export const keptSolids = (own, { hills = true } = {}) => own.filter(solid => !isMoved(solid) && !isOldAircraft(solid) && !isOldStudent(solid) && !isOldGate(solid) && !isOldPavilion(solid) && !(hills && (isOldFront(solid) || isOldTower(solid))));
 /** The height people walk at where the look has other ground than the game; null everywhere else. `feet()` tells how high the player stands above the lawns of the canal: that decides on or below the bridge. Asked with `below`, the answer is the ground under it. */
 const UNDER = () => -Infinity;
-export const raisedWalk = ({ hills = true, feet } = {}) => hills ? (x, z, below = false) => hillWalk(x, z, below ? UNDER : feet) ?? lawWalk(x, z) : lawWalk;
+export const raisedWalk = ({ hills = true, feet } = {}) => {
+  const everywhere = (x, z) => lawWalk(x, z) ?? pavilionWalk(x, z);
+  return hills ? (x, z, below = false) => hillWalk(x, z, below ? UNDER : feet) ?? everywhere(x, z) : everywhere;
+};
 
 const CELL = 24, AROUND = 8, KEPT = 8, STRIDE = 6;   // nothing that moves goes as far as STRIDE in one frame
 const boundsOf = solid => {
@@ -67,7 +73,7 @@ export function createSolids({ hills = true, solids = addedSolids({ hills }), ge
   function near(own, { x, z }, reach = 0) {
     const i = Math.floor(x / CELL), j = Math.floor(z / CELL), wide = AROUND + Math.max(0, Math.ceil((reach + 1 - AROUND) / CELL)) * CELL, key = `${i} ${j} ${wide}`, known = lists.get(key);
     if (known?.own === own) return known.list;
-    if (!owns.has(own)) owns.set(own, bounded(keptSolids(own, { hills })));
+    if (!owns.has(own)) owns.set(own, bounded(keptSolids(own, { hills }).map(outlined)));
     const minX = i * CELL - wide, maxX = (i + 1) * CELL + wide, minZ = j * CELL - wide, maxZ = (j + 1) * CELL + wide;
     const here = ({ bounds }) => bounds.maxX >= minX && bounds.minX <= maxX && bounds.maxZ >= minZ && bounds.minZ <= maxZ;
     const list = Object.freeze([...owns.get(own).filter(here), ...parts.filter(part => here(part) && !left.has(part.solid))].map(({ solid }) => solid));

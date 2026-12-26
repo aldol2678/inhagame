@@ -7,12 +7,12 @@
 // trees stand where satellite pictures are green and along the large streets;
 // which kinds they are is made up.
 import { AIRCRAFT } from '../src/anime-canal/aircraft.js';
-import { LAW_AISLE, LAW_ROAD, PLANE_WALK, YARD_BED } from '../src/anime-canal/campus-ways.js';
+import { LAW_AISLE, LAW_ROAD, PLANE_WALK, SHORE_WALK, YARD_BED } from '../src/anime-canal/campus-ways.js';
 import { canalAt, LAWN_KERB } from '../src/anime-canal/canal-roads.js';
 import { fiveAt } from '../src/anime-canal/five-front.js';
 import { LAWN_TIP, PLANTERS as GATE_TROUGHS, streetAt, TREE_STRIP } from '../src/anime-canal/gate-front.js';
 import { eastKerb, GINKGO_BED, HEDGE_SQUARE, LAWNS as GARDEN_LAWNS, OLIVE_BED, PLANTERS, SHRUB_SQUARE } from '../src/anime-canal/fountain-garden.js';
-import { backAt, CORNER_BED, LANE_BED, POND_PATH, TROUGHS } from '../src/anime-canal/hall-back.js';
+import { backAt, CORNER_BED, LANE_BED, TROUGHS } from '../src/anime-canal/hall-back.js';
 import { BENCH, frontAt, LAWN_BEDS } from '../src/anime-canal/library-front.js';
 import { LOW_BED, measured } from '../src/anime-canal/library-garden.js';
 import { inCourts, inStadium } from '../src/anime-canal/sports-ground.js';
@@ -30,7 +30,9 @@ const list = numbers => { const out = []; for (let i = 0; i < numbers.length; i 
  * Offsets are measured from the middle of a line, plus = left of its direction;
  * two numbers mean: the first place between them that is free.
  * `stations` are distances along the line, in place of equal steps. `paved` lets a
- * plant stand on asphalt or slabs, in a pot of its own, `slit` on slabs only.
+ * plant stand on asphalt or slabs, in a pot of its own, `slit` on slabs only;
+ * `foot` and `route` take the place of the distances the bake keeps from other
+ * ground and from the middle of a way.
  * A grove keeps `outside` of a ring.
  */
 export function plantTables({ road, lawn, building, shore, greens, streets, core, walked }) {
@@ -167,7 +169,7 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   // The corner towards the pond: ginkgos on both sides of the short road, maples above the water.
   single('ginkgo:lemon ginkgo:gold ginkgo:gold ginkgo:lemon ginkgo:gold', backs([[33.3, 29.9], [30.6, 31.6], [28.2, 33.2], [30.4, 35.6], [26.5, 35.8]]), [1.06, 1.24], { tight: true, foot: .3 }); single('maple:amber maple:coral', backs([[34.4, 27.9], [29.4, 28.7]]), [.5, .62], { tight: true });
   single('ginkgo:lemon ginkgo:lemon ginkgo:lime ginkgo:gold', backs([[38.7, 31], [37.5, 33.9], [36.3, 36.7], [35.2, 39.6]]), [1.08, 1.3], { tight: true, foot: .3 }); single('maple:coral maple:rust', backs([[40.6, 34.4], [39.7, 38.6]]), [.8, .96], { tight: true });
-  row('ball:shrub*3 ball:moss*2', { line: backs([[38.7, 32.4], [36.2, 39]]) }, [.4, .7], 1.2, [.7, .95], { tight: true, foot: .2 }); row('stones:granite*3 stones:slate', { line: backs(POND_PATH) }, [.8, .95], 1.5, [.5, .68], { tight: true, foot: .1 });
+  row('ball:shrub*3 ball:moss*2', { line: backs([[38.7, 32.4], [36.2, 39]]) }, [.4, .7], 1.2, [.7, .95], { tight: true, foot: .2 });
   single('ball:shrub ball:moss ball:dusk', backs([[-7.2, 30.4], [-6, 31.8], [-7.6, 33.4], [3, 30.6], [4.4, 32.2], [5.8, 31], [6.6, 34]]), [.7, .9], { tight: true });
   grove('ginkgo:gold*5 ginkgo:lemon*3 maple:amber', backs([[-44.4, 27.8], [-35, 28.4], [-33.2, 31], [-33.4, 37.4], [-37, 39.2], [-39.4, 38.6], [-41.2, 34.6]]), 2.6, [.92, 1.16], { inset: .3 });
   // The other clipped shrubs behind the cars before the house, above the lawns of the canal.
@@ -200,25 +202,40 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   row('plane:olive*3 plane:gold*2 plane:amber', { road: 'site_481241696', from: 2, to: 4 }, [-3.5, -5], 3.4, [1, 1.14]);
 
   // ------------------------------------------------------ 인경호 (the pond) ----
+  // Crown by crown from the newest official aerial photo, each set where the walk along the shore leaves it room. The
+  // great ones are measured there against the roof of the pavilion: five to eight metres from the trunk to the rim.
   // Trunks the game already blocks keep their places to the centimetre.
-  single('plane:amber', shore.seats, [.96, 1.08], { exact: true });
-  shore.bank.forEach((p, i) => single(['maple:crimson', 'plane:lime', 'plane:olive', 'maple:lime', 'maple:crimson', 'willow:sage', 'maple:amber'][i], [p], i > 1 ? [.96, 1.12] : [.86, .96], { exact: true }));
-  // Crowns that hang over the western bank: a great red-brown one at the road end, then willows by the water.
-  single('plane:rust', [107.5, 14.6], [1.08, 1.12], { tight: true });
-  single('willow:sage*2 willow:olive', [113.2, 18.4, 119, 23.6, 122.9, 32.6], [1.02, 1.16], { tight: true });
-  row('plane:amber*4 plane:olive*2 plane:bronze', { line: list([124, -1.6, 141.6, 35.15]) }, [.2, .9], 3, [.92, 1.1], { tight: true });
-  single('willow:olive willow:sage', [122.9, 1.1, 127.3, 10.3, 135.4, 27.2], [.8, .92], { tight: true });
-  // Rough boulders along the water, half in it; between them clipped shrubs, close together on the side of the road.
-  const shoreline = (from, to) => ({ line: shore.ring.slice(from, to + 1).concat(to === shore.ring.length ? [shore.ring[0]] : []) });
-  row('stones:granite*3 stones:slate*2', shoreline(2, 5), -.3, 1.9, [.62, .9], { tight: true });
+  const shoreline = (from, to) => ({ line: shore.ring.slice(from, to + 1).concat(to === shore.ring.length ? [shore.ring[0]] : []) }), shoreWalk = (from, to) => ({ line: SHORE_WALK.slice(from, to + 1).map(([x, z]) => at(x, z)) });
+  const crown = (mix, x, z, size, more) => single(mix, [x, z], [size * .98, size * 1.02], { tight: true, ...more });
+  single('plane:amber', shore.seats, [1.02, 1.14], { exact: true });
+  shore.bank.forEach((p, i) => single(['maple:olive', 'maple:olive', 'willow:olive', 'willow:dusk', 'willow:moss', 'willow:sage', 'ginkgo:gold'][i], [p], [[.92, .96], [1.46, 1.52], [.92, .96], [1.12, 1.18], [1.02, 1.08], [1.02, 1.08], [.9, .94]][i], { exact: true }));
+  // Over the south-western bank rust, then the willows, two of them at the water; behind the walk zelkovas, olive and yellow, and a red maple.
+  crown('maple:rust', 104.7, 11.2, 1.36); crown('maple:rust', 107.3, 13.1, 1.14); crown('maple:bronze', 111.6, 16.1, 1.02);
+  crown('willow:olive', 118.1, 21.3, .98, { foot: .2 }); crown('willow:olive', 123.2, 30.6, 1.12, { foot: .2 });
+  crown('maple:olive', 110.6, 23.8, 1.36); crown('maple:lime', 107.7, 27.2, 1.3); crown('maple:gold', 103.9, 20.8, 1.12); crown('maple:coral', 115.3, 35.2, 1.48); crown('maple:wine', 114.7, 30.4, .92); crown('maple:gold', 117, 40.1, 1.66);
+  single('ginkgo:gold ginkgo:lemon', [100.95, 10.6, 100.72, 8], [1.08, 1.14], { tight: true, foot: .2, route: .9 });
+  single('ginkgo:lime ginkgo:gold ginkgo:lime', [119.7, 45.1, 121.4, 47.4, 123.3, 50], [1.22, 1.3], { tight: true });
+  // The wood north of it, and closed crowns along the walk behind 학생회관.
+  crown('maple:amber', 125.8, 52.3, 1.24); crown('maple:bronze', 128, 54.6, .92); crown('maple:crimson', 131.4, 52.5, 1.16); crown('maple:wine', 134.5, 50.7, 1.1); crown('maple:rust', 136.2, 53.4, 1.16); crown('maple:bronze', 133.4, 57, 1);
+  crown('ginkgo:lime', 128.6, 58.2, 1.26); crown('ginkgo:gold', 126.3, 61.4, 1.24); crown('ginkgo:gold', 129.8, 63.4, 1.2); crown('maple:coral', 133.1, 62.6, 1.16); crown('maple:gold', 137.8, 59.4, 1.3);
+  row('plane:amber*3 plane:olive*2 plane:bronze plane:gold', { line: list([142, 49.6, 142.1, 59, 141.7, 69, 141.3, 82, 140.6, 92]) }, [0, .7], 3.1, [1.04, 1.22], { tight: true });
+  // The side of 학생회관: planes along the brick walk, a few willows before them.
+  row('plane:amber*4 plane:olive*2 plane:bronze', { line: list([124, -1.6, 141.6, 35.15]) }, [.2, .9], 3, [1.02, 1.2], { tight: true });
+  single('willow:olive willow:sage', [122.9, 1.1, 127.3, 10.3, 135.4, 27.2], [.8, .92], { tight: true }); single('willow:sage', [140.3, 38.3], [.74, .78], { tight: true });
+  // Low hedges on both sides of the stone part of the walk, a yellowish one away from the water.
+  row('hedge:moss*2 hedge:olive', shoreWalk(14, 24), -1.02, 1.45, [.36, .36], { tight: true, foot: .1, route: .95 }); row('hedge:olive*2 hedge:gold', shoreWalk(14, 24), 1.04, 1.45, [.32, .32], { tight: true, foot: .1, route: .95 });
+  // Rough boulders at the edge of the water, some in groups; between them clipped shrubs, close together on the side of the road.
+  const rocks = 'stones:granite*3 stones:slate*2', strewn = (long, gap, seed) => { const out = []; for (let s = gap * .4, k = 1; s < long; k++) { out.push(s); const v = Math.sin(k * 12.9898 + seed * 78.233) * 43758.5453; s += gap * (.35 + 1.3 * (v - Math.floor(v))); } return out; };
+  row(rocks, shoreline(2, 5), -.12, 2.1, [.5, .92], { tight: true, stations: strewn(23, 2.1, 2) });
   row('ball:shrub*4 ball:moss*2 ball:olive', shoreline(3, 5), [.1, .34], 1.15, [.74, .92], { tight: true, start: .4 });
-  row('stones:granite*3 stones:slate*2', shoreline(5, shore.ring.length), -.32, 1.62, [.78, 1.06], { tight: true, start: .5 });
-  row('stones:granite*2 stones:slate', shoreline(5, shore.ring.length), [.5, .9], 2.7, [.56, .74], { tight: true });
-  row('ball:moss*3 ball:olive*2 ball:shrub*2', shoreline(5, shore.ring.length), [1, 1.5], 3.3, [.7, .95], { tight: true });
-  row('stones:granite*3 stones:slate*2', shoreline(0, 1), -.3, 1.8, [.7, 1], { tight: true });
-  row('stones:granite*3 stones:slate*2', shoreline(1, 2), -.3, 1.75, [.7, 1.05], { tight: true });
+  row(rocks, shoreline(5, shore.ring.length), -.1, 1.9, [.46, 1.08], { tight: true, stations: strewn(60, 1.9, 5) });
+  row('stones:granite*2 stones:slate', shoreline(5, shore.ring.length), [.4, .8], 3.4, [.4, .7], { tight: true, stations: strewn(60, 3.6, 7) });
+  row('ball:moss*3 ball:olive*2 ball:shrub*2', shoreline(5, shore.ring.length), [.7, 1.1], 5, [.7, .95], { tight: true });
+  row(rocks, shoreline(0, 1), -.1, 1.6, [.5, 1], { tight: true, stations: strewn(13, 1.5, 11) });
+  row('ball:moss*3 ball:olive*2 ball:shrub*2', shoreline(0, 1), [.75, 1.3], 1.5, [.72, .98], { tight: true, start: .7 }); row('stones:granite stones:slate', shoreline(0, 1), [.35, .5], 3.1, [.4, .7], { tight: true, start: 1.6 });
+  row(rocks, shoreline(1, 2), -.12, 2, [.46, 1.05], { tight: true, stations: strewn(49.6, 2, 13) }); single('stones:granite', [141.9, 41, 141.3, 39.9, 142.3, 40.2], [.5, .8], { tight: true, foot: .2 });
   row('ball:shrub*2 ball:moss*2 ball:olive', shoreline(1, 2), [.5, .9], 4.1, [.66, .85], { tight: true });
-  grove('maple:crimson*2 maple:coral*2 maple:wine plane:amber*2 plane:olive*2 ginkgo:gold*3 willow:sage*2 clump:wine ball:shrub*2', [101.6, 8, 103.4, 18.6, 113.6, 37.6, 119.6, 48, 123.6, 46, 118.6, 30, 110.4, 21, 104.4, 14.4], 2.9, [.66, .94], { inset: .5 });
+  grove('maple:olive*3 maple:wine maple:bronze*2 plane:amber plane:olive*2 ginkgo:gold clump:moss*3 ball:shrub*3', [101.6, 8, 103.4, 18.6, 113.6, 37.6, 119.6, 48, 123.6, 46, 118.6, 30, 110.4, 21, 104.4, 14.4], 2.9, [.66, .94], { inset: .5 });
   grove('plane:amber*4 plane:olive*2 maple:crimson*3 maple:wine*2 maple:coral*2 pine:pine clump:wine', [120.6, 50, 128, 48.6, 142, 50.6, 142.4, 92, 138.6, 92, 129, 69], 3.7, [.72, .98], { inset: .8 });
   grove('pine:pine*3 plane:amber*3 plane:leaf*2 maple:crimson*2 maple:coral', [148, 52.6, 158, 58, 158, 72, 147.4, 78, 147, 64], 4, [.74, 1.0], { inset: .8 });
 
@@ -226,7 +243,6 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   row('ginkgo:lime*4 ginkgo:lemon*3 ginkgo:gold*2', { road: 'back_216916385' }, [3.5, 5.4], 3, [.92, 1.12]);
   single('plane:amber*3 plane:olive', shore.back, [.86, 1], { exact: true });
   row('plane:amber*3 plane:olive*2 plane:leaf*2', { road: 'back_216916382' }, [3.4, 5.2], 3.8, [.8, .96]);
-  swap('inkyung_north_shore_636e41', 'ball:shrub ball:moss');
   single('ginkgo:gold maple:amber maple:olive', shore.walkway, [.6, .72], { exact: true });
   // Planes that stand in the pavement of the back road, each on today's trunk.
   single('plane:amber*3 plane:olive*2 plane:leaf*2', shore.street, [.66, .8], { exact: true });

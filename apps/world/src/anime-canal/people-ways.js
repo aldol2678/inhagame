@@ -1,14 +1,18 @@
 import { fiveAt } from './five-front.js';
 import { FOOTPATH } from './gate-front.js';
+import { SHORE_WALK } from './campus-ways.js';
 import { backAt, PATH } from './hall-back.js';
+import { fromCanal } from './pool-frame.js';
 
 // The people of the campus cross its open ground on straight ways, and some of these
 // run into what the look puts there. While it is shown they go round, as anybody
 // would: over the footpath beside 우남호, along the road beside the garden of 정석,
-// between the houses of the college next door, on the footpath beside the lane east of the gate, past the cars before 5호관. Where they come from, where they go
-// and when stays as it is (walk-ways.js).
+// between the houses of the college next door, on the footpath beside the lane east of the gate, past the cars before 5호관,
+// round the ends of the canal, and on the way along the shore of 인경호 instead of up and down its bank. Where they come from,
+// where they go and when stays as it is (walk-ways.js).
 
 const at = (x, z) => Object.freeze({ x, z }), five = (u, v) => at(...fiveAt(u, v)), detour = entry => Object.freeze({ ...entry, via: Object.freeze(entry.via) });
+const canal = (a, b) => Object.freeze(fromCanal(a, b)), shore = (from, to) => SHORE_WALK.slice(from, to + 1).map(([x, z]) => at(x, z));
 
 /** `across` lies over what is in the way. A way that crosses it is led along `via` instead, from whichever side it comes. */
 export const DETOURS = Object.freeze([
@@ -18,8 +22,23 @@ export const DETOURS = Object.freeze([
   detour({ across: [at(78.6, -10.8), at(91.6, -17.6)], via: [at(75.4, -21), ...[[27.95, -5], [27.95, 11.2], [27.4, 13.6], [27.4, PATH.foot], [27.4, PATH.head + .3]].map(([u, b]) => Object.freeze(backAt(u, b))), at(88.4, 8.3), at(97.4, 3.4), at(98.9, 6), at(99.6, 20.7)] }),
   // the walls and ramps of the garden with the fountain: along the road beside them
   detour({ hills: true, across: [at(3, 26), at(10.5, 40.5)], via: [at(10.8, 18), at(16.6, 36.5), at(17.2, 42.6), at(12, 47.4), at(6.2, 50.2)] }),
+  // the shore of 인경호: from the road all round it to the walk that leads to the back gate, then the parts that lead to the places where people stop, and the northern end
+  detour({ hills: true, across: [at(122.2, 46.4), at(124.6, 45.2)], via: [...shore(1, 23), at(145.1, 46), at(145.5, 49), at(144.9, 59), at(144.6, 69), at(144.2, 82)] }),
+  detour({ hills: true, across: [at(118.6, 30.8), at(119.6, 29.2)], via: shore(1, 11) }),
+  detour({ hills: true, across: [at(106.1, 18.3), at(108.8, 17.1)], via: shore(1, 5) }),
+  detour({ hills: true, across: [at(123.8, 44.3), at(125, 43.8)], via: [at(114.6, 23.6), ...shore(8, 18), at(130, 48.3)] }),
+  detour({ hills: true, across: [at(118.9, 39.1), at(121.2, 40.4)], via: [...shore(6, 18), at(130, 48.3)] }),
+  detour({ hills: true, across: [at(123.3, 42.4), at(126.3, 41.2)], via: [at(122.6, 35.2), ...shore(13, 18)] }),
+  // the wood north of it: along the shore and the walk to the back gate
+  detour({ hills: true, across: [at(129.6, 55), at(134.4, 55)], via: [...shore(18, 23), at(145.1, 46), at(145.5, 49), at(144.9, 59), at(144.6, 69), at(144.2, 82)] }),
+  // between the northern shore and its walk: on the walk
+  detour({ hills: true, across: [at(134.6, 44.6), at(135.2, 46.4)], via: [at(143.6, 39.6), at(143.7, 45.2), ...[...shore(19, 23)].reverse()] }),
   // the corner of 인경호 that cuts deep into the bank: along the edge above it
-  detour({ hills: true, across: [at(139.5, 41.5), at(142.7, 41.5)], via: [at(142.6, 45), at(143.6, 43.6), at(143.6, 39.6), at(142.2, 37.6)] }),
+  detour({ hills: true, across: [at(139.5, 41.5), at(142.7, 41.5)], via: [at(142.2, 45.8), at(143.5, 45.6), at(143.7, 43.6), at(143.6, 39.6), at(142.2, 37.6)] }),
+  // the canal: round its end at the gate, and on beside the western lane where the way leads far; round its end at 본관, through the gaps between the parked cars
+  detour({ across: [canal(-27.4, 0), canal(0, 0)], via: [canal(-36.4, 3.2), canal(-36.4, -2), canal(-34.6, -5.4), canal(-9.5, -6.2)] }),
+  detour({ across: [canal(-32.4, 0), canal(-27.4, 0)], via: [canal(-36.4, 2.4), canal(-36.4, -2.4), canal(-33.5, -6)] }),
+  detour({ across: [canal(0, 0), canal(32.4, 0)], via: [canal(21, -9.6), canal(22.6, -6.8), canal(31.5, -6.8), canal(34.1, -3), canal(34.1, 3), canal(31.5, 6.8), canal(6.5, 6.8)] }),
   // the cars before 5호관: in the middle of its lane
   detour({ across: [five(40, -1.2), five(40, -3.9)], via: [five(48.6, -6), five(46.6, -4.65), five(26, -4.65)] }),
   // the café beside 5호관
