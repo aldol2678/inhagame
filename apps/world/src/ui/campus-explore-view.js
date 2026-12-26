@@ -1,24 +1,28 @@
 // Draw only the current map's public geometry and the candidate's solved path.
 // This thumbnail never selects a POI, takes map focus, or starts navigation.
-export function routeThumbnail(doc, map, path) {
+export function routeThumbnail(doc, map, path, magnification = 1, height = 304) {
   const canvas = doc.createElement('canvas');
-  canvas.width = 640; canvas.height = 304;
+  canvas.width = 640; canvas.height = height;
   canvas.setAttribute('aria-label', '파란 원은 출발지, 노란 핀은 도착 지점입니다.');
   canvas.setAttribute('role', 'img');
   const pen = canvas.getContext('2d');
   if (!pen) return null;
   const points = path.points;
+  const to = points.at(-1);
+  if (points.length === 1 || magnification > 1) canvas.setAttribute('aria-label','노란 핀은 선택한 도착 지점입니다.');
   const xs = points.map(p => p.x), zs = points.map(p => p.z);
   const l = Math.min(...xs), r = Math.max(...xs), b = Math.min(...zs), t = Math.max(...zs);
-  const zoom = Math.min(540 / (r-l), 192 / (t-b), 32);
-  const x = p => 320 + (p.x-(l+r)/2)*zoom;
-  const y = p => 148 - (p.z-(t+b)/2)*zoom;
+  const scale = points.length === 1 ? 3 : Math.min(540 / (r-l), (height-112) / (t-b), 32);
+  // Zoom into the destination. The pin stays inside the original safe margins.
+  const zoom = scale * magnification;
+  const x = p => 320 + (p.x-to.x)*zoom + (to.x-(l+r)/2)*scale/magnification;
+  const y = p => height/2 - 4 - (p.z-to.z)*zoom - (to.z-(t+b)/2)*scale/magnification;
   const stroke = ps => {
     pen.moveTo(x(ps[0]),y(ps[0]));
     for (const p of ps.slice(1)) pen.lineTo(x(p),y(p));
   };
   const colors = {GROUND:'#e7e4db',GREEN:'#b6d8ab',WATER:'#75c1da',ROAD:'#fff',PATH:'#fffdf3',BUILDING:'#b4c7ce'};
-  pen.fillStyle = '#e6eddb'; pen.fillRect(0,0,640,304);
+  pen.fillStyle = '#e6eddb'; pen.fillRect(0,0,640,height);
   for (const feature of map.geometry()) {
     if (!colors[feature.kind] || !feature.rings?.length) continue;
     pen.fillStyle = colors[feature.kind];
@@ -31,9 +35,11 @@ export function routeThumbnail(doc, map, path) {
   pen.lineWidth = 16; pen.strokeStyle = '#fff'; pen.stroke();
   pen.lineWidth = 8; pen.strokeStyle = '#006a60'; pen.setLineDash([14,5]); pen.stroke();
   pen.setLineDash([]); pen.lineWidth = 4; pen.strokeStyle = '#12344e';
-  const from = points[0], to = points.at(-1);
-  pen.beginPath(); pen.arc(x(from),y(from),14,0,Math.PI*2);
-  pen.fillStyle = '#38beff'; pen.fill(); pen.stroke();
+  const from = points[0];
+  if (points.length > 1) {
+    pen.beginPath(); pen.arc(x(from),y(from),14,0,Math.PI*2);
+    pen.fillStyle = '#38beff'; pen.fill(); pen.stroke();
+  }
   pen.translate(x(to),y(to));
   pen.beginPath(); pen.moveTo(0,0); pen.lineTo(-15,-18);
   pen.arc(0,-28,18,Math.PI*.81,Math.PI*2.19); pen.closePath();
@@ -42,7 +48,7 @@ export function routeThumbnail(doc, map, path) {
   return canvas;
 }
 
-export function createExploreView({ doc, win, root, content, title, btn, el, shell, redraw, service }) {
+export function createExploreView({ doc, win, root, content, title, btn, el, shell, redraw, service, remember }) {
   let list = null, entry = null, confirming = false, pending = false;
   const phoneHome = () => shell.state === 'HOME' && root.classList.contains('campus-launcher');
   const clear = () => { list = null; entry = null; confirming = false; };
@@ -123,6 +129,7 @@ export function createExploreView({ doc, win, root, content, title, btn, el, she
     pending = true;
     try {
       if (!service.confirm(list,entry,confirming)) return stale();
+      remember?.();
       clear(); shell.close();
     } finally { pending = false; }
   }

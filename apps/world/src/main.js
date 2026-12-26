@@ -2718,6 +2718,11 @@ const stops = walkInstalled ? createCampusStops({
 }) : null;
 const campusWalk = walkInstalled ? {
   explore,
+  find: startupParams.get('campusFind') === '1' ? {
+    ...walkContext, position: () => player.getLocalPosition(),
+    source: () => campusMapDataSource, guide: () => campusNavigation,
+    busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active)
+  } : null,
   comfort: createCampusComfort({ doc: document, win: window, inputFocus, controller, orbit, navigation, pause: pauseWalk }),
   guardCamera: () => walkEnabled() ? returnGuard(walkContext) : null,
   read: currentWalkShortcut,

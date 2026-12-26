@@ -9,6 +9,20 @@ const ideas = new Map([
   ['poi.main-gate', '정문으로']
 ]);
 
+export function publicCampusPlace(poi) {
+  return Boolean(poi?.poiId && poi.validPosition && poi.visible && Number.isFinite(poi.x) &&
+    Number.isFinite(poi.z) && poi.presentation === 'NORMAL' && poi.surfaces?.includes('FULL_MAP'));
+}
+
+export function walkingPath(guide, position, target) {
+  if (!target || target.mapSourceId !== 'campus' || !Number.isFinite(position?.x) ||
+      !Number.isFinite(position.z) ||
+      Math.hypot(position.x-target.approach.x,position.z-target.approach.z) <= target.arrivalRadius) return null;
+  const path = guide.solver.solve(position, target.approach);
+  return path?.ok && path.mode === 'NETWORK' && Number.isFinite(path.distance) && path.distance > 0 &&
+    path.points?.length >= 2 && path.points.every(p=>Number.isFinite(p.x) && Number.isFinite(p.z)) ? path : null;
+}
+
 export function exploreChoices({ source, guide, position, current }) {
   const choices = [];
   if (!source || !guide || !Number.isFinite(position?.x) || !Number.isFinite(position.z)) return choices;
@@ -16,14 +30,11 @@ export function exploreChoices({ source, guide, position, current }) {
     if (current?.poiId === id) continue;
     try {
       const poi = source.poiRegistry().get(id);
-      if (poi?.poiId !== id || !poi.validPosition || !poi.visible ||
-          !Number.isFinite(poi.x) || !Number.isFinite(poi.z) || poi.presentation !== 'NORMAL' || !poi.surfaces.includes('FULL_MAP')) continue;
+      if (poi?.poiId !== id || !publicCampusPlace(poi)) continue;
       const target = guide.poiTarget(poi, 'campus');
-      if (!target || target.mapSourceId !== 'campus' || target.poiId !== id ||
-          Math.hypot(position.x-target.approach.x, position.z-target.approach.z) <= target.arrivalRadius) continue;
-      const path = guide.solver.solve(position, target.approach);
-      if (!path?.ok || path.mode !== 'NETWORK' || !(path.distance > 0) || !Number.isFinite(path.distance) ||
-          path.points.length < 2 || !path.points.every(p => Number.isFinite(p.x) && Number.isFinite(p.z))) continue;
+      if (target?.poiId !== id) continue;
+      const path = walkingPath(guide,position,target);
+      if (!path) continue;
       const place = landmark(id);
       if (!place?.image) continue;
       choices.push({id, theme, target, path, markerX: poi.x, markerZ: poi.z, image: place.image,

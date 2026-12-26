@@ -1,3 +1,4 @@
+import { createCampusFind } from './campus-find-view.js';
 import { createExploreView } from './campus-explore-view.js';
 import { connectCommunity } from './campus-community.js';
 import { MODES, campusUiMode, updateCampusEntry } from './campus-mode.js';
@@ -25,7 +26,7 @@ const TABS = [
 ];
 
 export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn, el,
-  root, content, title, home, getName, mapSource, unread, campusWalk }) {
+  root, content, title, home, getName, mapSource, unread, campusWalk, mapHistory, hiddenApps }) {
   let mode = campusUiMode(win?.location?.search, doc?.documentElement?.dataset?.campusDefault);
   if (!mode) return null;
   const byId = id => doc.getElementById(id);
@@ -36,7 +37,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const originalIcon = phone.textContent;
   const style = el('link');
   style.rel = 'stylesheet';
-  style.href = new URL('./campus-ui.css?v=27', import.meta.url).href;
+  style.href = new URL('./campus-ui.css?v=30', import.meta.url).href;
   const controls = el('link');
   controls.rel = 'stylesheet';
   controls.href = new URL('./campus-controls.css?v=21', import.meta.url).href;
@@ -53,8 +54,16 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const community = connectCommunity({doc, win, el, btn, listen});
   let tab = 0, personal = false, last = '', pendingPanel = null;
   const integrated = () => mode === 'phone';
+  function remember() {
+    const destination = campusWalk?.find?.navigation?.destination;
+    if (destination?.mapSourceId === 'campus') mapHistory.remember(destination,'campus');
+  }
   const explore = campusWalk?.explore ? createExploreView({
-    doc, win, root, content, title, btn, el, shell, redraw, service: campusWalk.explore
+    doc, win, root, content, title, btn, el, shell, redraw, remember, service: campusWalk.explore
+  }) : null;
+  const finder = campusWalk?.find ? createCampusFind({
+    doc, win, root, content, title, el, btn, shell, registry, launch, redraw, hiddenApps,
+    history:mapHistory, ctx:campusWalk.find
   }) : null;
   function fold(open) {
     expand.setAttribute('aria-expanded', String(open));
@@ -139,7 +148,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   listen(doc, 'click', returnOnDismiss, true);
   listen(win, 'keydown', returnOnDismiss, true);
   function reset() {
-    explore?.clear();
+    finder?.clear(); explore?.clear();
     tab = 0; last = ''; personal = false; pendingPanel = null;
   }
   listen(win, 'pagehide', reset);
@@ -226,7 +235,10 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     } else if (walk) {
       const route = btn('', () => {
         if (shell.state !== 'HOME' || !integrated() || !route.isConnected) return;
-        if (campusWalk.open(walk)) shell.close();
+        if (campusWalk.open(walk)) {
+          if (walk.kind !== 'return') remember();
+          shell.close();
+        }
         else redraw();
       }, walk.label + ' · ' + walk.name + (walk.kind === 'return' ? ' 안내로 돌아가기' : ' 길 안내'));
       route.className = 'campus-walk-link';
@@ -275,12 +287,15 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     home.textContent = integrated() && personal ? '인하폰으로' : '홈';
     root.querySelector('.smartphone-header button')?.setAttribute('aria-label', direct ? '캠퍼스로 돌아가기' : '뒤로');
     if (!direct) explore?.clear();
-    if (direct && explore?.render()) {
+    const exploring = direct && !finder?.active && explore?.render();
+    if (finder?.prepare(direct,state,!exploring)) return true;
+    if (exploring) {
       root.querySelector('.smartphone-header button')?.setAttribute('aria-label', '뒤로');
     } else if (direct) renderLauncher();
     return direct;
   }
   function backToLauncher() {
+    if (finder?.back()) return true;
     if (explore?.back()) return true;
     if (!integrated() || !personal || shell.state !== 'HOME') return false;
     personal = false;
@@ -289,13 +304,14 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   }
   return {
     prepare, syncCounts, reset, backToLauncher, studentCard:community.studentCard,
-    goHome() { personal = false; explore?.clear(); },
+    composing: event => finder?.composing(event),
+    goHome() { finder?.clear(); personal = false; explore?.clear(); },
     focusTarget() {
       if (!last || !root.classList.contains('campus-launcher')) return null;
       return content.querySelector('[data-campus-action="' + last + '"]');
     },
     destroy() {
-      explore?.destroy(); listeners.abort(); community.destroy();
+      finder?.destroy(); explore?.destroy(); listeners.abort(); community.destroy();
       mode = 'classic'; apply();
       expand.remove(); menuModes.remove(); activities.remove(); apps.remove(); controls.remove(); style.remove();
     }
