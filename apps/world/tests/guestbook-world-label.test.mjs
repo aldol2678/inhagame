@@ -70,3 +70,23 @@ test("world label projects the guestbook anchor and hides outside view distance"
   assert.equal(label.update({ visible:true, nearby:false, available:true }), false);
   assert.equal(element.hidden, true);
 });
+
+test("campus comparison keeps the marker inside both edges and restores its original anchor", () => {
+  const element = fakeElement();
+  element.ownerDocument = { body: { dataset: { campusUi:"phone" } } };
+  const point = { x:3, y:160, z:1 };
+  const label = createGuestbookWorldLabel({
+    element, camera: {getPosition:()=>({x:0,y:0,z:0}), camera:{worldToScreen:()=>point}},
+    canvas: {clientWidth:390,clientHeight:844,getBoundingClientRect:()=>({left:0,top:0})},
+    getWorldPosition:()=>({x:0,y:0,z:3})
+  });
+  label.update();
+  assert.equal(element.style.left,"82px");
+  assert.equal(element.style.values["--campus-tip-offset"],"-64px");
+  point.x = 388;
+  label.update();
+  assert.equal(element.style.left,"308px");
+  delete element.ownerDocument.body.dataset.campusUi;
+  label.update();
+  assert.equal(element.style.left,"388px");
+});

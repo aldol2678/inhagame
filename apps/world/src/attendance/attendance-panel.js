@@ -1,3 +1,4 @@
+import { celebrateGrant } from "../ui/campus-prompts.js";
 // INHA WORLD · 캠퍼스 출석부 panel (P1f). Presentation only: the month, today, the attended dates, the
 // count and the milestones all come from the server status. The calendar is laid out from the server
 // month (plain date arithmetic on that string, never the device clock). Only the explicit button claims.
@@ -72,14 +73,20 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
   function renderSnapshot(body, s) {
     const summary = el("div", "inventory-item attendance-summary");
     if (s.claimedToday) {
-      summary.append(el("strong", "inventory-item-name attendance-done", ATTENDANCE_TEXT.done));
+      summary.append(el("strong", "inventory-item-name attendance-done", doc.body?.dataset?.campusUi ? "오늘 출석 완료" : ATTENDANCE_TEXT.done));
       summary.append(el("p", "inventory-item-description", s.nextMilestone
         ? `다음 보상: ${s.nextMilestone.days}일 출석까지 ${s.nextMilestone.days - s.attendedDays}일`
         : ATTENDANCE_TEXT.allDone));
     } else {
       const rewards = el("ul", "attendance-rewards");
-      rewards.append(el("li", "", `오늘 출석 🪙 +${s.dailyCoin}`));
-      if (s.nextMilestone) rewards.append(el("li", "", `누적 ${s.nextMilestone.days}일 🪙 +${s.nextMilestone.bonusCoin}`));
+      const addReward = (label, amount) => {
+        const item = el("li", "", label);
+        if (doc.body?.dataset?.campusUi) item.append(el("strong", "", `인덕코인 +${amount}`));
+        else item.textContent += ` 🪙 +${amount}`;
+        rewards.append(item);
+      };
+      addReward("오늘 출석", s.dailyCoin);
+      if (s.nextMilestone) addReward(`누적 ${s.nextMilestone.days}일`, s.nextMilestone.bonusCoin);
       const button = el("button", "shop-offer-buy attendance-claim", attendance.pending ? ATTENDANCE_TEXT.claiming : ATTENDANCE_TEXT.claim);
       button.type = "button";
       button.disabled = attendance.pending;
@@ -92,6 +99,8 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
         if (!open || epoch !== noticeEpoch) return;
         if (result.outcome === "FAILED" || result.outcome === "REFUSED") notice = { text: ATTENDANCE_TEXT.failed, rewardDate };
         render();
+        if (result.outcome === "CLAIMED" && attendance.snapshot?.claimedToday && attendance.snapshot.rewardDate === rewardDate)
+          celebrateGrant(panel,result.rewards);
       });
       summary.append(rewards, trackAction(button, `claim:${s.rewardDate}`, summary));
     }
@@ -103,6 +112,13 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
       row.dataset.days = String(m.days);
       row.append(el("span", "", `${m.days}일`), el("span", "", m.claimed ? "✓" : "○"), el("span", "", `+${m.bonusCoin}`));
       steps.append(row);
+    }
+    if (doc.body?.dataset?.campusUi && s.nextMilestone) {
+      const meter = el("progress","campus-attendance-meter");
+      meter.max = s.nextMilestone.days;
+      meter.value = s.attendedDays;
+      meter.setAttribute("aria-label", "누적 출석 " + s.attendedDays + "일, 다음 보상 " + s.nextMilestone.days + "일");
+      body.append(meter);
     }
     body.append(steps);
 
@@ -118,6 +134,7 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
       if (cell.future) classes.push("attendance-future");
       const node = el("span", classes.join(" "), cell.attended ? "🐥" : String(cell.day));
       node.dataset.day = String(cell.day);
+      if (doc.body?.dataset?.campusUi && cell.today) node.setAttribute("aria-current","date");
       node.setAttribute("aria-label", `${cell.day}일${cell.attended ? " 출석" : ""}`);
       grid.append(node);
     }
@@ -144,7 +161,7 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
     if (notice?.text === ATTENDANCE_TEXT.failed && snapshot?.claimedToday && snapshot.rewardDate === notice.rewardDate) notice = null;
     const head = el("div", "shop-panel-head");
     const titles = el("div", "shop-panel-titles");
-    const title = el("h2", "", ATTENDANCE_TEXT.title);
+    const title = el("h2", "", doc.body?.dataset?.campusUi ? "캠퍼스 출석부" : ATTENDANCE_TEXT.title);
     title.id = "attendance-panel-title";
     titles.append(title);
     if (snapshot) {
@@ -166,7 +183,8 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
       retry.type = "button";
       trackAction(retry, "retry");
       retry.addEventListener("click", () => void attendance.refresh("retry"));
-      body.append(el("p", "shop-empty", ATTENDANCE_TEXT.unavailable), retry);
+      body.append(el("p", "shop-empty", doc.body?.dataset?.campusUi
+        ? "출석 정보를 받지 못했어요. 잠시 후 다시 시도해 주세요." : ATTENDANCE_TEXT.unavailable), retry);
     } else renderSnapshot(body, snapshot);
     if (notice) body.append(el("p", "shop-hint", notice.text));
     panel.dataset.state = attendance.state;

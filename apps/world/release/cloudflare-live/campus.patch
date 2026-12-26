@@ -1,5 +1,12 @@
 --- a/campus/index.html
 +++ b/campus/index.html
+@@ -1,5 +1,5 @@
+ <!doctype html>
+-<html lang="ko">
++<html lang="ko" data-campus-default="phone">
+ <head>
+   <meta charset="utf-8" />
+   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
 @@ -38,26 +38,21 @@
    <link rel="stylesheet" href="/src/commissions/commission-trial.css" />
    <link rel="stylesheet" href="/ui-icon-runtime.css" />

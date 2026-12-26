@@ -1,0 +1,228 @@
+/* Keep the original button nodes and touch areas. The controller owns the label,
+   availability and sprint state, including mount changes during a held gesture. */
+body[data-campus-ui] {
+  --pad-surface: linear-gradient(153deg,#234965f5,#102b42ee 74%);
+  --pad-shadow: inset 0 1px 1px #fff4, inset 0 -3px 2px #081e303d, 0 3px 9px #041b304a;
+  --pad-line: 1px solid #d7edf891;
+  --pad-text: #f7ffff;
+  --mint: #74edda;
+}
+body[data-campus-ui] :is(#run,#jump,#descend) {
+  border: var(--pad-line);
+  background: var(--pad-surface);
+  box-shadow: var(--pad-shadow);
+  padding: 0;
+  text-align: center;
+  color: var(--pad-text);
+  -webkit-tap-highlight-color: transparent;
+  font-size: 0;
+}
+body[data-campus-ui] :is(#run,#jump,#descend)::before {
+  content: "";
+  display: block;
+  width: 31px;
+  height: 31px;
+  margin: 0 auto 2px;
+  background: var(--glyph) center/contain no-repeat;
+  pointer-events: none;
+}
+body[data-campus-ui] :is(#run,#jump,#descend)::after {
+  display:block;
+  font: 800 12px/1.1 system-ui,sans-serif;
+  letter-spacing: -.04em;
+  pointer-events:none;
+}
+body[data-campus-ui] #run { --glyph:url(../../assets/ui-icons/campus-v1/run.svg); }
+body[data-campus-ui] #run[aria-pressed=true] {
+  --glyph:url(../../assets/ui-icons/campus-v1/walk.svg);
+  background:linear-gradient(145deg,#087b73,#06483e);
+  border: 2px solid var(--mint);
+  box-shadow:0 0 0 3px #71edda38,var(--pad-shadow);
+}
+body[data-campus-ui] #run[aria-label^="가속"] { --glyph:url(../../assets/ui-icons/campus-v1/boost.svg); }
+body[data-campus-ui] #run[aria-label^="가속"]::after { content:"가속"; }
+body[data-campus-ui] #run[aria-label^="가속"][aria-pressed=true]::after { content:"가속 해제"; }
+body[data-campus-ui] #jump {
+  --glyph:url(../../assets/ui-icons/campus-v1/jump.svg);
+  color:#112f46;
+  border:1px solid #fffbd5;
+  background:linear-gradient(155deg,#ffe9a1,#ffd05a 80%);
+  box-shadow:inset 0 -4px 0 #ae701340, 0 3px 10px #06254152;
+}
+body[data-campus-ui] #jump[aria-label="상승"] { --glyph:url(../../assets/ui-icons/campus-v1/rise.svg); }
+body[data-campus-ui] #jump[aria-label="상승"]::after { content:"상승"; }
+body[data-campus-ui] #descend { --glyph:url(../../assets/ui-icons/campus-v1/descend.svg); }
+body[data-campus-ui] #descend::after { content:"하강"; }
+body[data-campus-ui] #joystick {
+  background:radial-gradient(circle,#15395145 30%,#0e335145 30% 59%,#cee9ff44 60% 61%,#19375247 62%);
+  border:1.5px solid #fff9;
+  box-shadow: inset 0 2px 10px #102b4440;
+}
+body[data-campus-ui] #joystick-knob {
+  background:#f2fafb url(../../assets/ui-icons/campus-v1/stick.svg) center/27px no-repeat;
+  box-shadow:inset 0 -3px #94bdcc66,0 3px 8px #112e4675;
+}
+body[data-campus-ui] #transport-action {
+  background:var(--pad-surface);
+  border:var(--pad-line);
+  box-shadow:var(--pad-shadow);
+  color:var(--pad-text);
+  --glyph:url(../../assets/ui-icons/campus-v1/ride.svg);
+  padding:4px;
+}
+body[data-campus-ui] #transport-action[data-pictogram=bike] { --glyph:url(../../assets/ui-icons/campus-v1/bike.svg); }
+body[data-campus-ui] #transport-action[data-pictogram=shuttle] { --glyph:url(../../assets/ui-icons/campus-v1/shuttle.svg); }
+body[data-campus-ui] #transport-action[data-pictogram=leave] { --glyph:url(../../assets/ui-icons/campus-v1/leave.svg); }
+body[data-campus-ui] #transport-action::before {
+  display:block;
+  margin:0 auto 1px;
+  content:"";
+  width:23px; height:23px;
+  background:var(--glyph) center/contain no-repeat;
+}
+body[data-campus-ui] #context-action {
+  --glyph:url(../../assets/ui-icons/campus-v1/action.svg);
+  white-space:normal;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+  line-height:1.2;
+  padding:6px 10px;
+  max-height:62px;
+  font-size:13px;
+  background:#ffdf80;
+  color:#112f46;
+  border:1px solid #fff7c0;
+  box-shadow:var(--pad-shadow);
+}
+body[data-campus-ui] #context-action[data-pictogram=door] { --glyph:url(../../assets/ui-icons/campus-v1/door.svg); }
+body[data-campus-ui] #context-action[data-pictogram=seat] { --glyph:url(../../assets/ui-icons/campus-v1/seat.svg); }
+body[data-campus-ui] #context-action[data-pictogram=talk] { --glyph:url(../../assets/ui-icons/campus-v1/talk.svg); }
+body[data-campus-ui] #context-action[data-pictogram=card] { --glyph:url(../../assets/ui-icons/campus-v1/card.svg); }
+body[data-campus-ui] #context-action::before {
+  content:"";
+  width:21px;
+  height:21px;
+  display:inline-block;
+  margin-right:4px;
+  vertical-align:middle;
+  background:var(--glyph) center/contain no-repeat;
+}
+body[data-campus-ui] #context-action:disabled { background:#d4e1e6; opacity:.9; }
+body[data-campus-ui] #campus-cycle {
+  position:fixed; z-index:14;
+  bottom:max(166px,calc(env(safe-area-inset-bottom) + 124px));
+  left:50%; transform:translateX(-50%);
+  margin:0; padding:5px 11px 5px 34px;
+  min-height:44px; max-width:180px; border-radius:16px;
+  color:white; border:var(--pad-line);
+  background:#102f47f5 url(../../assets/ui-icons/campus-v1/cycle.svg) 9px center/20px no-repeat;
+  box-shadow:var(--pad-shadow); font:700 12px/1.25 system-ui,sans-serif;
+  white-space:normal; word-break:keep-all; overflow-wrap:anywhere; max-height:44px; overflow:hidden;
+  touch-action:manipulation; pointer-events:auto; cursor:pointer;
+}
+#campus-cycle[hidden],body:not([data-campus-ui]) #campus-cycle,body:has(> #context-action[hidden]) #campus-cycle,
+body:is([data-lobby-shell=true],[data-lobby-transition=true],[data-hud-mode=COMBAT]) #campus-cycle,
+body:has(> #chat-form:not([hidden])) #campus-cycle { display:none!important; }
+body[data-campus-ui] :is(#run,#jump,#descend,#transport-action,#context-action,#phone-toggle,#campus-social,#chat-toggle,#campus-cycle):enabled:active {
+  box-shadow:inset 0 3px 8px #09284455;
+  filter:brightness(1.17);
+}
+body[data-campus-ui=phone] #phone-toggle::before {
+  border:0;
+  width:22px; height:22px;
+  background:url(../../assets/ui-icons/campus-v1/phone.svg) center/contain no-repeat;
+}
+body[data-campus-ui] .social-cluster {
+  gap:6px;
+}
+body[data-campus-ui] #campus-social,body[data-campus-ui] .social-cluster #chat-toggle {
+  width:48px; height:48px;
+  padding:0;
+  background:var(--pad-surface); border:var(--pad-line);
+  box-shadow:var(--pad-shadow);
+  font:800 11px/1 system-ui,sans-serif;
+  color:white; border-radius:15px;
+  opacity:1;
+}
+body[data-campus-ui] #campus-social[aria-expanded=false] ~ #chat-toggle {
+  display:inline-block;
+}
+body[data-campus-ui] #campus-social::before,
+body[data-campus-ui] .social-cluster #chat-toggle::before {
+  display:block; margin:0 auto 2px; width:24px; height:24px;
+  content:""; background:url(../../assets/ui-icons/campus-v1/social.svg) center/contain no-repeat;
+}
+body[data-campus-ui] .social-cluster #chat-toggle { font-size:0; }
+body[data-campus-ui] .social-cluster #chat-toggle > span { display:none!important; }
+body[data-campus-ui] .social-cluster #chat-toggle::before { background-image:url(../../assets/ui-icons/campus-v1/chat.svg); }
+body[data-campus-ui] .social-cluster #chat-toggle::after { content:"채팅";display:block;font:800 11px/1 system-ui,sans-serif; }
+body[data-campus-ui] .social-cluster #chat-toggle[aria-disabled=true]::before {
+  background-image:url(../../assets/ui-icons/campus-v1/lock.svg);
+}
+body[data-campus-ui] .social-cluster #chat-toggle[aria-disabled=true] { background:#2b4054ef; }
+body[data-campus-ui] #campus-social[aria-expanded=true] { font-size:0; }
+body[data-campus-ui] #campus-social[aria-expanded=true]::before { background-image:url(../../assets/ui-icons/campus-v1/close.svg); margin-bottom:0; }
+body[data-campus-ui] #nav-guidance-cancel { font-size:0; background:#123b51 url(../../assets/ui-icons/campus-v1/close.svg) center/23px no-repeat; }
+body[data-campus-ui] :is(#auto-move-resume,#auto-move-cancel) { padding:1px 5px; font-size:11px; line-height:1.1; }
+body[data-campus-ui] :is(#auto-move-resume,#auto-move-cancel)::before { display:block; content:""; width:18px; height:18px; background:url(../../assets/ui-icons/campus-v1/play.svg) center/contain no-repeat; margin:0 auto 1px; }
+body[data-campus-ui] #auto-move-cancel::before { background-image:url(../../assets/ui-icons/campus-v1/pause.svg); }
+@media(pointer:fine) {
+  body[data-campus-ui] :is(#context-action,#transport-action)[data-shortcut] {
+    max-width:min(320px,33vw); width:auto; min-height:46px; padding:6px 12px;
+  }
+  body[data-campus-ui] #transport-action[data-shortcut]::before { display:inline-block; vertical-align:middle; margin-right:6px; }
+  body[data-campus-ui] :is(#transport-action,#context-action)[data-shortcut]::after {
+    content:attr(data-shortcut);display:inline-block;margin-left:9px; padding:2px 5px; border:1px solid currentColor; border-radius:5px;font-size:11px;
+  }
+}
+@media(pointer:coarse) and (max-width:760px) {
+  body[data-campus-ui] #campus-cycle { bottom:max(276px,calc(env(safe-area-inset-bottom) + 246px));max-width:min(175px,calc(100vw - 182px)); }
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:500px) {
+  body[data-campus-ui] #campus-cycle {bottom:calc(var(--ls-bottom) + 14px);max-width:min(152px,calc(100vw - 380px));}
+  body[data-campus-ui] :is(#run,#jump,#descend)::before {width:26px;height:26px;margin-bottom:1px}
+  body[data-campus-ui] .social-cluster #campus-social,body[data-campus-ui] .social-cluster #chat-toggle { width:44px;height:44px; }
+  body[data-campus-ui] #context-action { min-height:44px;max-width:138px; padding:5px; font-size:12px; }
+  body[data-campus-ui] #transport-action::before {width:20px;height:20px;}
+  /* Reserve the full two-column chat group even while it is folded. */
+  body[data-campus-ui].joystick-right #campus-cycle {
+    left:calc(50% - 40px);
+    max-width:clamp(44px,calc(100vw - 440px),152px);
+  }
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:549px) {
+  body[data-campus-ui].joystick-right #campus-cycle {
+    width:44px; padding:0; font-size:0; background-position:center;
+  }
+}
+body[data-campus-ui] #campus-exit {
+  position:fixed;
+  z-index:12;
+  top:var(--world-right-rail-top);
+  left:max(10px,env(safe-area-inset-left));
+  border-radius:13px;
+  padding:9px 12px 9px 38px;
+  border:1px solid #83e4d9;
+  background:#0b414df2 url(../../assets/ui-icons/campus-v1/exit.svg) 10px center/21px no-repeat;
+  color:#fff; font:750 13px/1.35 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  pointer-events:none;
+}
+body:not([data-campus-ui]) #campus-exit,
+body:has(> :is(#nav-guidance,#auto-move-hud,#jeongseok-gate):not([hidden])) #campus-exit,
+body[data-hud-overlay]:not([data-hud-overlay=NONE]) #campus-exit,
+body:has(> #campus-exit:not([hidden]))[data-campus-ui] .world-time-chip { display:none; }
+body[data-campus-ui] #jeongseok-gate {
+  background:var(--pad-surface);border-radius:18px;
+  box-shadow:var(--pad-shadow);
+}
+body[data-campus-ui] #jeongseok-gate[data-light=scan] strong {color:#bde3ff}
+body[data-campus-ui] #jeongseok-gate[data-light=red] strong {color:#ffbaaa}
+body[data-campus-ui] #jeongseok-gate[data-light=green] strong {color:#88f9d9}
+body[data-campus-ui] .jeongseok-gate-card {
+  width:27px;height:22px;font-size:0;border-radius:4px;
+  background:var(--campus-yellow) url(../../assets/ui-icons/campus-v1/card.svg) center/21px no-repeat;
+}
+@media (pointer:fine) and (min-width:700px) {
+  body[data-campus-ui] #campus-cycle {bottom:76px}
+}

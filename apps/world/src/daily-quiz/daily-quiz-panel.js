@@ -1,3 +1,4 @@
+import { celebrateGrant } from "../ui/campus-prompts.js";
 // INHA WORLD · Campus Daily Quiz panel (P1e). Presentation only: it renders the server state from the
 // daily quiz client and forwards "start" and the picked option. The reward lines come from the server
 // reward preview; correctness comes from the server's lastAnswer. No RPC, date or scoring here.
@@ -81,6 +82,21 @@ export function createDailyQuizPanel({ panel, quiz, onOpenChange = () => {}, doc
     if (result.outcome === "REFUSED") notice = { text: DAILY_QUIZ_TEXT.refused };
     else if (result.outcome === "FAILED") notice = { text: DAILY_QUIZ_TEXT.failedWrite, rewardDate, runId };
     render();
+    if (result.outcome === "OK" && quiz.snapshot?.status === DAILY_QUIZ_STATUS.PASSED &&
+        quiz.snapshot.rewardDate === rewardDate && quiz.snapshot.runId === runId)
+      celebrateGrant(panel,[result.reward]);
+  }
+
+  function rewardList(snapshot, earned = false) {
+    const rewards = el("ul", "daily-quiz-rewards");
+    for (const entry of snapshot.rewardPreview ?? []) {
+      const [line] = rewardLines([entry], {earned});
+      if (!line) continue;
+      const item = el("li", "", doc.body?.dataset?.campusUi ? line.replace(/^(🪙|✨) /u, "") : line);
+      item.dataset.reward = entry.grantType;
+      rewards.append(item);
+    }
+    return rewards;
   }
 
   function renderQuiz(body, snapshot) {
@@ -94,9 +110,7 @@ export function createDailyQuizPanel({ panel, quiz, onOpenChange = () => {}, doc
       const card = el("div", "inventory-item daily-quiz-card");
       card.append(el("strong", "inventory-item-name", DAILY_QUIZ_TEXT.intro),
         el("p", "inventory-item-description", DAILY_QUIZ_TEXT.rule));
-      const rewards = el("ul", "daily-quiz-rewards");
-      rewards.append(...rewardLines(snapshot.rewardPreview).map((line) => el("li", "", line)));
-      card.append(rewards);
+      card.append(rewardList(snapshot));
       body.append(card, trackAction(button(busy ? "시작하는 중…" : DAILY_QUIZ_TEXT.start, "shop-offer-buy daily-quiz-start",
         () => run(() => quiz.start()), { disabled: busy }), `start:${snapshot.rewardDate}`, card));
       return;
@@ -107,10 +121,21 @@ export function createDailyQuizPanel({ panel, quiz, onOpenChange = () => {}, doc
       card.dataset.questionId = q.questionId;
       card.append(el("span", "daily-quiz-step", `문제 ${q.index + 1} / ${snapshot.progress.total}`),
         el("p", "daily-quiz-prompt", q.prompt));
+      if (doc.body?.dataset?.campusUi) {
+        const meter = el("progress","campus-quiz-meter");
+        meter.max = snapshot.progress.total;
+        meter.value = q.index + 1;
+        meter.setAttribute("aria-label","현재 문제 번호");
+        card.querySelector(".daily-quiz-step").after(meter);
+      }
       const options = el("div", "daily-quiz-options");
       q.options.forEach((option, index) => {
         const node = button(option, "shop-offer-buy daily-quiz-option", () => run(() => quiz.answer(index)), { disabled: busy });
         node.dataset.index = String(index);
+        if (doc.body?.dataset?.campusUi) {
+          node.dataset.number = String(index+1);
+          node.setAttribute("aria-label", (index+1)+"번 "+option);
+        }
         options.append(trackAction(node, `answer:${snapshot.rewardDate}:${snapshot.runId}:${q.questionId}:${index}`, card));
       });
       card.append(options);
@@ -121,11 +146,7 @@ export function createDailyQuizPanel({ panel, quiz, onOpenChange = () => {}, doc
     const card = el("div", `inventory-item daily-quiz-card daily-quiz-${passed ? "passed" : "failed"}`);
     card.append(el("strong", "inventory-item-name", passed ? DAILY_QUIZ_TEXT.passed : DAILY_QUIZ_TEXT.failed),
       el("p", "inventory-item-description", `${snapshot.progress.correct} / ${snapshot.progress.total} 정답`));
-    if (passed) {
-      const rewards = el("ul", "daily-quiz-rewards");
-      rewards.append(...rewardLines(snapshot.rewardPreview, { earned: true }).map((line) => el("li", "", line)));
-      card.append(rewards);
-    }
+    if (passed) card.append(rewardList(snapshot, true));
     card.append(el("p", "inventory-item-description", DAILY_QUIZ_TEXT.tomorrow));
     body.append(card);
   }
@@ -151,7 +172,7 @@ export function createDailyQuizPanel({ panel, quiz, onOpenChange = () => {}, doc
         (snapshot?.status === DAILY_QUIZ_STATUS.PASSED || snapshot?.status === DAILY_QUIZ_STATUS.FAILED)) notice = null;
     const head = el("div", "shop-panel-head");
     const titles = el("div", "shop-panel-titles");
-    const title = el("h2", "", DAILY_QUIZ_TEXT.title);
+    const title = el("h2", "", doc.body?.dataset?.campusUi ? "오늘의 캠퍼스 퀴즈" : DAILY_QUIZ_TEXT.title);
     title.id = "daily-quiz-panel-title";
     titles.append(title);
     closeButton = el("button", "profile-close", "×");
