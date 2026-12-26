@@ -37,12 +37,13 @@ function fixture(){
     el.remove=()=>{el.parent.children=el.parent.children.filter(x=>x!==el);};
     return el;
   };
-  const state={now:0,account:'a',space:'campus',x:0,primary:false,enabled:true};
+  const state={finishes:0,now:0,account:'a',space:'campus',x:0,primary:false,enabled:true};
   const actions=[];
   let notify;
   const navigation={destination:null,onChange(fn){notify=fn;return ()=>{notify=null;};},
     clearDestination(reason){actions.push(reason);this.destination=null;notify({destination:null},reason);}};
   const stops=createCampusStops({
+    onLakeFinish:()=>state.finishes++,
     doc,inputFocus,navigation,space:()=>state.space,enabled:()=>state.enabled,clock:()=>state.now,
     busy:()=>false,primary:()=>state.primary,account:()=>state.account,position:()=>({x:state.x,z:0}),
     findTarget:id=>({id}),guide:dest=>{actions.push(dest.id);return true;},
@@ -88,6 +89,22 @@ test('Taking a photo only opens the camera and the last postcard only ends its o
     const f=fixture();f.fire(route(lake));const d=f.open();
     d.children[1].children[3].children[index].click();
     assert.deepEqual(f.actions,[expected]);assert.ok(f.inputFocus.can('WORLD_ACTION'));
+  }
+});
+test('Only explicit lake completion, including after banner expiry, offers the next trip once',()=>{
+  for (const reason of ['finish','arrived-dismiss','photo','leave','account','reroute','cancel','hall']) {
+    const f=fixture();
+    f.fire(route(reason==='hall'?hall:lake));
+    const d=f.open();
+    assert.equal(f.state.finishes,0);
+    if (reason==='arrived-dismiss') f.fire({destination:null},'arrived-dismiss');
+    if (reason==='leave') f.state.x=30;
+    if (reason==='account') f.state.account='b';
+    if (reason==='reroute') f.fire(route(hall),'destination');
+    if (reason==='cancel') d.dispatch('cancel');
+    const action=d.children[1].children[3].children[reason==='photo'?0:1];
+    action.click(); action.click();
+    assert.equal(f.state.finishes,Number(['finish','arrived-dismiss'].includes(reason)),reason);
   }
 });
 test('Every configured Jeongseok space identifies its floor, straight-line exit and arrival',()=>{

@@ -1,3 +1,4 @@
+import { createExploreView } from './campus-explore-view.js';
 import { connectCommunity } from './campus-community.js';
 import { MODES, campusUiMode, updateCampusEntry } from './campus-mode.js';
 export { campusUiMode } from './campus-mode.js';
@@ -35,7 +36,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const originalIcon = phone.textContent;
   const style = el('link');
   style.rel = 'stylesheet';
-  style.href = new URL('./campus-ui.css?v=21', import.meta.url).href;
+  style.href = new URL('./campus-ui.css?v=27', import.meta.url).href;
   const controls = el('link');
   controls.rel = 'stylesheet';
   controls.href = new URL('./campus-controls.css?v=21', import.meta.url).href;
@@ -52,6 +53,9 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const community = connectCommunity({doc, win, el, btn, listen});
   let tab = 0, personal = false, last = '', pendingPanel = null;
   const integrated = () => mode === 'phone';
+  const explore = campusWalk?.explore ? createExploreView({
+    doc, win, root, content, title, btn, el, shell, redraw, service: campusWalk.explore
+  }) : null;
   function fold(open) {
     expand.setAttribute('aria-expanded', String(open));
     expand.setAttribute('aria-label', open ? '주변과 감정표현 닫기' : '주변과 감정표현 열기');
@@ -135,6 +139,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   listen(doc, 'click', returnOnDismiss, true);
   listen(win, 'keydown', returnOnDismiss, true);
   function reset() {
+    explore?.clear();
     tab = 0; last = ''; personal = false; pendingPanel = null;
   }
   listen(win, 'pagehide', reset);
@@ -213,7 +218,12 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     hub.href = doc.querySelector('.campus-topbar .return-home').href;
     tools.append(apps, action(['settings', '설정', 'settings']), hub);
     const walk = tab === 0 ? campusWalk?.read() : null;
-    if (walk) {
+    const suggestion = !walk && tab === 0 ? explore?.shortcut(false) : null;
+    if (suggestion) {
+      const stack = el('div', 'campus-walk-stack');
+      stack.append(card, suggestion);
+      content.append(stack);
+    } else if (walk) {
       const route = btn('', () => {
         if (shell.state !== 'HOME' || !integrated() || !route.isConnected) return;
         if (campusWalk.open(walk)) shell.close();
@@ -233,6 +243,10 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
       content.append(stack);
     } else content.append(card);
     content.append(tabs, grid);
+    if (tab === 1 && explore && campusWalk.read()?.kind === 'return') {
+      const alternate = explore.shortcut(true);
+      if (alternate) content.append(alternate);
+    }
     if (tab === 2) {
       // Navigation only. Reading and writing remain proximity and account gated at the stand.
       const atCampus = mapSource() === 'campus';
@@ -260,10 +274,14 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     if (state !== 'CLOSED') pendingPanel = null;
     home.textContent = integrated() && personal ? '인하폰으로' : '홈';
     root.querySelector('.smartphone-header button')?.setAttribute('aria-label', direct ? '캠퍼스로 돌아가기' : '뒤로');
-    if (direct) renderLauncher();
+    if (!direct) explore?.clear();
+    if (direct && explore?.render()) {
+      root.querySelector('.smartphone-header button')?.setAttribute('aria-label', '뒤로');
+    } else if (direct) renderLauncher();
     return direct;
   }
   function backToLauncher() {
+    if (explore?.back()) return true;
     if (!integrated() || !personal || shell.state !== 'HOME') return false;
     personal = false;
     redraw();
@@ -271,13 +289,13 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   }
   return {
     prepare, syncCounts, reset, backToLauncher, studentCard:community.studentCard,
-    goHome() { personal = false; },
+    goHome() { personal = false; explore?.clear(); },
     focusTarget() {
       if (!last || !root.classList.contains('campus-launcher')) return null;
       return content.querySelector('[data-campus-action="' + last + '"]');
     },
     destroy() {
-      listeners.abort(); community.destroy();
+      explore?.destroy(); listeners.abort(); community.destroy();
       mode = 'classic'; apply();
       expand.remove(); menuModes.remove(); activities.remove(); apps.remove(); controls.remove(); style.remove();
     }

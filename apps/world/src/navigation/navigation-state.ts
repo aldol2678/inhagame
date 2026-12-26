@@ -73,8 +73,9 @@ export type NavigationSnapshot = Readonly<{
 }>;
 export type GuidanceListener = (snapshot: NavigationSnapshot, event: string) => void;
 type GuidanceError = { where: string; message: string; at: number };
+type DestinationOptions = {position?: Point | null; spaceId?: string; requireNetwork?: boolean};
 export interface NavigationState {
-  setDestination(target: DestinationInput, options?: {position?: Point | null; spaceId?: string}): NavigationSnapshot;
+  setDestination(target: DestinationInput, options?: DestinationOptions): NavigationSnapshot;
   clearDestination(reason?: string): boolean;
   update(input?: GuidanceUpdate): NavigationSnapshot;
   getSnapshot(): NavigationSnapshot;
@@ -179,10 +180,10 @@ export function createNavigationState({
     }
   }
 
-  function computeRoute(position: Point, reason: "set" | "reset" | "resume" | "reroute") {
+  function computeRoute(position: Point, reason: "set" | "reset" | "resume" | "reroute", prepared?: GuidanceRoute) {
     if (!destination || !finitePoint(position)) return false;
     try {
-      route = solver!.solve(position, destination.approach);
+      route = prepared ?? solver!.solve(position, destination.approach);
     } catch (error) {
       record("solve", error);
       route = Object.freeze({ ok: true, mode: "DIRECT", reason: "SOLVER_ERROR",
@@ -222,9 +223,24 @@ export function createNavigationState({
     });
   }
 
-  function setDestination(target: DestinationInput, { position = lastPosition, spaceId = guidanceSpaceId }: {position?: Point | null; spaceId?: string} = {}) {
-    currentSpaceId = spaceId;
+  function setDestination(target: DestinationInput, { position = lastPosition, spaceId = guidanceSpaceId, requireNetwork = false }: DestinationOptions = {}) {
     const next = normalizeDestination(target);
+    // A confirmed route preview must not replace a working route with a failed
+    // solve or straight-line fallback. Solve once before touching live state.
+    let prepared: GuidanceRoute | undefined;
+    if (requireNetwork) {
+      if (spaceId !== next.mapSourceId || !finitePoint(position)) return getSnapshot();
+      try {
+        const path = solver!.solve(position, next.approach);
+        if (!path.ok || path.mode !== "NETWORK" || path.points.length < 2 ||
+            !path.points.every(finitePoint) || !Number.isFinite(path.distance) || path.distance <= 0) return getSnapshot();
+        prepared = path;
+      } catch (error) {
+        record("solve", error);
+        return getSnapshot();
+      }
+    }
+    currentSpaceId = spaceId;
     const changed = destination?.id !== next.id;
     destination = next;
     pauseReason = null;
@@ -237,7 +253,7 @@ export function createNavigationState({
     } else {
       status = NAV_STATUS.GUIDING;
       lastPosition = { x: position.x, z: position.z };
-      computeRoute(position, changed ? "set" : "reset");
+      computeRoute(position, changed ? "set" : "reset", prepared);
     }
     emit(changed ? "destination" : "destination-reset");
     return getSnapshot();

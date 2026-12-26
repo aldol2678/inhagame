@@ -120,12 +120,13 @@ test("production identity callback passes explicit identity even when online.use
     getClient: () => ({ rpc: async () => { calls.push(true); return { data: board(getter), error: null }; } }) });
   const guestbookPanel = createGuestbookPanel({ panel, guestbook, doc });
   const roomPreparationCancels = [], roomAuthorityCancels = [];
-  const collectionAccounts = [], cookingResets = [], trophyResets = [], storyResets = [], puzzleCloses = [];
+  const exploreResets = [], collectionAccounts = [], cookingResets = [], trophyResets = [], storyResets = [], puzzleCloses = [];
   const noop = () => {}, client = { setAccount: noop }, online = { get userId() { return getter; } };
   const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
   const body = source.match(/online\.onIdentity\(\(identity\) => \{([\s\S]*?)\n  \}\);\n  online\.chat\.feed/)?.[1];
   assert.ok(body);
   const context = createContext({ online, photoMode: { close: noop }, guestbookPanel, syncBiryongAccount: noop, progression: client,
+    explore: { clear: () => exploreResets.push(true) },
     biryongRelationships: client, shop: client, wallet: client, jeongseok: client, jeongseokInterior: client, inventory: client, collectionBook: { setAccount: id => collectionAccounts.push(id) }, dailyQuiz: client,
     attendance: client, lifeSkillBook: client, fishing: client, loadout: client, inkyungSideEvent: { setScope: noop }, duckCompanion: { refresh: noop, reset: noop },
     lastPersonalRoomUserId: null, roomSession: { stop: noop }, roomFurniture: { reset: noop },
@@ -157,6 +158,7 @@ test("production identity callback passes explicit identity even when online.use
   assert.equal(cookingResets.length, 3, "a duplicate identity event preserves a pending cooking retry ID");
   assert.equal(trophyResets.length, 3, "private displays reset on identity changes but not duplicate events");
   assert.equal(storyResets.length, 3, "guide resets on account changes, not duplicate identity events");
+  assert.equal(exploreResets.length, 3, "clear walk completion on identity changes only, even if the online getter is stale");
   assert.deepEqual(puzzleCloses, ['ACCOUNT_CHANGE', 'ACCOUNT_CHANGE', 'ACCOUNT_CHANGE'],
     "puzzle sessions end on identity changes with a stale getter, not duplicate identity events");
   assert.equal(roomPreparationCancels.length, 3);

@@ -88,11 +88,11 @@ export function createNavigationState({ solver, guidanceSpaceId = "campus", cloc
             }
         }
     }
-    function computeRoute(position, reason) {
+    function computeRoute(position, reason, prepared) {
         if (!destination || !finitePoint(position))
             return false;
         try {
-            route = solver.solve(position, destination.approach);
+            route = prepared ?? solver.solve(position, destination.approach);
         }
         catch (error) {
             record("solve", error);
@@ -133,9 +133,27 @@ export function createNavigationState({ solver, guidanceSpaceId = "campus", cloc
             arrivalRadius: Number.isFinite(target.arrivalRadius) && target.arrivalRadius > 0 ? target.arrivalRadius : config.arrivalRadius
         });
     }
-    function setDestination(target, { position = lastPosition, spaceId = guidanceSpaceId } = {}) {
-        currentSpaceId = spaceId;
+    function setDestination(target, { position = lastPosition, spaceId = guidanceSpaceId, requireNetwork = false } = {}) {
         const next = normalizeDestination(target);
+        // A confirmed route preview must not replace a working route with a failed
+        // solve or straight-line fallback. Solve once before touching live state.
+        let prepared;
+        if (requireNetwork) {
+            if (spaceId !== next.mapSourceId || !finitePoint(position))
+                return getSnapshot();
+            try {
+                const path = solver.solve(position, next.approach);
+                if (!path.ok || path.mode !== "NETWORK" || path.points.length < 2 ||
+                    !path.points.every(finitePoint) || !Number.isFinite(path.distance) || path.distance <= 0)
+                    return getSnapshot();
+                prepared = path;
+            }
+            catch (error) {
+                record("solve", error);
+                return getSnapshot();
+            }
+        }
+        currentSpaceId = spaceId;
         const changed = destination?.id !== next.id;
         destination = next;
         pauseReason = null;
@@ -149,7 +167,7 @@ export function createNavigationState({ solver, guidanceSpaceId = "campus", cloc
         else {
             status = NAV_STATUS.GUIDING;
             lastPosition = { x: position.x, z: position.z };
-            computeRoute(position, changed ? "set" : "reset");
+            computeRoute(position, changed ? "set" : "reset", prepared);
         }
         emit(changed ? "destination" : "destination-reset");
         return getSnapshot();

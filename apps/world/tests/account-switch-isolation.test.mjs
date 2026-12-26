@@ -161,6 +161,7 @@ function identityHarness() {
   });
   const noop = () => {}, client = { setAccount: noop };
   const context = createContext({ online, social, follow, accompany, FollowStopReason: { OFFLINE: "OFFLINE" },
+    explore: { clear: () => log.push("explore.clear") },
     lobbyPresenceSummary: { setFriends: (friends) => log.push(`setFriends:${friends === null ? "null" : friends.map((f) => f.userId).join(",")}`), update: noop },
     playerCard: { close: () => log.push("playerCard.close") },
     chatPanel: { refreshAvailability: noop, clearDraft: () => log.push("chatPanel.clearDraft") },
@@ -198,6 +199,7 @@ test("main.js sign-out ends Follow/Accompany as OFFLINE before social.reset, the
   assert.ok(at("social.reset") < h.log.lastIndexOf("setFriends:null"), "friends summary is unknown after the reset");
   for (const entry of ["chatPanel.clearDraft", "playerCard.close"]) assert.ok(h.log.includes(entry), entry);
   assert.equal(h.log.filter((entry) => entry === "social.reset").length, 1, "one reset per account change");
+  assert.equal(h.log.filter((entry) => entry === "explore.clear").length, 1, "clear the walk on sign-out");
 });
 
 test("main.js: a late friends list for A never reaches the summary after B signs in", async () => {
@@ -207,6 +209,7 @@ test("main.js: a late friends list for A never reaches the summary after B signs
   h.signIn(null);
   h.signIn(B);
   const bLoad = h.fake.calls[1];
+  assert.equal(h.log.filter((entry) => entry === "explore.clear").length, 3, "guest → A → guest → B");
   h.log.length = 0;
   aLoad.resolve(listOf([X]));
   await flush();
