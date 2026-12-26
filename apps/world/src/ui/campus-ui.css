@@ -272,3 +272,86 @@ body[data-campus-ui] .guestbook-world-marker-pointer { translate: var(--campus-t
 body[data-campus-ui]:has(> #nav-guidance:not([hidden])) .guestbook-world-label:not(.is-near) {
   visibility: hidden;
 }
+
+/* Walk preview. Keep the existing tabs and the student card in the same grid cell. */
+.campus-launcher .campus-walk-stack {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  grid-area: 1 / 1;
+}
+#world-smartphone.campus-launcher .campus-walk-stack .campus-id {
+  min-height: 48px;
+  padding: 8px 12px;
+  grid-template-columns: 34px minmax(0,1fr) auto;
+  border-radius: 14px;
+}
+#world-smartphone .campus-walk-stack .campus-id img { width: 34px; }
+.campus-walk-stack .campus-id strong { font-size: 16px; }
+.campus-launcher button.campus-walk-link {
+  display: grid;
+  grid-template-columns: 34px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 13px;
+  background: #ffdf80;
+  color: #112f45;
+  border: 1px solid #edc255;
+  border-radius: 14px;
+  text-align: left;
+}
+.campus-walk-link img { width: 32px; }
+.campus-walk-link small { font: 700 11px/1.35 system-ui,sans-serif; }
+.campus-walk-link strong { display:block; font:800 14px/1.35 system-ui,sans-serif; overflow-wrap:anywhere; }
+.campus-walk-link span:last-child { font:800 18px/1 system-ui,sans-serif; }
+@media (orientation:landscape) and (max-height:500px) {
+  .campus-launcher .smartphone-content:has(.campus-walk-stack) {
+    grid-template-rows: auto auto auto auto;
+  }
+  .campus-launcher .campus-walk-stack { display:contents }
+  .campus-launcher .campus-walk-link { grid-area:2 / 1 }
+  .campus-launcher .campus-walk-stack ~ .campus-tools { grid-area:3 / 1 }
+  .campus-launcher .campus-walk-stack ~ .campus-compare { grid-area:4 / 1 }
+  .campus-launcher .campus-walk-stack ~ .campus-grid { grid-area:2 / 2 / 5 }
+  #world-smartphone.campus-launcher .campus-walk-stack .campus-id,
+  .campus-launcher button.campus-walk-link {padding:4px 6px;gap:4px;min-height:44px}
+  .campus-walk-stack .campus-id small {display:none}
+  .campus-walk-link strong {font-size:13px}
+}
+
+body[data-campus-ui] #auto-move-hud[data-walk-joined] {display:none}
+body[data-campus-ui] #nav-guidance[data-walk-action] {gap:4px;padding-left:5px}
+#campus-walk-action:not([hidden]) {
+  pointer-events: auto;
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 6px;
+  font:800 12px/1.2 system-ui,sans-serif;
+  border:0;
+  border-radius:12px;
+  background: #ffdb70;
+  color:#102e43;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#nav-guidance[data-walk-action=pause] #campus-walk-action {background:#97efdc}
+#nav-guidance[data-walk-action=resume] #campus-walk-action {background:#ffdf80}
+body[data-campus-ui] #nav-guidance[data-walk-action] .nav-guidance-arrow {
+  width:22px; height:22px; flex-basis:22px; font-size:16px;
+}
+body[data-campus-ui] #nav-guidance[data-walk-action] .nav-guidance-text strong {font-size:13px}
+body[data-campus-ui] #nav-guidance[data-walk-action=retry] #nav-guidance-detail {font-size:0}
+body[data-campus-ui] #nav-guidance[data-walk-action=retry] #nav-guidance-detail::after {content:"경로 없음";font-size:12px}
+
+@media (max-width:370px) {
+  body[data-campus-ui] #nav-guidance[data-walk-action] { gap:2px; padding-left:3px }
+  body[data-campus-ui] #nav-guidance[data-walk-action] .nav-guidance-arrow {
+    width:18px; height:18px; flex-basis:18px; font-size:14px;
+  }
+  #campus-walk-action:not([hidden]) {
+    min-width:44px; width:44px; padding:0 8px; white-space:normal; word-break:break-all;
+  }
+}

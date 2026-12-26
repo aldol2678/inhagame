@@ -87,7 +87,7 @@
 +import { chatModeration } from "./online/chat-moderation.js";
  import { createSeatInteraction } from "./seat-interaction.js";
  import { personalRoomSeatAnchors, personalRoomSeatZone, resolveRoomSeatStandPoint } from "./rooms/personal-room-seats.js";
- import { campusSpawn } from './campus-spawn.js';
+ import { campusSpawn, MAIN_GATE_SPAWN } from './campus-spawn.js';
 @@ -205,6 +206,7 @@
  import { LIFE_SKILL_BOOK_STATE, createLifeSkillBookClient } from "./life-skills/life-skill-book-client.js";
  import { createLifeSkillBookPanel } from "./life-skills/life-skill-book-panel.js";

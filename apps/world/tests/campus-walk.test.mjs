@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, copyFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { walkAction, walkShortcut } from '../src/ui/campus-walk.js';
+import { updateCampusEntry } from '../src/ui/campus-mode.js';
+import { createQuestRuntime } from '../src/quest/quest-runtime.js';
+import { createAttendanceClient } from '../src/attendance/attendance-client.js';
+import { attendanceReadNotice } from '../src/attendance/attendance-panel.js';
+
+const destination = {id:'poi:poi.main-hall', title:'본관', mapSourceId:'campus'};
+const route = {active:true, destination, currentSpaceId:'campus', status:'GUIDING', nextWaypoint:{x:0,z:2}};
+const moving = {destinationId:destination.id, active:true, status:'MOVING'};
+const paused = {...moving, active:false, status:'PAUSED'};
+const guest = {quests:createQuestRuntime().snapshot, signedIn:false, firstTour:true, atGate:true,
+  findPlace:id => id === 'poi.main-hall' ? {validPosition:true, title:'본관'} : null};
+
+test('Only a first-time guest near the gate with a valid map gets the Main Hall suggestion', () => {
+  assert.equal(walkShortcut(guest).id,'poi.main-hall');
+  for (const patch of [{firstTour:false},{atGate:false},{signedIn:true},{findPlace:()=>null},{quests:null},
+    {quests:{loading:true}}, {findPlace:()=>({validPosition:false})}]) {
+    assert.equal(walkShortcut({...guest,...patch}),null);
+  }
+});
+
+test('A paused destination wins over an available tracked quest, hidden objectives are never suggested', () => {
+  const runtime = createQuestRuntime();
+  const quests = runtime.update({quest:{signedIn:true, ready:true, stage:1}});
+  assert.equal(walkShortcut({...guest,quests}).kind,'quest');
+  const back = walkShortcut({...guest,quests,route,move:paused});
+  assert.equal(back.kind,'return');
+  assert.match(back.label,/일시정지/);
+  for (const state of ['LOCKED','COMPLETED','CLAIMED','EXPIRED']) {
+    assert.equal(walkShortcut({...guest,quests:{...quests,quests:[{...quests.quests[0],state}]}}),null);
+  }
+  assert.equal(walkShortcut({...guest,route:{...route,status:'ARRIVED'}}),null);
+  assert.equal(walkShortcut({...guest,route:{...route,destination:{...destination,mapSourceId:'other'}}}),null);
+});
+
+test('Movement controls never combine different destination IDs or start walking on a missing route', () => {
+  assert.equal(walkAction(route,{},true),'start');
+  assert.equal(walkAction(route,moving,false),'pause');
+  assert.equal(walkAction(route,paused,true),'resume');
+  assert.equal(walkAction({...route,status:'PAUSED',pauseReason:'ROUTE_UNAVAILABLE'},paused,true),'retry');
+  for(const move of [moving,paused])assert.equal(walkAction(route,{...move,destinationId:'other'},true),'');
+  for(const patch of [{active:false},{status:'ARRIVED'},{nextWaypoint:null},{currentSpaceId:'room'},{status:'PAUSED'}])
+    assert.equal(walkAction({...route,...patch},paused,true),'');
+  assert.equal(walkAction(route,paused,false),'');
+  assert.equal(walkAction(route,{},false),'');
+});
+
+test('The walk preview survives the hub and turns off in classic without forwarding unrelated parameters', () => {
+  const a = {href:'https://example.org/campus/?lobby=1'};
+  const doc = {documentElement:{dataset:{campusDefault:'phone'}},location:{search:'?campusWalk=1&other=1'},
+    getElementById:()=>null,querySelectorAll:()=>[a]};
+  updateCampusEntry(doc,'phone');
+  assert.equal(a.href,'/campus/?lobby=1&campusUi=phone&campusWalk=1');
+  doc.getElementById = ()=>({});
+  updateCampusEntry(doc,'classic');
+  assert.equal(a.href,'/?campusUi=classic&campusWalk=1');
+  assert.equal(doc.documentElement.dataset.campusWalk,undefined);
+  updateCampusEntry(doc,'phone');
+  assert.equal(doc.documentElement.dataset.campusWalk,'1');
+  assert.equal(a.href,'/?campusWalk=1');
+});
+
+const today = {rewardDate:'2026-12-26',month:'2026-12',claimedToday:false,attendedDays:0,
+  attendedDates:[],dailyCoin:10,nextMilestone:{days:3,bonusCoin:30},
+  milestones:[3,7,14,21].map(days=>({days,bonusCoin:30,claimed:false}))};
+
+// The live transport is an overlay, so stage its imports exactly as the Pages build does.
+async function publicClient(t) {
+  const dir = await mkdtemp(join(tmpdir(),'campus-walk-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const file = 'src/attendance/attendance-client.js';
+  for (const name of [file,'src/activity/session-id.js','npc-factory/quest-reward-shape.mjs']) {
+    const source = (name === file ? 'release/cloudflare-live/overrides/' : '') + name;
+    await mkdir(dirname(join(dir,name)),{recursive:true});
+    await copyFile(new URL('../'+source,import.meta.url),join(dir,name));
+  }
+  return (await import(pathToFileURL(join(dir,file)))).createAttendanceClient;
+}
+
+test('Pages attendance distinguishes missing session, 401, member only, connection failure and a valid guest', async t => {
+  const create = await publicClient(t);
+  const calls = [];
+  let answer;
+  const client = create({getSessionId:()=> 'guest',fetcher:async (url, options)=>{
+    calls.push([url,options.method || 'GET']);
+    return answer();
+  }});
+  assert.match(attendanceReadNotice(client).text,/접속 정보가 없/);
+  answer=()=>Response.json({error:'AUTH_REQUIRED'},{status:401});
+  await client.setAccount('guest');
+  assert.equal(attendanceReadNotice(client).action,'접속 다시 확인');
+  answer=()=>Response.json({error:'PERMANENT_ACCOUNT_REQUIRED'},{status:403});
+  await client.refresh();
+  assert.match(attendanceReadNotice(client).text,/회원 전용/);
+  assert.equal(attendanceReadNotice(client).action,undefined);
+  answer=()=>{throw Error('offline')};
+  await client.refresh();
+  assert.equal(attendanceReadNotice(client).action,'다시 조회');
+  answer=()=>Response.json(today);
+  await client.refresh();
+  assert.equal(client.state,'READY');
+  assert.equal(client.readIssue,null);
+  assert.deepEqual(calls,Array(4).fill(['/api/world-attendance','GET']));
+});
+
+test('A stale read cannot overwrite the next account, including its error state', async () => {
+  let done;
+  let response = new Promise(resolve=>{done=resolve});
+  const client = createAttendanceClient({getClient:()=>({rpc:()=>response})});
+  const first = client.setAccount('one');
+  response = Promise.resolve({data:today});
+  await client.setAccount('two');
+  done({error:{message:'PERMANENT_ACCOUNT_REQUIRED'}});
+  await first;
+  assert.equal(client.readIssue,null);
+  assert.equal(client.state,'READY');
+  assert.equal(client.accountId,'two');
+});

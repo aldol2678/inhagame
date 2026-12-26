@@ -19,7 +19,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   getProgression, getCaptureContext, canOpen, beforeOpen, getClock = () => '', onAlbumViewed = () => {},
   toggle, mapElement, settingsElement, dailyQuizElement, attendanceElement,
   getDailyQuizPanel = () => null, getAttendancePanel = () => null,
-  getDailyQuiz = () => null, getAttendance = () => null,
+  getDailyQuiz = () => null, getAttendance = () => null, campusWalk = null,
   getSocial = () => null, onOpenFriends = () => false,
   onWarning = () => {}, learning = null, jeongseok = null, doc = globalThis.document, win = globalThis.window }) {
   const el = (tag, cls = '', text = '') => { const n=doc.createElement(tag); n.className=cls; n.textContent=text; return n; };
@@ -479,7 +479,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   campusUi = createCampusUi({
     doc, win, shell, registry, launch, redraw: () => render(true), btn, el,
     root, content, title, home, getName: () => student.snapshot().nickname,
-    mapSource: () => getMap()?.status().mapSourceId,
+    campusWalk, mapSource: () => getMap()?.status().mapSourceId,
     unread: () => {
       const count = notifications.snapshot().unreadCount || 0;
       return { messages: messageUnread, notifications: count, total: count };

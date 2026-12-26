@@ -77,8 +77,9 @@ import { createEmoteMenu } from "./online/emote-menu.js";
 import { createChatPanel } from "./online/chat-panel.js";
 import { createSeatInteraction } from "./seat-interaction.js";
 import { personalRoomSeatAnchors, personalRoomSeatZone, resolveRoomSeatStandPoint } from "./rooms/personal-room-seats.js";
-import { campusSpawn } from './campus-spawn.js';
+import { campusSpawn, MAIN_GATE_SPAWN } from './campus-spawn.js';
 import { createExitCue } from "./ui/campus-exit.js";
+import { createWalkHud, walkShortcut } from "./ui/campus-walk.js";
 import { createContextActionController } from "./context-action.js";
 import { createRoomPhotoStory } from "./rooms/room-photo-story.js";
 import { createPhotoMode } from "./photo/photo-mode.js";
@@ -2368,11 +2369,29 @@ playerAutoMove = createWorldAutoMove({
   observeNavigation: snapshot => npcTest?.observeNavigation?.(snapshot),
   showWorldStatus, shouldIgnoreEscape: () => worldActionsSuspended()
 });
-const { renderNavigationHud, setNavigationTarget } = createWorldNavigationControls({
+const { renderNavigationHud: renderGuidance, setNavigationTarget } = createWorldNavigationControls({
   navigation, navigationHud, navigationSpaceId, biryongRegionId: WORLD_REGION_ID.BIRYONG_REALM,
   getPosition: () => player.getLocalPosition(),
   isHudVisible: () => !lobbyWorld.active && !lobbyTransition.active && fullMap?.openState !== true
 });
+// UI 16–18 is a per-URL preview. HUD and phone share the current World destination.
+const walkPreview = startupParams.get('campusWalk') === '1';
+const walkHud = walkPreview ? createWalkHud({
+  doc: document, navigation, autoMove: playerAutoMove, canMove: canUseAutoMove,
+  canAct: () => inputFocus.can("WORLD_ACTION") && navigationSpaceId() === CAMPUS_NAV_SPACE,
+  start: route => {
+    if (!playerAutoMove.start(route)) showWorldStatus("자동이동 경로를 준비하지 못했어요.");
+  },
+  retry: destination => {
+    setNavigationTarget(destination);
+    if (navigation.status !== 'GUIDING') showWorldStatus("지금은 안전한 길을 찾을 수 없어요.");
+  }
+}) : null;
+function renderNavigationHud() {
+  renderGuidance();
+  walkHud?.sync();
+}
+
 // Housing H3: a friend visit from the campus routes to 제1생활관 and starts auto-move when allowed.
 // Discovery shortcuts guide to the building, never remotely purchase another NPC's stock.
 const guideToDorm1 = () => {
@@ -2651,6 +2670,40 @@ window.addEventListener("focus", resumeJeongseokAccess);
 const learning = createLearningLauncher({
   onReturn: () => smartphone?.close()
 });
+function currentWalkShortcut() {
+  if (!campusNavigation || !navigation || navigationSpaceId() !== CAMPUS_NAV_SPACE ||
+      rooms?.status().busy || biryongRealm?.busy) return null;
+  const pos = player.getLocalPosition();
+  const gate = TOUR_STOPS[0];
+  const atGate = places.getCurrentPlaceZone()?.id === gate.placeZoneId ||
+    Math.hypot(pos.x - MAIN_GATE_SPAWN.x, pos.z - MAIN_GATE_SPAWN.z) <= gate.radius;
+  return walkShortcut({
+    route: navigation.getSnapshot(), move: playerAutoMove?.snapshot(),
+    quests: questRuntime.snapshot, signedIn: Boolean(online?.identity),
+    firstTour: tour.stage < TOUR_STOPS.length, atGate,
+    findPlace: id => campusMapDataSource?.poiRegistry?.().get?.(id)
+  });
+}
+const campusWalk = walkPreview ? {
+  read: currentWalkShortcut,
+  open(choice) {
+    const current = currentWalkShortcut();
+    if (!current || current.kind !== choice.kind || current.id !== choice.id) {
+      showWorldStatus("목적지가 바뀌었어요. 다시 확인해 주세요.");
+      return false;
+    }
+    if (current.kind === 'return') return true;
+    const poi = campusMapDataSource.poiRegistry().get(current.id);
+    const target = campusNavigation.poiTarget(poi, CAMPUS_NAV_SPACE);
+    if (!setNavigationTarget(target)) {
+      showWorldStatus("이 장소의 길 안내를 시작하지 못했어요.");
+      return false;
+    }
+    // A walk shortcut sets a destination only. Starting movement requires another tap.
+    return true;
+  }
+} : null;
+
 smartphone = createSmartphone({
   learning,
   inputFocus, photoMode, getMap: () => fullMap, getSettings: () => viewSettings,
@@ -2683,7 +2736,7 @@ smartphone = createSmartphone({
     void friendPanel.setOpen(true);
     return friendPanel.open;
   },
-  onWarning: showWorldStatus, jeongseok
+  onWarning: showWorldStatus, jeongseok, campusWalk
 });
 // PWA-SHORTCUT-01: shortcut intents wait for the *normal* lobby, cinematic and Phone gates.
 // No direct world teleport or authentication bypass. No background timers or service worker.

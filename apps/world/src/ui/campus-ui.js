@@ -24,7 +24,7 @@ const TABS = [
 ];
 
 export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn, el,
-  root, content, title, home, getName, mapSource, unread }) {
+  root, content, title, home, getName, mapSource, unread, campusWalk }) {
   let mode = campusUiMode(win?.location?.search, doc?.documentElement?.dataset?.campusDefault);
   if (!mode) return null;
   const byId = id => doc.getElementById(id);
@@ -35,7 +35,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const originalIcon = phone.textContent;
   const style = el('link');
   style.rel = 'stylesheet';
-  style.href = new URL('./campus-ui.css?v=5', import.meta.url).href;
+  style.href = new URL('./campus-ui.css?v=18', import.meta.url).href;
   const controls = el('link');
   controls.rel = 'stylesheet';
   controls.href = new URL('./campus-controls.css?v=5', import.meta.url).href;
@@ -211,7 +211,27 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     const hub = el('a', '', '메인허브');
     hub.href = doc.querySelector('.campus-topbar .return-home').href;
     tools.append(apps, action(['settings', '설정', 'settings']), hub);
-    content.append(card, tabs, grid);
+    const walk = tab === 0 ? campusWalk?.read() : null;
+    if (walk) {
+      const route = btn('', () => {
+        if (shell.state !== 'HOME' || !integrated() || !route.isConnected) return;
+        if (campusWalk.open(walk)) shell.close();
+        else redraw();
+      }, walk.label + ' · ' + walk.name + (walk.kind === 'return' ? ' 안내로 돌아가기' : ' 길 안내'));
+      route.className = 'campus-walk-link';
+      route.dataset.walk = walk.kind;
+      const icon = el('img');
+      icon.alt = '';
+      icon.src = new URL('../../assets/ui-icons/campus-apps/compass.svg', import.meta.url).href;
+      const label = el('span');
+      label.append(el('small', '', walk.label),
+        el('strong', '', walk.name + (walk.kind === 'return' ? ' 안내로 돌아가기' : ' 길 안내')));
+      route.append(icon, label, el('span', '', '→'));
+      const stack = el('div', 'campus-walk-stack');
+      stack.append(card, route);
+      content.append(stack);
+    } else content.append(card);
+    content.append(tabs, grid);
     if (tab === 2) {
       // Navigation only. Reading and writing remain proximity and account gated at the stand.
       const atCampus = mapSource() === 'campus';
