@@ -1,20 +1,18 @@
 // INHA WORLD · 온라인 인원 heartbeat client (Tier 4 BCD, C-group (b)).
-// Tier 4 port of src/online/world-population-heartbeat.js. The origin
-// called legacy RPCs (touch_world_online_session_v2 /
-// get_world_online_count_v1) with an auth uid; this port calls the Tier 4
-// Worker over HTTP with the v0.1 guest session id only. Parsing, timing
-// and pause/resume rules are unchanged; only the transport changed.
+// Existing Tier 4 touch requires an issued device session. Login changes
+// take effect on the next pulse. Parsing and lifecycle rules stay the same.
 //
-// C-3 (decided): the heartbeat session id IS the guest session id —
-// readGuestSessionId() (fishing-reporter-wiring.js: localStorage
-// 'inha-v01:sync-session', fallback 'inha-v01:server-session'; null when
-// absent — never fabricated). No separate heartbeat session is minted.
+// Authenticated Tier 4 sessions retain the existing touch and count APIs.
+// The local-only guest ID is not a server credential. Guest presence goes to
+// a separate telemetry endpoint with a page-scoped nonce and coarse space.
+// Neither a guest id nor a rejected credential is exchanged for a session.
 // C-1: heartbeat 20 s, server window 70 s. C-2: the count endpoint is
 // cached 5 s server-side (Worker-local). The server rate-limits touch to
 // 1 per 10 s per session (429 RATE_LIMITED); a 429 is recorded as the
 // last error and the next 20 s pulse retries past the limit.
 //
 // Transport:
+//   POST /api/world-ops/guest-pulse { pulseId, space } → 204 (guest telemetry only)
 //   POST /api/world-online-touch { placeZoneId, space, visitorId }
 //     → 200 { ok: true } | 400 INVALID_PLACE_ZONE / INVALID_SPACE |
 //       429 RATE_LIMITED | 401 SESSION_ID_REQUIRED
@@ -27,7 +25,7 @@
 // this instance, so pause/resume preserves the session id and resumes
 // only its own suspension, exactly like the origin.
 
-import { readGuestSessionId } from "../activity/session-id.js";
+import { readGuestSessionId, SNAPSHOT_GUEST_SESSION_KEY, SNAPSHOT_FIREBASE_SESSION_KEY } from "../activity/session-id.js";
 
 export const WORLD_HEARTBEAT_MS = 20_000;
 export const WORLD_HEARTBEAT_TIMEOUT_MS = 10_000;
@@ -53,7 +51,7 @@ function persistentVisitorId(storage, randomId) {
 }
 
 function validZone(value) {
-  return typeof value === "string" && /^AREA_[A-Z0-9_]{1,60}$/.test(value) ? value : null;
+  return typeof value === "string" && /^AREA_[A-Z0-9_]{1,55}$/.test(value) ? value : null;
 }
 function validSpace(value) {
   return ["lobby", "campus", "club_room", "housing_lobby", "personal_room"].includes(value) ? value : "campus";
@@ -71,9 +69,33 @@ export function startWorldPopulationHeartbeat({
   intervalMs = WORLD_HEARTBEAT_MS,
   onRevoked = () => {}
 } = {}) {
-  const sessionId = getSessionId?.();
-  if (!sessionId) return null;
-  const visitorId = persistentVisitorId(visitorStorage, randomId);
+  let sessionId = null;
+  let visitorId = null;
+  let guestPulseId = null;
+  function destination(snapshot) {
+    sessionId = getSessionId?.() || null;
+    if (!sessionId) return null; // Recheck on the next tick if auth is still starting.
+    const guest = visitorStorage?.getItem?.(SNAPSHOT_GUEST_SESSION_KEY);
+    const device = visitorStorage?.getItem?.(SNAPSHOT_FIREBASE_SESSION_KEY);
+    const space = validSpace(snapshot.space);
+    if (sessionId === guest && !device) {
+      guestPulseId ??= randomId();
+      if (!UUID_RE.test(guestPulseId ?? "")) return null;
+      return [baseUrl + "/api/world-ops/guest-pulse", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+        body: JSON.stringify({ pulseId: guestPulseId, space })
+      }];
+    }
+    if (sessionId !== device || !UUID_RE.test(device) || device === guest) return null;
+    guestPulseId = null;
+    visitorId ??= persistentVisitorId(visitorStorage, randomId);
+    return [baseUrl + WORLD_ONLINE_TOUCH_API_PATH, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Session-Id": device },
+      body: JSON.stringify({ placeZoneId: validZone(snapshot.placeZoneId), space, visitorId }),
+      redirect: "error"
+    }];
+  }
 
   let stopped = false;
   let paused = false;
@@ -106,7 +128,10 @@ export function startWorldPopulationHeartbeat({
     cancelPending = cancel;
     const run = (async () => {
       try {
-        const snapshot = getSnapshot?.() ?? {};
+        const target = destination(getSnapshot?.() ?? {});
+        if (!target) throw new Error("WORLD_SESSION_UNAVAILABLE");
+        const [url, options] = target;
+        const guestRequest = !options.headers["X-Session-Id"];
         deadline = deadlineScheduler.setTimeout(() => {
           // Aborting fetch cannot prove the server cancelled its write.
           // Stop until reload rather than race a replacement write.
@@ -114,20 +139,12 @@ export function startWorldPopulationHeartbeat({
           stopLocal();
         }, WORLD_HEARTBEAT_TIMEOUT_MS);
         const response = await Promise.race([
-          fetchImpl(`${baseUrl}${WORLD_ONLINE_TOUCH_API_PATH}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-Session-Id": sessionId },
-            body: JSON.stringify({
-              placeZoneId: validZone(snapshot.placeZoneId),
-              space: validSpace(snapshot.space),
-              visitorId
-            }),
-            signal: controller?.signal
-          }),
+          fetchImpl(url, { ...options, signal: controller?.signal }),
           cancelled
         ]);
         if (!isCurrent()) return false;
         if (response === null) return false;
+        if (guestRequest && response.status !== 204) throw new Error(`GUEST_PULSE_HTTP_${response.status}`);
         if (!response.ok) {
           const body = await response.json().catch(() => null);
           throw new Error(String(body?.error ?? `HTTP_${response.status}`));
@@ -207,8 +224,8 @@ export function startWorldPopulationHeartbeat({
   schedule();
 
   return {
-    sessionId,
-    visitorId,
+    get sessionId() { return sessionId; },
+    get visitorId() { return visitorId; },
     initialPulse,
     pulse,
     status: () => ({ sessionId, visitorId, lastSentAt, lastError, stopped, paused }),
