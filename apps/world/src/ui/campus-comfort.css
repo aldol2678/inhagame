@@ -70,12 +70,14 @@ html[data-campus-walk] :is(.location-chip,#walk-controls button,.walk-place butt
     width:80px; height:80px; bottom:var(--walk-base);
   }
   html[data-campus-walk][data-walk-large] body #run { bottom:calc(var(--walk-base) + var(--walk-step)) }
+  /* The base HUD has a separate rule when the F action is absent.
+     Keep the same slot and touch size in both states. */
   html[data-campus-walk][data-walk-large] body[data-movement-state=MOUNT_FLIGHT] #jump,
-  html[data-campus-walk][data-walk-large] body #transport-action {
+  html[data-campus-walk][data-walk-large] body :is(#transport-action,#context-action[hidden] + #transport-action) {
     bottom:calc(var(--walk-base) + 2 * var(--walk-step));
   }
-  html[data-campus-walk][data-walk-large] body #transport-action {min-width:80px; max-width:80px;min-height:56px}
-  html[data-campus-walk][data-walk-large] body[data-movement-state=MOUNT_FLIGHT] #transport-action {
+  html[data-campus-walk][data-walk-large] body :is(#transport-action,#context-action[hidden] + #transport-action) {min-width:80px; max-width:80px;min-height:56px}
+  html[data-campus-walk][data-walk-large] body[data-movement-state=MOUNT_FLIGHT] :is(#transport-action,#context-action[hidden] + #transport-action) {
     bottom:calc(var(--walk-base) + 3 * var(--walk-step));
   }
   html[data-campus-walk][data-walk-large] body .social-cluster { bottom:calc(var(--walk-base) + 132px) }
@@ -128,7 +130,7 @@ html[data-campus-walk][data-walk-text] {
 }
 @media (pointer:fine) {
   html[data-campus-walk] body #context-action,
-  html[data-campus-walk] body #transport-action {
+  html[data-campus-walk] body :is(#transport-action,#context-action[hidden] + #transport-action) {
     bottom:max(31px,calc(env(safe-area-inset-bottom) + 21px)); min-height:46px;
   }
   html[data-campus-walk] body #campus-cycle {bottom:101px}

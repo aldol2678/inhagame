@@ -49,7 +49,11 @@ for(const [w,h] of [[320,568],[360,800],[390,844],[568,320],[844,390],[1366,768]
      by('context-action').dataset.shortcut='F';
      by('transport-action').dataset.shortcut='M';
    }
-   for(const inset of (mobile&&innerWidth>innerHeight?[false,true]:[false]))for(const right of [false,true])for(const large of [false,true])for(const text of [false,true])for(const flight of [false,true]){
+   for(const inset of (mobile&&innerWidth>innerHeight?[false,true]:[false]))for(const right of [false,true])for(const large of [false,true])for(const text of [false,true])for(const flight of [false,true])
+   for(const context of [true,false]){
+    // When only the mount is available the base HUD uses a different adjacent selector.
+    by('context-action').hidden=!context;
+    by('campus-cycle').hidden=!context;
     if(inset&&mobile){
      // Exercise both a bottom gesture bar and a side cutout.
      body.style.setProperty('--ls-edge-l','44px');
@@ -63,7 +67,7 @@ for(const [w,h] of [[320,568],[360,800],[390,844],[568,320],[844,390],[1366,768]
     by('jump').setAttribute('aria-label',flight?'상승':'점프');
     by('descend').hidden=!flight;
     by('transport-action').textContent=flight?'내리기':'탑승';
-    const ids=['campus-walk-action','nav-guidance-cancel','campus-map-credit','minimap','context-action','transport-action','campus-cycle','campus-social','chat-toggle','phone-toggle',...(flight && (mobile||innerWidth<700)?['descend']:[]),...(mobile?['run','jump','joystick']:[])];
+    const ids=['campus-walk-action','nav-guidance-cancel','campus-map-credit','minimap','transport-action',...(context?['context-action','campus-cycle']:[]),'campus-social','chat-toggle','phone-toggle',...(flight && (mobile||innerWidth<700)?['descend']:[]),...(mobile?['run','jump','joystick']:[])];
     const boxes={}, errors=[];
     if(flight&&innerWidth>=700&&!mobile&&getComputedStyle(by('descend')).display!=='none')errors.push('desktop descend');
     const guide=by('nav-guidance').getBoundingClientRect(), map=by('minimap').getBoundingClientRect();
@@ -78,7 +82,7 @@ for(const [w,h] of [[320,568],[360,800],[390,844],[568,320],[844,390],[1366,768]
       if(['campus-walk-action','nav-guidance-cancel','run','jump','descend','transport-action','context-action'].includes(id) && (w<44||h<44)) errors.push(id+' too small');
       for(const [key,[l,t,a,b]] of Object.entries(boxes))if(key!==id&&Math.min(x+w,l+a)-Math.max(x,l)>1&&Math.min(y+h,t+b)-Math.max(y,t)>1)errors.push(id+'+'+key);
     }
-    results.push({size:[innerWidth,innerHeight],inset,right,large,text,flight,boxes,errors});
+    results.push({size:[innerWidth,innerHeight],inset,right,large,text,flight,context,boxes,errors});
    }
    return results;
  },mobile);
