@@ -98,8 +98,9 @@ void getOpacity() {
   vec2 dx = dFdx(vAcUv) * 512.0, dy = dFdy(vAcUv) * 512.0;
   float level = .5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1.0));
   float cover = acMark.a * (1.0 + clamp(level, 0.0, 5.0) * .16);
-  float near = smoothstep(.55, 1.7, distance(vPositionW, view_position));
-  dAlpha = vAcPart.x < .5 ? cover * near : (vAcPart.x < 1.5 ? near : 1.0);
+  // What comes too near to the camera gives way: leaves, a little earlier the boughs, and first the smooth cores of the crowns.
+  float gap = distance(vPositionW, view_position), near = vAcPart.x < .5 ? smoothstep(.55, 1.7, gap) : (vAcPart.x < 1.5 ? smoothstep(1.4, 3.6, gap) : smoothstep(.9, 2.6, gap));
+  dAlpha = vAcPart.x < .5 ? cover * near : (vAcPart.x < 2.5 ? near : 1.0);
   // Leaves between the eye and the player open like a window.
   dAlpha *= step(vAcHole, .02 + .96 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))));
 }
@@ -343,8 +344,9 @@ fn getOpacity() {
   let dy = dpdy(vAcUv) * 512.0;
   let level = .5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1.0));
   let cover = acMark.a * (1.0 + clamp(level, 0.0, 5.0) * .16);
-  let near = smoothstep(.55, 1.7, distance(vPositionW, uniform.view_position));
-  dAlpha = select(select(1.0, near, vAcPart.x < 1.5), cover * near, vAcPart.x < .5);
+  let gap = distance(vPositionW, uniform.view_position);
+  let near = select(select(smoothstep(.9, 2.6, gap), smoothstep(1.4, 3.6, gap), vAcPart.x < 1.5), smoothstep(.55, 1.7, gap), vAcPart.x < .5);
+  dAlpha = select(select(1.0, near, vAcPart.x < 2.5), cover * near, vAcPart.x < .5);
   dAlpha = dAlpha * step(vAcHole, .02 + .96 * fract(52.9829189 * fract(dot(pcPosition.xy, vec2f(.06711056, .00583715)))));
 }
 `;

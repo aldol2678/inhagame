@@ -50,17 +50,31 @@ const LAYERS = .06, SPREAD = .04;
 
 // The engine's own line that turns a place in the world into a place on the
 // screen, and ours. Shadow maps are drawn from the light on the flat plane.
+//
+// Whoever moves on bones is raised as a whole, by the ground under the feet:
+// people stand upright on a slope. Raising every point of them by the ground
+// below it would push their heads out of line with their shoes.
 const HOOKS = {
   [pc.SHADERLANGUAGE_GLSL]: {
     functions: LIFT_GLSL,
     line: 'screenPos = matrix_viewProjection * posW;',
-    lifted: `screenPos = matrix_viewProjection * vec4(posW.x, posW.y + uAcLift.x * (acHeight(posW.xyz) - uAcLift.y), posW.zw);
+    lifted: `#ifdef SKIN
+vec3 acFoot = matrix_model[3].xyz;
+#else
+vec3 acFoot = posW.xyz;
+#endif
+screenPos = matrix_viewProjection * vec4(posW.x, posW.y + uAcLift.x * (acHeight(acFoot) - uAcLift.y), posW.zw);
 screenPos += matrix_viewProjection[1] * (uAcLift.x * clamp(posW.y, 0.0, ${LAYERS}) * ${SPREAD} * screenPos.w);`
   },
   [pc.SHADERLANGUAGE_WGSL]: {
     functions: LIFT_WGSL,
     line: 'screenPos = uniform.matrix_viewProjection * posW;',
-    lifted: `screenPos = uniform.matrix_viewProjection * vec4f(posW.x, posW.y + uniform.uAcLift.x * (acHeight(posW.xyz) - uniform.uAcLift.y), posW.zw);
+    lifted: `#ifdef SKIN
+let acFoot = uniform.matrix_model[3].xyz;
+#else
+let acFoot = posW.xyz;
+#endif
+screenPos = uniform.matrix_viewProjection * vec4f(posW.x, posW.y + uniform.uAcLift.x * (acHeight(acFoot) - uniform.uAcLift.y), posW.zw);
 screenPos += uniform.matrix_viewProjection[1] * (uniform.uAcLift.x * clamp(posW.y, 0.0, ${LAYERS}) * ${SPREAD} * screenPos.w);`
   }
 };

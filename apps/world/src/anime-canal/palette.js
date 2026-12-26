@@ -67,7 +67,7 @@ export const ANIME_CANAL_SURFACES = Object.freeze({
   curb: '#c9c1b1',
   rim: '#2e9be0', rimWorn: '#62b9e6', rimWall: '#1d62c6',
   waterFloor: '#868c4c', waterFloorDeep: '#4a6a42', waterPaint: '#38bfd2',
-  pondLight: '#a5af66', pondDeep: '#587f56',
+  pondLight: '#b6ae49', pondDeep: '#737829',
   pineMid: '#376a3e', pineDeep: '#163d3d', bark: '#80604c',
   hedgeSun: '#a5b549', hedgeDeep: '#4d7a36', petal: '#ffd52e', petalDeep: '#f2a51c',
   lampMetal: '#f0eee6', lampGlow: '#ffd08a', gloss: '#c3e4f5', snow: '#f3f7ff', snowShade: '#b9cbec'

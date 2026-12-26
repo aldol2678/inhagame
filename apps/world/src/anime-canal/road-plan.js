@@ -1,6 +1,6 @@
 import { SITE_FEATURES } from '../basic-campus.js';
 import { CAMPUS_PATH_WIDTHS, CAMPUS_ROADS } from '../campus-road-layout.js';
-import { AGORA, POND_RING } from '../roadview-layout.js';
+import { AGORA } from '../roadview-layout.js';
 import { CAMPUS_FRAME } from './campus-map.js';
 import { GATE_LANE, HALLS_ROAD, HALLS_ROAD_WIDTH, LAW_AISLE, LAW_ROAD, PLANE_WALK, PLANE_WALK_WIDTH } from './campus-ways.js';
 import { BANK_BOW, BOW_WAY, CANAL_ENDS, CANAL_SIDES, canalAt, CAR_ROWS, CROSS_LANES, KEPT_CLEAR, LAWN_KERB, LAWN_NOSE } from './canal-roads.js';
@@ -12,9 +12,11 @@ import { EAST_KERB, HALF_MOON, LAWN_TIP } from './gate-front.js';
 import { eastLane, gatePavement, gateSquare, gateYards } from './gate-plan.js';
 import { BED, bedLevel, FLIGHT, FLIGHTS, flightSides, frontAt, frontOf, frontRing, LAWN_BEDS, LOOKOUT, pavingLevel, PODIUM, PODIUM_END, podiumEdge, RAMP, rampLevel, stripEdge, TERRACE, terraceEdge, WAY, wayFrom } from './library-front.js';
 import { BLOCK_PATH, COURT, FANS, FIELD, FOOTWAY, FRAME, ISLAND, MAT, RINGS, SLAB_PATHS, SMALL_LOT, STONES, turn, YARD, YARD_BAYS } from './library-garden.js';
+import { pondBank, pondBed, pondWood, shoreWalk } from './pond-plan.js';
 import { REAL_ZONES } from './real-ground.js';
 import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
 import { sports } from './sports-plan.js';
+import { loadLiftField } from './lift.js';
 import { finish } from './steps.js';
 import { fiveCourt, fiveLane } from './five-plan.js';
 import { studentSquare } from './student-plan.js';
@@ -34,9 +36,6 @@ function borders(s, terrain = [-181, -180, 308, 229.53]) {
   const { minX, minZ, width, depth } = CAMPUS_FRAME, maxX = minX + width, maxZ = minZ + depth, [x0, z0, x1, z1] = terrain;
   for (const [a, b, c, d] of [[minX, minZ, x0, maxZ], [x1, minZ, maxX, maxZ], [x0, minZ, x1, z0], [x0, z1, x1, maxZ]]) s.area(PAINT.wild, [[a, b], [c, b], [c, d], [a, d]], 0);
 }
-
-/** The bed of 인경호: nothing grows under its water. */
-function pondBed(s) { s.area(PAINT.mud, POND_RING.map(({ x, z }) => [x, z]), 0); }
 
 /** Straight pieces of a lane leave a wedge open where it turns; a round sheet below them fills it. Where the lawns get a kerb of their own (lawnEdge, canalRoads) it is only the wedge. */
 function bends(s) {
@@ -411,15 +410,15 @@ function collegeFront(s) {
   s.bays(f.at(24.6, 1.7), f.at(39.4, 1.7), row); s.bays(f.at(2, 1.7), f.at(13.9, 1.7), row); s.bays(f.at(40, 5.7), f.at(4.6, 5.7), row);
 }
 
-export const ROAD_ZONES = Object.freeze({ borders, pondBed, bends, canalRoads, lawnLanes, lawnEdge, gateSquare, gatePavement, eastLane, gateYards, libraryRoad, libraryFront, libraryLawn, libraryGarden, fountainGarden, fountainRoads, lawRoad, gateRoad, hallFront, hallBack, upperRoad, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk, ringLane, brickWalk, planeLane, towerSquare, towerPlaza, fiveLane, fiveCourt });
+export const ROAD_ZONES = Object.freeze({ borders, pondBed, pondBank, pondWood, shoreWalk, bends, canalRoads, lawnLanes, lawnEdge, gateSquare, gatePavement, eastLane, gateYards, libraryRoad, libraryFront, libraryLawn, libraryGarden, fountainGarden, fountainRoads, lawRoad, gateRoad, hallFront, hallBack, upperRoad, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk, ringLane, brickWalk, planeLane, towerSquare, towerPlaza, fiveLane, fiveCourt });
 
-const ON_HILLS = new Set([libraryFront, libraryGarden, fountainGarden, hallBack, towerSquare]), ON_FLAT = new Set([towerPlaza]), AT_GATE = new Set([gateSquare, gatePavement, eastLane, gateYards]);
-/** Lays all of it over the ground that collectGround() found; `real: false` leaves the streets around the campus out, `hills: false` the terraces that need them and the gardens beside them; 비룡탑 has its old plaza then; `gate: false` the main gate. */
-export function* roadSteps(scene, { real = true, hills = true, gate = true, westSosung = true, stationPaving = null } = {}) {
+const ON_HILLS = new Set([pondBank, shoreWalk, libraryFront, libraryGarden, fountainGarden, hallBack, towerSquare]), ON_FLAT = new Set([towerPlaza]), AT_GATE = new Set([gateSquare, gatePavement, eastLane, gateYards]);
+/** Lays all of it over the ground that collectGround() found, which the look draws at `groundAt(x, z)`; `real: false` leaves the streets around the campus out, `hills: false` the terraces that need them and the gardens beside them; 비룡탑 has its old plaza then; `gate: false` the main gate. */
+export function* roadSteps(scene, { real = true, hills = true, gate = true, westSosung = true, stationPaving = null, groundAt = hills ? loadLiftField().heightAt : null } = {}) {
   const sheets = new Sheets(scene);
   for (const zone of Object.values(ROAD_ZONES)) if (!(hills ? ON_FLAT : ON_HILLS).has(zone) && (gate || !AT_GATE.has(zone))) { zone(sheets); yield; }
   if (real) for (const zone of Object.values(REAL_ZONES)) { yield* zone(sheets, {westSosung}); yield; }
   if (stationPaving) sheets.area(PAINT.cobble, stationPaving, .026);
-  return yield* sheets.overSteps(scene);
+  return yield* sheets.overSteps(scene, groundAt);
 }
 export const layRoads = (scene, options) => finish(roadSteps(scene, options));

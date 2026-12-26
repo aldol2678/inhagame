@@ -13,7 +13,7 @@ import { studentCenterFrontPoint } from '../src/student-center-front.js';
 
 // Both maps on the screen while the look is shown: the corrected campus, its names and a guide who knows its streets.
 await nullApp();
-const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }, { AIRCRAFT }, { backAt, hallOutline, NO_WAYS, REAR, ROAD_MOVES }, { POND_WALK }, { LANE_MOVES, NO_LANE }, { FIVE_MOVES }] = await Promise.all([
+const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }, { AIRCRAFT }, { backAt, hallOutline, NO_WAYS, REAR, ROAD_MOVES }, { POND_WALK, SHORE_MOVES, SHORE_WALK }, { LANE_MOVES, NO_LANE }, { FIVE_MOVES }] = await Promise.all([
   'atlas', 'atlas-shapes', 'guide', 'map-names', 'map-view', 'solids', 'steps', 'aircraft', 'hall-back', 'campus-ways', 'gate-front', 'five-front'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
 const points = list => list.reduce((sum, { rings }) => sum + rings.reduce((all, ring) => all + ring.length, 0), 0);
@@ -68,8 +68,8 @@ test('every name stands where it belongs and leaves room for the markers', () =>
 
 test('the guide keeps every path it knew, joins the real streets and leads through no wall', () => {
   const today = campusNavGraphData(), { data } = finish(guideGraphSteps()), at = new Map(data.nodes.map(node => [node.id, node]));
-  // Only the corners of the road behind 본관, of the lane east of the gate and of the lane before 5호관 lie where the road really runs.
-  const moves = [...ROAD_MOVES.map(line => line.map(([u, b]) => backAt(u, b))), ...[...LANE_MOVES, ...FIVE_MOVES].map(line => line.map(([x, z]) => ({ x, z })))], moved = [];
+  // Only the corners of the road behind 본관, of the lane east of the gate, of the lane before 5호관 and of the walk north of 인경호 lie where the way really runs.
+  const moves = [...ROAD_MOVES.map(line => line.map(([u, b]) => backAt(u, b))), ...[...LANE_MOVES, ...FIVE_MOVES, ...SHORE_MOVES].map(line => line.map(([x, z]) => ({ x, z })))], moved = [];
   for (const { id, x, z } of today.nodes) {
     const to = moves.find(([from]) => Math.hypot(from.x - x, from.z - z) < .1)?.[1] ?? { x, z };
     if (to.x !== x) moved.push(id);
@@ -117,6 +117,34 @@ test('ways on the campus stay as they are, and places beyond it are reached alon
   assert.equal(guide.mapPointTarget({ x: WORLD_BOUNDS.maxX + 20, z: 0 }).reason, 'OFF_NETWORK');
 });
 const middle = polygon => ({ x: polygon.reduce((sum, { x }) => sum + x, 0) / polygon.length, z: polygon.reduce((sum, { z }) => sum + z, 0) / polygon.length });
+
+/** How much farther than straight a way leads between two of its places that lie at most fifteen units apart along it, near its start: a loop on the map shows as a large number. */
+function turn({ points: way }) {
+  const places = [way[0]];
+  for (let i = 1, left = .5; i < way.length && places.length < 120; i++) {
+    const p = way[i - 1], q = way[i], long = Math.hypot(q.x - p.x, q.z - p.z);
+    let at = left;
+    for (; at <= long; at += .5) places.push({ x: p.x + (q.x - p.x) * at / long, z: p.z + (q.z - p.z) * at / long });
+    left = at - long;
+  }
+  let most = 0;
+  for (let i = 0; i < places.length; i++) for (let j = i + 6; j < Math.min(places.length, i + 30); j++) most = Math.max(most, (j - i) * .5 / Math.max(.25, Math.hypot(places[i].x - places[j].x, places[i].z - places[j].z)));
+  return most;
+}
+
+test('nobody between two lines that run side by side is led to the next junction and back', () => {
+  const { solver } = finish(guideSteps()), way = (from, to) => solver.solve({ x: from[0], z: from[1] }, { x: to[0], z: to[1] });
+  for (const [from, to] of [
+    [[120, -10], [0, -60]], [[120, -12], [100, -90]],       // south of 인경호, between the brick walk and the road beside it
+    [[98, 12], [84, 1]],                                    // from the lane west of it to the west
+    [[86, -84], [30, -20]],                                 // before 6·9호관, to the walk between the plane trees
+    [[14, 52], [60, 120]], [[38, 84], [0, -60]],            // behind 본관
+    [[74, 114], [0, -60]]                                   // by the back gate
+  ]) assert.ok(turn(way(from, to)) < 2, `${from} to ${to}: ${turn(way(from, to)).toFixed(1)}`);
+  // Along the shore of 인경호 it leads over the walk that is drawn there.
+  const shore = way([103, 13], [131, 47.6]);
+  assert.ok(SHORE_WALK.slice(5, 19).every(([x, z]) => shore.points.some(p => Math.hypot(p.x - x, p.z - z) < .1)), JSON.stringify(shore.points));
+});
 
 class Part {
   constructor(tag, page) { Object.assign(this, { tag, page, children: [], dataset: {}, style: {}, attributes: new Map(), hidden: false, parentNode: null, clientWidth: 500, clientHeight: 500 }); }

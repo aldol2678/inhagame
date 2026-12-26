@@ -9,6 +9,7 @@ const load = name => import(`../src/anime-canal/${name}.js`);
 const [{ LIFT_GRID, liftedTransform, installLift }, { createLiftField, fillLeaves, packLift, unpackLift }, { cutTriangles }, { createLift, loadLiftField, ownLevel }, { LIFT_HOUSES }] =
   await Promise.all([load('lift-shader'), load('lift-field'), load('lift-cut'), load('lift'), load('lift-data')]);
 const { simplifyLift } = await import('../scripts/anime-lift-leaves.mjs');
+const { along, joinEdges, sharesAt, straighten } = await import('../scripts/anime-lift-edges.mjs');
 const { columns, rows, minX, minZ } = LIFT_GRID;
 
 const hills = new Float32Array(columns * rows);
@@ -124,6 +125,27 @@ test('the blue rim of the canal lies level, and the kerbs beside it run straight
       for (let n = 10; n < values.length - 10; n++) assert.ok(Math.abs(values[n] - sum(values.slice(n - 10, n + 11)) / 21) < .02, `the kerb waves at ${line.at(n * .1)}`);
     }
   }
+});
+
+test('a kerb between level ground and a slope is evened out: little moves, and nothing that has to stay', () => {
+  // A road runs across the squares of the grid; on its one side the ground is level, on the other it falls.
+  const a = [-60.3, 12.2], b = [31.6, 48.9], long = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long], out = (x, z) => (x - a[0]) * n[0] + (z - a[1]) * n[1];
+  const slope = new Float32Array(columns * rows).map((_, k) => 2 - .8 * Math.max(0, out(k % columns + minX, Math.floor(k / columns) + minZ))), before = slope.slice(), mid = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const kerb = joinEdges(Array.from({ length: 90 }, (_, k) => [...mid(k / 90), ...mid((k + 1) / 90)]).reverse()), fixed = mid(.5), planned = k => Math.hypot(k % columns + minX - fixed[0], Math.floor(k / columns) + minZ - fixed[1]) < 4;
+  assert.equal(kerb.length, 1, 'the pieces are one line again');
+  const heightAt = (from, [x, z]) => { const s = sharesAt(x, z); return from[s[0]] * s[1] + from[s[2]] * s[3] + from[s[4]] * s[5]; };
+  /** How far the line leaves the straight one through three units of it, at worst. */
+  const waves = (from, line) => { const places = along(line), h = places.map(place => heightAt(from, place)); let worst = 0; for (let k = 6; k < h.length - 6; k++) { if (Math.hypot(places[k][0] - fixed[0], places[k][1] - fixed[1]) < 9) continue; worst = Math.max(worst, Math.abs(h[k] - (h[k - 6] + h[k + 6]) / 2)); } return worst; };
+  const once = waves(before, kerb[0]);
+  assert.ok(once > .08, `it waved by ${once}`);
+  const moved = straighten(slope, kerb, k => planned(k) ? Infinity : 1);
+  assert.ok(waves(slope, kerb[0]) < once * .4, `it waves by ${waves(slope, kerb[0])} instead of ${once}`);
+  assert.ok(Math.max(...moved.values()) < .3 && moved.size < long * 4, `${moved.size} points, ${Math.max(...moved.values())} at most`);
+  slope.forEach((height, k) => {
+    if (planned(k) || !moved.has(k)) assert.equal(height, before[k]);
+    // The ground beside it goes along: nowhere a step that was not there.
+    for (const next of [k + 1, k + columns]) if (next < slope.length) assert.ok(Math.abs(slope[next] - height) < Math.abs(before[next] - before[k]) + .16, `a step at ${k}`);
+  });
 });
 
 test('the baked heights belong to today\'s campus layout', () => {

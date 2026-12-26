@@ -94,13 +94,15 @@ export function* pondMirrorSteps({ plants, lamps, prisms }) {
       if (color) put((rows * rowHeight - 1 - j) * width * 4 + (slot * size + i) * 4, color, 1);
     }
   };
-  const [red, tile, light] = ['#7a3527', '#4c5358', '#646d72'].map(linear);
+  const [timber, rail, tile, ridge, knob, stone] = ['#5d4636', '#7d6152', '#4d545b', '#969da0', '#d9d6cb', '#bdb8aa'].map(linear);
   picture(0, PAVILION.half, PAVILION.high, (u, y) => {
-    const off = Math.abs(u), eaves = 2.62, rise = (y - eaves) / 1.45;
-    if (y < PAVILION.floor) return off < 2.4 ? red.map(v => v * .55) : null;
-    if (rise >= 0) return off < 3.15 * (1 - clamp01(rise) ** .62) + (rise < 1.12 ? .07 : 0) ? (off % .42 < .1 ? light : tile) : null;
-    if ([.88, 2.18].some(at => Math.abs(off - at) < .1) || (off < 2.25 && Math.abs(y - PAVILION.floor - .42) < .06)) return red;
-    return y > eaves - .16 && off < 2.4 ? red : null;
+    const { floor, posts, ledge, eaves, eave, top } = PAVILION, off = Math.abs(u), middle = off / posts, rise = (y - eave + .1) / (top - eave + .1);
+    if (y < floor - .12) return [.42, .95].some(at => Math.abs(off - at * (posts - .15)) < .13) ? stone : null;
+    if (y < floor) return off < ledge * .97 ? timber : null;
+    // Seen from the shores: the slope of the roof hollow, its ridges pale, a knob on top.
+    if (rise >= 0) { const wide = eaves * (1 - clamp01(rise) ** .7); return off < wide ? (off > wide - .09 || Math.abs(off - wide * .42) < .05 ? ridge : tile) : rise < 1.35 && off < .13 ? knob : null; }
+    if ([.42, .97].some(at => Math.abs(middle - at) < .055) || (y > eave - .14 && middle < 1)) return timber;
+    return middle < 1 && (Math.abs(y - floor - .56) < .05 || y < floor + .5 && off % .24 < .07) ? rail : null;
   });
   const [wood, white, dark] = ['#a3937b', '#e8e5da', '#54504a'].map(linear), gable = (u, at, half, foot, high) => high - Math.abs(u - at) / half * (high - foot) * .55;
   [true, false].forEach((roofed, i) => picture(1 + i, DUCK_HOUSE.half, DUCK_HOUSE.high, (u, y) => {

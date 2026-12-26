@@ -5,6 +5,8 @@ import { canalAt, LAWN_PLANTER, POOL_STONE } from './canal-roads.js';
 import { fiveAt, FIVE_BIKES } from './five-front.js';
 import { gateHouse, gateYardSteps } from './house-gate.js';
 import { frontAt } from './library-front.js';
+import { PAVILION } from './pond-frame.js';
+import { pavilion, pavilionBridge } from './pond-pavilion.js';
 import { WALKWAY_PROPS, WALKWAY_WALL_PROPS } from '../north-walkway-layout.js';
 
 // Small things beside the roads that belong to no house. Heights count from the
@@ -90,7 +92,7 @@ function northThings(s) {
 
 /** Small things follow the ground under each of their corners; what is stiff and large stands `at` one place. */
 export function* streetSteps() {
-  const gate = new Shell(), south = new Shell(), plane = new Shell(), yards = new Shell(), lawns = new Shell(), north = new Shell();
+  const gate = new Shell(), south = new Shell(), plane = new Shell(), yards = new Shell(), lawns = new Shell(), north = new Shell(), water = new Shell();
   gateBarrier(gate); gateHouse(gate); yield;
   yield* gateYardSteps(yards);
   board(south, frontAt(-24.72, 19.2), frontAt(-30, 24), { wide: .5, low: .8, high: 1.2, color: '#48606f' });
@@ -98,5 +100,6 @@ export function* streetSteps() {
   yield;
   aircraft(plane); lawnThings(lawns); yield;
   northThings(north); yield;
-  return [{ id: 'street_gate', shell: gate }, { id: 'street_lawns', shell: lawns }, { id: 'street_yards', shell: yards }, { id: 'street_south', shell: south }, { id: 'street_north', shell: north }, { id: 'street_aircraft', shell: plane, at: AIRCRAFT.wheels }];
+  pavilion(water); pavilionBridge(lawns); yield;
+  return [{ id: 'street_gate', shell: gate }, { id: 'street_lawns', shell: lawns }, { id: 'street_yards', shell: yards }, { id: 'street_south', shell: south }, { id: 'street_north', shell: north }, { id: 'street_aircraft', shell: plane, at: AIRCRAFT.wheels }, { id: 'street_pavilion', shell: water, at: PAVILION }];
 }

@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { FISHING_SPOTS } from '../src/activity/fishing-spots.js';
 import { distanceToInkyungPondShore, isInsideInkyungPond } from '../src/ambient-ducks-state.js';
+import { GAZEBO, gazeboGroundHeight } from '../src/landmark-detail-layout.js';
 import { INKYUNG_DOCK } from '../src/mounts/duck-boat-motion.js';
-import { edgeFrame, POND_RING } from '../src/roadview-layout.js';
+import { WALK_SHAPE } from '../src/player-dimensions.js';
+import { polygonOverlap } from '../src/polygon-collision.js';
+import { edgeFrame, POND_RING, roadviewGroundHeight } from '../src/roadview-layout.js';
+import { campusObstacles, canOccupy, moveAroundObstacles } from '../src/world-collision.js';
 
 // 인경호 in the anime look: water, mirrored banks, boulders and duck houses.
 // Only the picture changes: the pond of the game stays and nothing blocks anyone.
@@ -69,6 +73,66 @@ test('boulders stand in the edge of the water and leave the dock, the boats and 
   const { shore: dock, spawn: boat } = INKYUNG_DOCK, floats = FISHING_SPOTS.map(({ position: { x, z }, facingYaw }) => ({ x: x + Math.sin(facingYaw) * 2.3, z: z + Math.cos(facingYaw) * 2.3 }));
   for (const [place, free] of [[dock, .85], [boat, 1.4], ...floats.map(p => [p, .5])])
     for (const stone of stones) assert.ok(cloudsOf(stone).every(({ x, z, r }) => Math.hypot(x - place.x, z - place.z) - r > free - .1), `${stone.x}, ${stone.z} at ${JSON.stringify(place)}`);
+});
+
+test('one comes into the pavilion over its bridge from the shore, its railing holds, and the lights hang in its lantern', async () => {
+  const [{ createSolids }, { isOldPavilion, LANTERN, pavilionSolids }, { createAnimeLamps }] = await Promise.all(['solids', 'pond-pavilion', 'lamps'].map(load));
+  const { x, z } = GAZEBO.center, foot = WALK_SHAPE.footOffset, player = { x: x - 6, y: foot, z }, solids = createSolids({ getPlayerPosition: () => player });
+  /** Small steps towards a place; on the way nobody climbs more than a step at once. */
+  const walk = (to, highest = .12) => {
+    for (let k = 0; k < 400; k++) {
+      const [dx, dz] = [to.x - player.x, to.z - player.z], far = Math.hypot(dx, dz), step = Math.min(.05, far), before = roadviewGroundHeight(player.x, player.z);
+      if (far < .02) return;
+      Object.assign(player, moveAroundObstacles({ ...player }, dx / far * step, dz / far * step));
+      player.y = foot + roadviewGroundHeight(player.x, player.z);
+      assert.ok(Math.abs(player.y - foot - before) < highest, `a step of ${player.y - foot - before} at ${player.x}, ${player.z}`);
+    }
+  };
+  solids.setActive(true);
+  assert.equal(campusObstacles({ x, z }).some(isOldPavilion), false);
+  walk({ x, z });
+  assert.ok(Math.hypot(player.x - x, player.z - z) < .03, 'inside');
+  assert.equal(roadviewGroundHeight(player.x, player.z), GAZEBO.height);
+  // Towards the water on every side but the one of the bridge.
+  for (const turn of [0, 1, 2, 4, 5]) {
+    Object.assign(player, { x, y: foot + GAZEBO.height, z });
+    const a = turn * Math.PI / 3, to = { x: x + Math.cos(a) * 4, z: z + Math.sin(a) * 4 };
+    walk(to);
+    const gone = Math.hypot(player.x - x, player.z - z);
+    assert.ok(gone > .8 && gone < PAVILION.posts, `held ${gone.toFixed(2)} from the middle`);
+  }
+  Object.assign(player, { x, y: foot + GAZEBO.height, z });
+  walk({ x: x - 6, z });
+  assert.ok(player.x < x - 5.9, 'out again');
+  // On the bridge the picture and the steps of the game agree; beyond the railing one stands in the water.
+  for (let u = GAZEBO.entryStart + .05; u < -PAVILION.ledge; u += .1) assert.equal(roadviewGroundHeight(x + u, z), gazeboGroundHeight(x + u, z));
+  assert.ok(roadviewGroundHeight(x + 2.2, z) < 0 && canOccupy({ x: x + 2.2, y: foot - .24, z }));
+  for (const { polygon } of pavilionSolids()) assert.ok(polygon.every(p => Math.hypot(p.x - x, p.z - z) < PAVILION.eaves + .1));
+  solids.setActive(false);
+  assert.equal(campusObstacles({ x, z }).filter(isOldPavilion).length, 8);
+  assert.equal(roadviewGroundHeight(x + 2.2, z), GAZEBO.height);
+  // The eight small lights of the game move into the lantern under the roof and back again.
+  const lights = Array.from({ length: 8 }, (_, k) => { const light = new pc.Entity(`inkyung_gazebo_fixture_${k}`); light.setLocalPosition(x + k, 3.04, z - k); app.root.addChild(light); return light; }), places = () => lights.map(light => light.getLocalPosition().toString()), before = places();
+  const lamps = createAnimeLamps({ app });
+  lamps.setActive(true);
+  for (const light of lights) { const p = light.getLocalPosition(); assert.ok(Math.hypot(p.x - x, p.z - z) < .12 && Math.abs(p.y - LANTERN.y) < .05 && p.y < PAVILION.eave); }
+  lamps.setActive(false);
+  assert.deepEqual(places(), before);
+  lamps.destroy(); for (const light of lights) light.destroy();
+  assert.ok(polygonOverlap(x, z, GAZEBO.ring));
+});
+
+test('what grows at the water stands on its bank', async () => {
+  const [{ BANK_ROWS, bankHeight, BRINK, toPond }, { loadLiftField }] = await Promise.all(['pond-bank', 'lift'].map(load)), ground = loadLiftField().heightAt;
+  const raised = growPlants(unpackPlants(Uint8Array.from(Buffer.from(PLANT_DATA, 'base64'))), { hills: true, groundAt: ground });
+  let count = 0;
+  for (const { x, z, y, kind } of raised) {
+    const { out } = toPond(x, z);
+    if (out > BRINK || out < BANK_ROWS.at(-1)) continue;
+    count++;
+    assert.ok(Math.abs(y + ground(x, z) - bankHeight(x, z, ground)) < .06, `${kind} at ${x}, ${z}`);
+  }
+  assert.ok(count > 60, `${count} at the bank`);
 });
 
 test('the duck houses give way to boats, stay in the water and come home', () => {
