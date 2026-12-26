@@ -35,10 +35,10 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const originalIcon = phone.textContent;
   const style = el('link');
   style.rel = 'stylesheet';
-  style.href = new URL('./campus-ui.css?v=18', import.meta.url).href;
+  style.href = new URL('./campus-ui.css?v=21', import.meta.url).href;
   const controls = el('link');
   controls.rel = 'stylesheet';
-  controls.href = new URL('./campus-controls.css?v=5', import.meta.url).href;
+  controls.href = new URL('./campus-controls.css?v=21', import.meta.url).href;
   const apps = el('link');
   apps.rel = 'stylesheet';
   apps.href = new URL('./campus-apps.css?v=8', import.meta.url).href;
@@ -76,6 +76,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     if (mode === 'classic') delete doc.body.dataset.campusUi;
     else doc.body.dataset.campusUi = mode;
     updateCampusEntry(doc, mode);
+    campusWalk?.comfort?.syncMode();
     phone.textContent = integrated() ? '인하폰' : originalIcon;
     phone.setAttribute('aria-label', integrated() ? '인하폰 열기 (N)' : originalLabel);
     expand.hidden = mode === 'classic';

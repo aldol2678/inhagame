@@ -6,7 +6,7 @@
 +<html lang="ko" data-campus-default="phone">
  <head>
    <meta charset="utf-8" />
-   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 @@ -38,26 +38,21 @@
    <link rel="stylesheet" href="/src/commissions/commission-trial.css" />
    <link rel="stylesheet" href="/ui-icon-runtime.css" />

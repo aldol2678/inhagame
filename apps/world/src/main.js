@@ -79,6 +79,8 @@ import { createSeatInteraction } from "./seat-interaction.js";
 import { personalRoomSeatAnchors, personalRoomSeatZone, resolveRoomSeatStandPoint } from "./rooms/personal-room-seats.js";
 import { campusSpawn, MAIN_GATE_SPAWN } from './campus-spawn.js';
 import { createExitCue } from "./ui/campus-exit.js";
+import { createCampusComfort } from "./ui/campus-comfort.js";
+import { bindWalkFocus, createCampusStops, returnGuard } from "./ui/campus-stops.js";
 import { createWalkHud, walkShortcut } from "./ui/campus-walk.js";
 import { createContextActionController } from "./context-action.js";
 import { createRoomPhotoStory } from "./rooms/room-photo-story.js";
@@ -2684,7 +2686,26 @@ function currentWalkShortcut() {
     findPlace: id => campusMapDataSource?.poiRegistry?.().get?.(id)
   });
 }
+const walkEnabled = () => document.documentElement.dataset.campusWalk === '1';
+const walkAccount = () => online?.userId ?? attendance.accountId;
+const walkContext = { navigation, space: navigationSpaceId, account: walkAccount, enabled: walkEnabled };
+const pauseWalk = () => {
+  if (playerAutoMove?.active) playerAutoMove.pause(AUTO_MOVE_CANCEL_REASON.INTERACTION);
+};
+if (walkPreview) bindWalkFocus({ doc: document, inputFocus, enabled: walkEnabled, pause: pauseWalk });
+const stops = walkPreview ? createCampusStops({
+  ...walkContext, doc: document, inputFocus, position: () => player.getLocalPosition(),
+  busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active),
+  primary: () => Boolean(contextActions.active),
+  findTarget: id => {
+    const poi = campusMapDataSource?.poiRegistry?.().get?.(id);
+    return poi?.validPosition && campusNavigation?.poiTarget(poi, CAMPUS_NAV_SPACE);
+  },
+  guide: setNavigationTarget, camera: () => photoMode.open({ origin: 'POSTCARD' }), warn: showWorldStatus
+}) : null;
 const campusWalk = walkPreview ? {
+  comfort: createCampusComfort({ doc: document, win: window, inputFocus, controller, orbit, navigation, pause: pauseWalk }),
+  guardCamera: () => walkEnabled() ? returnGuard(walkContext) : null,
   read: currentWalkShortcut,
   open(choice) {
     const current = currentWalkShortcut();
@@ -3181,7 +3202,9 @@ app.on("update", (dt) => {
   if (inBiryong) zoneEl.textContent = biryongPlace?.displayName ?? "비룡권 외곽길";
   const place = inBiryong ? biryongPlace : rooms.insideRoom ? null : places.update(pos);
   updateWorldContextActions(contextActionDeps, dt, pos, inside, inBiryong, place);
-  campusExit(rooms.insideRoom && rooms.currentSpace, pos, orbit.yaw, contextActions.suspended);
+  campusExit(rooms.insideRoom && rooms.currentSpace, pos, orbit.yaw, contextActions.suspended,
+    contextActions.active, jeongseokPolicy);
+  stops?.sync();
   if (!inside && !npcTestMode && !firstPlayerMovement && ((pos.x-spawn.x)**2+(pos.z-spawn.z)**2) > 4) {
     firstPlayerMovement = true;
     // Walking is already working; prioritize the model immediately if a player mounts sooner.

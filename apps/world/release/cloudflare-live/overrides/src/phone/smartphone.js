@@ -479,7 +479,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   let pointer=null,holdTimer=null,suppressClick=false,clickResetTimer=null,gesture=null,freeTap=null;
   const notificationHandle=btn('⌄',()=>{if(shell.state==='HOME')launch('notifications');},'알림센터 열기');
   notificationHandle.className='smartphone-notification-handle';notificationHandle.dataset.notificationHandle='open';statusBar.append(notificationHandle);
-  shell=createPhoneShell({inputFocus,registry,canOpen,beforeOpen:()=>{savedFocus=doc.activeElement;beforeOpen?.();},onChange:()=>render(),onError:()=>warn('앱을 열지 못했어요. 홈이나 닫기로 돌아갈 수 있어요.')});
+  shell=createPhoneShell({inputFocus,registry,canOpen,guardCamera:campusWalk?.guardCamera,beforeOpen:()=>{savedFocus=doc.activeElement;beforeOpen?.();},onChange:()=>render(),onError:()=>warn('앱을 열지 못했어요. 홈이나 닫기로 돌아갈 수 있어요.')});
   campusUi = createCampusUi({
     doc, win, shell, registry, launch, redraw: () => render(true), btn, el,
     root, content, title, home, getName: () => student.snapshot().nickname,
