@@ -9,6 +9,43 @@
   const detail = doc.getElementById('world-loading-detail');
   const retry = doc.getElementById('world-loading-retry');
   if (!message || !detail || !retry) return;
+  // OPS 11. Install before the module graph. A blocked request must never block boot.
+  const emitBoot = (() => {
+    try {
+      const attemptId = target.crypto.randomUUID();
+      const build = 'campus-8afec66d-ops12';
+      return (event, kind = '', phase = '') => {
+        try {
+          let stage = null, reason = null;
+          if (event === 'error') {
+            const timeout = kind.endsWith('_TIMEOUT');
+            if (kind.startsWith('GRAPHICS_') || phase === 'RENDERER') {
+              stage = 'graphics'; reason = timeout ? 'timeout' : 'graphics_failed';
+            } else if (phase === 'ASSETS' || kind.startsWith('ASSET_')) {
+              stage = 'assets'; reason = timeout ? 'timeout' : 'resource';
+            } else if (phase === 'RENDERING' || kind.startsWith('INITIAL_RENDER_')) {
+              stage = 'frame'; reason = timeout ? 'timeout' : 'render';
+            } else if (kind.startsWith('BOOT_') || phase === 'BOOT') {
+              stage = 'world'; reason = timeout ? 'timeout' : ['BOOT_MODULE_ERROR','BOOT_ENTRY_IMPORT_FAILED','BOOT_SCRIPT_ERROR'].includes(kind) ? 'module' : 'unknown';
+            } else { stage = 'other'; reason = 'unknown'; }
+          }
+          const payload = JSON.stringify({ attemptId, build, event, stage, reason });
+          const send = async () => {
+            try {
+              const res = await target.fetch('/api/world-ops/boot', {
+                method: 'POST', keepalive: true, credentials: 'omit', redirect: 'error',
+                referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' },
+                body: payload, signal: target.AbortSignal?.timeout?.(4000)
+              });
+              return res.status === 204 || (res.status >= 400 && res.status < 500 && res.status !== 429);
+            } catch { return false; }
+          };
+          void send().then(ok => { if (!ok) target.setTimeout(send, 1800); }).catch(() => {});
+        } catch { /* best effort */ }
+      };
+    } catch { return () => {}; }
+  })();
+  emitBoot('start');
   const meter = root.querySelector?.('.world-loading-progress');
   const percent = doc.getElementById('world-loading-percent');
   const delayMs = 15000;
@@ -79,6 +116,7 @@
   };
   const fail = (kind = 'BOOT_INIT_FAILED', error) => {
     if (inactive()) return false;
+    emitBoot('error', kind, phase);
     failureReason = describe(error);
     state = 'ERROR'; code = kind; stop();
     loading?.fail();
@@ -139,6 +177,7 @@
     refresh: display,
     complete() {
       if (inactive() || !loading?.status().finished) return false;
+      emitBoot('ready');
       state = 'READY'; phase = 'READY'; code = null; retry.hidden = true;
       delete root.dataset.diagnostic;
       cleanup();
