@@ -93,8 +93,13 @@ export function createWorldClient(world, { label, user = { id: `user-${label.toL
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+// world-online leaves the auth callback through a real setTimeout(0). The virtual clock does not
+// wait for it, and on a fast machine a whole runWorld fits in that millisecond. Timers of equal
+// delay fire in order, so one more of them lets every callback deferred before this call run.
+const deferred = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 export async function runWorld(world, ms, { onFrame } = {}) {
+  await deferred();
   await flush();
   const end = world.scheduler.now() + ms;
   while (world.scheduler.now() + FRAME_MS <= end + 1e-9) {

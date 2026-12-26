@@ -1,4 +1,5 @@
-// JSL-B · PlayCanvas scenes for the Jeongseok 1F lobby and the two B1 spaces.
+// JSL-B · PlayCanvas scenes for the Jeongseok 1F lobby and the two B1 spaces. The other floors
+// (JSL-F) share this scene manager; their modules and dressing live in floor-renderer.js.
 //
 // Built lazily on first entry and released when the player is back on campus. Static geometry is
 // merged per material (static-batch.js); only the visual-only gate flaps stay separate entities so
@@ -9,74 +10,14 @@
 
 import * as pc from "playcanvas";
 import { box, surface } from "../campus-render-kit.js";
+import { FLOOR_MODULES, FLOOR_LIGHTING, floorDressing } from "./floor-renderer.js";
+import { buildFloorSigns } from "./floor-signs.js";
+import { M, glass, glow, polished } from "./interior-materials.js";
 import { createStaticBatch } from "./static-batch.js";
 import { createJeongseokLobbyCollision } from "./lobby-layout.js";
 import { JEONGSEOK_GUIDE } from "./gate-layout.js";
 import { PORTAL_WALL_INSET } from "./interior-kit.js";
 import { JEONGSEOK_LAYOUTS, JEONGSEOK_LOBBY_ROOM_ID, JEONGSEOK_B1_READING_ROOM_ID, JEONGSEOK_B1_CREATIVE_ROOM_ID } from "./interior-rooms.js";
-
-const glowCache = new Map();
-function glow(hex, intensity = 1) {
-  const key = `${hex}:${intensity}`;
-  if (glowCache.has(key)) return glowCache.get(key);
-  const n = parseInt(hex.slice(1), 16);
-  const c = new pc.Color((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
-  const m = new pc.StandardMaterial();
-  m.name = `jeongseok-glow:${key}`;
-  m.diffuse = c; m.emissive = c; m.emissiveIntensity = intensity; m.update();
-  glowCache.set(key, m);
-  return m;
-}
-const glassCache = new Map();
-function glass(hex, opacity = 0.35) {
-  const key = `${hex}:${opacity}`;
-  if (glassCache.has(key)) return glassCache.get(key);
-  const n = parseInt(hex.slice(1), 16);
-  const m = new pc.StandardMaterial();
-  m.name = `jeongseok-glass:${key}`;
-  m.diffuse = new pc.Color((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
-  m.specular = new pc.Color(0.6, 0.7, 0.78); m.gloss = 0.85;
-  m.emissive = m.diffuse.clone(); m.emissiveIntensity = 0.18;
-  m.opacity = opacity; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE;
-  m.update();
-  glassCache.set(key, m);
-  return m;
-}
-let polishedTile = null;
-function polished() {
-  if (polishedTile) return polishedTile;
-  polishedTile = new pc.StandardMaterial();
-  polishedTile.name = "jeongseok-polished-grey-tile";
-  polishedTile.diffuse = new pc.Color(0.80, 0.81, 0.82);
-  polishedTile.specular = new pc.Color(0.3, 0.31, 0.32); polishedTile.gloss = 0.66;
-  polishedTile.update();
-  return polishedTile;
-}
-
-const M = {
-  wallLight: () => surface("#e4e2d8", "concrete"),
-  column: () => surface("#a7aaa2", "concrete"),
-  ceiling: () => surface("#f0eee4", "concrete"),
-  metal: () => surface("#a6aaa0", "metal"),
-  darkMetal: () => surface("#505b5b", "metal"),
-  steel: () => surface("#727674", "metal"),
-  wood: () => surface("#93765e", "wood"),
-  lightWood: () => surface("#c9a77c", "wood"),
-  darkWood: () => surface("#6c5942", "wood"),
-  white: () => surface("#f4f3ee", "paint"),
-  laminate: () => surface("#e6e1d6", "paint"),
-  chair: () => surface("#55616c", "neutral"),
-  mesh: () => surface("#2f3335", "rubber"),
-  soil: () => surface("#4a3b2c", "ground"),
-  planter: () => surface("#7d8280", "concrete"),
-  foliage: () => surface("#527745", "foliage"),
-  foliageLight: () => surface("#65894b", "foliage"),
-  navy: () => surface("#1f2f4f", "paint"),
-  carpet: () => surface("#3d4863", "neutral"),
-  darkCeiling: () => surface("#2b2f33", "paint"),
-  fabric: () => surface("#5f7d6e", "neutral"),
-  sign: () => surface("#2b3a4a", "paint")
-};
 
 // ---------------------------------------------------------------- shared shell
 function shell(b, shellDef, { floor, walls, ceiling }) {
@@ -125,7 +66,7 @@ function downArrow(b, material, [cx, cy, cz], size, depthSign = 1, dir = 1) {
 }
 
 // A temporary transfer marker: dashed amber frame + floor pad, deliberately not a stair or lift.
-function portalMarker(b, portal, wallSide, { label = "B1", arrow = "down", H, pad: showPad = true }) {
+function portalMarker(b, portal, wallSide, { label = "B1", arrow = "down", H, pad: showPad = true, glyph = true }) {
   const { x, z } = portal.position;
   const amber = glow("#ffbf47", 0.7), pad = glow("#ffcf6a", 0.35);
   const inset = PORTAL_WALL_INSET - 0.02;
@@ -142,6 +83,7 @@ function portalMarker(b, portal, wallSide, { label = "B1", arrow = "down", H, pa
   }
   if (alongX) b.box(M.sign(), [x, frameH * 0.62, wallZ], [1.2, 0.62, 0.03]);
   else b.box(M.sign(), [wallX, frameH * 0.62, z], [0.03, 0.62, 1.2]);
+  if (!glyph) return; // floor-signs.js writes the destination on the plate instead
   const white = glow("#f6f8fb", 0.9);
   if (alongX) {
     const m = glyphMirror(sign), gz = wallZ + sign * 0.02, gy = frameH * 0.62;
@@ -429,7 +371,7 @@ function lobbyDressing(b, layout, detail) {
   doorway(b, s.campusDoor.x, -D + 0.08, s.campusDoor.width, s.campusDoor.height, 1);
   // Light bands in the ceiling.
   for (let x = -8; x <= 8; x += 4) b.box(glow("#fff7e6", 0.65), [x, H - 0.012, 1.0], [0.25, 0.02, 2 * D - 4]);
-  for (const portal of layout.portals) portalMarker(b, portal, "north", { H });
+  for (const portal of layout.portals) portalMarker(b, portal, portal.wallSide ?? "north", { H, glyph: !portal.textMarker });
 }
 
 function readingDressing(b, layout, detail) {
@@ -444,7 +386,7 @@ function readingDressing(b, layout, detail) {
   b.box(M.wood(), [-W + 0.02, 0.35, 0], [0.03, 0.7, 2 * D]);
   doorway(b, 0, -D + 0.08, 1.8, 1.2, 1);
   portalMarker(b, { position: { x: layout.exit.position.x + 1.6, z: layout.exit.position.z } }, "south", { H, label: "1F", arrow: "up", pad: false });
-  for (const portal of layout.portals) portalMarker(b, portal, "east", { H, arrow: "right" });
+  for (const portal of layout.portals) portalMarker(b, portal, portal.wallSide ?? "east", { H, arrow: "right", glyph: !portal.textMarker });
 }
 
 function creativeDressing(b, layout, detail) {
@@ -474,7 +416,7 @@ function creativeDressing(b, layout, detail) {
   for (let x = -W + 0.3; x < -4.6; x += 0.35) if (Math.abs(x - layout.exit.position.x) > 1.2) b.box(panelWood, [x, H / 2, -D + 0.025], [0.22, H, 0.03]);
   doorway(b, layout.exit.position.x, -D + 0.08, 1.8, 1.2, 1);
   portalMarker(b, { position: { x: layout.exit.position.x + 1.6, z: layout.exit.position.z } }, "south", { H, label: "1F", arrow: "up", pad: false });
-  for (const portal of layout.portals) portalMarker(b, portal, "west", { H, arrow: "left" });
+  for (const portal of layout.portals) portalMarker(b, portal, portal.wallSide ?? "west", { H, arrow: "left", glyph: !portal.textMarker });
 }
 
 const DRESSING = {
@@ -495,11 +437,11 @@ export const interiorDetailForTier = tier => REDUCED_DETAIL_TIERS.has(tier) ? "l
 /** Engine-free count of what one room batches (Node tests use the layout; browser QA reads status()). */
 export function buildRoomGeometry(batch, layout, detail = "full") {
   const H = layout.shell.ceiling;
-  DRESSING[layout.roomId](batch, layout, detail);
+  (DRESSING[layout.roomId] ?? floorDressing)(batch, layout, detail);
   for (const entry of layout.items) {
     if (detail === "low" && entry.detail === "decor") continue;
     if (entry.module === "gate_flap" || entry.module === "guide_npc") continue; // separate animated entities
-    const render = MODULES[entry.module];
+    const render = MODULES[entry.module] ?? FLOOR_MODULES[entry.module];
     if (!render) throw new Error(`No renderer for module ${entry.module}`);
     render(batch, entry, detail, H);
   }
@@ -594,7 +536,8 @@ export function createJeongseokInteriorScenes(app, { getGraphicsTier = () => "me
       const meshes = batch.build(root, `jsl_static_${roomId}`);
       const flaps = roomId === JEONGSEOK_LOBBY_ROOM_ID ? buildGateFlaps(root, layout) : [];
       const guide = roomId === JEONGSEOK_LOBBY_ROOM_ID ? createJeongseokGuideVisual(app, root) : null;
-      const config = LIGHTING[roomId];
+      if (layout.signs?.length) buildFloorSigns(root, layout.signs, `jsl_signs_${roomId}`);
+      const config = LIGHTING[roomId] ?? FLOOR_LIGHTING[layout.floor];
       const lights = config.lights.map(([x, y, z, color, intensity, range], index) => {
         const e = new pc.Entity(`jsl_light_${index}`);
         e.addComponent("light", { type: "omni", color: new pc.Color(...color), intensity, range, castShadows: false });
@@ -635,26 +578,37 @@ export function createJeongseokInteriorScenes(app, { getGraphicsTier = () => "me
     } catch (error) { root.destroy(); throw error; }
   }
 
+  // Destroys inactive scenes; `keep` names the ones that stay cached.
+  function releaseInactive(keep = () => false) {
+    let released = 0;
+    for (const [id, scene] of scenes) {
+      if (scene.root.enabled || keep(id)) continue;
+      scene.root.destroy();
+      scenes.delete(id);
+      released += 1;
+    }
+    return released;
+  }
+
   return {
+    /**
+     * Built on first entry. Eleven rooms would pile up while touring the floors, so a new one first
+     * drops the floors already left: the lobby (every floor returns there), the room being left
+     * (still enabled, needed for rollback) and the new one stay, three scenes at most.
+     */
     get(room) {
       const id = room?.id ?? room;
       if (!JEONGSEOK_LAYOUTS[id]) return null;
-      if (!scenes.has(id)) scenes.set(id, build(id));
+      if (!scenes.has(id)) {
+        releaseInactive(other => other === JEONGSEOK_LOBBY_ROOM_ID);
+        scenes.set(id, build(id));
+      }
       return scenes.get(id);
     },
     /** Policy changes update even an inactive lobby, without building any new scenes. */
     setGateAccess(open) { for (const scene of scenes.values()) scene.setGateAccess(open); },
     /** Release every inactive interior scene (mesh memory) once the player is back on campus. */
-    releaseAll() {
-      let released = 0;
-      for (const [id, scene] of scenes) {
-        if (scene.root.enabled) continue;
-        scene.root.destroy();
-        scenes.delete(id);
-        released += 1;
-      }
-      return released;
-    },
+    releaseAll() { return releaseInactive(); },
     activeScene() { for (const scene of scenes.values()) if (scene.root.enabled) return scene; return null; },
     failNextBuild() { failNext = "build"; },
     status: () => Object.freeze({ built: [...scenes.keys()], history: history.slice(-12),

@@ -6,6 +6,8 @@
 // and the 1F↔B1 core are UNKNOWN, so the gate row, counter, kiosks, entry and portals are separate
 // slots that can be moved without touching the shell. 1 world unit ≈ 2 m.
 
+import { JEONGSEOK_1F_ARRIVALS } from "./floor-1f-layout.js";
+import { ROOM_CONTEXT_LABELS } from "./floor-labels.js";
 import { GAME_ADAPTATION, SOURCE_CLASS, traced } from "./interior-evidence.js";
 import { PORTAL_WALL_INSET, anchor, boxOf, freezeLayout, item, itemObstacle, shellBounds, shellObstacles } from "./interior-kit.js";
 
@@ -141,7 +143,28 @@ export const JEONGSEOK_LOBBY_PORTALS = Object.freeze([
   Object.freeze({ id: "JEONGSEOK_LOBBY_TO_B1_CREATIVE", target: "ROOM_JEONGSEOK_B1_CREATIVE", kind: "nested",
     icon: "⬇️", label: "B1 Creative Space로 이동 (임시 층간 이동)",
     position: Object.freeze({ x: 5.5, z: D - PORTAL_WALL_INSET }), radius: 1.1,
-    returnAnchor: JEONGSEOK_PUBLIC_RETURN, trace: portalTrace })
+    returnAnchor: JEONGSEOK_PUBLIC_RETURN, trace: portalTrace }),
+  // JSL-F: the rest of 1F. On the plan the core is north of the hall and a large room opens on
+  // each side, so the three links leave through those walls.
+  Object.freeze({ id: "JEONGSEOK_LOBBY_TO_1F_LIFTS", target: "ROOM_JEONGSEOK_1F", kind: "nested",
+    icon: "🛗", label: ROOM_CONTEXT_LABELS.liftHall, textMarker: true,
+    position: Object.freeze({ x: 0, z: D - PORTAL_WALL_INSET }), radius: 1.1,
+    returnAnchor: JEONGSEOK_PUBLIC_RETURN, trace: portalTrace }),
+  Object.freeze({ id: "JEONGSEOK_LOBBY_TO_LOUNGE", target: "ROOM_JEONGSEOK_1F", kind: "nested", wallSide: "east",
+    icon: "🛋️", label: ROOM_CONTEXT_LABELS.lounge, textMarker: true,
+    position: Object.freeze({ x: W - PORTAL_WALL_INSET, z: -1.35 }), radius: 0.95,
+    arrival: JEONGSEOK_1F_ARRIVALS.lounge, returnAnchor: JEONGSEOK_PUBLIC_RETURN, trace: portalTrace }),
+  Object.freeze({ id: "JEONGSEOK_LOBBY_TO_HERITAGE", target: "ROOM_JEONGSEOK_1F", kind: "nested", wallSide: "west",
+    icon: "🛋️", label: ROOM_CONTEXT_LABELS.heritage, textMarker: true,
+    position: Object.freeze({ x: -W + PORTAL_WALL_INSET, z: -1.35 }), radius: 0.95,
+    arrival: JEONGSEOK_1F_ARRIVALS.heritage, returnAnchor: JEONGSEOK_PUBLIC_RETURN, trace: portalTrace })
+]);
+const signTrace = GAME_ADAPTATION("game wayfinding; wording is ours, no real sign artwork");
+const wallSign = (id, lines, at, size, face) => Object.freeze({ id, lines: Object.freeze(lines), at: Object.freeze(at), size: Object.freeze(size), face, style: "plate", trace: signTrace });
+export const JEONGSEOK_LOBBY_SIGNS = Object.freeze([
+  wallSign("s_lifts", ["승강기 · 계단", "2F – 6F"], [0, 0.9, D - 0.06], [1.15, 0.56], "-z"),
+  wallSign("s_lounge", ["정석라운지"], [W - 0.06, 0.9, -1.35], [1.15, 0.4], "-x"),
+  wallSign("s_heritage", ["헤리티지라운지", "I-META"], [-W + 0.06, 0.9, -1.35], [1.15, 0.56], "+x")
 ]);
 
 export const JEONGSEOK_LOBBY_LAYOUT = freezeLayout({
@@ -158,6 +181,7 @@ export const JEONGSEOK_LOBBY_LAYOUT = freezeLayout({
   spawn: JEONGSEOK_LOBBY_SPAWN,
   exit: JEONGSEOK_LOBBY_EXIT,
   portals: JEONGSEOK_LOBBY_PORTALS,
+  signs: JEONGSEOK_LOBBY_SIGNS,
   // Future NPC routes: entry → each gate lane → portals. Widths in world units (1 ≈ 2 m).
   aisles: [
     { id: "lobby_entry_to_gates", width: 0.8, points: [{ x: 0, z: -5.6 }, { x: gate.laneCenters[1].x, z: -4.4 }] },

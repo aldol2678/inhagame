@@ -90,7 +90,7 @@ export function createJeongseokInterior({ rooms, policy, layouts = JEONGSEOK_LAY
     const isValid = () => generation === accountGeneration && policy.allowsStay();
     let ok = false;
     if (portal.kind === "nested") {
-      ok = rooms.enterNested(portal.target, { fromRoomId: from, returnPosition: JEONGSEOK_PUBLIC_RETURN.position,
+      ok = rooms.enterNested(portal.target, { fromRoomId: from, arrival: portal.arrival, returnPosition: JEONGSEOK_PUBLIC_RETURN.position,
         returnYaw: JEONGSEOK_PUBLIC_RETURN.yaw, metadata: { jeongseokPortal: portal.id }, isValid });
     } else if (portal.kind === "switch") {
       ok = rooms.switchNested(portal.target, { fromRoomId: from, arrival: portal.arrival,
