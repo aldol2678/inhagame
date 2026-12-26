@@ -39,8 +39,11 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const originalIcon = phone.textContent;
   const style = el('link');
   style.rel = 'stylesheet';
-  style.href = new URL('./campus-ui.css?v=1', import.meta.url).href;
-  doc.head.append(style);
+  style.href = new URL('./campus-ui.css?v=5', import.meta.url).href;
+  const controls = el('link');
+  controls.rel = 'stylesheet';
+  controls.href = new URL('./campus-controls.css?v=5', import.meta.url).href;
+  doc.head.append(style, controls);
   const listeners = new win.AbortController();
   const listen = (node, type, fn, capture = false) =>
     node.addEventListener(type, fn, { signal: listeners.signal, capture });
@@ -48,12 +51,12 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const integrated = () => mode === 'phone';
   function fold(open) {
     expand.setAttribute('aria-expanded', String(open));
-    expand.setAttribute('aria-label', open ? '소통 메뉴 접기' : '소통 메뉴 열기');
+    expand.setAttribute('aria-label', open ? '주변과 감정표현 닫기' : '주변과 감정표현 열기');
     expand.textContent = open ? '×' : '소통';
   }
   const expand = btn('', () => fold(expand.getAttribute('aria-expanded') !== 'true'));
   expand.id = 'campus-social';
-  expand.setAttribute('aria-controls', 'nearby-toggle emote-toggle chat-toggle');
+  expand.setAttribute('aria-controls', 'nearby-toggle emote-toggle');
   social.prepend(expand);
   listen(doc, 'pointerdown', e => { if (!social.contains(e.target) && expand.getAttribute('aria-expanded') === 'true') fold(false); }, true);
   listen(doc, 'keydown', e => {
@@ -69,6 +72,8 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     fold(false);
     if (mode === 'classic') delete doc.body.dataset.campusUi;
     else doc.body.dataset.campusUi = mode;
+    const homeLink = doc.querySelector('.campus-topbar .return-home');
+    if (homeLink) homeLink.href = mode === 'classic' ? '/' : '/?campusUi=' + mode;
     phone.textContent = integrated() ? '인하폰' : originalIcon;
     phone.setAttribute('aria-label', integrated() ? '인하폰 열기 (N)' : originalLabel);
     expand.hidden = mode === 'classic';
@@ -232,7 +237,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     destroy() {
       listeners.abort();
       mode = 'classic'; apply();
-      expand.remove(); menuModes.remove(); style.remove();
+      expand.remove(); menuModes.remove(); controls.remove(); style.remove();
     }
   };
 }

@@ -49,7 +49,35 @@ async function exercise(width, height, mobile) {
     if (!mobile) assert.equal(await p.evaluate(()=>!!document.pointerLockElement), false, 'comparison keeps the cursor free');
     await hit('#hud-menu-toggle'); await mode('phone');
     assert.equal(await sel('#hud-menu-toggle').isVisible(),false);
-    assert.equal(await sel('#chat-toggle').isVisible(),false);
+    assert.ok(await sel('#chat-toggle').isVisible());
+    assert.equal(await sel('#emote-toggle').isVisible(),false);
+    if (mobile) {
+      const glyph = id => sel(id).evaluate(el => getComputedStyle(el, '::before').backgroundImage);
+      assert.match(await glyph('#jump'), /campus-v1\/jump\.svg/);
+      assert.match(await glyph('#run'), /campus-v1\/run\.svg/);
+      await hit('#run'); await sel('#run[aria-pressed="true"]').waitFor();
+      assert.match(await glyph('#run'), /campus-v1\/walk\.svg/);
+      await hit('#run'); await sel('#run[aria-pressed="false"]').waitFor();
+    }
+    // As in mobile-hud-smoke, simulate a signed-in chat locally. Never submit.
+    assert.equal(await sel('#chat-toggle').getAttribute('aria-disabled'), 'true');
+    await p.evaluate(() => {
+      const d = window.__INHAGAME_P0__;
+      d.__campusOriginalChat = d.online.chat;
+      d.online.chat = {signedIn:true, canChat:true, ownBubble:()=>null};
+      d.chatPanel.refreshAvailability();
+    });
+    await hit('#chat-toggle');
+    await sel('#chat-form').waitFor();
+    assert.equal(await p.evaluate(()=>document.activeElement.id),'chat-input');
+    await p.keyboard.press('Escape');
+    await sel('#chat-form').waitFor({state:'hidden'});
+    await p.evaluate(() => {
+      const d = window.__INHAGAME_P0__;
+      d.online.chat = d.__campusOriginalChat;
+      delete d.__campusOriginalChat;
+      d.chatPanel.refreshAvailability();
+    });
     await shot('walk');
     await hit('#campus-social');
     assert.ok(await sel('#emote-toggle').isVisible());

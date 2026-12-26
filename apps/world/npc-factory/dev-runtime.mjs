@@ -1529,6 +1529,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
       label: `${withAnd(target.actor.name)} 대화`,
       compactLabel: '대화',
       shortcut: 'F',
+      targetId: target.actor.id,
       priority: 300,
       distance: target.distance,
       trigger: openConversation

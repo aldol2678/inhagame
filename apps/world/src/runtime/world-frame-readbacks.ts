@@ -24,7 +24,7 @@ export interface WorldContextActionDeps {
   npcTest: Maybe<{ observePlace?(id: string | undefined, pos: Point3): void; getContextAction?(): Action }>;
   core15Funnel: Maybe<{ observePlayerEncounter(markers: unknown, pos: Point3): void }>;
   getMapSocialMarkers(): unknown;
-  seating: { refreshNearby(): Maybe<{ distance?: number }> };
+  seating: { refreshNearby(): Maybe<{ id?: string; distance?: number }> };
   guestbookInteraction: Maybe<{ observe(pos: Point3, opts: Block): Action; nearby: boolean }>;
   guestbookWorldLabel: { update(state: { visible: boolean; nearby: boolean; available: boolean }): void };
   guestbookPanel: { open: boolean };
@@ -90,7 +90,7 @@ export function updateWorldContextActions(d: WorldContextActionDeps, dt: number,
     icon: "🧍", label: "일어나기", shortcut: "F", priority: 280, pressed: true,
     trigger: () => (0, d.toggleSeat)()
   } : nearbySeat ? {
-    icon: "🪑", label: "앉기", shortcut: "F", priority: 260, distance: nearbySeat.distance ?? 0,
+    icon: "🪑", targetId: nearbySeat.id, label: "앉기", shortcut: "F", priority: 260, distance: nearbySeat.distance ?? 0,
     pressed: false, trigger: () => (0, d.toggleSeat)()
   } : null);
   d.contextActions.set("guestbook", guestbookAction);
