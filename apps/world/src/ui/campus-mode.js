@@ -8,18 +8,24 @@ export function campusUiMode(search, defaultMode) {
   return defaultMode === 'phone' ? 'phone' : null;
 }
 
+// Keep the rollout independent from the selected screen. Classic can switch
+// to the phone without reloading, and an explicit 0 survives the hub round trip.
+export function campusWalkEnabled(requested, defaultWalk) {
+  return requested === '1' || (requested !== '0' && defaultWalk === '1');
+}
+
 export function updateCampusEntry(doc, mode) {
   const { dataset } = doc.documentElement;
   const world = doc.getElementById('world-lobby');
   if (mode === 'classic') delete dataset.campusEntry;
   else dataset.campusEntry = world ? 'lobby' : 'home';
 
-  const preview = new URLSearchParams(doc.location?.search).get('campusWalk') === '1';
-  if (preview && mode !== 'classic') dataset.campusWalk = '1';
+  const requested = new URLSearchParams(doc.location?.search).get('campusWalk');
+  if (mode !== 'classic' && campusWalkEnabled(requested, dataset.campusWalkDefault)) dataset.campusWalk = '1';
   else delete dataset.campusWalk;
   const params = new URLSearchParams();
-  if (mode !== dataset.campusDefault || (preview && !world)) params.set('campusUi', mode);
-  if (preview) params.set('campusWalk', '1');
+  if (mode !== dataset.campusDefault || (requested === '1' && !world)) params.set('campusUi', mode);
+  if (requested === '0' || requested === '1') params.set('campusWalk', requested);
   const query = params.size ? '?' + params : '';
   if (world) {
     for (const link of doc.querySelectorAll('.world-lobby-menu-link[href="/"],.world-lobby-menu-link[href^="/?campusUi="],.world-lobby-menu-link[href^="/?campusWalk="],.campus-topbar .return-home')) {

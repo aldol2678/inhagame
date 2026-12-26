@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, copyFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, copyFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { walkAction, walkShortcut } from '../src/ui/campus-walk.js';
-import { updateCampusEntry } from '../src/ui/campus-mode.js';
+import { campusWalkEnabled, updateCampusEntry } from '../src/ui/campus-mode.js';
 import { createQuestRuntime } from '../src/quest/quest-runtime.js';
 import { createAttendanceClient } from '../src/attendance/attendance-client.js';
 import { attendanceReadNotice } from '../src/attendance/attendance-panel.js';
@@ -121,4 +121,49 @@ test('A stale read cannot overwrite the next account, including its error state'
   assert.equal(client.readIssue,null);
   assert.equal(client.state,'READY');
   assert.equal(client.accountId,'two');
+});
+
+test('UI 24 on public pages allows an explicit 0 and restores the active mode after classic', () => {
+  for (const [setting, requested, active] of [
+    [undefined,null,false], [undefined,'1',true], [undefined,'0',false],
+    ['1',null,true], ['1','1',true], ['1','0',false], ['1','invalid',true]
+  ]) {
+    assert.equal(campusWalkEnabled(requested,setting),active);
+    const dataset = { campusDefault:'phone', campusWalkDefault:setting };
+    const back = {};
+    const doc = {documentElement:{dataset}, location:{search:requested === null ? '' : '?campusWalk='+requested},
+      getElementById:()=>({}), querySelectorAll:()=>[back]};
+    for (const mode of ['phone','classic','hud','phone']) {
+      updateCampusEntry(doc,mode);
+      assert.equal(dataset.campusWalk,active && mode !== 'classic' ? '1' : undefined);
+      const args = new URL(back.href,'https://example.org').searchParams;
+      assert.equal(args.get('campusUi') ?? 'phone',mode);
+      assert.equal(args.get('campusWalk'),requested === 'invalid' ? null : requested);
+    }
+  }
+});
+
+test('UI 15 fallback survives a guest hub visit without leaking other parameters', () => {
+  const anchors = [{href:'https://example.org/campus/'},{href:'https://example.org/campus/?lobby=1'}];
+  const dataset = {campusDefault:'phone',campusWalkDefault:'1'};
+  const doc = {documentElement:{dataset},location:{search:'?campusWalk=0&unrelated=1'},
+    getElementById:()=>null,querySelectorAll:()=>anchors};
+  updateCampusEntry(doc,'phone');
+  assert.equal(dataset.campusWalk,undefined);
+  assert.deepEqual(anchors.map(a=>a.href),['/campus/?campusWalk=0','/campus/?lobby=1&campusWalk=0']);
+});
+
+test('Only public templates enable the walk by default and the hub pins the current mode module',async () => {
+  const read = file=>readFile(new URL('../'+file,import.meta.url),'utf8');
+  const release = 'release/cloudflare-live/';
+  const hub = await read(release+'overrides/index.html');
+  assert.match(hub, /<html [^>]*data-campus-walk-default="1"/);
+  assert.match(await read(release+'campus.patch'), /^\+<html [^>]*data-campus-walk-default="1"/m);
+  for (const file of ['index.html','campus/index.html']) {
+    assert.doesNotMatch(await read(file),/<html [^>]*data-campus-walk-default=/);
+  }
+  const map = JSON.parse(hub.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+  const { files } = JSON.parse(await read(release+'reference.json'));
+  const name = 'src/ui/campus-mode.js';
+  assert.equal(map.imports['/'+name],'/'+name+'?v='+files[name].slice(0,12));
 });

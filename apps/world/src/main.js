@@ -79,6 +79,7 @@ import { createSeatInteraction } from "./seat-interaction.js";
 import { personalRoomSeatAnchors, personalRoomSeatZone, resolveRoomSeatStandPoint } from "./rooms/personal-room-seats.js";
 import { campusSpawn, MAIN_GATE_SPAWN } from './campus-spawn.js';
 import { createExitCue } from "./ui/campus-exit.js";
+import { campusWalkEnabled } from "./ui/campus-mode.js";
 import { createCampusComfort } from "./ui/campus-comfort.js";
 import { bindWalkFocus, createCampusStops, returnGuard } from "./ui/campus-stops.js";
 import { createWalkHud, walkShortcut } from "./ui/campus-walk.js";
@@ -2376,9 +2377,9 @@ const { renderNavigationHud: renderGuidance, setNavigationTarget } = createWorld
   getPosition: () => player.getLocalPosition(),
   isHudVisible: () => !lobbyWorld.active && !lobbyTransition.active && fullMap?.openState !== true
 });
-// UI 16–18 is a per-URL preview. HUD and phone share the current World destination.
-const walkPreview = startupParams.get('campusWalk') === '1';
-const walkHud = walkPreview ? createWalkHud({
+// Install once for both HUD and phone. Classic suspends the controls until the mode changes.
+const walkInstalled = campusWalkEnabled(startupParams.get('campusWalk'), document.documentElement.dataset.campusWalkDefault);
+const walkHud = walkInstalled ? createWalkHud({
   doc: document, navigation, autoMove: playerAutoMove, canMove: canUseAutoMove,
   canAct: () => inputFocus.can("WORLD_ACTION") && navigationSpaceId() === CAMPUS_NAV_SPACE,
   start: route => {
@@ -2692,8 +2693,8 @@ const walkContext = { navigation, space: navigationSpaceId, account: walkAccount
 const pauseWalk = () => {
   if (playerAutoMove?.active) playerAutoMove.pause(AUTO_MOVE_CANCEL_REASON.INTERACTION);
 };
-if (walkPreview) bindWalkFocus({ doc: document, inputFocus, enabled: walkEnabled, pause: pauseWalk });
-const stops = walkPreview ? createCampusStops({
+if (walkInstalled) bindWalkFocus({ doc: document, inputFocus, enabled: walkEnabled, pause: pauseWalk });
+const stops = walkInstalled ? createCampusStops({
   ...walkContext, doc: document, inputFocus, position: () => player.getLocalPosition(),
   busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active),
   primary: () => Boolean(contextActions.active),
@@ -2703,7 +2704,7 @@ const stops = walkPreview ? createCampusStops({
   },
   guide: setNavigationTarget, camera: () => photoMode.open({ origin: 'POSTCARD' }), warn: showWorldStatus
 }) : null;
-const campusWalk = walkPreview ? {
+const campusWalk = walkInstalled ? {
   comfort: createCampusComfort({ doc: document, win: window, inputFocus, controller, orbit, navigation, pause: pauseWalk }),
   guardCamera: () => walkEnabled() ? returnGuard(walkContext) : null,
   read: currentWalkShortcut,

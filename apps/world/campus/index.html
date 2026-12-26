@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <script>
     // Chrome can retain the initial zoom lock after a later viewport change.
-    if (new URLSearchParams(location.search).get('campusWalk') !== '1') {
+    // Match campusWalkEnabled before any module loads.
+    const walkParam = new URLSearchParams(location.search).get('campusWalk');
+    if (walkParam === '0' || (walkParam !== '1' && document.documentElement.dataset.campusWalkDefault !== '1')) {
       document.querySelector('meta[name=viewport]').content += ',user-scalable=no';
     }
   </script>
