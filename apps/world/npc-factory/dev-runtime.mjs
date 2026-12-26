@@ -1,3 +1,5 @@
+import { mountNpcChat } from './npc-chat-panel.mjs';
+import { CHAT_IDS } from './npc-chat-policy.mjs';
 import { askFirstWalk } from '../src/ui/campus-prompts.js';
 import { crowdOptions, inCrowdNeighborhood, crowdPlazaSlots } from './campus-crowd-spike.mjs';
 import { createDialogueIcon, dialogueIconFor } from './campus-dialogue-icons.mjs';
@@ -176,7 +178,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
   // schedule sampling, route compilation, social/observed updates) does not run, and the roster is
   // placed in short frame-budgeted slices once it turns false so the start tap is never blocked.
   isSimulationHeld = () => false,
-  externalContextAction = false, aiEndpoint = '/npc-ai/decide', getAiSession = async () => null,
+  getNpcAiSessionId = null, externalContextAction = false, aiEndpoint = '/npc-ai/decide', getAiSession = async () => null,
   questEnabled = false, questEndpoint = '/npc-quest',
   sideEvent = null,
   onQuestReward = () => {},
@@ -188,6 +190,9 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
   relationshipEnabled = false, relationshipEndpoint = '/api/npc-relationship',
   onConversationOpen = () => {},
   onConversationClose = () => {} }) {
+  // Keep topic/quest Bearer clients and the two fixed guides separate from free chat.
+  const chatEnabled = production && aiPilot && typeof getNpcAiSessionId === 'function';
+  if (chatEnabled) aiPilot = false;
   const assignedVendor = id => studentCenterVendors ? studentCenterVendor(id) : null;
   // Shared schedules own physical movement. Local-only scenes must not override it.
   if (sharedSchedulePreview) {
@@ -299,6 +304,13 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
   const memoryStatus = panel.querySelector('#npc-test-memory-status');
   const pilotStatus = panel.querySelector('#npc-ai-pilot-status');
   const aiLoginHint = panel.querySelector('#npc-ai-login-hint');
+  const chat = chatEnabled ? mountNpcChat({
+    conversation, getSessionId: getNpcAiSessionId,
+    onReply(message, reply) {
+      setPlayerDialogueLine(message);
+      line.textContent = reply;
+    }
+  }) : null;
   const socialProfile = panel.querySelector('#npc-social-profile');
   const expressionButtons = panel.querySelector('#npc-expression-buttons');
   const expressionIntensityInput = panel.querySelector('#npc-expression-intensity');
@@ -435,6 +447,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
   sideEvent?.onChange?.(() => renderQuestChoice());
   syncSideEventUnlock();
   function setAiSignedIn(signedIn) {
+    if (chat && activeConversation && CHAT_IDS.includes(activeConversation.id)) closeConversation(false);
     aiSignedIn = Boolean(signedIn);
     try { tmlMain2Shadow.resetScope(aiSignedIn ? 'SIGNED_IN_OR_SWITCHED' : 'SIGNED_OUT'); }
     catch { /* shadow scope reset is diagnostic-only */ }
@@ -561,6 +574,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
   }
   function closeConversation(applyAction = true, { sync = true } = {}) {
     const hadFocus = Boolean(activeConversation && conversation.contains(document.activeElement));
+    chat?.close();
     activeConversation = null;
     dialogueSession = null;
     conversation.hidden = true;
@@ -648,6 +662,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
       button.append(createDialogueIcon(document, icon), caption);
     } else button.textContent = label;
     button.addEventListener('click', event => {
+      chat?.suspend();
       const byKeyboard = event.detail === 0 && button === document.activeElement;
       onClick();
       if (byKeyboard && !button.isConnected && activeConversation && !conversation.hidden) {
@@ -679,8 +694,11 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
     pilotConversationRequest++;
     dialogueSession.home();
     captureDialogueContract(actor);
-    setPlayerDialogueLine(null);
-    if (!keepLine) line.textContent = homeGreeting(actor);
+    if (!keepLine || !chat) setPlayerDialogueLine(null);
+    if (!keepLine) {
+      line.textContent = homeGreeting(actor);
+      if (aiSignedIn) void chat?.home(actor.id);
+    }
     choices.replaceChildren();
     const remembered = activeConversation?.memoryBefore ?? memory.read(actor.id);
     const actions = npcDialogueHomeActions({
@@ -921,7 +939,8 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
     dialogueSession = createNpcDialogueSession({ npcId: actor.id });
     void playerRelationship.recordConversationOpen(actor.id).catch(() => {});
     syncConversationLifecycle();
-    if (aiLoginHint) aiLoginHint.hidden = !aiPilot || aiSignedIn || !aiPilotIds.has(actor.id);
+    if (aiLoginHint) aiLoginHint.hidden = aiSignedIn ||
+      !(chat ? CHAT_IDS.includes(actor.id) : aiPilot && aiPilotIds.has(actor.id));
     avatars.get(actor.id).motion.moving = false;
     conversationAiUsed = false;
     selectedId = actor.id;

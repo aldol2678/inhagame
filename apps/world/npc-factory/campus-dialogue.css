@@ -204,3 +204,29 @@
   #npc-test-choice-title {margin:4px 0 2px}
   #npc-test-panel.npc-conversation-open #npc-test-choices {max-height:27dvh}
 }
+
+/* Keep the composer and all ordinary choices reachable, including with a short viewport. */
+#npc-test-panel.npc-conversation-open .campus-dialogue-scroll:has(#npc-chat:not([hidden])) {
+  display:block; overflow-y:auto;
+}
+#npc-test-panel.npc-conversation-open .campus-dialogue-scroll:has(#npc-chat:not([hidden])) #npc-test-choices {
+  max-height:none;
+}
+#npc-test-panel.npc-conversation-open #npc-test-player-line {overflow-wrap:anywhere}
+#npc-test-panel #npc-chat {margin-top:12px; color:var(--campus-ink)}
+#npc-chat label {font-weight:750; font-size:14px}
+#npc-chat label span {margin-left:4px; color:#28614b; font-size:12px}
+#npc-chat .npc-chat-compose {display:flex; gap:8px; margin:5px 0}
+#npc-chat input {
+  flex:1; min-width:0; background:#fff; border:1px solid #86a89d; color:#172e34;
+  border-radius:10px; font:16px/1.35 system-ui,sans-serif; padding:8px 11px;
+}
+#npc-test-panel #npc-chat button {
+  min-width:72px; min-height:44px; border:0; border-radius:10px;
+  background:#155c50; color:#fff; font-size:15px; font-weight:700;
+}
+#npc-chat input:focus-visible,#npc-chat button:focus-visible {outline:3px solid #987123;outline-offset:1px}
+#npc-chat small {display:block; color:#475c5a; font-size:12px; line-height:1.45; word-break:keep-all}
+#npc-chat [role=status]:not(:empty) {
+  margin-top:6px; border-radius:7px; background:#f8e9c1; color:#513d18; padding:7px 10px; font-size:14px;
+}
