@@ -1,3 +1,4 @@
+import { createCampusUi } from '../ui/campus-ui.js';
 import { createPhoneMotion, phoneGesture } from './phone-motion.js';
 import { createPhoneShell, PHONE_STATE } from './phone-shell.js';
 import { createPhoneAppRegistry, phoneExternalApp } from './phone-app-catalog.js';
@@ -27,15 +28,15 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   const frame=el('div','smartphone-frame'), wallpaper=el('img','smartphone-wallpaper'); wallpaper.alt=''; wallpaper.hidden=true;
   const statusBar=el('div','smartphone-statusbar'); statusBar.append(el('span','','INHA'),el('span','smartphone-island',''),el('span','','● ▰'));
   const header=el('header','smartphone-header'), title=el('h2','','스마트폰');
-  const back=btn('‹',()=>shell.back(),'뒤로'), close=btn('×',()=>shell.close(),'스마트폰 닫기');
+  const back=btn('‹',()=>campusUi?.backToLauncher() || shell.back(),'뒤로'), close=btn('×',()=>shell.close(),'스마트폰 닫기');
   header.append(back,title,close);
   const content=el('main','smartphone-content'), message=el('p','smartphone-message'); message.setAttribute('role','status'); message.setAttribute('aria-live','polite');
-  const home=btn('홈',()=>{preferences.save();shell.home();},'홈 화면으로'); home.className='smartphone-home-button';
+  const home=btn('홈',()=>{campusUi?.goHome();preferences.save();shell.home();},'홈 화면으로'); home.className='smartphone-home-button';
   const footer=el('footer','smartphone-footer'); footer.append(home);
   frame.append(wallpaper,statusBar,header,content,message,footer); root.append(frame); doc.body.append(root);
   const motion=createPhoneMotion({win});
   let previousView=null, hidePrompt=null, hideBusy=false;
-  let shell, uiEpoch=0, lastRoute='', suppressClose=0, currentPage=0, selectedApp=null, photoFilter='all', locationFilter='',
+  let campusUi, shell, uiEpoch=0, lastRoute='', suppressClose=0, currentPage=0, selectedApp=null, photoFilter='all', locationFilter='',
     savedFocus=null, wallpaperUrl=null, wallpaperKey='', wallpaperEpoch=0, destroyed=false, warning='',
     jeongseokReturn=null, jeongseokConfirm=false;
   const objectUrls = new Set(), inertNodes=new Map();
@@ -63,6 +64,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   let messageUnread=0, notifications;
   const messages=createPhoneMessages({getClient,onUnread:count=>{
     messageUnread=count;
+    campusUi?.syncCounts();
     const badge=root.querySelector('.smartphone-app[data-app-id="messages"] .smartphone-notification-badge');
     if(badge){badge.hidden=!count;badge.textContent=count>99?'99+':String(count);}
     notifications?.setMessageUnread(count);
@@ -70,6 +72,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   notifications=createPhoneNotificationCenter({getStorage:storage,getAttendance,getQuiz:getDailyQuiz,
     getSocial,getMessageActivity:()=>messages.readActivity(),
     onOpenApp:(id,params={})=>id==='friends'?openFriendsFromNotifications():launch(id,params),onChange:state=>{
+      campusUi?.syncCounts();
       const badge=root.querySelector('.smartphone-app[data-app-id="notifications"] .smartphone-notification-badge');
       if(badge){badge.hidden=!state.unreadCount;badge.textContent=state.unreadCount>99?'99+':String(state.unreadCount);}
     },doc});
@@ -436,7 +439,8 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
     dismissHide();hideBusy=false;motion.cancel();
     const oldView=previousView;previousView={state:s.state,appId:s.current?.appId};
     const keepFocus=!routeChanged&&root.contains(doc.activeElement)?doc.activeElement.textContent:null;uiEpoch++;storeFrame=null;albumManager.leave();revokeImages();content.replaceChildren();if(routeChanged)content.scrollTop=0;say(warning);void setWallpaper();
-    if(s.state==='HOME'||s.state==='HOME_EDIT')renderHome();
+    const launcher = campusUi?.prepare(s.state);
+    if (!launcher && (s.state==='HOME'||s.state==='HOME_EDIT'))renderHome();
     else if(s.state==='APP'){
       const app=s.current;title.textContent=registry.find(x=>x.id===app.appId)?.name||'스마트폰';
       if(app.appId==='student-id'){if(app.view==='jeongseok')renderJeongseok();else renderStudent();}else if(app.appId==='album')void renderAlbum(app,uiEpoch);
@@ -461,13 +465,22 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
     }
     if(shell.ownsInput && !['daily-quiz','attendance'].includes(s.current?.appId)){
       const same=keepFocus&&[...content.querySelectorAll('button')].find(n=>n.textContent===keepFocus&&!n.disabled);
-      (same||back).focus?.({preventScroll:true});
+      const restore = launcher && routeChanged && campusUi.focusTarget();
+      (restore || same || back).focus?.({preventScroll:!restore});
     }
   }
   let pointer=null,holdTimer=null,suppressClick=false,clickResetTimer=null,gesture=null,freeTap=null;
   const notificationHandle=btn('⌄',()=>{if(shell.state==='HOME')launch('notifications');},'알림센터 열기');
   notificationHandle.className='smartphone-notification-handle';notificationHandle.dataset.notificationHandle='open';statusBar.append(notificationHandle);
   shell=createPhoneShell({inputFocus,registry,canOpen,beforeOpen:()=>{savedFocus=doc.activeElement;beforeOpen?.();},onChange:()=>render(),onError:()=>warn('앱을 열지 못했어요. 홈이나 닫기로 돌아갈 수 있어요.')});
+  campusUi = createCampusUi({
+    doc, win, shell, registry, launch, redraw: () => render(true), btn, el,
+    root, content, title, home, getName: () => student.snapshot().nickname,
+    unread: () => {
+      const count = notifications.snapshot().unreadCount || 0;
+      return { messages: messageUnread, notifications: count, total: count };
+    }
+  });
   const unsubscribePhoto=photoMode.subscribe(shell.cameraChanged);
   function open() {return shell.open();}
   const toggleClick=()=>shell.state==='CLOSED'?open():shell.close();toggle?.addEventListener('click',toggleClick);
@@ -479,7 +492,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
     if(!shell.ownsInput)return;
     if(hidePrompt&&!hidePrompt.contains(doc.activeElement)&&['Enter','Space'].includes(event.code)){event.preventDefault();event.stopImmediatePropagation();hidePrompt.querySelector('button')?.focus();return;}
     if(event.code==='Escape'&&hidePrompt){event.preventDefault();event.stopImmediatePropagation();dismissHide();back.focus?.();return;}
-    if(event.code==='Escape'){event.preventDefault();event.stopImmediatePropagation();preferences.save();shell.back();return;}
+    if(event.code==='Escape'){event.preventDefault();event.stopImmediatePropagation();preferences.save();if(!campusUi?.backToLauncher())shell.back();return;}
     if(event.code==='Tab'){
       const items=[...(hidePrompt||root).querySelectorAll('button,input,textarea,select,a[href],summary')].filter(n=>!n.disabled&&n.getClientRects().length),index=items.indexOf(doc.activeElement);
       if(index<0||event.shiftKey&&index===0||!event.shiftKey&&index===items.length-1){event.preventDefault();items[event.shiftKey?items.length-1:0]?.focus();}
@@ -502,6 +515,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
     if(event.button!==0||hideBusy)return;
     if(pointer||gesture){cancelPointer();return;}
     const handle=event.target.closest?.('[data-notification-handle]')?.dataset.notificationHandle;
+    if(!handle && root.classList.contains('campus-launcher'))return;
     const node=event.target.closest?.('[data-app-id]');
     const free=event.target===content||event.target.closest?.('.smartphone-empty,.smartphone-clock')||event.target.classList?.contains('smartphone-grid');
     if(handle&&(shell.state==='HOME'||shell.snapshot().current?.appId==='notifications')){
@@ -562,7 +576,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   doc.addEventListener('click',legacyDaily,true);
   const clockTimer=win.setInterval(()=>{const n=content.querySelector('.smartphone-clock');if(n)n.textContent=getClock()||new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});},1000);
   return Object.freeze({root,album,shell,registry,open,close:()=>shell.close(),launch,
-    setAccount(userId){cancelPointer();motion.cancel();dismissHide();albumManager.reset();shell.close();learning?.setAccount(userId);notifications.setAccount(userId);messages.setAccount(userId);student.invalidate();album.setScope(userId);warning='';preferences.load();history.load();wallpaperKey='';void setWallpaper();},
+    setAccount(userId){campusUi?.reset();cancelPointer();motion.cancel();dismissHide();albumManager.reset();shell.close();learning?.setAccount(userId);notifications.setAccount(userId);messages.setAccount(userId);student.invalidate();album.setScope(userId);warning='';preferences.load();history.load();wallpaperKey='';void setWallpaper();},
     openMessages(recipientId){if(shell.state==='CLOSED'&&!open())return false;return shell.ownsInput && launch('messages',{recipientId});},
     capture:async(result,context)=>album.save(result,context),
     captureContext:()=>({...getCaptureContext(),scope:album.scope,capturedAtReal:new Date().toISOString()}),
@@ -589,7 +603,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
       return how==='CLOSE'?shell.close():how==='BACK'?shell.back():false;
     },
     status:()=>({...shell.snapshot(),scope:album.scope,preferences:preferences.snapshot(),albumError:album.error,messages:messages.status(),notifications:notifications.snapshot()}),
-    destroy(){cancelPointer();motion.destroy();dismissHide();albumManager.reset();shell.close();learning?.dispose();notifications.destroy();messages.setAccount(null);destroyed=true;clearHold();win.clearInterval(clockTimer);shell.destroy();album.destroy();unsubscribePhoto();
+    destroy(){campusUi?.destroy();cancelPointer();motion.destroy();dismissHide();albumManager.reset();shell.close();learning?.dispose();notifications.destroy();messages.setAccount(null);destroyed=true;clearHold();win.clearInterval(clockTimer);shell.destroy();album.destroy();unsubscribePhoto();
       toggle?.removeEventListener('click',toggleClick);doc.removeEventListener('keydown',keyboard,true);doc.removeEventListener('click',legacyProfile,true);doc.removeEventListener('click',legacyDaily,true);doc.removeEventListener('visibilitychange',visibility);win.removeEventListener('pagehide',pagehide);win.removeEventListener('message',receiveStoreMessage);
       revokeImages();if(wallpaperUrl)win.URL.revokeObjectURL(wallpaperUrl);worldVisibility(false);root.remove();}
   });

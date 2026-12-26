@@ -1,0 +1,238 @@
+// Optional campus presentation. The phone shell and the original world panels retain
+// input ownership. No game state or personal launcher preferences are copied here.
+const MODES = [['classic', '기존'], ['hud', '산책 HUD'], ['phone', '인하폰']];
+export function campusUiMode(search) {
+  const requested = new URLSearchParams(search).get('campusUi');
+  return MODES.some(([key]) => key === requested) ? requested : null;
+}
+
+// Each entry refers either to a registered app or to an existing action button.
+const TABS = [
+  ['내 활동', [
+    ['open-quest-journal', '퀘스트', 'quest'], ['open-inventory', '가방', 'inventory'],
+    ['open-wardrobe', '옷장', 'wardrobe'], ['open-mobility-book', '탈것', 'mobility'],
+    ['camera', '카메라', 'camera'], ['album', '앨범', 'album'],
+    ['open-life-skills', '생활 스킬', 'collection']
+  ]],
+  ['캠퍼스', [
+    ['maps', '지도', 'map'], ['attendance', '출석부', 'attendance'],
+    ['daily-quiz', '오늘의 퀴즈', 'quiz'], ['learning', '인덕캠퍼스', 'profile'],
+    ['induck-store', '인덕스토어', 'shop'], ['toggle-first-person', '시점 변경', 'camera'],
+    ['open-keyboard-help', '조작 도움말', 'help']
+  ]],
+  ['소통', [
+    ['messages', '메시지', 'chat'], ['notifications', '알림센터', 'notification'],
+    ['open-friends', '친구', 'friends'], ['nearby-toggle', '주변', 'friends'],
+    ['emote-toggle', '감정표현', 'profile'], ['chat-toggle', '근처 채팅', 'chat']
+  ]]
+];
+
+export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn, el,
+  root, content, title, home, getName, unread }) {
+  let mode = campusUiMode(win?.location?.search);
+  if (!mode) return null;
+  const byId = id => doc.getElementById(id);
+  const menu = byId('hud-menu'), phone = byId('phone-toggle');
+  const social = doc.querySelector('.social-cluster');
+  if (!menu || !phone || !social) return null;
+  const originalLabel = phone.getAttribute('aria-label');
+  const originalIcon = phone.textContent;
+  const style = el('link');
+  style.rel = 'stylesheet';
+  style.href = new URL('./campus-ui.css?v=1', import.meta.url).href;
+  doc.head.append(style);
+  const listeners = new win.AbortController();
+  const listen = (node, type, fn, capture = false) =>
+    node.addEventListener(type, fn, { signal: listeners.signal, capture });
+  let tab = 0, personal = false, last = '', pendingPanel = null;
+  const integrated = () => mode === 'phone';
+  function fold(open) {
+    expand.setAttribute('aria-expanded', String(open));
+    expand.setAttribute('aria-label', open ? '소통 메뉴 접기' : '소통 메뉴 열기');
+    expand.textContent = open ? '×' : '소통';
+  }
+  const expand = btn('', () => fold(expand.getAttribute('aria-expanded') !== 'true'));
+  expand.id = 'campus-social';
+  expand.setAttribute('aria-controls', 'nearby-toggle emote-toggle chat-toggle');
+  social.prepend(expand);
+  listen(doc, 'pointerdown', e => { if (!social.contains(e.target) && expand.getAttribute('aria-expanded') === 'true') fold(false); }, true);
+  listen(doc, 'keydown', e => {
+    if (e.key === 'Escape' && expand.getAttribute('aria-expanded') === 'true') {
+      fold(false);
+      expand.focus({ preventScroll: true });
+    }
+  });
+  listen(social, 'click', e => {
+    if (e.target.closest('button') !== expand && mode !== 'classic') fold(false);
+  });
+  function apply() {
+    fold(false);
+    if (mode === 'classic') delete doc.body.dataset.campusUi;
+    else doc.body.dataset.campusUi = mode;
+    phone.textContent = integrated() ? '인하폰' : originalIcon;
+    phone.setAttribute('aria-label', integrated() ? '인하폰 열기 (N)' : originalLabel);
+    expand.hidden = mode === 'classic';
+    for (const b of menuModes.children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+  }
+  function switchMode(next) {
+    if (shell.ownsInput) shell.close();
+    if (!menu.hidden) {
+      // Closing via the regular toggle click would immediately capture the PC
+      // cursor again. A comparison is UI navigation, not a return to mouselook.
+      const toggle = byId('hud-menu-toggle');
+      toggle.addEventListener('click', event => event.stopPropagation(), {once:true});
+      toggle.click();
+    }
+    mode = next;
+    reset();
+    apply();
+    phone.focus({ preventScroll: true });
+    const url = new URL(win.location.href);
+    url.searchParams.set('campusUi', mode);
+    win.history.replaceState(win.history.state, '', url);
+  }
+  function comparison() {
+    const buttons = el('div', 'campus-compare');
+    buttons.setAttribute('role', 'group');
+    buttons.setAttribute('aria-label', '화면 배치 비교');
+    for (const [key, label] of MODES) {
+      const b = btn(label, event => {
+        event.stopPropagation();
+        switchMode(key);
+      });
+      b.dataset.mode = key;
+      b.setAttribute('aria-pressed', String(mode === key));
+      buttons.append(b);
+    }
+    return buttons;
+  }
+  const menuModes = comparison();
+  menu.querySelector('.hud-menu-title').after(menuModes);
+  apply();
+
+  // Only a direct dismiss returns to the launcher. Starting a route, opening a
+  // different owner, switching accounts and leaving the page must not resurrect it.
+  function returnOnDismiss(e) {
+    const panel = pendingPanel;
+    if (panel?.hidden) pendingPanel = null;
+    if (!panel || panel.hidden || (e.type === 'keydown' ? e.key !== 'Escape' :
+      !panel.contains(e.target) || !e.target.closest('.profile-close,[data-focus-key="close"]'))) return;
+    // A browser may drain microtasks between capture and the target handler.
+    win.setTimeout(() => {
+      if (pendingPanel !== panel || !panel.hidden) return;
+      pendingPanel = null;
+      if (!listeners.signal.aborted && integrated() && !doc.hidden && shell.state === 'CLOSED') shell.open();
+    }, 0);
+  }
+  listen(doc, 'click', returnOnDismiss, true);
+  listen(win, 'keydown', returnOnDismiss, true);
+  function reset() {
+    tab = 0; last = ''; personal = false; pendingPanel = null;
+  }
+  listen(win, 'pagehide', reset);
+  listen(doc, 'visibilitychange', () => { if (doc.hidden) reset(); });
+
+  function action([id, label, icon]) {
+    const app = registry.find(item => item.id === id);
+    const target = app ? null : byId(id);
+    if (app ? !app.available() : !target || target.hidden) return null;
+    if (id === 'open-keyboard-help' && win.matchMedia('(pointer: coarse)').matches) return null;
+    const b = btn('', () => {
+      last = id;
+      if (app) { launch(id); return; }
+      if (target.disabled || target.hidden) return;
+      shell.close();
+      target.click();
+      const panelId = target.getAttribute('aria-controls');
+      const panel = panelId && byId(panelId);
+      if (panel?.matches('.profile-panel,.keyboard-shortcuts-panel') && !panel.hidden) pendingPanel = panel;
+    }, label);
+    b.dataset.campusAction = id;
+    if (target?.disabled) b.disabled = true;
+    const img = el('img');
+    img.src = new URL('../../assets/ui-icons/p0-v1/svg/' + icon + '.svg', import.meta.url).href;
+    img.alt = ''; img.draggable = false;
+    b.append(img, el('span', '', label));
+    if (id === 'messages' || id === 'notifications') {
+      const badge = el('b', 'campus-count');
+      badge.dataset.counter = id;
+      b.append(badge);
+    }
+    return b;
+  }
+  function syncCounts() {
+    const counts = unread();
+    for (const node of root.querySelectorAll('[data-counter]')) {
+      const count = counts[node.dataset.counter] || 0;
+      node.hidden = !count;
+      node.textContent = count > 99 ? '99+' : String(count);
+      node.setAttribute('aria-label', '읽지 않음 ' + count + '건');
+      const button = node.closest('button');
+      button.setAttribute('aria-label', button.querySelector('span').textContent + (count ? ', 읽지 않음 ' + count + '건' : ''));
+    }
+  }
+  function renderLauncher() {
+    title.textContent = '인하폰';
+    const card = action(['student-id', '학생증', 'student-id']);
+    card.className = 'campus-id';
+    const text = el('span');
+    text.append(el('small', '', 'INHA WORLD   /   STUDENT ID'), el('strong', '', getName()));
+    card.replaceChildren(card.firstChild, text, el('span', '', '학생증 ›'));
+    const tabs = el('div', 'campus-tabs'), grid = el('div', 'campus-grid');
+    tabs.setAttribute('role', 'group');
+    tabs.setAttribute('aria-label', '인하폰 메뉴');
+    TABS.forEach(([name], index) => {
+      const b = btn('', () => {
+        tab = index; last = ''; redraw();
+        content.querySelectorAll('.campus-tabs button')[index].focus();
+      }, name);
+      b.append(el('span', '', name));
+      b.setAttribute('aria-pressed', String(index === tab));
+      if (index === 2) {
+        const count = el('b', 'campus-count');
+        count.dataset.counter = 'total';
+        b.append(count);
+      }
+      tabs.append(b);
+    });
+    for (const item of TABS[tab][1]) {
+      const b = action(item);
+      if (b) grid.append(b);
+    }
+    const tools = el('div', 'campus-tools');
+    const apps = btn('내 앱', () => { personal = true; redraw(); content.scrollTop = 0; }, '내 앱과 홈 편집');
+    const hub = el('a', '', '메인허브');
+    hub.href = doc.querySelector('.campus-topbar .return-home').href;
+    tools.append(apps, action(['settings', '설정', 'settings']), hub);
+    content.append(card, tabs, grid, tools, comparison());
+    syncCounts();
+  }
+  function prepare(state) {
+    const direct = integrated() && state === 'HOME' && !personal;
+    root.classList.toggle('campus-launcher', direct);
+    if (state === 'CLOSED') personal = false;
+    if (state !== 'CLOSED') pendingPanel = null;
+    home.textContent = integrated() && personal ? '인하폰으로' : '홈';
+    if (direct) renderLauncher();
+    return direct;
+  }
+  function backToLauncher() {
+    if (!integrated() || !personal || shell.state !== 'HOME') return false;
+    personal = false;
+    redraw();
+    return true;
+  }
+  return {
+    prepare, syncCounts, reset, backToLauncher,
+    goHome() { personal = false; },
+    focusTarget() {
+      if (!last || !root.classList.contains('campus-launcher')) return null;
+      return content.querySelector('[data-campus-action="' + last + '"]');
+    },
+    destroy() {
+      listeners.abort();
+      mode = 'classic'; apply();
+      expand.remove(); menuModes.remove(); style.remove();
+    }
+  };
+}

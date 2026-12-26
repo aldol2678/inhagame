@@ -284,7 +284,7 @@
     "campus/icons/icon-192.png": "2e72a2ab7e1711279f468a8accec9091f9fff5723ae56066237b7f8174891302",
     "campus/icons/icon-512.png": "d6dc5f7bf59e939d6d6060b30383a51024e05ab3d13f752e2d094d96b8ec2478",
     "campus/icons/icon-maskable-512.png": "c816ecce53f927559ccf59e1a198cce7d41ff1f2fe9d46da5b51c99f256707a6",
-    "campus/index.html": "c225138ede5aad974b296b3bd94b15064e0ad041e36f6e6b5098514b0b889ebc",
+    "campus/index.html": "216ec48f763af4a4d3483d57fbfcad37d62d83baaf52e94170390fbdffb38bd1",
     "campus/induck-store-v0.2.1.html": "1f80d8a2d0c45460e1297d1c09bd85f7f9c52f9933155ffdc0a80cee6d4b6647",
     "campus/manifest.webmanifest": "3f550cbc90b8739bb2039f61e90ed3193309e8c3dcd1bca4b3d322fac5a7e1b6",
     "cinematic.css": "145f17a214eccf0348c374d4fd0b26de0147e4a0be5f7854d5217d22e2aa85e7",
@@ -827,7 +827,7 @@
     "src/guestbook/guestbook-interaction.js": "77affbba3f51ad7577d2e1518f7784949d8c743c89b19da1ee7953da2a1b59f1",
     "src/guestbook/guestbook-panel.js": "0a2206637cc435301625c6b23ba7d740a8088ce02a84adbe7efcc3b5a5b9f942",
     "src/guestbook/guestbook-renderer.js": "e59d77e5380f0d8da61a9cf856cd2fba97ca5951942becd1553aff784e328ba3",
-    "src/guestbook/guestbook-world-label.js": "0f2c52298042ae58d33be32dfbf940866539a309d1a1d99baa1ddbb73545e524",
+    "src/guestbook/guestbook-world-label.js": "618664e2c067c6fb141e3f46233d97338787ef9fb2db8d4f72e0f552ad69ce17",
     "src/guestbook/guestbook-world.js": "4ec68a2e040566e3526316e96aa1d8b83d1c6f242a16b882cd5304173d88d49b",
     "src/hawaii-ascent-geometry.js": "344ad3487074fb0933f7baabce963d0ce239e64474f8f39ab5f1efdb3d20a449",
     "src/hawaii-park-geometry.js": "4235be9c5ab07f3db19528cafc866cb3b55bb8944a04b8bc9cf2a21eab4c716b",
@@ -1080,7 +1080,7 @@
     "src/phone/phone-shell.js": "e388610f6ec7d2c90031974e777fda83c72f60a7ea163f04574f420bf3bfe352",
     "src/phone/phone-store-integration.js": "dd1d4c628edf2a3f35228aab23c1743801cb2e62bad2119aec9a027276730e47",
     "src/phone/phone-surfaces.js": "c75c937a1fd807282b6a5944c135f72901e94995fb2c7a0d20f182b784c8c4cc",
-    "src/phone/smartphone.js": "b709a174eb429a126e92ca06691dc5854a76bb058af5ed4ca976f809800aa91c",
+    "src/phone/smartphone.js": "4f31accf4cecc14f35af6bdfa13fd563ed9bf5aa24a925e84f547d31e6c49149",
     "src/phone/student-id.js": "099f2c211a5a852426b235b9f3c70d3ab31409e118ad93a23f6be62cbb624932",
     "src/photo-hall-library-geometry.js": "b07bef87e7b55de0b8e97a6a12262159839e7a0dc5bbef0d4619f87b3ec8d461",
     "src/photo/inkyung-photo-point.js": "069b728b5a599af790a1915b55576a14f13b964db265c97d3268644d367bc4a9",
@@ -1248,6 +1248,8 @@
     "src/transit/backgate-transit-interaction.js": "01f80db6097f0222b011549c77e95f2c2ac58a41ac27f19def217917b8b72f8e",
     "src/transit/backgate-transit-layout.js": "3c4807a3d9e279e1183865622ef636ddcfcc4fbb45121394e73b704c5ffd36bf",
     "src/transit/backgate-transit-panel.js": "22181ca76c3e82c3e22449403bfb4e935987d9d6d0d2bfe0568313ef750eb7c5",
+    "src/ui/campus-ui.css": "88f1ac1b0258f699cd8de733ee7981310828c7351bd67e30ea9c1694f2629f7a",
+    "src/ui/campus-ui.js": "e8c838ae0e837e0063611031c722b272ce9f194fa142bfa7039223e474cc72d4",
     "src/ui/ui-icon-runtime.js": "0307e954fe9d454bff1d1820bd4a93fbdd1cc0d46f3524fb7af09b4f001b7647",
     "src/view-distance-settings.js": "dfcacadf8561370cb705b75677abe8b442a65b5db44e44164f27c5895a38466d",
     "src/view-distance.js": "c119b38912238ce47490966ce38eeb08d89b8bbbaad1dbf5ef45a122daf540ad",
@@ -1576,6 +1578,9 @@
     "src/jeongseok/interior-renderer.js",
     "src/jeongseok/interior-rooms.js",
     "src/jeongseok/lobby-layout.js",
-    "src/rooms/room-transition.js"
+    "src/rooms/room-transition.js",
+    "src/ui/campus-ui.js",
+    "src/phone/smartphone.js",
+    "src/guestbook/guestbook-world-label.js"
   ]
 }
