@@ -1,3 +1,4 @@
+import { createJournalView } from './campus-journal-view.js';
 import { createCampusFind } from './campus-find-view.js';
 import { createExploreView } from './campus-explore-view.js';
 import { connectCommunity } from './campus-community.js';
@@ -37,7 +38,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const originalIcon = phone.textContent;
   const style = el('link');
   style.rel = 'stylesheet';
-  style.href = new URL('./campus-ui.css?v=30', import.meta.url).href;
+  style.href = new URL('./campus-ui.css?v=33', import.meta.url).href;
   const controls = el('link');
   controls.rel = 'stylesheet';
   controls.href = new URL('./campus-controls.css?v=21', import.meta.url).href;
@@ -58,6 +59,9 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     const destination = campusWalk?.find?.navigation?.destination;
     if (destination?.mapSourceId === 'campus') mapHistory.remember(destination,'campus');
   }
+  const journal = campusWalk?.journal ? createJournalView({
+    doc, win, content, title, btn, el, shell, redraw, service: campusWalk.journal
+  }) : null;
   const explore = campusWalk?.explore ? createExploreView({
     doc, win, root, content, title, btn, el, shell, redraw, remember, service: campusWalk.explore
   }) : null;
@@ -148,7 +152,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   listen(doc, 'click', returnOnDismiss, true);
   listen(win, 'keydown', returnOnDismiss, true);
   function reset() {
-    finder?.clear(); explore?.clear();
+    finder?.clear(); explore?.clear(); journal?.clear();
     tab = 0; last = ''; personal = false; pendingPanel = null;
   }
   listen(win, 'pagehide', reset);
@@ -221,6 +225,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
       const b = action(item);
       if (b) grid.append(b);
     }
+    if (tab === 0) journal?.addTile(grid);
     const tools = el('div', 'campus-tools');
     const apps = btn('내 앱', () => { personal = true; redraw(); content.scrollTop = 0; }, '내 앱과 홈 편집');
     const hub = el('a', '', '메인허브');
@@ -286,16 +291,17 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     if (state !== 'CLOSED') pendingPanel = null;
     home.textContent = integrated() && personal ? '인하폰으로' : '홈';
     root.querySelector('.smartphone-header button')?.setAttribute('aria-label', direct ? '캠퍼스로 돌아가기' : '뒤로');
-    if (!direct) explore?.clear();
-    const exploring = direct && !finder?.active && explore?.render();
-    if (finder?.prepare(direct,state,!exploring)) return true;
-    if (exploring) {
+    if (!direct) { explore?.clear(); journal?.clear(); }
+    const reading = direct && !finder?.active && journal?.render();
+    const exploring = direct && !reading && !finder?.active && explore?.render();
+    if (finder?.prepare(direct,state,!exploring && !reading)) return true;
+    if (exploring || reading) {
       root.querySelector('.smartphone-header button')?.setAttribute('aria-label', '뒤로');
     } else if (direct) renderLauncher();
     return direct;
   }
   function backToLauncher() {
-    if (finder?.back()) return true;
+    if (journal?.back() || finder?.back()) return true;
     if (explore?.back()) return true;
     if (!integrated() || !personal || shell.state !== 'HOME') return false;
     personal = false;
@@ -305,13 +311,13 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   return {
     prepare, syncCounts, reset, backToLauncher, studentCard:community.studentCard,
     composing: event => finder?.composing(event),
-    goHome() { finder?.clear(); personal = false; explore?.clear(); },
+    goHome() { journal?.clear(); finder?.clear(); personal = false; explore?.clear(); },
     focusTarget() {
       if (!last || !root.classList.contains('campus-launcher')) return null;
       return content.querySelector('[data-campus-action="' + last + '"]');
     },
     destroy() {
-      finder?.destroy(); explore?.destroy(); listeners.abort(); community.destroy();
+      journal?.clear(); finder?.destroy(); explore?.destroy(); listeners.abort(); community.destroy();
       mode = 'classic'; apply();
       expand.remove(); menuModes.remove(); activities.remove(); apps.remove(); controls.remove(); style.remove();
     }

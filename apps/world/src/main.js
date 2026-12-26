@@ -82,6 +82,7 @@ import { createExitCue } from "./ui/campus-exit.js";
 import { campusWalkEnabled } from "./ui/campus-mode.js";
 import { createCampusComfort } from "./ui/campus-comfort.js";
 import { bindWalkFocus, createCampusStops, returnGuard } from "./ui/campus-stops.js";
+import { createWalkJournal } from "./ui/campus-journal.js";
 import { createCampusExplore } from "./ui/campus-explore.js";
 import { createWalkHud, walkShortcut } from "./ui/campus-walk.js";
 import { createContextActionController } from "./context-action.js";
@@ -2705,6 +2706,12 @@ const explore = walkInstalled && navigation && startupParams.get('campusExplore'
     busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active)
   }) : null;
 if (explore) window.addEventListener('pagehide', explore.clear);
+const journal = walkInstalled && navigation && startupParams.get('campusJournal') === '1'
+  ? createWalkJournal({
+    ...walkContext, position: () => player.getLocalPosition(),
+    source: () => campusMapDataSource, guide: () => campusNavigation
+  }) : null;
+if (journal) window.addEventListener('pagehide', journal.clear);
 const stops = walkInstalled ? createCampusStops({
   onLakeFinish: explore?.finish,
   ...walkContext, doc: document, inputFocus, position: () => player.getLocalPosition(),
@@ -2717,7 +2724,7 @@ const stops = walkInstalled ? createCampusStops({
   guide: setNavigationTarget, camera: () => photoMode.open({ origin: 'POSTCARD' }), warn: showWorldStatus
 }) : null;
 const campusWalk = walkInstalled ? {
-  explore,
+  explore, journal,
   find: startupParams.get('campusFind') === '1' ? {
     ...walkContext, position: () => player.getLocalPosition(),
     source: () => campusMapDataSource, guide: () => campusNavigation,
@@ -3275,6 +3282,7 @@ try {
     roomFunctionAccountId = nextRoomFunctionAccountId;
     if (roomFunctionIdentityChanged) {
       explore?.clear();
+      journal?.clear();
       personalRoomInteraction?.cancelOpen?.();
       rooms?.cancelPending?.();
       inkyungWaterPath.close("ACCOUNT_CHANGE");

@@ -161,6 +161,7 @@ function identityHarness() {
   });
   const noop = () => {}, client = { setAccount: noop };
   const context = createContext({ online, social, follow, accompany, FollowStopReason: { OFFLINE: "OFFLINE" },
+    journal: { clear: () => log.push("journal.clear") },
     explore: { clear: () => log.push("explore.clear") },
     lobbyPresenceSummary: { setFriends: (friends) => log.push(`setFriends:${friends === null ? "null" : friends.map((f) => f.userId).join(",")}`), update: noop },
     playerCard: { close: () => log.push("playerCard.close") },
@@ -209,6 +210,7 @@ test("main.js: a late friends list for A never reaches the summary after B signs
   h.signIn(null);
   h.signIn(B);
   const bLoad = h.fake.calls[1];
+  assert.equal(h.log.filter((entry) => entry === "journal.clear").length, 3, "discard all visits on identity change");
   assert.equal(h.log.filter((entry) => entry === "explore.clear").length, 3, "guest → A → guest → B");
   h.log.length = 0;
   aLoad.resolve(listOf([X]));
