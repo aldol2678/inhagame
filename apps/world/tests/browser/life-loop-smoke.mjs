@@ -7,6 +7,7 @@
 // The World is offline as in every smoke (harness.mjs) and shows its new graphics (?look=anime). Nobody is put
 // anywhere: every way is walked. The test only turns the camera, as a hand on the mouse would: towards the next
 // goal, or on the long ways between the yard and the dorm only to where the arrow of the chip points.
+// LIFE_LOOP_UI=phone or hud does the same round in the new campus UI, which the public build shows (?campusUi=).
 // Pictures and result.json go to test-results/life-loop/<name>/. LIFE_LOOP_SCALE=2 takes them at double density.
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -16,9 +17,11 @@ import { installSyntheticHousingAuthority } from "./housing-synthetic-authority.
 
 const name = process.argv[2] ?? "phone", mobile = name === "phone", signedIn = name === "account";
 assert.ok(["phone", "pc", "account"].includes(name), "phone, pc or account");
+const ui = process.env.LIFE_LOOP_UI ?? "";
+assert.ok(["", "phone", "hud"].includes(ui), "LIFE_LOOP_UI is phone or hud");
 const STEP_MS = 60_000; // software rendering draws a few pictures a second
 const viewport = { phone: { width: 390, height: 844 }, pc: { width: 1280, height: 720 }, account: { width: 960, height: 600 } }[name];
-const world = new URL("../../", import.meta.url), out = fileURLToPath(new URL(`../../test-results/life-loop/${name}/`, world));
+const world = new URL("../../", import.meta.url), out = fileURLToPath(new URL(`../../test-results/life-loop/${name}${ui && `-${ui}`}/`, world));
 await mkdir(out, { recursive: true });
 
 const smoke = await startSmoke({ viewport, contextOptions: { deviceScaleFactor: Number(process.env.LIFE_LOOP_SCALE ?? 1), ...(mobile ? { hasTouch: true, isMobile: true } : {}) } });
@@ -136,7 +139,8 @@ try {
     }
     await page.setViewportSize(viewport); await page.waitForTimeout(700);
   }
-  const HUD = ["#joystick", "#run", "#jump", "#transport-action", "#minimap", ".location-chip", "#phone-toggle", "#hud-menu-toggle", ".social-cluster"];
+  const HUD = ["#joystick", "#run", "#jump", "#transport-action", "#minimap", ".location-chip", "#phone-toggle", "#hud-menu-toggle", ".social-cluster",
+    "#nav-guidance", "#auto-move-hud", "#campus-exit", "#campus-cycle"];
 
   // Where a piece is put in the room. It lies ahead of whoever carries it, and before the door it may not lie. So
   // these walks end well before their goal: whoever passes it turns round and looks anywhere.
@@ -145,6 +149,12 @@ try {
   // ---- the round -----------------------------------------------------------------------------------------
   async function round() {
     await photo("enter");
+    // The way to a place on the map has a bar of its own; the goal keeps clear of it.
+    await page.evaluate(() => window.__INHAGAME_P0__.navigation.setDestination({ x: 0, z: 0 }));
+    await until("the way is shown", () => !document.getElementById("nav-guidance").hidden);
+    await screens("guided", ["#life-loop-chip"], HUD);
+    await page.evaluate(() => window.__INHAGAME_P0__.navigation.clearDestination());
+    await until("the way is gone", () => document.getElementById("nav-guidance").hidden);
     await walkTo(30.6, -81.3, .3); await gather(1, "gather");
     await walkTo(30.3, -74.2, .3); await gather(2);
     await walkTo(36.2, -76.7, .3);
@@ -334,7 +344,7 @@ try {
     assert.deepEqual(Object.keys(busy).filter(call => !(call in before) && !/^fetch \/assets\/audio\//.test(call)), [], "and for nothing it had not asked for before");
   }
 
-  await open(() => page.goto(`${smoke.origin}/campus/?life=loop&look=anime&envTime=day&envWeather=clear`, { waitUntil: "domcontentloaded", timeout: TIMEOUT_MS }));
+  await open(() => page.goto(`${smoke.origin}/campus/?life=loop&look=anime&envTime=day&envWeather=clear${ui && `&campusUi=${ui}`}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT_MS }));
   if (!mobile) await page.mouse.click(viewport.width / 2, viewport.height * .42);
   const opened = requests.length;
   await (signedIn ? account() : round());

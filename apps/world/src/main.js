@@ -81,6 +81,7 @@ import { createChatPanel } from "./online/chat-panel.js";
 import { createSeatInteraction } from "./seat-interaction.js";
 import { personalRoomSeatAnchors, personalRoomSeatZone, resolveRoomSeatStandPoint } from "./rooms/personal-room-seats.js";
 import { campusSpawn } from './campus-spawn.js';
+import { createExitCue } from "./ui/campus-exit.js";
 import { createContextActionController } from "./context-action.js";
 import { createRoomPhotoStory } from "./rooms/room-photo-story.js";
 import { createPhotoMode } from "./photo/photo-mode.js";
@@ -475,6 +476,7 @@ let inkyungLivingMoment = createInkyungLivingMoment({
 });
 const core15Funnel = npcTestMode ? null : createCore15FunnelTelemetry();
 core15Funnel?.startSession();
+const campusExit = createExitCue(document);
 const contextActions = createContextActionController({
   button: document.getElementById("context-action"),
   shortcut: "F",
@@ -2842,6 +2844,7 @@ app.on("update", (dt) => {
   if (inBiryong) zoneEl.textContent = biryongPlace?.displayName ?? "비룡권 외곽길";
   const place = inBiryong ? biryongPlace : rooms.insideRoom ? null : places.update(pos);
   updateWorldContextActions(contextActionDeps, dt, pos, inside, inBiryong, place);
+  campusExit(rooms.insideRoom && rooms.currentSpace, pos, orbit.yaw, contextActions.suspended);
   if (!inside && !npcTestMode && !firstPlayerMovement && ((pos.x-spawn.x)**2+(pos.z-spawn.z)**2) > 4) {
     firstPlayerMovement = true;
     // Walking is already working; prioritize the model immediately if a player mounts sooner.

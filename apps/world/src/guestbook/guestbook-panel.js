@@ -116,7 +116,9 @@ export function createGuestbookPanel({
     identity.type = "button";
     identity.setAttribute("aria-label", `${entry.nickname} 프로필 보기`);
     identity.title = "프로필 보기";
-    identity.append(el("span", "guestbook-avatar", AVATAR[entry.avatar] ?? AVATAR.classic));
+    const avatar = el("span", "guestbook-avatar", AVATAR[entry.avatar] ?? AVATAR.classic);
+    if (doc.body?.dataset?.campusUi) avatar.dataset.portrait = Object.hasOwn(AVATAR, entry.avatar) ? entry.avatar : "classic";
+    identity.append(avatar);
     identity.append(el("strong", "", entry.nickname));
     if (entry.inhaVerified) {
       const badge = el("span", "guestbook-verified", "✓ 인하대");
@@ -240,7 +242,7 @@ export function createGuestbookPanel({
 
     const head = el("div", "guestbook-panel-head");
     const titles = el("div", "guestbook-panel-titles");
-    titles.append(el("h2", "", "📖 정문 방명록"), el("p", "", "인하월드에 남겨진 발자국"));
+    titles.append(el("h2", "", doc.body?.dataset?.campusUi ? "정문 방명록" : "📖 정문 방명록"), el("p", "", "인하월드에 남겨진 발자국"));
     const close = el("button", "profile-close", "×");
     close.type = "button";
     close.setAttribute("aria-label", "방명록 닫기");

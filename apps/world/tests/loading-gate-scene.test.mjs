@@ -105,3 +105,14 @@ test('the pictures are small, local, recorded, and only one of the two is loaded
   assert.match(rule(phone, '.journey-gate-view'), /background-image: url\("\.\/loading-gate-tall\.webp"\)/);
   assert.ok(!assets.some(asset => /induck-popup/.test(asset.path)), 'the drawing that was turned down is gone');
 });
+
+test('the new entry colours the loading screen and leaves the picture and its layout alone', async () => {
+  // campus-entry.css is loaded last and is the stronger one: a box, a size or display: none in it takes the picture away.
+  const entry = (await readFile(new URL('../src/ui/campus-entry.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.equal(entry.split('#world-loading {').length, 2, 'one block for the loading screen');
+  const from = entry.indexOf('#world-loading {') + '#world-loading {'.length, block = entry.slice(from, entry.indexOf('\n}', from));
+  assert.doesNotMatch(entry.replace(block, ''), /world-loading-|journey/, 'and nothing about it elsewhere');
+  assert.doesNotMatch(block, /world-loading-(?:scene|card)|journey|\bh1\b/);
+  assert.doesNotMatch(block, /display:\s*none|position:|font-size:/);
+  assert.doesNotMatch(block.replace(/&[^{]*\{[^}]*\}/g, ''), /[a-z-]+:/, 'nothing for the screen itself');
+});

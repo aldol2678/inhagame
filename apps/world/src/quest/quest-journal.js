@@ -1,3 +1,5 @@
+import { landmark } from '../ui/campus-places.js';
+import { getQuestDefinition, QUEST_ID_MAIN_FIRST_CAMPUS } from './quest-registry.js';
 import { QUEST_STATE, QUEST_TYPE } from './quest-runtime.js';
 
 const STATE_TEXT = Object.freeze({
@@ -69,8 +71,50 @@ export function createQuestJournal({
     return selectedQuestId;
   };
 
+  const enhanced = () => Boolean(doc.body?.dataset?.campusUi);
+
+  // A signed-out tour is a collection of directions. It cannot advance or
+  // unlock an account quest, and carries no completion or reward indicators.
+  function tourPreview() {
+    const tour = getQuestDefinition(QUEST_ID_MAIN_FIRST_CAMPUS);
+    const section = el('section','campus-tour-preview');
+    const targets = [...new Set(tour.objectives.map(o => o.navigationTarget).filter(id => landmark(id)))];
+    const photo = el('div','campus-tour-photo');
+    const tabs = el('div','campus-tour-stops');
+    tabs.setAttribute('role','group');
+    tabs.setAttribute('aria-label','미리 볼 탐방 장소');
+    const caption = el('p','campus-tour-note');
+    caption.setAttribute('aria-live','polite');
+    const go = el('button','quest-journal-primary');
+    go.type = 'button';
+    let chosen;
+    function select(id) {
+      chosen = id;
+      const place = landmark(id);
+      const thumb = el('img','');
+      thumb.alt = ''; thumb.src = place.image;
+      photo.replaceChildren(thumb, el('small','','탐방 미리보기'), el('strong','',tour.title));
+      caption.textContent = place.note;
+      go.textContent = place.name + ' 길 안내';
+      for (const btn of tabs.children) btn.setAttribute('aria-pressed',String(btn.dataset.stop === id));
+    }
+    for (const [index,id] of targets.entries()) {
+      const btn = el('button','', (index+1) + '  ' + landmark(id).name);
+      btn.type = 'button'; btn.dataset.stop = id;
+      focusTarget(btn, 'tour:' + id);
+      btn.addEventListener('click', () => select(id));
+      tabs.append(btn);
+    }
+    select(targets[0]);
+    focusTarget(go, 'tour:guide');
+    go.addEventListener('click', () => onNavigate(chosen,tour));
+    section.append(photo,tabs,caption,go);
+    return section;
+  }
+
   const renderEmpty = (body, snapshot) => {
     if (!snapshot.signedIn) {
+      if (enhanced() && tab === QUEST_TYPE.MAIN) body.append(tourPreview());
       body.append(el('p', 'quest-journal-empty', '로그인하면 메인·서브 퀘스트 진행도가 계정에 저장돼요.'));
       return;
     }
@@ -119,7 +163,20 @@ export function createQuestJournal({
     meter.max = Math.max(1, quest.progress.total);
     meter.value = Math.min(quest.progress.completed, quest.progress.total);
     progress.append(el('span', '', '진행도'), progressText, meter);
+    meter.setAttribute('aria-label', '목표 진행도');
     detail.append(progress);
+    if (enhanced()) {
+      const place = landmark(quest.currentObjective?.navigationTarget);
+      if (place) {
+        const stop = el('div', 'campus-goal');
+        if (place.image) {
+          const image = el('img',''); image.alt = ''; image.src = place.image;
+          stop.append(image);
+        }
+        stop.append(el('strong','', '목적지 · ' + place.name));
+        detail.append(stop);
+      }
+    }
 
     if ([QUEST_STATE.ACTIVE, QUEST_STATE.AVAILABLE].includes(quest.state)) {
       const actions = el('div', 'quest-journal-actions');
@@ -158,9 +215,9 @@ export function createQuestJournal({
 
     const head = el('div', 'shop-panel-head');
     const titles = el('div', 'shop-panel-titles');
-    const title = el('h2', '', '📜 퀘스트');
+    const title = el('h2', '', enhanced() ? '퀘스트' : '📜 퀘스트');
     title.id = 'quest-journal-title';
-    titles.append(title, el('p', 'quest-journal-summary', '진행 중인 목표와 완료 기록을 한곳에서 확인합니다.'));
+    titles.append(title, el('p', 'quest-journal-summary', enhanced() ? (snapshot.signedIn ? '현재 목표와 완료 기록' : '캠퍼스 탐방 안내') : '진행 중인 목표와 완료 기록을 한곳에서 확인합니다.'));
     closeButton = el('button', 'profile-close', '×');
     closeButton.type = 'button';
     focusTarget(closeButton, 'close');
@@ -202,10 +259,18 @@ export function createQuestJournal({
         const name = el('strong', '', displayTitle(quest));
         const meta = el('span', '', `${STATE_TEXT[quest.state] ?? quest.state} · ${quest.progress.completed}/${quest.progress.total}`);
         button.append(name, meta);
+        if (enhanced() && quest.state !== QUEST_STATE.LOCKED && quest.progress.total > 0) {
+          const bar = el('progress','campus-quest-meter');
+          bar.setAttribute('aria-hidden','true');
+          bar.max = quest.progress.total;
+          bar.value = Math.min(quest.progress.completed, bar.max);
+          button.append(bar);
+        }
         if (quest.tracked) button.append(el('small', 'quest-journal-tracked', '추적 중'));
         button.addEventListener('click', () => {
           selectedQuestId = quest.questId;
           render();
+          if (enhanced()) panel.querySelector('.quest-journal-detail')?.scrollIntoView({block:'nearest'});
         });
         list.append(button);
       }

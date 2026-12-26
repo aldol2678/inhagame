@@ -172,6 +172,13 @@ body[data-lobby-transition="true"] > :is(.life-chip, .life-marks, .life-place-ba
   .life-mark, .life-bar span { transition: none; }
 }
 
+/* The new campus UI (src/ui/campus-ui.css) puts the guidance of a route, or the way out of the library, on the left
+   where the goal stands: the goal moves below it. Only a phone held sideways has the guidance elsewhere. */
+@media not all and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  body[data-campus-ui]:has(> :is(#nav-guidance, #auto-move-hud, #campus-exit):not([hidden])) > .life-chip { top: calc(var(--world-right-rail-top) + 54px); }
+  body[data-campus-ui]:has(> #nav-guidance:not([hidden])):has(> #auto-move-hud:not([hidden])) > .life-chip { top: calc(var(--world-right-rail-top) + 106px); }
+}
+
 /* Noninteractive, persistent notice when another tab owns the local rehearsal. */
 .life-session-notice { cursor: default; pointer-events: none; font-size: 13px; line-height: 1.4; }
 .life-session-notice::after { content: none !important; }

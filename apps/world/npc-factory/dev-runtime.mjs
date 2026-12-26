@@ -1,3 +1,4 @@
+import { askFirstWalk } from '../src/ui/campus-prompts.js';
 import { crowdOptions, inCrowdNeighborhood, crowdPlazaSlots } from './campus-crowd-spike.mjs';
 import { createDialogueIcon, dialogueIconFor } from './campus-dialogue-icons.mjs';
 import * as pc from 'playcanvas';
@@ -853,23 +854,32 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
     const actorId = actor.id;
     const event = quest.eventForNpc(actorId);
     if (event) {
-      const button = addDialogueChoice(questChoiceLabel(event), async () => {
+      const session = dialogueSession;
+      const active = () => activeConversation?.id === actorId && dialogueSession === session &&
+        session?.snapshot().state === NPC_DIALOGUE_STATE.QUEST;
+      const advance = async () => {
         button.disabled = true;
         line.textContent = '진행 상태 확인 중…';
         setPlayerDialogueLine(button.textContent);
         try {
           const result = await quest.advanceNpc(actorId);
-          if (activeConversation?.id === actorId &&
-              dialogueSession?.snapshot().state === NPC_DIALOGUE_STATE.QUEST)
+          if (active())
             line.textContent = result?.line ?? '로그인 상태를 확인한 뒤 다시 시도해 주세요.';
         } catch {
-          if (activeConversation?.id === actorId &&
-              dialogueSession?.snapshot().state === NPC_DIALOGUE_STATE.QUEST)
+          if (active())
             line.textContent = '지금은 진행 상태를 저장하지 못했어요. 다시 시도해 주세요.';
         } finally {
-          if (activeConversation?.id === actorId && dialogueSession?.snapshot().state === NPC_DIALOGUE_STATE.QUEST)
-            renderQuestMenu(actor, { keepLine: true });
+          if (active()) renderQuestMenu(actor, { keepLine: true });
         }
+      };
+      const button = addDialogueChoice(questChoiceLabel(event), () => {
+        if (!active() || button.disabled) return;
+        if (!production || !document.body.dataset.campusUi || event !== 'start') return advance();
+        askFirstWalk({
+          owner:conversation, trigger:button, speaker:actor.name,
+          current:() => active() && quest.eventForNpc(actorId) === event,
+          onAccept:advance
+        });
       }, { className: 'npc-quest-choice' });
     }
     const sideChoice = sideEvent?.npcChoice?.(actorId);
@@ -1529,6 +1539,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
       label: `${withAnd(target.actor.name)} 대화`,
       compactLabel: '대화',
       shortcut: 'F',
+      targetId: target.actor.id,
       priority: 300,
       distance: target.distance,
       trigger: openConversation

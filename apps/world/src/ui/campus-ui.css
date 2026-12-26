@@ -1,0 +1,274 @@
+/* Opt-in campus comparison. No geometry, movement or interaction hit boxes are moved. */
+body[data-campus-ui] {
+  --campus-ink: #112e46ed;
+  --campus-yellow: #ffdb70;
+  --campus-line: 1px solid #d2edff75;
+  --campus-r: 15px;
+}
+.campus-compare {
+  display: flex;
+  gap: 4px;
+  margin: 10px 0;
+  border-radius: 15px;
+  background: #091d32c9;
+  padding: 4px;
+}
+:is(#hud-menu, .smartphone) .campus-compare button {
+  flex: 1;
+  font: 700 12px/1.2 system-ui,sans-serif;
+  padding: 4px;
+  color: white;
+  background: transparent;
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  cursor: pointer;
+}
+:is(#hud-menu, .smartphone) .campus-compare button[aria-pressed=true] {
+  background: #ffdb70;
+  color: #112e46;
+}
+body[data-campus-ui] .campus-topbar .location-chip {
+  border-radius: var(--campus-r);
+  justify-self: start;
+  border: var(--campus-line);
+  color: white;
+  max-width: min(310px,100%);
+  background: var(--campus-ink);
+}
+body[data-campus-ui] .location-chip > span:first-child {
+  font-size: 0;
+  border: 3px solid var(--campus-yellow);
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  width: 12px;
+  height: 12px;
+  flex: none;
+  margin-right: 3px;
+}
+body[data-campus-ui=phone] .campus-topbar {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+body[data-campus-ui=phone] .campus-topbar :is(.return-home,#hud-menu-toggle) { display: none; }
+body[data-campus-ui=phone] #phone-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  height: 44px;
+  font: 800 14px/1 system-ui,sans-serif;
+  background: var(--campus-yellow);
+  color: #112e46;
+  border: 1px solid #ffeeb8;
+  box-shadow: 0 4px 14px #09213b40;
+}
+body[data-campus-ui=phone] #phone-toggle::before {
+  content: "";
+  width: 10px;
+  height: 16px;
+  border: 2px solid;
+  border-radius: 4px;
+  background: radial-gradient(circle at 50% 82%, currentColor 1px, transparent 1.5px);
+}
+body[data-campus-ui] #joystick { background: #102c473d; border-color: #ffffffab; }
+body[data-campus-ui] #joystick-knob { background: #fffffff0; box-shadow: 0 3px 7px #1234; }
+body[data-campus-ui] :is(#run,#jump,#descend) {
+  background: #0f2a42c9;
+  border: var(--campus-line);
+  box-shadow: 0 3px 9px #041d353d;
+}
+body[data-campus-ui] #run[aria-pressed=true] { background: #106759; border: 2px solid #9effe1; }
+body[data-campus-ui] :is(#run[aria-label^="달리기"],#jump[aria-label=점프]) { font-size: 0; }
+body[data-campus-ui] #run[aria-label^="달리기"]::after,
+body[data-campus-ui] #jump[aria-label=점프]::after { font: 800 13px/1.1 system-ui,sans-serif; }
+body[data-campus-ui] #run[aria-label^="달리기"]::after { content: "달리기"; }
+body[data-campus-ui] #run[aria-label^="달리기"][aria-pressed=true]::after { content: "걷기"; }
+body[data-campus-ui] #jump[aria-label=점프]::after { content: "점프"; }
+body[data-campus-ui] #context-action:not(:disabled) {
+  background: var(--campus-yellow);
+  color: #112e46;
+  border: 1px solid #ffeeb8;
+}
+body[data-campus-ui] #transport-action {
+  background: var(--campus-ink);
+  border: var(--campus-line);
+  border-radius: var(--campus-r);
+}
+body[data-campus-ui] #campus-social {
+  font: 800 12px/1 system-ui,sans-serif;
+  width: 48px;
+  height: 44px;
+  cursor: pointer;
+  color: white;
+  border-radius: 16px;
+  background: var(--campus-ink);
+  border: var(--campus-line);
+  pointer-events: auto;
+}
+body[data-campus-ui] #campus-social[aria-expanded=true] { font-size: 22px; }
+body[data-campus-ui] #campus-social[aria-expanded=false] ~ button { display: none; }
+body[data-campus-ui].joystick-right .social-cluster { flex-direction: row-reverse; }
+body[data-campus-ui] :is(#nav-guidance,#auto-move-hud) {
+  top: var(--world-right-rail-top);
+  left: max(12px,env(safe-area-inset-left));
+  right: auto;
+  width: min(245px, calc(100vw - var(--world-right-rail-map-size) - 36px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width: none;
+  height: 48px;
+  gap: 6px;
+  padding: 1px 2px 1px 8px;
+  background: var(--campus-ink);
+  border: var(--campus-line);
+}
+body[data-campus-ui]:has(> #nav-guidance:not([hidden])) #auto-move-hud {
+  top: calc(var(--world-right-rail-top) + 52px);
+}
+body[data-campus-ui] .nav-guidance-text { flex: 1 1 auto; min-width: 0; }
+body[data-campus-ui] .nav-guidance-text > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+body[data-campus-ui] .nav-guidance-cancel { min-width: 44px; height: 44px; }
+body[data-campus-ui] :is(.auto-move-resume,.auto-move-pause) { font-size: 12px; width: auto; }
+body[data-campus-ui]:has(> :is(#nav-guidance,#auto-move-hud):not([hidden])) > :is(#tour,#quest-hud) { display: none; }
+body[data-campus-ui] #minimap { top: var(--world-right-rail-top); }
+body[data-campus-ui] .minimap-frame { stroke: #e4f2f8d9; stroke-width: 2; }
+body[data-campus-ui] :focus-visible { outline: 3px solid #ffc43d; outline-offset: 1px; }
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
+  body[data-campus-ui] .campus-topbar { height:44px; }
+  body[data-campus-ui] .world-time-chip { display:none; }
+  body[data-campus-ui] :is(#nav-guidance,#auto-move-hud) {
+    left: auto;
+    right: var(--ls-chip-right);
+    width: min(220px,calc(100vw - var(--ls-chip-right) - 185px));
+  }
+  body[data-campus-ui] #campus-social[aria-expanded=true] ~ button { width:44px; height:44px; }
+  body[data-campus-ui] .social-cluster:has(#campus-social[aria-expanded=true]) {
+    display:grid;
+    grid-template-columns: repeat(2,48px);
+    gap: 4px;
+  }
+  body[data-campus-ui] .social-cluster #campus-social { grid-row: 2; }
+}
+@media (pointer:fine) and (min-width:700px) {
+  body[data-campus-ui=phone] .smartphone { justify-items:end; padding-right:max(24px,env(safe-area-inset-right)); }
+}
+body[data-campus-ui=phone] .smartphone-frame {
+  border-width: 2px;
+  border-color: #c3e4fc99;
+  border-radius: 28px;
+}
+body[data-campus-ui=phone] .smartphone-home-button { min-height:44px; }
+.campus-launcher .smartphone-frame {
+  color: #112f45;
+  background: #f4f7f4;
+}
+.campus-launcher .smartphone-wallpaper,
+.campus-launcher .smartphone-statusbar,
+.campus-launcher .smartphone-footer { display:none; }
+.campus-launcher .smartphone-header {
+  padding: 12px 13px 6px;
+  color: #12344a;
+}
+.campus-launcher .smartphone-header h2 { font-size: 17px; letter-spacing: -.04em; }
+.campus-launcher .smartphone-header button { background: #e2eceb; }
+.campus-launcher .smartphone-content {
+  padding: 8px 14px 16px;
+  overflow-x: hidden;
+}
+.campus-launcher .campus-id {
+  width: 100%;
+  border-radius: 19px;
+  padding: 17px 13px;
+  text-align: left;
+  display: grid;
+  grid-template-columns:44px minmax(0,1fr) auto;
+  gap:10px;
+  align-items:center;
+  color:white;
+  background: radial-gradient(ellipse at 100% 100%, #26716d 0 22%, transparent 22.5%),
+              radial-gradient(ellipse at 100% 100%, #1b5859 0 38%, transparent 38.5%), #123d4b;
+}
+.campus-id img { width:44px; }
+.campus-id small { display:block; font:700 10px/1.4 system-ui,sans-serif; color:#ffdf83; }
+.campus-id strong { display:block; font-size:19px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.campus-id span:last-child { font-size:13px; font-weight:700; }
+.campus-tabs,.campus-grid,.campus-tools {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.campus-tabs { padding: 3px; gap: 2px; background: #e1ebe8; border-radius: 15px; }
+.campus-launcher :is(.campus-tabs,.campus-grid,.campus-tools) :is(button,a) {
+  position:relative;
+  font: 750 13px/1.4 system-ui,sans-serif;
+  background: white;
+  color: #17384b;
+  border: 1px solid #dce7e4;
+  border-radius: 13px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap: 5px;
+  padding: 4px;
+  min-height: 44px;
+  text-decoration: none;
+}
+.campus-launcher .campus-tabs button { background: transparent; border: 0; }
+.campus-launcher .campus-tabs button[aria-pressed=true] { background: white; box-shadow:0 2px 5px #153e4b15; }
+.campus-launcher .campus-grid button { min-height: 83px; flex-direction:column; }
+.campus-grid img { width: 33px; height: 33px; }
+.campus-tools img { width: 20px; }
+.campus-count:not([hidden]) {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  padding: 2px 4px;
+  border-radius: 10px;
+  background:#ad331d;
+  color:white;
+  font-size:10px;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .campus-launcher .smartphone-content {
+    display: grid;
+    grid-template-columns: 40% 1fr;
+    grid-template-rows: auto auto 1fr;
+    gap: 6px 10px;
+    align-content:start;
+  }
+  .campus-launcher .smartphone-header { padding: 3px 12px; }
+  .campus-launcher .campus-id { grid-area:1 / 1; padding: 7px; gap: 5px; }
+  .campus-id img { width:32px; }
+  .campus-id small { font-size:9px; }
+  .campus-id strong { font-size:15px; }
+  .campus-launcher .campus-tools { grid-area:2 / 1; }
+  .campus-launcher .campus-compare { grid-area:3 / 1; align-self:start; }
+  .campus-launcher .campus-tabs { grid-area:1 / 2; }
+  .campus-launcher .campus-grid { grid-area:2 / 2 / 4; align-self:start; }
+  .campus-launcher .smartphone-content > * { margin:0; }
+  .campus-launcher .campus-grid button { min-height:66px; }
+  .campus-launcher .campus-tools img { display:none; }
+}
+.campus-launcher .smartphone-content > .campus-id { margin: 0; }
+.campus-launcher.smartphone .smartphone-frame[data-wallpaper] { background: #f4f7f4; }
+@media (min-height:501px) {
+  .campus-launcher.smartphone { align-items:end; }
+  .campus-launcher .smartphone-frame { height:auto; max-height:calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .campus-launcher .smartphone-content { flex: 1 1 auto; }
+}
+@media (min-height:501px) {
+  .campus-launcher .campus-grid { min-height:174px; grid-auto-rows:83px; }
+}
+/* With the pad on the right, the map already occupies the space above it. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
+  body[data-campus-ui].joystick-right .social-cluster {
+    bottom: var(--ls-bottom);
+    right: calc(var(--ls-edge-r) + var(--ls-pad) + 8px);
+    left: auto;
+  }
+  body[data-campus-ui].joystick-right #campus-social { grid-column: 2; }
+}
+body[data-campus-ui] .guestbook-world-marker-pointer { translate: var(--campus-tip-offset,0) 0; }
+body[data-campus-ui]:has(> #nav-guidance:not([hidden])) .guestbook-world-label:not(.is-near) {
+  visibility: hidden;
+}

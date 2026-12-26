@@ -6,6 +6,7 @@
 
 import { createFullMapSearch, isMapCompositionEvent } from "./full-map-search.js";
 import { worldToMapUv } from "./minimap-model.js";
+import { presentSelection } from "../ui/campus-places.js";
 import { formatGuidanceDistance, navigationPauseLabel } from "../navigation/navigation-state.js";
 import { MAP_POI_ICON_PATHS, MAP_POI_STATES, MAP_POI_KIND_LABELS, layoutFullMapLabels } from "./full-map-presentation.js";
 export { layoutFullMapLabels } from "./full-map-presentation.js";
@@ -361,6 +362,13 @@ export function createFullMapController({
         : MAP_POINT_REASON_TEXT[selectedPoi.reason] ?? MAP_POINT_REASON_TEXT.INVALID
       : `${MAP_POI_KIND_LABELS[selectedPoi.kind] ?? "장소"} · ${poiStateLabel(selectedPoi)}`;
     destinationButton.disabled = !destinationAllowed(selectedPoi);
+    if (documentLike.body?.dataset?.campusUi) {
+      infoPanel.dataset.campusPreview = "true";
+      presentSelection(documentLike, infoPanel, selectedPoi, getPlayerPosition(), mapSourceId, !destinationButton.disabled);
+    } else if (infoPanel.dataset?.campusPreview) {
+      presentSelection(documentLike, infoPanel, null, null, null, false);
+      delete infoPanel.dataset.campusPreview;
+    }
     const isCurrent = selectedPoi.mapPoint
       ? active?.id === selectedPoi.target?.id
       : active?.poiId === selectedPoi.poiId;
@@ -390,6 +398,12 @@ export function createFullMapController({
     for (const [poiId, node] of poiNodes) node.classList?.toggle?.("is-selected", poiId === poi?.poiId);
     renderInfo();
     emitSelection();
+    if (poi && root.dataset.phoneHosted === "true" && documentLike.body?.dataset?.campusUi) {
+      windowTarget.requestAnimationFrame(() => {
+        if (opened && selectedPoi?.poiId === poi.poiId && !infoPanel.hidden)
+          infoPanel.scrollIntoView({ block: "nearest" });
+      });
+    }
     return poi;
   }
 
@@ -714,7 +728,9 @@ export function createFullMapController({
     onOpen();
     resetView();
     update();
-    closeButton.focus?.();
+    if (root.dataset.phoneHosted === "true" && documentLike.body?.dataset?.campusUi) {
+      root.focus?.({ preventScroll:true });
+    } else closeButton.focus?.();
     return true;
   }
 
