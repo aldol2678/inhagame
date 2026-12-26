@@ -1,0 +1,132 @@
+/* The same header and entry mark follow opt-in visitors from the hub to spawn.
+   Leave the existing loading, progress, resume and back gate controllers in charge. */
+html[data-campus-entry] {
+  --entry-ink:#102f45;
+  --entry-sea:#7debd6;
+  --entry-sun:#ffda72;
+  --entry-glass:#102f45ee;
+  --entry-edge:1px solid #c1e3ee73;
+}
+html[data-campus-entry=home] .renewal-home .hero-actions .btn-primary {
+  color:var(--entry-ink); background:var(--entry-sun);
+  border:1px solid #fff6c6; box-shadow:0 5px 20px #06213947;
+  border-radius:18px; gap:8px; display:inline-flex; align-items:center;
+}
+html[data-campus-entry=home] .renewal-home .hero-actions .btn-primary::before {
+  content:""; width:24px; height:24px;
+  background:url(../../assets/ui-icons/campus-v1/gate.svg) center/contain no-repeat;
+}
+html[data-campus-entry=home] .renewal-home .hero-eyebrow {color:var(--entry-sun);letter-spacing:.15em}
+html[data-campus-entry=home] .renewal-home .hero-actions .btn-secondary {border-radius:18px;background:#102f4566}
+html[data-campus-entry=lobby] #world-loading {
+  background:linear-gradient(180deg,#0b283c83,#0a2038eb),#163349 url(../../assets/hub/renewal/hero-campus.webp) center/cover no-repeat;
+  overflow-y:auto;
+}
+html[data-campus-entry=lobby] #world-loading .world-loading-card {
+  background:#0b283ef0;
+  padding:clamp(14px,3vh,25px); border-radius:24px;
+  border:var(--entry-edge);box-shadow:0 12px 44px #07192840;
+  color:#fff;
+}
+html[data-campus-entry=lobby] #world-loading .world-loading-scene {
+  background:linear-gradient(0deg,#0d29406b,transparent),url(../../assets/hub/renewal/place-canal.webp) center/cover no-repeat;
+}
+html[data-campus-entry=lobby] #world-loading :is(.world-loading-brand,#world-loading-percent) {color:var(--entry-sun)}
+html[data-campus-entry=lobby] #world-loading .world-loading-message {color:#bdfff1}
+html[data-campus-entry=lobby] #world-loading .world-loading-progress {background:#345168;height:8px}
+html[data-campus-entry=lobby] #world-loading-bar {background:linear-gradient(90deg,#42cbbb,#adffdf)}
+html[data-campus-entry=lobby] #world-loading-retry {background:var(--entry-sun);color:var(--entry-ink);min-height:44px}
+html[data-campus-entry=lobby] #world-lobby {
+  --lobby-ink:var(--entry-ink); --lobby-gold:var(--entry-sun);
+  --lobby-panel:var(--entry-glass);--lobby-ivory:#f4ffff;--lobby-line:#bddfe963;
+}
+html[data-campus-entry=lobby] #world-lobby::before {
+  background:linear-gradient(#051b307a,transparent 26%,transparent 49%,#04192bc4);
+}
+html[data-campus-entry=lobby] #world-lobby .world-lobby-brand {
+  color:#fff; font-weight:900; letter-spacing:.08em; text-shadow:0 2px 6px #04192b;
+}
+html[data-campus-entry=lobby] #world-lobby .world-lobby-brand::before {
+  content:""; display:inline-block; width:31px; height:31px; margin-right:8px; vertical-align:middle;
+  border-radius:11px; background:var(--entry-sun) url(../../assets/ui-icons/campus-v1/gate.svg) center/22px no-repeat;
+}
+html[data-campus-entry=lobby] #world-lobby :is(.world-lobby-menu,.world-lobby-menu-button,.world-lobby-player-summary) {
+  background:var(--entry-glass);border:var(--entry-edge);
+}
+html[data-campus-entry=lobby] #world-lobby .world-lobby-entry-slot {
+  background:linear-gradient(140deg,#0c283ef2,#0c273cd9);
+  border:var(--entry-edge); border-radius:23px;
+  padding:14px; gap:8px;box-shadow:0 8px 30px #001c3254;
+  scrollbar-width:thin; overscroll-behavior:contain;
+}
+html[data-campus-entry=lobby] #world-lobby .world-lobby-entry-slot::before {
+  content:"어디서 시작할까?";
+  color:#efffff; font-size:18px; font-weight:800; letter-spacing:-.04em;
+  margin:1px 4px 3px; text-align:left;
+}
+html[data-campus-entry=lobby] #world-lobby .world-lobby-entry-slot:has(#resume-last-location:not([hidden]))::before {
+  content:"이어서 탐험할까?";
+}
+html[data-campus-entry=lobby] #world-lobby :is(#main-gate-start,#resume-last-location,#back-gate-locked):not([hidden]) {
+  display:flex; gap:10px; align-items:center; justify-content:flex-start;
+  text-align:left; border-radius:14px; min-height:52px; padding:9px 12px;
+  letter-spacing:-.02em;
+}
+html[data-campus-entry=lobby] #world-lobby #main-gate-start::before,
+html[data-campus-entry=lobby] #world-lobby #resume-last-location::before,
+html[data-campus-entry=lobby] #world-lobby #back-gate-locked::before {
+  content:""; position:static; flex:0 0 26px; height:26px;
+  background:url(../../assets/ui-icons/campus-v1/gate.svg) center/contain no-repeat;
+}
+html[data-campus-entry=lobby] #world-lobby #resume-last-location::before { background-image:url(../../assets/ui-icons/campus-v1/pin.svg); }
+html[data-campus-entry=lobby] #world-lobby #resume-last-location:not([hidden]) + #main-gate-start::before {filter:brightness(0) invert(1)}
+html[data-campus-entry=lobby] #world-lobby #main-gate-start::after {content:"›";font:700 24px/1 system-ui;margin-left:auto}
+html[data-campus-entry=lobby] #world-lobby #resume-age {margin-left:auto}
+html[data-campus-entry=lobby] #world-lobby #back-gate-locked .world-lobby-lock-icon {display:none}
+html[data-campus-entry=lobby] #world-lobby #back-gate-locked::before {background-image:url(../../assets/ui-icons/campus-v1/lock.svg)}
+html[data-campus-entry=lobby] #world-lobby #back-gate-locked.is-unlocked::before {background-image:url(../../assets/ui-icons/campus-v1/exit.svg)}
+html[data-campus-entry=lobby] #world-lobby #back-gate-locked small {color:#c3e5e9;font-size:11px}
+html[data-campus-entry=lobby] #world-lobby #back-gate-lock-confirm {background:var(--entry-sun);color:var(--entry-ink)}
+html[data-campus-entry=lobby] #world-lobby .world-lobby-map-credit {padding:1px 0 0;text-align:center;}
+html[data-campus-entry=lobby] #world-lobby button:focus-visible {outline:3px solid #74edda;outline-offset:2px}
+@media(max-height:530px) {
+  html[data-campus-entry=lobby] #world-loading {align-items:safe center; padding:8px}
+  html[data-campus-entry=lobby] #world-loading .world-loading-card {padding:12px;gap:6px}
+  html[data-campus-entry=lobby] #world-loading .world-loading-scene {display:none}
+  html[data-campus-entry=lobby] #world-lobby .world-lobby-entry-slot {padding:9px;gap:5px;max-height:calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  html[data-campus-entry=lobby] #world-lobby .world-lobby-entry-slot::before {display:none}
+  html[data-campus-entry=lobby] #world-lobby :is(#main-gate-start,#resume-last-location,#back-gate-locked):not([hidden]) {min-height:44px; padding:6px 9px;}
+}
+@media(max-width:365px) {
+  html[data-campus-entry=lobby] #world-lobby .world-lobby-brand::before {display:none}
+  html[data-campus-entry=lobby] #world-lobby .world-lobby-entry-slot {padding:10px;}
+}
+@media(orientation:landscape) and (max-height:530px) {
+  html[data-campus-entry=lobby] #world-lobby .world-lobby-entry-slot {width:min(350px,49vw)}
+  html[data-campus-entry=lobby] #world-lobby #resume-last-location {gap:6px;word-break:keep-all}
+  html[data-campus-entry=lobby] #world-lobby #resume-last-location strong {font-size:14px}
+  html[data-campus-entry=lobby] #world-lobby #resume-age {white-space:nowrap}
+}
+
+/* Let the loader drive both the progress bar and the scene. No second progress clock. */
+html[data-campus-entry=lobby] #world-loading {
+  background:linear-gradient(170deg,#0c354c80,#06192de8),#102d41 url(../../assets/hub/renewal/hero-campus.webp) center/cover no-repeat;
+  & .world-loading-card {gap:12px; background:linear-gradient(155deg,#15384afc,#0c253cfb); border-radius:29px; box-shadow:0 22px 55px #061a3370}
+  & .world-loading-brand {font-size:13px; display:flex; align-items:center; justify-content:center; gap:9px; letter-spacing:.12em}
+  & .world-loading-brand::before {content:""; background:url(../../assets/ui-icons/campus-apps/campus-pass.svg) center/contain no-repeat; width:35px; height:35px}
+  & .world-loading-scene {border:1px solid #94d8cb80; border-radius:19px; box-shadow:none; background:linear-gradient(0deg,#0b344477,transparent 70%),url(../../assets/hub/renewal/place-lake.webp) center 60%/cover}
+  & h1 {color:#fff; font-size:clamp(18px,5vw,23px); letter-spacing:-.035em}
+  & .world-loading-message {letter-spacing:-.01em; color:#a3f6e0; line-height:1.55}
+  & .world-loading-progress {height:11px; border-radius:10px; overflow:hidden; background:#041c2c}
+  & #world-loading-bar {background:linear-gradient(90deg,#45c9be,#98f0ca 75%,#ffdc79); border-radius:inherit}
+  & .world-loading-progress-meta {display:flex; gap:10px; align-items:flex-start; text-align:left}
+  & #world-loading-detail {color:#cde5ea; font-size:12px; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere}
+  & #world-loading-percent {font-size:17px; font-variant-numeric:tabular-nums}
+  & #world-loading-continue {min-height:44px; border-radius:14px; background:#b0f0e2; color:#123044}
+  &[data-state=ERROR] .world-loading-message {color:#ffd0c4}
+  &[data-state=ERROR] #world-loading-bar {background:#ffa187}
+}
+@media(max-height:540px) {
+  html[data-campus-entry=lobby] #world-loading .world-loading-card {gap:6px; padding-block:10px}
+  html[data-campus-entry=lobby] #world-loading .world-loading-brand::before {width:22px; height:22px}
+}

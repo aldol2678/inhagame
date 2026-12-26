@@ -24,7 +24,7 @@ export function updateWorldContextActions(d, dt, pos, inside, inBiryong, place) 
         icon: "🧍", label: "일어나기", shortcut: "F", priority: 280, pressed: true,
         trigger: () => (0, d.toggleSeat)()
     } : nearbySeat ? {
-        icon: "🪑", label: "앉기", shortcut: "F", priority: 260, distance: nearbySeat.distance ?? 0,
+        icon: "🪑", targetId: nearbySeat.id, label: "앉기", shortcut: "F", priority: 260, distance: nearbySeat.distance ?? 0,
         pressed: false, trigger: () => (0, d.toggleSeat)()
     } : null);
     d.contextActions.set("guestbook", guestbookAction);

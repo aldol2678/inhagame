@@ -8,7 +8,7 @@ export function createPhoneNotificationCenter({
   onOpenApp = () => false, onChange = () => {}, doc = globalThis.document
 } = {}) {
   let accountId = null, host = null, filter = 'all', messageUnread = 0;
-  let settingsOpen = false, openError = false;
+  let settingsOpen = false, openError = false, unreadOnly = false;
   let screen = 'current', activityEpoch = 0, activityState='idle', activity=[],
     activityNotice='', historyFilter='all';
   let seen = new Set(), muted = new Set(), storageError = false;
@@ -33,7 +33,7 @@ export function createPhoneNotificationCenter({
   function setAccount(id) {
     const next=typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id)?id:null;
     if(next===accountId)return;
-    accountId=next;messageUnread=0;seen=new Set();muted=new Set();filter='all';storageError=false;
+    accountId=next;unreadOnly=false;messageUnread=0;seen=new Set();muted=new Set();filter='all';storageError=false;
     settingsOpen=false;openError=false;
     activityEpoch++;screen='current';activityState='idle';activity=[];activityNotice='';historyFilter='all';
     if(accountId) {
@@ -237,11 +237,19 @@ export function createPhoneNotificationCenter({
     }
 
     const list=node('div','phone-notifications-list');
-    const visible=state.visible.filter(x=>filter==='all'||x.group===filter);
+    const byGroup=state.visible.filter(x=>filter==='all'||x.group===filter);
+    const campus=!!doc.body?.dataset?.campusUi;
+    if(campus) {
+      const only=button('미확인만 보기',()=>{unreadOnly=!unreadOnly;changed();},'campus-unread-only');
+      only.dataset.notificationFocus='unread-only';
+      only.setAttribute('aria-pressed',String(unreadOnly));
+      root.append(only);
+    }
+    const visible=campus&&unreadOnly?byGroup.filter(x=>x.unread):byGroup;
     if(!visible.length) {
       const empty=node('div','phone-notifications-empty');
       const icon=node('span','phone-notifications-empty-icon','🔕');icon.setAttribute('aria-hidden','true');
-      empty.append(icon,node('strong','',state.rows.length===0?'지금은 새로운 알림이 없어요':
+      empty.append(icon,node('strong','',byGroup.length?'미확인 알림이 없어요':state.rows.length===0?'지금은 새로운 알림이 없어요':
         state.visible.length===0?'표시 설정에서 모든 알림을 껐어요':'이 종류의 알림은 없어요'));
       empty.append(node('p','','새로운 메시지나 오늘 할 일이 생기면 여기에 표시돼요.'));
       list.append(empty);
@@ -249,6 +257,7 @@ export function createPhoneNotificationCenter({
     for(const item of visible) {
       const card=node('article','phone-notification-item');
       card.dataset.category=item.group;card.dataset.unread=String(item.unread);
+      if(campus)card.dataset.app=item.appId;
       const itemIcon=node('span','phone-notification-icon',item.icon);
       itemIcon.setAttribute('aria-hidden','true');
       const copy=node('div','phone-notification-copy');
@@ -311,7 +320,7 @@ export function createPhoneNotificationCenter({
   const offAttendance=getAttendance()?.onChange?.(()=>changed());
   const offQuiz=getQuiz()?.onChange?.(()=>changed());
   function mount(container){host=container;changed();}
-  function close(){host=null;activityEpoch++;activityState='idle';activity=[];screen='current';historyFilter='all';}
+  function close(){unreadOnly=false;host=null;activityEpoch++;activityState='idle';activity=[];screen='current';historyFilter='all';}
   function destroy(){close();offAttendance?.();offQuiz?.();accountId=null;seen.clear();muted.clear();messageUnread=0;}
   return Object.freeze({setAccount,setMessageUnread,mount,close,destroy,markRead,markAllRead,setMuted,
     snapshot,refresh:changed,refreshActivity,setScreen});

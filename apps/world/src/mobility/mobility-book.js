@@ -129,6 +129,25 @@ export function createMobilityBook({
     return result !== false;
   }
 
+  const enhanced = () => Boolean(doc.body?.dataset?.campusUi);
+  const artById = new Map([
+    ["aircraft.balloon.campus_prototype","balloon"], ["vehicle.kart.campus_prototype","kart"],
+    ["vehicle.kickboard.campus_prototype","scooter"], ["vehicle.bicycle.campus_prototype","mobility"],
+    ["vehicle.helicopter.campus_prototype","heli"], ["vessel.inkyung_duckboat","duckboat"],
+    ["creature.annyongi_dragon","dragon"], ["transit.campus_shuttle","shuttle"],
+    ["spacecraft.inha_explorer.prototype","rocket"]
+  ]);
+  function illustration(definition, css) {
+    const art = el("span", css, definition.emoji);
+    const key = artById.get(definition.mobilityId);
+    if (enhanced() && key) {
+      const image = el("img", "campus-vehicle");
+      image.alt = "";
+      image.src = new URL("../../assets/ui-icons/campus-apps/" + key + ".svg", import.meta.url).href;
+      art.replaceChildren(image);
+    }
+    return art;
+  }
   function renderCard(definition) {
     const card = el("article", "mobility-card");
     card.dataset.mobilityId = definition.mobilityId;
@@ -136,13 +155,19 @@ export function createMobilityBook({
 
     const main = el("button", "mobility-card-main");
     main.type = "button";
+    if (enhanced()) main.setAttribute("aria-pressed",String(selectedId === definition.mobilityId));
     main.setAttribute("aria-label", `${definition.displayName} 상세 보기`);
     main.addEventListener("click", () => {
       selectedId = definition.mobilityId;
       render();
+      if (enhanced()) {
+        const selected = panel.querySelector(".mobility-card[data-selected] .mobility-card-main");
+        selected?.focus({preventScroll:true});
+        selected?.scrollIntoView({block:"nearest",inline:"nearest"});
+      }
     });
 
-    const art = el("span", "mobility-card-art", definition.emoji);
+    const art = illustration(definition, "mobility-card-art");
     art.setAttribute("aria-hidden", "true");
     const copy = el("span", "mobility-card-copy");
     copy.append(el("strong", "mobility-card-name",
@@ -173,7 +198,7 @@ export function createMobilityBook({
     }
 
     const hero = el("div", "mobility-detail-hero");
-    hero.append(el("span", "mobility-detail-emoji", definition.emoji));
+    hero.append(illustration(definition, "mobility-detail-emoji"));
     const title = el("div", "mobility-detail-title");
     title.append(el("span", "mobility-detail-category", definition.category));
     title.append(el("h3", "", definition.displayName));
@@ -239,7 +264,8 @@ export function createMobilityBook({
     favorite.type = "button";
     favorite.addEventListener("click", () => toggleFavorite(definition.mobilityId));
     actions.append(primary, active, favorite);
-    detail.append(actions);
+    if (enhanced()) facts.before(actions);
+    else detail.append(actions);
 
     if (!definition.activeEligible) {
       detail.append(el("p", "mobility-action-note", definition.activeBlockedReason));
@@ -250,9 +276,12 @@ export function createMobilityBook({
   function render() {
     if (!open) return;
 
+    const previousList = enhanced() && panel.querySelector(".mobility-list");
+    const previousFilter = enhanced() && panel.querySelector(".mobility-filters");
+    const active = enhanced() && doc.activeElement;
     const head = el("div", "shop-panel-head");
     const titles = el("div", "shop-panel-titles");
-    const heading = el("h2", "", "🛞 탈것");
+    const heading = el("h2", "", enhanced() ? "탈것" : "🛞 탈것");
     heading.id = "mobility-book-title";
     titles.append(heading, el("p", "mobility-book-summary",
       `표시 ${filtered().length} · 실험중 ${visibleDefinitions.filter((d) => d.availability === "EXPERIMENTAL").length}`));
@@ -270,6 +299,7 @@ export function createMobilityBook({
       const button = el("button", `mobility-filter${filter === id ? " active" : ""}`, label);
       button.type = "button";
       button.dataset.filter = id;
+      if (enhanced()) button.setAttribute("aria-pressed",String(filter === id));
       button.addEventListener("click", () => { filter = id; render(); });
       filters.append(button);
     }
@@ -279,6 +309,7 @@ export function createMobilityBook({
     const search = el("input", "mobility-search");
     search.type = "search";
     search.placeholder = "탈것 이름 검색";
+    search.setAttribute("aria-label", search.placeholder);
     search.value = query;
     search.addEventListener("input", () => {
       query = search.value;
@@ -306,8 +337,22 @@ export function createMobilityBook({
 
     const selected = visibleDefinitions.find((definition) => definition.mobilityId === selectedId) ?? current[0] ?? null;
     body.append(browser, renderDetail(selected));
+    const previousListScroll = {left:previousList?.scrollLeft,top:previousList?.scrollTop};
+    const previousFilterScroll = previousFilter?.scrollLeft ?? 0;
     panel.replaceChildren(head, body);
     panel.dataset.state = "READY";
+    if (enhanced()) {
+      if (previousList) {
+        list.scrollLeft = previousListScroll.left;
+        list.scrollTop = previousListScroll.top;
+      }
+      filters.scrollLeft = previousFilterScroll;
+      if (active?.classList?.contains("mobility-filter")) filters.querySelector(".active")?.focus();
+      if (active?.classList?.contains("mobility-favorite-only")) favoritesOnly.focus();
+      if (previousList && !current.some(row => row.mobilityId === previousList.querySelector("[data-selected]")?.dataset.mobilityId)) {
+        list.querySelector("[data-selected]")?.scrollIntoView({block:"nearest",inline:"nearest"});
+      }
+    }
   }
 
   function setOpen(next) {
