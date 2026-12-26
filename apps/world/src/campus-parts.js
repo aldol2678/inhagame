@@ -31,7 +31,8 @@ export const REDRAWN_PARTS = Object.freeze({
   },
   // Student center, high-tech center, dream centers, halls 6 and 9
   east: {
-    bldg_07: all, bldg_hitech: all, bldg_dream1: all, bldg_dream2: all, bldg_dream3: all, bldg_06: all, bldg_09: all, bldg_c: all, bldg_hawaii: all, bldg_dorm2: all
+    bldg_07: all, bldg_hitech: all, bldg_dream1: all, bldg_dream2: all, bldg_dream3: all, bldg_06: all, bldg_09: all, bldg_c: all, bldg_hawaii: all, bldg_dorm2: all,
+    fac_agora_courtyard_surface: all, fac_agora_courtyard_details: all, agora_photo_rails: all
   },
   // Jeongseok library, law school and the sports grounds
   west: {

@@ -150,6 +150,8 @@ export const WALLS = Object.freeze([
 export const COLONNADE = Object.freeze({
   front: 3, back: 1.2, rows: Object.freeze([[-3.4, .7, 4.8, 8.9, 13, 17.1], [25.2, 29.3, 33.3, 37.4, 42.2, 45.5]].map(Object.freeze)), beam: Object.freeze([1.85, 2.58]), rise: .66
 });
+/** The canopy between them, before the doors: half its width, its middle, where it begins and ends before the wall of the house, and how its roof sags between the two edges as [place, height above the floor of the house]. */
+export const CANOPY = Object.freeze({ half: 4.4, middle: LOOKOUT.middle, bend: Object.freeze([[.9, 5.6], [2, 5.26], [3.2, 5.18], [4.4, 5.38], [5.3, 5.66], [6.05, 5.98]].map(Object.freeze)), thick: .24, rim: .44, masts: Object.freeze([-2.1, 2.1]) });
 /** Low things to walk around: the two beds before the rounded wall, and the round bench where the promenade meets the road. */
 export const SHRUBS = Object.freeze([-1, 1].map(side => Object.freeze([[3.62, 4.35], [1.9, 4.98], [2.5, 5.75], [3.12, 6.95], [3.62, 8.3]].map(([u, v]) => Object.freeze([LOOKOUT.middle + u * side, v])))));
 export const BENCH = Object.freeze({ u: 77.7, v: 5, radius: 1.25, high: .24 });
@@ -171,6 +173,9 @@ export function frontSolids() {
     const r = .16;
     solids.push({ id: `library_front_post_${n}_${k}_${side}`, polygon: outline([[u - r, v - r], [u + r, v - r], [u + r, v + r], [u - r, v + r]]), minY: 0, maxY: LIBRARY_ENTRY_HEIGHT + COLONNADE.beam[1] });
   })));
+  // The camera stays below the canopy, as people do.
+  const { half, middle, bend } = CANOPY, wall = frontOf(LIBRARY_RING[7].x, LIBRARY_RING[7].z)[1], [from, to] = [bend[0], bend.at(-1)].map(([v]) => wall + v);
+  solids.push({ id: 'library_front_canopy', polygon: outline([[middle - half, from], [middle + half, from], [middle + half, to], [middle - half, to]]), minY: Math.min(...bend.map(([, y]) => y)) - CANOPY.thick, maxY: Math.max(...bend.map(([, y]) => y)) });
   const low = (id, points, high) => solids.push({ id: `library_front_${id}`, polygon: outline(points), minY: 0, maxY: high });
   SHRUBS.forEach((ring, k) => low(`shrubs_${k}`, ring, .25));
   low('bench', Array.from({ length: 8 }, (_, k) => [BENCH.u + Math.cos(k * Math.PI / 4) * BENCH.radius, BENCH.v + Math.sin(k * Math.PI / 4) * BENCH.radius]), BENCH.high);

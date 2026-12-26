@@ -1,4 +1,5 @@
 import { HALL_LANE, HALL_ROAD, YARD_BED } from './campus-ways.js';
+import { DREAM_TERRACE, DREAM_YARD, dreamAt } from './house-annexes.js';
 import { LEVEL, PAINT, along, beside, curve, rounded } from './road-tools.js';
 
 // The square before the student hall, the road at its southern end, the lane behind
@@ -77,10 +78,13 @@ function yard(s) {
   s.area(PAINT.yard, [[138.9, -21.2], [144, -20.6], [153.4, -26.6], [151.7, -27.9], [150.2, -33.7], [147.6, -35.5], [136, -36.7], [131.6, -35.2], [131.9, -33], [135.5, -23.7], [136.2, -22.3], [137.7, -21]], LEVEL.road);
   s.area(PAINT.leaves, [[151.7, -27.9], [153.4, -26.6], [156.1, -28.6], [163.9, -32.8], [163.1, -34.8], [158.4, -40.4], [159, -42.8], [152, -46.4], [140, -46], [133, -40.4], [131.6, -35.2], [136, -36.7], [147.6, -35.5], [150.2, -33.7]], .03);
   s.bed(rounded(YARD_ISLAND, .6), PAINT.leaves, .14); s.bed(curve([x, z], radius, 0, 337.5, 15), PAINT.leaves, .18);
-  // Before the entrance grey slabs, at the corner dark shrubs, along the wall a strip of soil; two cars stand beside it.
-  s.area(PAINT.cobble, [[127.2, -14.5], [128, -16.6], [133.3, -19.45], [133.7, -17.7]], LEVEL.paving);
+  // Before both doors grey slabs, at the corner and along the wall shrubs in beds; two cars stand beside them.
+  const { us: [from], set, end } = DREAM_TERRACE, back = (u, out) => { const place = DREAM_YARD.at(u, out); return [place.x, place.z]; };
+  s.area(PAINT.cobble, [[127.2, -14.5], dreamAt(from, end[1][1]), dreamAt(from, set), dreamAt(.95, -4.6), [133.3, -19.45], [133.7, -17.7]], LEVEL.paving);
   s.bed(rounded([[134.1, -18], [138.5, -20.6], [138.6, -21.6], [136.5, -23.3], [135.7, -20.8], [133.8, -19.7]], .35), PAINT.leaves, .14);
-  s.area(PAINT.leaves, [[135.6, -20.7], [136.4, -23.7], [131.9, -33], [129.9, -35.2], [128.2, -35.7]], LEVEL.paving);
+  s.bed([back(0, 0), back(1.2, 1.3), back(4.1, 2.1), back(9.8, 2.1), back(9.8, 0)], PAINT.leaves, .1);
+  s.area(PAINT.cobble, [back(9.9, 2.1), back(14, 2.1), back(14, 0), back(13.7, 0), back(13.7, -.9), back(10.1, -.9), back(10.1, 0), back(9.9, 0)], LEVEL.paving);
+  s.area(PAINT.leaves, [back(14, 0), back(14, 2.1), [136.4, -23.7], [135.6, -20.7]], LEVEL.paving);
   for (const u of [5.4, 8.2]) s.park([wall.at(u, -.15), wall.at(u, -1.15), wall.at(u + 2.4, -1.15), wall.at(u + 2.4, -.15)]);
   const kerb = along(YARD_ISLAND[0], YARD_ISLAND[1]);
   for (const u of [1.6, 4.9]) s.park([kerb.at(u, -.35), kerb.at(u, -1.35), kerb.at(u + 2.4, -1.35), kerb.at(u + 2.4, -.35)]);

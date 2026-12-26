@@ -2,17 +2,19 @@ import { fiveAt } from './five-front.js';
 import { FOOTPATH } from './gate-front.js';
 import { SHORE_WALK } from './campus-ways.js';
 import { backAt, PATH } from './hall-back.js';
+import { TWO_STEPS, twoAt } from './house-annexes.js';
 import { fromCanal } from './pool-frame.js';
 
 // The people of the campus cross its open ground on straight ways, and some of these
 // run into what the look puts there. While it is shown they go round, as anybody
 // would: over the footpath beside 우남호, along the road beside the garden of 정석,
 // between the houses of the college next door, on the footpath beside the lane east of the gate, past the cars before 5호관,
+// down the lane behind 2호관 instead of over the steps of its entrance,
 // round the ends of the canal, and on the way along the shore of 인경호 instead of up and down its bank. Where they come from,
 // where they go and when stays as it is (walk-ways.js).
 
 const at = (x, z) => Object.freeze({ x, z }), five = (u, v) => at(...fiveAt(u, v)), detour = entry => Object.freeze({ ...entry, via: Object.freeze(entry.via) });
-const canal = (a, b) => Object.freeze(fromCanal(a, b)), shore = (from, to) => SHORE_WALK.slice(from, to + 1).map(([x, z]) => at(x, z));
+const canal = (a, b) => Object.freeze(fromCanal(a, b)), shore = (from, to) => SHORE_WALK.slice(from, to + 1).map(([x, z]) => at(x, z)), two = (u, out) => at(...twoAt(u, out));
 
 /** `across` lies over what is in the way. A way that crosses it is led along `via` instead, from whichever side it comes. */
 export const DETOURS = Object.freeze([
@@ -41,6 +43,8 @@ export const DETOURS = Object.freeze([
   detour({ across: [canal(0, 0), canal(32.4, 0)], via: [canal(21, -9.6), canal(22.6, -6.8), canal(31.5, -6.8), canal(34.1, -3), canal(34.1, 3), canal(31.5, 6.8), canal(6.5, 6.8)] }),
   // the cars before 5호관: in the middle of its lane
   detour({ across: [five(40, -1.2), five(40, -3.9)], via: [five(48.6, -6), five(46.6, -4.65), five(26, -4.65)] }),
+  // the entrance of 2호관 towards 인경호 and the bushes at its wall: on the lane, between the cars at both of its edges
+  detour({ across: [two(27.2, TWO_STEPS.out - 1.5), two(27.2, 3)], via: [two(6, 3.25), two(7.6, 4.55), two(13.5, 4.7), two(36.5, 4.6), two(53, 4.35), two(62.5, 3)] }),
   // the café beside 5호관
   detour({ across: [at(23.5, 50.7), at(31.6, 55.4)], via: [at(28.6, 61.5), at(32.4, 55.7), at(28.9, 47.8), at(27.9, 43.8)] }),
   // the houses of 인하공업전문대학: between the two low ones, then past the ends of the others

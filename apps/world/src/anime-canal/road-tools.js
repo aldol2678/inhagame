@@ -15,9 +15,9 @@ export const PAINT = Object.freeze({
   quarter: of(KIND.court, '#c5c0b3'),
   lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'), cement: of(KIND.asphalt, '#cbc6ba'), cycle: of(KIND.asphalt, '#cf7b70'), maroon: of(KIND.asphalt, '#a5655a'),     // red strips for bicycles, and a whole road in dark red
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'), flags: of(KIND.brick, '#cfcdc6'), setts: of(KIND.setts, '#c6bfb2'),      // the last two are stone, not brick
-  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), flagstone: of(KIND.plaza, '#cfc9bb'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.plaza, '#c6a598'), umber: of(KIND.plaza, '#8f7d6c'), teal: of(KIND.paving, '#78aa9d'), apron: of(KIND.court, '#cbbfa4'), walkway: of(KIND.brick, '#a88a74'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
+  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), flagstone: of(KIND.plaza, '#cfc9bb'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.plaza, '#c6a598'), loam: of(KIND.plaza, '#bfa691'), ochre: of(KIND.plaza, '#d09b62'), joint: of(KIND.marking, '#a87a4e'), umber: of(KIND.plaza, '#8f7d6c'), teal: of(KIND.paving, '#78aa9d'), apron: of(KIND.court, '#cbbfa4'), walkway: of(KIND.brick, '#a88a74'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
   green: of(KIND.court, '#4f9a72'), mint: of(KIND.court, '#8fcf9f'), rose: of(KIND.court, '#e39a94'), blue: of(KIND.court, '#4a93d8'),
-  edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0'), rubber: of(KIND.marking, '#47484c'), mat: of(KIND.marking, '#579b74'),
+  edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0'), rubber: of(KIND.marking, '#47484c'), mat: of(KIND.marking, '#579b74'), seam: of(KIND.marking, '#96917f'), amber: of(KIND.marking, '#e6ad58'),
   dashes: of(KIND.marking, '#d9cfb8'), plinth: of(KIND.plaza, '#e6e0d1'), pavement: of(KIND.plaza, '#dad4c5'), patch: of(KIND.asphalt, '#878a8c')      // today's, to be taken away where the ground is drawn anew
 });
 
@@ -206,15 +206,15 @@ export class Sheets {
     if (crossed) for (const s of [-1, 1]) this.line([f.at(L * .36 - .42, -.36 * s), f.at(L * .36 + .42, .36 * s)], { paint, width: .14, y: LEVEL.letter });
   }
 
-  /** Words to be read while looking from `at` towards `to`; a slash starts the next row, nearer to the reader. */
-  word(text, at, to, { size = .82, high = 1.25, gap = .16, width = .105, paint = PAINT.white } = {}) {
+  /** Words to be read while looking from `at` towards `to`; a slash starts the next row, nearer to the reader. `strokes` gives other letters than those of the roads. */
+  word(text, at, to, { size = .82, high = 1.25, gap = .16, width = .105, paint = PAINT.white, strokes = strokesOf } = {}) {
     const f = along(at, to), rows = text.split('/'), tall = rows.length * high + (rows.length - 1) * gap * 1.6;
     rows.forEach((row, n) => {
       const signs = [...row], wide = signs.length * size + (signs.length - 1) * gap, foot = tall / 2 - high - n * (high + gap * 1.6);
       signs.forEach((sign, k) => {
         if (sign === ' ') return;
         const left = k * (size + gap) - wide / 2;
-        for (const stroke of strokesOf(sign)) this.line(stroke.map(([x, y]) => f.at(foot + y * high, left + x * size)), { paint, width, y: LEVEL.letter });
+        for (const stroke of strokes(sign)) this.line(stroke.map(([x, y]) => f.at(foot + y * high, left + x * size)), { paint, width, y: LEVEL.letter });
       });
     });
   }
@@ -227,7 +227,7 @@ export class Sheets {
   }
 
   /** The place kept free for the fire brigade: a hatched yellow band around `ring` (four corners) and words to be read towards `to`. */
-  fire(ring, to, { words = '소방차/전용', size = .62, high = .82, band = .42 } = {}) {
+  fire(ring, to, { words = '소방차/전용', number = '119', size = .62, high = .82, band = .42 } = {}) {
     const [a, b, c, d] = ring, inner = moved(ring.map(point), -band).map(pair);
     const paint = PAINT.yellow;
     this.outline(ring, { paint }); this.outline(inner, { paint });
@@ -239,7 +239,7 @@ export class Sheets {
     if (!words) return;
     const f = along(at, to), rows = words.split('/').length;
     this.word(words, f.at(high * .72), to, { size, high, gap: .1, width: .1 });
-    this.word('119', f.at(-(rows * high * .5 + .22)), to, { size: .46, high: .82, gap: .16, width: .13, paint });
+    if (number) this.word(number, f.at(-(rows * high * .5 + .22)), to, { size: .46, high: .82, gap: .16, width: .13, paint });
   }
 
   /** The row of a paint in `paints`; what lies on a raised floor or is shaped has one of its own. */

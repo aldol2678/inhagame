@@ -37,7 +37,7 @@ row(KIND.soil, { '#b5a187': '#cfb182', '#8b7962': '#ab8d68' });
 row(KIND.marking, {
   ...Object.fromEntries(['#e6e4d3', '#e8e3cf', '#eee9d8', '#eee9da', '#d8dcda', '#dedcd1', '#eeeadd', '#cbc8b8'].map(hex => [hex, '#f6f1e2'])),
   ...Object.fromEntries(['#d8b453', '#d6b65a', '#d0b04e', '#e0c982', '#d5bc65', '#d5b569', '#c2aa63', '#d2b762'].map(hex => [hex, '#f1c24b'])),
-  '#929992': '#a9aeab', '#929997': '#a9aeab', '#938173': '#b59c87', '#bfb9a7': '#d9cfb8', '#96938c': '#b0aba2'
+  '#929992': '#a9aeab', '#929997': '#a9aeab', '#938173': '#b59c87', '#a48a73': '#b59c87', '#bfb9a7': '#d9cfb8', '#96938c': '#b0aba2', '#9e998d': '#b0aba2'
 });
 row(KIND.rim, { '#397b9b': '#2e9be0', '#4b8397': '#2e9be0' });
 row(KIND.stone, { '#9d998a': '#8d897a', '#817e71': '#8d897a' });

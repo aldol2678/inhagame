@@ -5,6 +5,7 @@ import { CORE, realMap, sosungWestTransition, stretch, within } from './real-map
 import { FLAT_GROUND_Y as G } from '../flat-ground-surface.js';
 import { groundPaint } from './ground-kinds.js';
 import { along, PAINT, parted } from './road-tools.js';
+import { DECK, techRing } from './tech-square.js';
 
 // The ground around the middle of the campus as the open map has it: paved
 // quarters, greens as satellites see them, and every street in its real place and
@@ -48,9 +49,9 @@ function* quarters(s) {
 function* yards(s) { for (const { polygon } of INTERIOR_GROUNDS) s.repaint(polygon.map(({ x, z }) => [x, z]), PAINT.road, PAINT.tiles); }
 
 const GROUNDS = Object.freeze({ pitch: PAINT.sand, parking: PAINT.lot, construction: PAINT.soil, playground: PAINT.rose });
-/** Greens, sports grounds, car parks and building sites. */
-function* greens(s) {
-  const { greens: list, grounds } = realMap(), core = trianglesOf(CORE);
+/** Greens, sports grounds, car parks and building sites; with the hills there are none below the slabs before 하이테크센터. */
+function* greens(s, { hills = true } = {}) {
+  const { greens: list, grounds } = realMap(), core = [...trianglesOf(CORE), ...hills ? trianglesOf(techRing(DECK)) : []];
   for (const { use, ring } of grounds) if (GROUNDS[use]) layIn(s, GROUNDS[use], ring, LOW.ground);
   for (const { dense, ring } of list) { yield; layIn(s, dense > .58 ? PAINT.wild : PAINT.lawn, ring, LOW.green, core); }
 }
