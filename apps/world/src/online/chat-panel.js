@@ -38,6 +38,8 @@ export function createChatPanel({
   win = globalThis.window
 }) {
   let open = false;
+  let composing = false;
+  const walking = () => doc.documentElement?.dataset?.campusWalk === '1';
   let feedEntries = [];
   let fadeTimer = null;
   let previewFaded = false;
@@ -103,6 +105,7 @@ export function createChatPanel({
       onFocusChat();
       if (focus) input.focus?.();
     } else {
+      composing = false;
       input.blur?.();
       hint.textContent = "";
       if (changed) onOpenChange(false);
@@ -154,13 +157,23 @@ export function createChatPanel({
   });
   for (const element of [toggle, form]) element.addEventListener("pointerdown", (event) => event.stopPropagation());
   input.addEventListener("keydown", (event) => {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (event.isComposing || event.keyCode === 229 || (walking() && composing)) {
+      if (walking()) event.stopPropagation?.();
+      return;
+    }
+    if (walking() && ['Escape', 'Enter', 'NumpadEnter'].includes(event.code)) event.stopPropagation?.();
     if (event.key === "Enter" || event.code === "Enter" || event.code === "NumpadEnter") { event.preventDefault?.(); send(); return; }
     if (event.code === "Escape") { event.preventDefault?.(); setOpen(false); }
   });
-  form.addEventListener("submit", (event) => { event.preventDefault?.(); send(); });
+  input.addEventListener("compositionstart", () => { composing = true; });
+  input.addEventListener("compositionend", () => { composing = false; });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault?.();
+    if (walking() && (!open || composing || event.isComposing)) return;
+    send();
+  });
   doc.addEventListener("keydown", (event) => {
-    if (open || shouldIgnoreShortcut() || event.repeat || isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if ((walking() && (event.isComposing || event.keyCode === 229)) || open || shouldIgnoreShortcut() || event.repeat || isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code !== "Enter" && event.code !== "NumpadEnter") return;
     if (!getChat()?.signedIn) return;
     event.preventDefault?.();

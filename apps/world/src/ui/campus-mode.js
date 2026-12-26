@@ -14,15 +14,21 @@ export function updateCampusEntry(doc, mode) {
   if (mode === 'classic') delete dataset.campusEntry;
   else dataset.campusEntry = world ? 'lobby' : 'home';
 
-  const query = mode === dataset.campusDefault ? '' : '?campusUi=' + mode;
+  const preview = new URLSearchParams(doc.location?.search).get('campusWalk') === '1';
+  if (preview && mode !== 'classic') dataset.campusWalk = '1';
+  else delete dataset.campusWalk;
+  const params = new URLSearchParams();
+  if (mode !== dataset.campusDefault || (preview && !world)) params.set('campusUi', mode);
+  if (preview) params.set('campusWalk', '1');
+  const query = params.size ? '?' + params : '';
   if (world) {
-    for (const link of doc.querySelectorAll('.world-lobby-menu-link[href="/"],.world-lobby-menu-link[href^="/?campusUi="],.campus-topbar .return-home')) {
+    for (const link of doc.querySelectorAll('.world-lobby-menu-link[href="/"],.world-lobby-menu-link[href^="/?campusUi="],.world-lobby-menu-link[href^="/?campusWalk="],.campus-topbar .return-home')) {
       link.href = '/' + query;
     }
   } else if (query) {
     for (const link of doc.querySelectorAll('a[href="/campus/"],a[href="/campus/?lobby=1"]')) {
       const url = new URL(link.href);
-      url.searchParams.set('campusUi', mode);
+      for (const [key, value] of params) url.searchParams.set(key, value);
       link.href = url.pathname + url.search;
     }
   }

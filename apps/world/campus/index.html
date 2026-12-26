@@ -2,7 +2,13 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <script>
+    // Chrome can retain the initial zoom lock after a later viewport change.
+    if (new URLSearchParams(location.search).get('campusWalk') !== '1') {
+      document.querySelector('meta[name=viewport]').content += ',user-scalable=no';
+    }
+  </script>
   <meta name="theme-color" content="#101722" />
   <link rel="manifest" href="/campus/manifest.webmanifest" />
   <meta name="apple-mobile-web-app-title" content="INHA WORLD" />
