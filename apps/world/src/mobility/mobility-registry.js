@@ -3,6 +3,7 @@ import { CAMPUS_SHUTTLE_ID } from "../mounts/campus-shuttle-world.js";
 import { DUCK_BOAT_ID } from "../mounts/duck-boat-world.js";
 import { CAMPUS_KART_ID } from "../mounts/campus-kart-world.js";
 import { CAMPUS_KICKBOARD_ID } from "../mounts/campus-kickboard-world.js";
+import { CAMPUS_BASKET_BIKE_ID, CAMPUS_SCOOTER_ID, CAMPUS_SKATEBOARD_ID } from "../mounts/campus-rides-world.js";
 // INHA WORLD · Mobility Registry P0.8.
 // Presentation/runtime metadata only. Ownership remains the Collection authority and no entry here
 // grants a player a mount. HIDDEN definitions remain addressable to code but never appear in the book.
@@ -42,6 +43,26 @@ const freezeDefinition = (definition) => Object.freeze({
   summonClearance: Object.freeze({ ...(definition.summonClearance ?? {}) }),
   capabilities: Object.freeze({ ...(definition.capabilities ?? {}) }),
   technical: Object.freeze({ ...(definition.technical ?? {}) })
+});
+
+// The light rides share the rules of the kickboard: taken out where the player stands, ridden at once.
+const lightRide = ({ mobilityId, mountId, displayName, shortName, emoji, description, physicsProfile, propulsion }) => freezeDefinition({
+  mobilityId, mountId, displayName, shortName, emoji, description, physicsProfile, propulsion,
+  category: "PERSONAL_MOUNT", domains: ["GROUND"],
+  availability: MOBILITY_AVAILABILITY.EXPERIMENTAL, access: MOBILITY_ACCESS.TEST_ONLY,
+  statusLabel: "실험중", accessLabel: "테스트 전용",
+  activeEligible: false,
+  activeBlockedReason: "정식 소유권 연동 전에는 기본 탈것으로 설정할 수 없어요.",
+  inputProfile: "BIKE_LIKE", cameraProfile: "GROUND_CHASE", hudProfile: "GROUND_LIGHT", networkProfile: "VEHICLE_GROUND",
+  summonUX: "INSTANT",
+  summonPolicy: SUMMON_POLICY.NEAR_PLAYER, summonClearance: { radius: 0.65, height: 1.9 },
+  spawnDomain: "GROUND", spawnAnchorPolicy: "NEAR_PLAYER_SAFE_GROUND", summonEnabled: true,
+  primaryAction: "SUMMON_TEST", primaryLabel: "바로 타기", summonLabel: "즉시 소환·탑승",
+  summonHint: `실외의 마른 지상에서는 현재 위치에서 바로 ${shortName}를 꺼내 타요. 실내·수면·공중에서는 이용할 수 없어요.`,
+  seats: [{ id: "rider", role: "RIDER", controls: true }],
+  capabilities: { ride: true, park: true, jump: false },
+  technical: { PHYSICS: physicsProfile, INPUT: "BIKE_LIKE", PROPULSION: propulsion,
+    CAMERA: "GROUND_CHASE", HUD: "GROUND_LIGHT", NETWORK: "VEHICLE_GROUND" }
 });
 
 export const MOBILITY_REGISTRY = Object.freeze([
@@ -116,6 +137,21 @@ export const MOBILITY_REGISTRY = Object.freeze([
     capabilities: { ride: true, park: true, jump: false },
     technical: { PHYSICS: "KICKBOARD", INPUT: "BIKE_LIKE", PROPULSION: "WHEEL_MOTOR",
       CAMERA: "GROUND_CHASE", HUD: "GROUND_LIGHT", NETWORK: "VEHICLE_GROUND" }
+  }),
+  lightRide({
+    mobilityId: "vehicle.scooter.campus_prototype", mountId: CAMPUS_SCOOTER_ID,
+    displayName: "전기 스쿠터", shortName: "스쿠터", emoji: "🛵", physicsProfile: "ELECTRIC_SCOOTER", propulsion: "WHEEL_MOTOR",
+    description: "발판에 발을 올리고 앉아서 타는 1인승 실험용 스쿠터입니다. 킥보드보다 묵직하게 돌아요."
+  }),
+  lightRide({
+    mobilityId: "vehicle.skateboard.campus_prototype", mountId: CAMPUS_SKATEBOARD_ID,
+    displayName: "스케이트보드", shortName: "보드", emoji: "🛹", physicsProfile: "SKATEBOARD", propulsion: "KICK",
+    description: "옆으로 서서 타는 1인승 실험용 보드입니다. 천천히 빨라지고, 멈출 때도 조금 더 굴러가요."
+  }),
+  lightRide({
+    mobilityId: "vehicle.basket_bicycle.campus_prototype", mountId: CAMPUS_BASKET_BIKE_ID,
+    displayName: "바구니 자전거", shortName: "자전거", emoji: "🚲", physicsProfile: "BASKET_BIKE", propulsion: "PEDAL",
+    description: "앞뒤에 큰 바구니를 단 1인승 실험용 자전거입니다. 캠퍼스 자전거만큼 빨라요."
   }),
   freezeDefinition({
     mobilityId: "vehicle.helicopter.campus_prototype",

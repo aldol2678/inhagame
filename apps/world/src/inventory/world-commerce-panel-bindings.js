@@ -120,11 +120,16 @@ export function createWorldCommercePanelBindings(d) {
                 [d.CAMPUS_BALLOON_ID]: () => d.controller.summonBalloonNearPlayer(),
                 "mount.campus_helicopter.prototype": () => d.controller.summonHelicopterWithPadFallback()
             };
-            const summoned = summonActions[definition.mountId]?.() ?? false;
+            // The light rides have no name of their own here: the registry says that they are ridden at once.
+            const instantRide = definition.summonUX === "INSTANT" && definition.mountId !== d.CAMPUS_KICKBOARD_ID;
+            const summoned = summonActions[definition.mountId]?.()
+                ?? (instantRide ? d.controller.summonCampusRide(definition.mountId) : false);
             const placement = d.controller.lastSummonPlacement;
             const meters = placement?.mountId === definition.mountId && Number.isFinite(placement.distance)
                 ? Math.max(1, Math.round(d.worldToMeters(placement.distance))) : null;
             let successMessage = `${definition.emoji} 주변 안전한 곳에 ${definition.displayName} 소환 완료`;
+            if (instantRide)
+                successMessage = `${definition.emoji} ${definition.displayName}를 꺼내 바로 탑승했어요.`;
             if (definition.mountId === d.CAMPUS_KICKBOARD_ID)
                 successMessage = "🛴 전동 킥보드를 꺼내 바로 탑승했어요.";
             else if (definition.mountId === d.CAMPUS_KART_ID)
@@ -136,6 +141,8 @@ export function createWorldCommercePanelBindings(d) {
                     ? `🚁 주변 착륙 공간이 부족해 ${placement.label ?? "안전 패드"}에 배치했어요${meters ? ` · 약 ${meters}m` : ""}.`
                     : `🚁 가까운 착륙 가능 지점에 헬리콥터를 배치했어요${meters ? ` · 약 ${meters}m` : ""}.`;
             let failureMessage = "주변에 탈것을 놓을 안전한 공간이 없어요";
+            if (instantRide)
+                failureMessage = `${definition.emoji} 실외의 마른 지상에 서 있을 때 바로 탈 수 있어요.`;
             if (definition.mountId === d.CAMPUS_KICKBOARD_ID)
                 failureMessage = "🛴 실외의 마른 지상에 서 있을 때 바로 탈 수 있어요.";
             else if (definition.mountId === d.CAMPUS_KART_ID)

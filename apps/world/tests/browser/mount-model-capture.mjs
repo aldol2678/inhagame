@@ -1,7 +1,7 @@
 // Pictures and numbers of the campus mounts: parked, ridden, and ridden on a phone held upright.
 //
 //   node apps/world/tests/browser/mount-model-capture.mjs --out <folder>
-//     [--world <apps/world of another checkout>] [--mounts kickboard,bike,kart,boat,balloon,helicopter] [--parts still,phone] [--look today]
+//     [--world <apps/world of another checkout>] [--mounts kickboard,bike,kart,boat,balloon,helicopter,scooter,skateboard,basketbike] [--parts still,phone] [--look today]
 //
 // Needs `npm ci` in this folder. Run it once with --world on the old checkout and once without:
 // every picture then uses the same place, light and camera. Induck is the one of the public build.
@@ -21,7 +21,10 @@ const MOUNTS = {
   kart: { module: 'campus-kart-world.js', id: 'CAMPUS_KART_ID', park: 'parkCampusKartAt', parked: 'Parked_CampusKart', rider: 'Rider_CampusKart', reach: 4.1, aim: .85 },
   boat: { module: 'duck-boat-world.js', id: 'DUCK_BOAT_ID', park: 'parkDuckBoatAt', prop: 'setDuckBoatPropVisible', water: true, parked: 'Parked_DuckBoat', rider: 'Rider_DuckBoat', reach: 3.4, aim: .55, near: { reach: 1.9, aim: .5 } },
   balloon: { module: 'campus-balloon-world.js', id: 'CAMPUS_BALLOON_ID', park: 'parkCampusBalloonAt', parked: 'Parked_CampusBalloon', rider: 'Rider_CampusBalloon', reach: 14, aim: 5, near: { reach: 3.4, aim: 1.15 } },
-  helicopter: { module: 'campus-helicopter-world.js', id: 'CAMPUS_HELICOPTER_ID', park: 'parkCampusHelicopterAt', parked: 'stadium_campus_helicopter_root', rider: 'Rider_CampusHelicopter', reach: 6.2, aim: .8, near: { reach: 3.2, aim: .85 } }
+  helicopter: { module: 'campus-helicopter-world.js', id: 'CAMPUS_HELICOPTER_ID', park: 'parkCampusHelicopterAt', parked: 'stadium_campus_helicopter_root', rider: 'Rider_CampusHelicopter', reach: 6.2, aim: .8, near: { reach: 3.2, aim: .85 } },
+  scooter: { module: 'campus-rides-world.js', id: 'CAMPUS_SCOOTER_ID', ride: true, parked: 'Parked_CampusScooter', rider: 'Rider_CampusScooter', reach: 1.9, aim: .45 },
+  skateboard: { module: 'campus-rides-world.js', id: 'CAMPUS_SKATEBOARD_ID', ride: true, parked: 'Parked_CampusSkateboard', rider: 'Rider_CampusSkateboard', reach: 1.75, aim: .36 },
+  basketbike: { module: 'campus-rides-world.js', id: 'CAMPUS_BASKET_BIKE_ID', ride: true, parked: 'Parked_CampusBasketBike', rider: 'Rider_CampusBasketBike', reach: 2.0, aim: .42 }
 };
 // Around the vehicle: degrees from its nose, and how high the camera looks from.
 const ANGLES = { front: [38, .42], side: [90, .16], back: [205, .5] };
@@ -47,10 +50,11 @@ function install() {
       if (mount.water) place = { ...(await import('/src/mounts/duck-boat-motion.js')).INKYUNG_DOCK.spawn };
       // On the phone the camera of the game follows from behind: let that be over the pond, not in the trees.
       if (mount.water && mount.anywhere) { orbit.yaw = (180 - place.yaw) * Math.PI / 180; place.yaw += 180; }
-      const at = mount.park || mount.anywhere ? place : { ...world.MAIN_GATE_CAMPUS_BIKE };
+      const at = mount.park || mount.ride || mount.anywhere ? place : { ...world.MAIN_GATE_CAMPUS_BIKE };
       go(ride ? at : { ...at, x: at.x + 6 });
       for (let i = 0; i < registry.chunks.length + 24; i++) streaming.update(.3, { x: at.x, y: 0, z: at.z });
-      if (ride) { player.mountKind = controller.mountId = world[mount.id]; controller.mounted = true; controller.groundMotion = { speed: 0, yaw: at.yaw, vx: 0, vz: 0 }; world[mount.prop ?? mount.park?.replace(/^park(.*)At$/, 'set$1PropVisible') ?? 'setCampusBikePropVisible'](false); }
+      if (ride) { player.mountKind = controller.mountId = world[mount.id]; controller.mounted = true; controller.groundMotion = { speed: 0, yaw: at.yaw, vx: 0, vz: 0 }; if (mount.ride) world.setCampusRidePropVisible(world[mount.id], false); else world[mount.prop ?? mount.park?.replace(/^park(.*)At$/, 'set$1PropVisible') ?? 'setCampusBikePropVisible'](false); }
+      else if (mount.ride) world.parkCampusRideAt(world[mount.id], { y: 0, ...at });
       else if (mount.park) { world[mount.park]({ y: 0, ...at }); world[mount.prop ?? mount.park.replace(/^park(.*)At$/, 'set$1PropVisible')](true); } else world.setCampusBikePropVisible(true);
       await frames(6);
       return at;

@@ -2,12 +2,14 @@
 // size, facing, cost, and whether the grips, pedals and seats are where Induck's limbs are sent.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bikePedals, bikeShape, BIKE_GRIP, BIKE_RIDER, BIKE_SADDLE, addCranks } from '../src/mounts/campus-bike-shape.js';
+import { BASKET_BIKE_LOOK, BIKE_BASKETS, bikePedals, bikeShape, BIKE_GRIP, BIKE_RIDER, BIKE_SADDLE, addCranks } from '../src/mounts/campus-bike-shape.js';
 import { MAIN_GATE_CAMPUS_BIKE, MAIN_GATE_CAMPUS_BIKE_COLLIDER } from '../src/mounts/campus-bike-world.js';
 import { kartPane, kartShape, KART_STEERING } from '../src/mounts/campus-kart-shape.js';
 import { kickboardShape, KICKBOARD_DECK_Y, KICKBOARD_GRIP, KICKBOARD_RIDER } from '../src/mounts/campus-kickboard-shape.js';
 import { BALLOON_GRIP, BALLOON_RIDER, balloonShape, BASKET_FLOOR_Y } from '../src/mounts/campus-balloon-shape.js';
 import { HELICOPTER_GRIP, helicopterPane, helicopterShape, HELICOPTER_PIVOT, rotorBladesShape, tailRotorShape } from '../src/mounts/campus-helicopter-shape.js';
+import { SCOOTER_FLOOR_Y, SCOOTER_GRIP, SCOOTER_RIDER, SCOOTER_SADDLE, scooterShape } from '../src/mounts/campus-scooter-shape.js';
+import { SKATEBOARD_DECK_Y, SKATEBOARD_RIDER, skateboardShape } from '../src/mounts/campus-skateboard-shape.js';
 import { BOAT_RIDER, BOAT_STEERING, boatPedals, boatPedalShape, duckBoatShape } from '../src/mounts/duck-boat-shape.js';
 import { getMobilityDefinition } from '../src/mobility/mobility-registry.js';
 import { VehicleShape } from '../src/mounts/vehicle-shape.js';
@@ -26,7 +28,12 @@ const shapes = {
   helicopter: [helicopterShape(), 3600],
   'helicopter canopy': [helicopterPane(), 200],
   'rotor blades': [rotorBladesShape(), 160],
-  'tail rotor': [tailRotorShape(), 230]
+  'tail rotor': [tailRotorShape(), 230],
+  'scooter, parked': [scooterShape({ parked: true }), 3400],
+  'scooter, ridden': [scooterShape(), 3400],
+  skateboard: [skateboardShape(), 1500],
+  'basket bike, parked': [bikeShape({ parked: true, look: BASKET_BIKE_LOOK }), 3900],
+  'basket bike, ridden': [bikeShape({ look: BASKET_BIKE_LOOK }), 3700]
 };
 const corners = ({ positions }) => Array.from({ length: positions.length / 3 }, (_, i) => positions.slice(i * 3, i * 3 + 3));
 const box = shape => [0, 1, 2].map(axis => { const all = corners(shape).map(p => p[axis]); return [Math.min(...all), Math.max(...all)]; });
@@ -44,7 +51,7 @@ for (const [name, [shape, limit]] of Object.entries(shapes)) test(`${name}: a so
 });
 
 test('wheels and stands touch the road and nothing goes under it', () => {
-  for (const name of ['kickboard, parked', 'kickboard, ridden', 'bike, parked', 'bike, ridden', 'kart', 'balloon', 'helicopter']) {
+  for (const name of ['kickboard, parked', 'kickboard, ridden', 'bike, parked', 'bike, ridden', 'kart', 'balloon', 'helicopter', 'scooter, parked', 'scooter, ridden', 'skateboard', 'basket bike, parked', 'basket bike, ridden']) {
     const [low] = box(shapes[name][0])[1];
     assert.ok(low > -.012 && low < .02, `${name} starts at ${low.toFixed(3)}`);
   }
@@ -55,6 +62,9 @@ test('the bikes, boards and karts have the size of real ones (1 unit is about 2 
   assert.ok(long('kickboard, ridden') > 1 && long('kickboard, ridden') < 1.9);
   assert.ok(long('bike, ridden') > 1.5 && long('bike, ridden') < 2.4);
   assert.ok(long('kart') > 2.2 && long('kart') < 6);
+  assert.ok(long('scooter, ridden') > 1.6 && long('scooter, ridden') < 2.2);
+  assert.ok(long('skateboard') > .7 && long('skateboard') < 1.25);
+  assert.ok(long('basket bike, ridden') > 1.7 && long('basket bike, ridden') < 2.5);
 });
 
 test('the parked bike stays inside the collider it always had', () => {
@@ -130,4 +140,31 @@ test('parts that turn stay centred on their axle, so photo mode does not take a 
   centred('rotor blades', [0, 2]); centred('tail rotor', [1, 2]); centred('duck boat pedals', [1, 2]);
   const across = box(shapes['rotor blades'][0])[2];
   assert.ok(across[1] - across[0] < .4, 'a pair of blades has a narrow box, which an upright phone can frame');
+});
+
+test('the light rides fit the free space their summon rule asks for', () => {
+  for (const [name, id] of [['scooter, parked', 'scooter'], ['skateboard', 'skateboard'], ['basket bike, parked', 'basket_bicycle']]) {
+    const { radius, height } = getMobilityDefinition(`vehicle.${id}.campus_prototype`).summonClearance;
+    for (const [x, y, z] of corners(shapes[name][0])) assert.ok(Math.hypot(x, z) <= radius && y <= height, `${name}: ${x}, ${y}, ${z}`);
+  }
+});
+
+test('the scooter has grips, a saddle and a floor, and the board a deck, where the rider is sent', () => {
+  const scooter = shapes['scooter, ridden'][0], board = shapes.skateboard[0];
+  for (const side of [-1, 1]) assert.ok(nearest(scooter, [side * SCOOTER_GRIP.x, SCOOTER_GRIP.y, SCOOTER_GRIP.z]) < .07);
+  assert.ok(nearest(scooter, [0, SCOOTER_SADDLE.y, SCOOTER_SADDLE.z]) < .06);
+  for (const [, y] of SCOOTER_RIDER.feet(0)) assert.equal(y, SCOOTER_FLOOR_Y);
+  assert.ok(corners(scooter).some(([, y]) => y === SCOOTER_FLOOR_Y));
+  assert.equal(SKATEBOARD_RIDER.seat[1], SKATEBOARD_DECK_Y);
+  assert.ok(corners(board).some(([, y]) => Math.abs(y - SKATEBOARD_DECK_Y) < .002));
+});
+
+test('only the basket bike has baskets, a big one ahead and one behind, both open', () => {
+  for (const { y, z, high } of Object.values(BIKE_BASKETS)) {
+    const inside = [0, y + high * .6, z];
+    assert.ok(nearest(shapes['basket bike, ridden'][0], inside) > .06, 'there is room in it');
+    const rim = shape => corners(shape).filter(p => Math.abs(p[1] - y - high) < .02 && Math.abs(p[2] - z) < .14).length;
+    assert.ok(rim(shapes['basket bike, ridden'][0]) > 30);
+    assert.ok(rim(shapes['bike, ridden'][0]) < 30);
+  }
 });

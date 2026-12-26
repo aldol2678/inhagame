@@ -1,6 +1,12 @@
 // Movement profiles are explicit; category/domain never choose physics.
 export const GROUND_MOTION_PROFILES = Object.freeze({
-  KICKBOARD: Object.freeze({ cruise: 12, boost: 17, acceleration: 36, braking: 48, turnRate: 540 })
+  KICKBOARD: Object.freeze({ cruise: 12, boost: 17, acceleration: 36, braking: 48, turnRate: 540 }),
+  // Heavier than the kickboard: a little faster on the way, never above its top speed, and slower to turn.
+  ELECTRIC_SCOOTER: Object.freeze({ cruise: 13, boost: 17, acceleration: 24, braking: 40, turnRate: 330 }),
+  // No motor and no brake: it takes a while to gather speed, and rolls on.
+  SKATEBOARD: Object.freeze({ cruise: 10, boost: 15, acceleration: 20, braking: 16, turnRate: 420 }),
+  // As fast as the campus bicycle.
+  BASKET_BIKE: Object.freeze({ cruise: 9, boost: 14, acceleration: 28, braking: 44, turnRate: 420 })
 });
 export function stepGroundMount(state, { x = 0, z = 0, boost = false } = {}, dt, profile) {
   if (!profile || !Number.isFinite(dt) || dt <= 0) return { ...state };
