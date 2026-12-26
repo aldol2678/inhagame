@@ -372,7 +372,7 @@
     "campus/icons/icon-192.png": "2e72a2ab7e1711279f468a8accec9091f9fff5723ae56066237b7f8174891302",
     "campus/icons/icon-512.png": "d6dc5f7bf59e939d6d6060b30383a51024e05ab3d13f752e2d094d96b8ec2478",
     "campus/icons/icon-maskable-512.png": "c816ecce53f927559ccf59e1a198cce7d41ff1f2fe9d46da5b51c99f256707a6",
-    "campus/index.html": "fb38c13feb4432290926e728757d9cb5739eebd70168a818b6b2e60965839d68",
+    "campus/index.html": "ccc9330e9f4590e3bfe4dd2f3f1c51be2b7a1d027f57a7a16699584456faf02d",
     "campus/induck-store-v0.2.1.html": "1f80d8a2d0c45460e1297d1c09bd85f7f9c52f9933155ffdc0a80cee6d4b6647",
     "campus/manifest.webmanifest": "3f550cbc90b8739bb2039f61e90ed3193309e8c3dcd1bca4b3d322fac5a7e1b6",
     "cinematic.css": "145f17a214eccf0348c374d4fd0b26de0147e4a0be5f7854d5217d22e2aa85e7",
@@ -1008,7 +1008,7 @@
     "src/life/world-daily-clients.js": "fb1094f7fd8ff40dda9467460e1f96065f2e0da7c68fa0b2f8d170b8be6108d6",
     "src/life/world-fishing-bindings.js": "be0ee1c6a32cc6349223e9dac1f59002dba7ade5ed4efc58c06069777bd334b4",
     "src/life/world-life-panels.js": "fdf671ec4e33cd89c6669e0e6b5a2cab50f25807c8cb50c683e67f08ef0133eb",
-    "src/lobby/boot-recovery.js": "b24fe1291e3b1466439364cae138a7bd61403cfa1ff2f2c64fbb1edaf96d7047",
+    "src/lobby/boot-recovery.js": "b3ef97157a41412b49240fb3f2c490750f98868bfb91ad68097a429a47507274",
     "src/lobby/induck-loading-lake.webp": "4cbfe74d30325ab837301e826d78b6fd1f0d259aebf5a20eb1d545481e79b1c2",
     "src/lobby/induck-loading-scene.css": "e7ad65203c694ef3fc00bfc5893aba55846b96c5c6eb59e622de044cb2fdaf1f",
     "src/lobby/induck-loading-walk.webp": "cb9e209ad836524456d065f23d241199da3c15e716e51a27190f515f3614c5ec",
@@ -1156,7 +1156,7 @@
     "src/online/remote-equipment-source.js": "6bfc6f8f6fe2102f31f3cd6dda1742fcf34a894a6c6a288e1507d989fa4e4f53",
     "src/online/remote-player-view.js": "ad71000bfa323db4c641ae68acfd06f5c952d547cfee883cafdbdebbbca7aac2",
     "src/online/world-online.js": "56e80a67a0dc5e649cb8c7ec2ea1013171fe0205d75f9f74330b424301a4c576",
-    "src/online/world-population-heartbeat.js": "e11d68ebf5ed594ef78c7718d86611064c1d6420e9b888eccfc8973329a60449",
+    "src/online/world-population-heartbeat.js": "c5a17255026622322f08d06eb5b6a85e7f34233101ac259862e5b87c2ed4a39a",
     "src/orbit-camera-controller.js": "401c2399e5b33d65ec3061e06aa02ab6f7538150b69f28ab9bb3dfc2286d4178",
     "src/phone/learning-launcher.js": "5aee92ddd208f36ddc295132268bb3480d10cffd6a868a69630735045a55681d",
     "src/phone/phone-album-export.js": "5f050f9cc2b6a9aaaf7660a0c14cf0dbfeab7638f52db0f6aedb61d842714a52",
@@ -1714,6 +1714,7 @@
     "src/ui/campus-stops.js",
     "src/online/chat-panel.js",
     "src/phone/phone-shell.js",
-    "src/ui/campus-comfort.js"
+    "src/ui/campus-comfort.js",
+    "src/online/world-population-heartbeat.js"
   ]
 }
