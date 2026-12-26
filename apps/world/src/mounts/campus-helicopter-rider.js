@@ -1,8 +1,9 @@
 // Local/remote helicopter presentation attached to the player root.
 // Flight authority lives in PlayerController; this module only presents body bank and spinning rotors.
 import * as pc from "playcanvas";
-import { box, surface } from "../campus-render-kit.js";
 import { PLAYER_ORIGIN_Y } from "../player-dimensions.js";
+import { HELICOPTER_MAIN_ROTOR, HELICOPTER_PIVOT, HELICOPTER_RIDER, HELICOPTER_TAIL_ROTOR, helicopterPane, helicopterShape, rotorBladesShape, tailRotorShape } from "./campus-helicopter-shape.js";
+import { addVehicleMesh } from "./vehicle-mesh.js";
 
 export function attachRiderHelicopter(player) {
   const root = new pc.Entity("Rider_CampusHelicopter");
@@ -10,36 +11,19 @@ export function attachRiderHelicopter(player) {
   root.setLocalPosition(0, -PLAYER_ORIGIN_Y, 0);
   root.enabled = false;
 
-  const navy = surface("#203952");
-  const glass = surface("#91d5ed");
-  const orange = surface("#f3a431");
-  const dark = surface("#172430");
-  const steel = surface("#aeb7c2");
-
-  box(root, "helicopter_body", [0, 0.58, 0], [1.45, 0.62, 1.9], navy);
-  box(root, "helicopter_cockpit", [0, 0.72, 0.56], [1.22, 0.4, 0.72], glass);
-  box(root, "helicopter_tail_boom", [0, 0.6, -1.42], [0.28, 0.28, 1.7], navy);
-  box(root, "helicopter_tail_fin", [0, 0.86, -2.22], [0.08, 0.72, 0.52], navy);
-  box(root, "helicopter_nose", [0, 0.57, 0.98], [0.44, 0.16, 0.16], orange);
-
-  for (const side of [-1, 1]) {
-    box(root, `skid_${side}`, [side * 0.55, 0.1, 0.02], [0.08, 0.07, 1.5], dark);
-    box(root, `skid_strut_front_${side}`, [side * 0.48, 0.27, 0.34], [0.05, 0.38, 0.05], steel, side * -20);
-    box(root, `skid_strut_rear_${side}`, [side * 0.48, 0.27, -0.34], [0.05, 0.38, 0.05], steel, side * 20);
-  }
-
-  box(root, "rotor_mast", [0, 1.21, 0], [0.09, 0.28, 0.09], steel);
-  const mainRotor = new pc.Entity("main_rotor");
-  mainRotor.setLocalPosition(0, 1.35, 0);
-  root.addChild(mainRotor);
-  box(mainRotor, "main_rotor_x", [0, 0, 0], [4.9, 0.045, 0.1], dark);
-  box(mainRotor, "main_rotor_z", [0, 0.01, 0], [0.1, 0.045, 4.9], dark);
-
-  const tailRotor = new pc.Entity("tail_rotor");
-  tailRotor.setLocalPosition(-0.16, 0.82, -2.46);
-  root.addChild(tailRotor);
-  box(tailRotor, "tail_rotor_vertical", [0, 0, 0], [0.04, 0.78, 0.08], dark);
-  box(tailRotor, "tail_rotor_horizontal", [0, 0, 0], [0.04, 0.08, 0.78], dark);
+  // The body hangs in a holder, so it leans round the pilot and not round the ground under it.
+  const body = new pc.Entity("helicopter_body");
+  root.addChild(body);
+  const { y: pivotY, z: pivotZ } = HELICOPTER_PIVOT;
+  body.setLocalPosition(0, pivotY, pivotZ);
+  const hang = (entity, { x = 0, y = 0, z = 0 } = {}) => { entity.setLocalPosition(x, y - pivotY, z - pivotZ); return entity; };
+  hang(addVehicleMesh(body, "helicopter", helicopterShape));
+  hang(addVehicleMesh(body, "helicopter_canopy", helicopterPane, { glass: true }));
+  const mainRotor = hang(new pc.Entity("main_rotor"), HELICOPTER_MAIN_ROTOR);
+  body.addChild(mainRotor);
+  for (const turn of [0, 90]) addVehicleMesh(mainRotor, "rotor_blades", () => rotorBladesShape()).setLocalEulerAngles(0, turn, 0);
+  const tailRotor = hang(addVehicleMesh(body, "tail_rotor", () => tailRotorShape()), HELICOPTER_TAIL_ROTOR);
+  root.riderFit = HELICOPTER_RIDER;
 
   let mainAngle = 0;
   let tailAngle = 0;
@@ -53,7 +37,7 @@ export function attachRiderHelicopter(player) {
       tailAngle = (tailAngle + step * 1350) % 360;
       mainRotor.setLocalEulerAngles(0, mainAngle, 0);
       tailRotor.setLocalEulerAngles(tailAngle, 0, 0);
-      root.setLocalEulerAngles(Number.isFinite(pitch) ? pitch : 0, 0, Number.isFinite(roll) ? -roll : 0);
+      body.setLocalEulerAngles(Number.isFinite(pitch) ? pitch : 0, 0, Number.isFinite(roll) ? -roll : 0);
     }
   };
 }

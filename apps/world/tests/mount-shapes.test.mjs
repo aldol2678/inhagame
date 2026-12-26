@@ -6,6 +6,10 @@ import { bikePedals, bikeShape, BIKE_GRIP, BIKE_RIDER, BIKE_SADDLE, addCranks } 
 import { MAIN_GATE_CAMPUS_BIKE, MAIN_GATE_CAMPUS_BIKE_COLLIDER } from '../src/mounts/campus-bike-world.js';
 import { kartPane, kartShape, KART_STEERING } from '../src/mounts/campus-kart-shape.js';
 import { kickboardShape, KICKBOARD_DECK_Y, KICKBOARD_GRIP, KICKBOARD_RIDER } from '../src/mounts/campus-kickboard-shape.js';
+import { BALLOON_GRIP, BALLOON_RIDER, balloonShape, BASKET_FLOOR_Y } from '../src/mounts/campus-balloon-shape.js';
+import { HELICOPTER_GRIP, helicopterPane, helicopterShape, HELICOPTER_PIVOT, rotorBladesShape, tailRotorShape } from '../src/mounts/campus-helicopter-shape.js';
+import { BOAT_RIDER, BOAT_STEERING, boatPedals, boatPedalShape, duckBoatShape } from '../src/mounts/duck-boat-shape.js';
+import { getMobilityDefinition } from '../src/mobility/mobility-registry.js';
 import { VehicleShape } from '../src/mounts/vehicle-shape.js';
 
 const shapes = {
@@ -15,7 +19,14 @@ const shapes = {
   'bike, ridden': [bikeShape(), 2550],
   cranks: [addCranks(new VehicleShape()), 180],
   kart: [kartShape(), 5300],
-  'kart pane': [kartPane(), 60]
+  'kart pane': [kartPane(), 60],
+  'duck boat': [duckBoatShape(), 2950],
+  'duck boat pedals': [boatPedalShape(), 200],
+  balloon: [balloonShape(), 3650],
+  helicopter: [helicopterShape(), 3600],
+  'helicopter canopy': [helicopterPane(), 200],
+  'rotor blades': [rotorBladesShape(), 160],
+  'tail rotor': [tailRotorShape(), 230]
 };
 const corners = ({ positions }) => Array.from({ length: positions.length / 3 }, (_, i) => positions.slice(i * 3, i * 3 + 3));
 const box = shape => [0, 1, 2].map(axis => { const all = corners(shape).map(p => p[axis]); return [Math.min(...all), Math.max(...all)]; });
@@ -33,7 +44,7 @@ for (const [name, [shape, limit]] of Object.entries(shapes)) test(`${name}: a so
 });
 
 test('wheels and stands touch the road and nothing goes under it', () => {
-  for (const name of ['kickboard, parked', 'kickboard, ridden', 'bike, parked', 'bike, ridden', 'kart']) {
+  for (const name of ['kickboard, parked', 'kickboard, ridden', 'bike, parked', 'bike, ridden', 'kart', 'balloon', 'helicopter']) {
     const [low] = box(shapes[name][0])[1];
     assert.ok(low > -.012 && low < .02, `${name} starts at ${low.toFixed(3)}`);
   }
@@ -77,4 +88,46 @@ test('the soles follow the pedals all the way round', () => {
     assert.ok(y - py > 0 && y - py < .02, 'the sole lies on the pedal');
     assert.ok(py > .1, 'pedals clear the road');
   });
+});
+
+test('the balloon fits the free space its summon rule asks for', () => {
+  const { radius, height } = getMobilityDefinition('aircraft.balloon.campus_prototype').summonClearance;
+  for (const [x, y, z] of corners(shapes.balloon[0])) assert.ok(Math.hypot(x, z) <= radius && y <= height);
+});
+
+test('the duck boat stays inside the circle that is kept clear of the shore', () => {
+  const { radius } = getMobilityDefinition('vessel.inkyung_duckboat').summonClearance;
+  for (const [x, , z] of corners(shapes['duck boat'][0])) assert.ok(Math.hypot(x, z) <= radius, `${x}, ${z}`);
+  const [low] = box(shapes['duck boat'][0])[1];
+  assert.ok(low < -.08 && low > -.25, 'it lies in the water');
+});
+
+test('boat, balloon and helicopter have something to hold where the hands go, and a floor under the feet', () => {
+  const boat = shapes['duck boat'][0], balloon = shapes.balloon[0], helicopter = shapes.helicopter[0];
+  assert.ok(nearest(boat, [BOAT_STEERING.x + BOAT_STEERING.radius, BOAT_STEERING.y, BOAT_STEERING.z]) < .04);
+  for (const side of [-1, 1]) {
+    assert.ok(nearest(balloon, [side * BALLOON_GRIP.x, BALLOON_GRIP.y, BALLOON_GRIP.z]) < .07);
+    assert.ok(nearest(helicopter, [side * HELICOPTER_GRIP.x, HELICOPTER_GRIP.y, HELICOPTER_GRIP.z]) < .07);
+  }
+  assert.equal(BALLOON_RIDER.seat[1], BASKET_FLOOR_Y);
+  assert.ok(corners(balloon).some(([, y]) => y === BASKET_FLOOR_Y));
+  for (let turn = 0; turn < 360; turn += 45) BOAT_RIDER.feet(turn).forEach(([x, y, z], i) => {
+    const [px, py, pz] = boatPedals(turn)[i];
+    assert.ok(x === px && z === pz && y > py && py > .09, 'the pedals clear the floor of the boat');
+  });
+});
+
+test('nothing of the cabin or the basket is where the head and body of Induck are', () => {
+  // Induck is .875 tall: a head of about .09 round, on a body that ends .3 above the seat.
+  const free = (shape, [x, y, z], reach) => assert.ok(nearest(shape, [x, y, z]) > reach, `${nearest(shape, [x, y, z]).toFixed(3)} from ${[x, y, z]}`);
+  free(shapes.helicopter[0], [0, .4 + .875 - .1, HELICOPTER_PIVOT.z], .12);
+  free(shapes.balloon[0], [0, BASKET_FLOOR_Y + .875 - .1, 0], .12);
+  free(shapes['duck boat'][0], [BOAT_RIDER.seat[0], BOAT_RIDER.seat[1] + .875 - .1, BOAT_RIDER.seat[2]], .12);
+});
+
+test('parts that turn stay centred on their axle, so photo mode does not take a turning rotor for a moving mount', () => {
+  const centred = (name, axes) => axes.forEach(axis => { const [low, high] = box(shapes[name][0])[axis]; assert.ok(Math.abs(low + high) < 1e-6, `${name}: ${low} to ${high}`); });
+  centred('rotor blades', [0, 2]); centred('tail rotor', [1, 2]); centred('duck boat pedals', [1, 2]);
+  const across = box(shapes['rotor blades'][0])[2];
+  assert.ok(across[1] - across[0] < .4, 'a pair of blades has a narrow box, which an upright phone can frame');
 });
