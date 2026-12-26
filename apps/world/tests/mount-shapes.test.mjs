@@ -25,7 +25,7 @@ const shapes = {
   balloon: [balloonShape(), 3650],
   helicopter: [helicopterShape(), 3600],
   'helicopter canopy': [helicopterPane(), 200],
-  'main rotor': [mainRotorShape(), 230],
+  'main rotor': [mainRotorShape(), 290],
   'tail rotor': [tailRotorShape(), 230]
 };
 const corners = ({ positions }) => Array.from({ length: positions.length / 3 }, (_, i) => positions.slice(i * 3, i * 3 + 3));
@@ -123,4 +123,9 @@ test('nothing of the cabin or the basket is where the head and body of Induck ar
   free(shapes.helicopter[0], [0, .4 + .875 - .1, HELICOPTER_PIVOT.z], .12);
   free(shapes.balloon[0], [0, BASKET_FLOOR_Y + .875 - .1, 0], .12);
   free(shapes['duck boat'][0], [BOAT_RIDER.seat[0], BOAT_RIDER.seat[1] + .875 - .1, BOAT_RIDER.seat[2]], .12);
+});
+
+test('parts that turn stay centred on their axle, so photo mode does not take a turning rotor for a moving mount', () => {
+  const centred = (name, axes) => axes.forEach(axis => { const [low, high] = box(shapes[name][0])[axis]; assert.ok(Math.abs(low + high) < 1e-6, `${name}: ${low} to ${high}`); });
+  centred('main rotor', [0, 2]); centred('tail rotor', [1, 2]); centred('duck boat pedals', [1, 2]);
 });

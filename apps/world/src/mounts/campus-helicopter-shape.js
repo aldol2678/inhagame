@@ -110,12 +110,16 @@ export function helicopterPane() {
   return shape;
 }
 
-/** Three blades round the origin, in the plane y = 0. With `blades` in place on the parked one. */
+/**
+ * Four blades round the origin, in the plane y = 0; the parked one has them on its mast.
+ * They must stay opposite in pairs: photo mode closes when the middle of the mount's box moves far,
+ * and with an odd number it moves as the rotor turns.
+ */
 export function mainRotorShape(shape = new VehicleShape(), { y = 0, turn = 0 } = {}) {
   const { radius } = HELICOPTER_MAIN_ROTOR;
   shape.tube([[0, y - .05, 0], [0, y + .045, 0]], [.075, .06], PAINT.steel, 9);
-  for (let i = 0; i < 3; i++) {
-    const a = (turn + i * 120) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), put = (r, side, up) => [c * r - s * side, y + up, s * r + c * side];
+  for (let i = 0; i < 4; i++) {
+    const a = (turn + i * 90) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), put = (r, side, up) => [c * r - s * side, y + up, s * r + c * side];
     const cut = (r, wide) => [[-.45, .003], [-.2, .014], [.55, .002], [-.2, -.01]].map(([side, up]) => put(r, side * wide, up - Math.max(0, r - .4) * .012));
     shape.tube([put(.03, 0, 0), put(.36, 0, 0)], .026, PAINT.iron, 6);
     shape.skin([cut(.3, .1), cut(.5, .15), cut(radius - .28, .13)], PAINT.rubber);

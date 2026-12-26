@@ -8,7 +8,7 @@ export function buildCampusHelicopter(root) {
   const holder = new pc.Entity("stadium_campus_helicopter_root");
   root.addChild(holder);
   // Nothing turns while it is parked, so the rotors are part of the one mesh.
-  addVehicleMesh(holder, "stadium_campus_helicopter", () => tailRotorShape(mainRotorShape(helicopterShape(), { y: HELICOPTER_MAIN_ROTOR.y, turn: 30 }), HELICOPTER_TAIL_ROTOR));
+  addVehicleMesh(holder, "stadium_campus_helicopter", () => tailRotorShape(mainRotorShape(helicopterShape(), { y: HELICOPTER_MAIN_ROTOR.y, turn: 45 }), HELICOPTER_TAIL_ROTOR));
   addVehicleMesh(holder, "helicopter_canopy", helicopterPane, { glass: true });
   setCampusHelicopterPropRoot(holder);
   return holder;
