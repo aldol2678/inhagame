@@ -2,7 +2,7 @@
 // Flight authority lives in PlayerController; this module only presents body bank and spinning rotors.
 import * as pc from "playcanvas";
 import { PLAYER_ORIGIN_Y } from "../player-dimensions.js";
-import { HELICOPTER_MAIN_ROTOR, HELICOPTER_PIVOT, HELICOPTER_RIDER, HELICOPTER_TAIL_ROTOR, helicopterPane, helicopterShape, mainRotorShape, tailRotorShape } from "./campus-helicopter-shape.js";
+import { HELICOPTER_MAIN_ROTOR, HELICOPTER_PIVOT, HELICOPTER_RIDER, HELICOPTER_TAIL_ROTOR, helicopterPane, helicopterShape, rotorBladesShape, tailRotorShape } from "./campus-helicopter-shape.js";
 import { addVehicleMesh } from "./vehicle-mesh.js";
 
 export function attachRiderHelicopter(player) {
@@ -19,7 +19,9 @@ export function attachRiderHelicopter(player) {
   const hang = (entity, { x = 0, y = 0, z = 0 } = {}) => { entity.setLocalPosition(x, y - pivotY, z - pivotZ); return entity; };
   hang(addVehicleMesh(body, "helicopter", helicopterShape));
   hang(addVehicleMesh(body, "helicopter_canopy", helicopterPane, { glass: true }));
-  const mainRotor = hang(addVehicleMesh(body, "main_rotor", () => mainRotorShape()), HELICOPTER_MAIN_ROTOR);
+  const mainRotor = hang(new pc.Entity("main_rotor"), HELICOPTER_MAIN_ROTOR);
+  body.addChild(mainRotor);
+  for (const turn of [0, 90]) addVehicleMesh(mainRotor, "rotor_blades", () => rotorBladesShape()).setLocalEulerAngles(0, turn, 0);
   const tailRotor = hang(addVehicleMesh(body, "tail_rotor", () => tailRotorShape()), HELICOPTER_TAIL_ROTOR);
   root.riderFit = HELICOPTER_RIDER;
 

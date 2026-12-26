@@ -7,7 +7,7 @@ import { MAIN_GATE_CAMPUS_BIKE, MAIN_GATE_CAMPUS_BIKE_COLLIDER } from '../src/mo
 import { kartPane, kartShape, KART_STEERING } from '../src/mounts/campus-kart-shape.js';
 import { kickboardShape, KICKBOARD_DECK_Y, KICKBOARD_GRIP, KICKBOARD_RIDER } from '../src/mounts/campus-kickboard-shape.js';
 import { BALLOON_GRIP, BALLOON_RIDER, balloonShape, BASKET_FLOOR_Y } from '../src/mounts/campus-balloon-shape.js';
-import { HELICOPTER_GRIP, helicopterPane, helicopterShape, HELICOPTER_PIVOT, mainRotorShape, tailRotorShape } from '../src/mounts/campus-helicopter-shape.js';
+import { HELICOPTER_GRIP, helicopterPane, helicopterShape, HELICOPTER_PIVOT, rotorBladesShape, tailRotorShape } from '../src/mounts/campus-helicopter-shape.js';
 import { BOAT_RIDER, BOAT_STEERING, boatPedals, boatPedalShape, duckBoatShape } from '../src/mounts/duck-boat-shape.js';
 import { getMobilityDefinition } from '../src/mobility/mobility-registry.js';
 import { VehicleShape } from '../src/mounts/vehicle-shape.js';
@@ -25,7 +25,7 @@ const shapes = {
   balloon: [balloonShape(), 3650],
   helicopter: [helicopterShape(), 3600],
   'helicopter canopy': [helicopterPane(), 200],
-  'main rotor': [mainRotorShape(), 290],
+  'rotor blades': [rotorBladesShape(), 160],
   'tail rotor': [tailRotorShape(), 230]
 };
 const corners = ({ positions }) => Array.from({ length: positions.length / 3 }, (_, i) => positions.slice(i * 3, i * 3 + 3));
@@ -127,5 +127,7 @@ test('nothing of the cabin or the basket is where the head and body of Induck ar
 
 test('parts that turn stay centred on their axle, so photo mode does not take a turning rotor for a moving mount', () => {
   const centred = (name, axes) => axes.forEach(axis => { const [low, high] = box(shapes[name][0])[axis]; assert.ok(Math.abs(low + high) < 1e-6, `${name}: ${low} to ${high}`); });
-  centred('main rotor', [0, 2]); centred('tail rotor', [1, 2]); centred('duck boat pedals', [1, 2]);
+  centred('rotor blades', [0, 2]); centred('tail rotor', [1, 2]); centred('duck boat pedals', [1, 2]);
+  const across = box(shapes['rotor blades'][0])[2];
+  assert.ok(across[1] - across[0] < .4, 'a pair of blades has a narrow box, which an upright phone can frame');
 });
