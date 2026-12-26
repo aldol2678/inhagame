@@ -1,0 +1,152 @@
+import { CHAT_IDS, HELP, MAX_CHARS, needsHelp, normalizeMessage, validMessage } from './npc-chat-policy.mjs';
+
+const endpoint = '/api/npc-ai';
+const fallback = '지금은 답변을 받을 수 없어요. 아래 이야기로 계속할 수 있어요.';
+const limit = '이번 자유 대화는 여기까지예요. 아래 이야기로 계속할 수 있어요.';
+const errors = {
+  PILOT_CALL_LIMIT: '잠시 쉬었다 다시 보내 주세요. 아래 이야기는 계속할 수 있어요.',
+  PILOT_GLOBAL_DAILY_LIMIT: '오늘 준비한 AI 대화가 모두 끝났어요. 아래 이야기로 계속해요.',
+  PILOT_USER_DAILY_LIMIT: '오늘의 AI 대화를 모두 사용했어요. 아래 이야기로 계속해요.',
+  PILOT_AUTH_REQUIRED: '로그인을 다시 확인해 주세요. 아래 이야기는 계속할 수 있어요.',
+  INVALID_INPUT: '내용을 확인해 주세요. 개인정보나 링크는 보낼 수 없어요.'
+};
+
+// A new conversation, even with the same NPC, gets a new identity and no transcript.
+export function mountNpcChat({ conversation, getSessionId, onReply, fetcher = fetch }) {
+  const form = document.createElement('form');
+  form.id = 'npc-chat';
+  form.hidden = true;
+  form.autocomplete = 'off';
+  form.innerHTML = `
+    <label for="npc-chat-input">직접 말하기 <span>AI 대화</span></label>
+    <div class="npc-chat-compose">
+      <input id="npc-chat-input" aria-describedby="npc-chat-notice" placeholder="궁금한 걸 물어봐요" enterkeyhint="send" maxlength="${MAX_CHARS}" />
+      <button type="submit">보내기</button>
+    </div>
+    <small id="npc-chat-notice">입력한 글과 최근 질문을 Claude(Anthropic)에 보내 답변을 만들어요. 개인정보는 적지 마세요.</small>
+    <div role="status" aria-live="polite"></div>`;
+  const input = form.querySelector('input');
+  const send = form.querySelector('button');
+  const status = form.querySelector('[role=status]');
+  const options = conversation.querySelector('.campus-dialogue-options');
+  options.before(form);
+  let session = null;
+  function controls(busy = false) {
+    input.readOnly = busy;
+    send.disabled = busy || session?.attempts >= 6 || !input.value.trim();
+    send.textContent = busy ? '대기 중' : '보내기';
+  }
+  function suspend() {
+    session?.controller?.abort();
+    if (session) session.controller = null;
+    form.hidden = true;
+    input.value = status.textContent = '';
+    controls();
+  }
+  function close() {
+    suspend();
+    session = null;
+  }
+  function current(s, controller) {
+    return session === s && s.controller === controller && s.sid === getSessionId();
+  }
+  function request(s, controller, body) {
+    return fetcher(endpoint, {
+      method: body ? 'POST' : 'GET', signal: controller.signal, mode: 'same-origin',
+      cache: 'no-store', credentials: 'omit', redirect: 'error',
+      headers: { 'X-Session-Id': s.sid, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }
+  async function home(id) {
+    if (!CHAT_IDS.includes(id)) return close();
+    const sid = getSessionId();
+    if (!sid) return close();
+    if (session?.id !== id || session.sid !== sid) {
+      close();
+      session = { id, sid, history: [], attempts: 0, eligible: false };
+    }
+    const s = session;
+    if (s.eligible) {
+      form.hidden = false;
+      controls();
+      if (s.attempts >= 6) status.textContent = limit;
+      return;
+    }
+    if (s.controller && !s.controller.signal.aborted) return;
+    const controller = s.controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    try {
+      const response = await request(s, controller);
+      if (response.ok && (await response.json()).enabled === true && current(s, controller) && !controller.signal.aborted) {
+        s.eligible = true;
+        form.hidden = false;
+        controls();
+      }
+    } catch { /* Existing choices stay usable if eligibility cannot be established. */ }
+    finally { clearTimeout(timer); }
+  }
+  input.addEventListener('input', () => controls(input.readOnly));
+  input.addEventListener('keydown', event => {
+    event.stopPropagation();
+    if (event.key === 'Escape' && !event.isComposing) input.blur();
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const s = session;
+    if (form.hidden || !s?.eligible || input.readOnly || s.attempts >= 6) return;
+    if (s.sid !== getSessionId()) return close();
+    const message = normalizeMessage(input.value);
+    if (needsHelp(message)) {
+      input.value = '';
+      status.textContent = HELP;
+      controls();
+      return;
+    }
+    if (!validMessage(message)) {
+      status.textContent = errors.INVALID_INPUT;
+      return;
+    }
+    const controller = s.controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    s.attempts++;
+    controls(true);
+    status.textContent = '답변을 기다리고 있어요…';
+    try {
+      const response = await request(s, controller, {
+        npc_id: s.id, trigger: 'chat', message, history: s.history, available_actions: ['stay']
+      });
+      const data = await response.json();
+      if (!current(s, controller) || controller.signal.aborted) return;
+      if (!response.ok) {
+        status.textContent = Object.hasOwn(errors, data?.error) ? errors[data.error] : fallback;
+        return;
+      }
+      if (data?.safety === 'crisis_notice') {
+        input.value = '';
+        status.textContent = HELP;
+        return;
+      }
+      if (data?.npc_id !== s.id || data.action !== 'stay' || typeof data.line !== 'string' ||
+          !validMessage(data.line) || data.line !== normalizeMessage(data.line)) throw Error('Invalid chat reply');
+      s.history = [...s.history, message].slice(-4);
+      input.value = '';
+      status.textContent = s.attempts >= 6 ? limit : '';
+      onReply(message, data.line);
+      const turns = conversation.querySelector('.campus-dialogue-turns');
+      turns.scrollTop = turns.scrollHeight;
+    } catch {
+      if (current(s, controller)) status.textContent = fallback;
+    } finally {
+      clearTimeout(timer);
+      if (session === s && s.controller === controller) {
+        if (s.sid !== getSessionId()) close();
+        else if (!form.hidden) {
+          if (controller.signal.aborted) status.textContent = fallback;
+          controls();
+        }
+      }
+    }
+  });
+  return { home, suspend, close };
+}

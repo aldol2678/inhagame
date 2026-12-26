@@ -448,10 +448,10 @@
 -        return !error && session?.user?.id === online.userId && session.user.is_anonymous !== true
 -          ? session.access_token : null;
 -      },
-+      // AUTH (계정 재구축): no migrated NPC-AI session getter exists yet, so the
-+      // legacy Bearer fetch is replaced with a null token (전송 방식 이관 대기).
-+      // Never send the session id as a Bearer token.
++      // Never send the session id as a Bearer token. JEV, relationships and quests
++      // keep their null legacy getter. Only the same-origin NPC chat uses X-Session-Id.
 +      getAiSession: async () => null,
++      getNpcAiSessionId: () => readSnapshotSessionId(),
        onConversationOpen: () => {
          npcDialogueInput.acquire();
          emoteMenu.setOpen(false);

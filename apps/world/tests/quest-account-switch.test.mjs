@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 
+import { CHAT_IDS } from '../npc-factory/npc-chat-policy.mjs';
 import { createQuestClient } from '../npc-factory/quest-client.mjs';
 import { createMain2QuestClient } from '../npc-factory/main2-quest-client.mjs';
 import { QUEST_ID } from '../npc-factory/quest-contract.mjs';
@@ -47,7 +48,8 @@ function harness() {
   const context = createContext({
     quest, main2Quest,
     onQuestStateChange: progress => published.push({ progress, snapshot: runtime.update(progress) }),
-    renderQuestChoice: noop, closeConversation: noop, aiEnabled: () => false,
+    renderQuestChoice: noop, aiEnabled: () => false,
+    CHAT_IDS, chat: null, closeConversation: () => { context.activeConversation = null; },
     sideEvent: null, tmlMain2Shadow: { resetScope: noop }, playerRelationship: { setSignedIn: noop },
     nameplates: new Map(), first: { actors: [] }, production: true, aiSignedIn: false, aiPilot: false,
     aiPilotIds: new Set(), pilotStatus: null, aiLoginHint: null, activeConversation: null, pendingPilotAction: null
@@ -55,6 +57,8 @@ function harness() {
   runInContext(`${wiring}\nglobalThis.signIn = setAiSignedIn;`, context);
   return {
     runtime,
+    openChat(id) { context.chat = {}; context.activeConversation = { id }; },
+    isOpen: () => Boolean(context.activeConversation),
     // Same call as main.js: only "signed in" is passed on, never which account it is.
     switchTo(next) {
       account = next;
@@ -115,4 +119,17 @@ test('signing out clears both quests at once and signing in again still publishe
   h.switchTo('A');
   await flush();
   assert.deepEqual(h.runtime.snapshot.quests.map(({ stage }) => stage), [5, 4]);
+});
+
+test('a pilot conversation closes on direct identity replacement and sign-out, for all three NPCs', () => {
+  for (const id of CHAT_IDS) {
+    const h = harness();
+    h.switchTo('A');
+    h.openChat(id);
+    h.switchTo('B');
+    assert.equal(h.isOpen(),false);
+    h.openChat(id);
+    h.switchTo(null);
+    assert.equal(h.isOpen(),false);
+  }
 });
