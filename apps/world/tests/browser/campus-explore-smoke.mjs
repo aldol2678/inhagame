@@ -42,7 +42,7 @@ async function exercise(width,height) {
       const b = p.locator(selector).first();
       return mobile ? b.tap() : b.click();
     };
-    await p.goto(origin+'/campus/?campusExplore=1&lobby=1',{waitUntil:'domcontentloaded'});
+    await p.goto(origin+'/campus/?campusFind=0&campusJournal=0&lobby=1',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>window.__INHAGAME_P0__?.getStatus?.().loading?.finished,null,{timeout:240000});
     console.log('step booted');
     await hit('#main-gate-start');

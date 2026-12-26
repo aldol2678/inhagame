@@ -1,10 +1,10 @@
 # 인하월드 UI 28~30 · 인하폰에서 찾기
 
-## 프리뷰 진입
+## 캠퍼스 입장
 
-- UI 25~30을 함께 켜려면 `/campus/?campusExplore=1&campusFind=1&lobby=1`로 들어간다.
-- 검색만 켜려면 `/campus/?campusFind=1&lobby=1`로 들어간다. 인경호까지 걸을 필요가 없다.
-- `campusFind`를 빼면 검색 버튼이 사라진다. 기본 주소, 기존 UI와 산책 기능을 끈 주소는 그대로 쓸 수 있다.
+- 공개 빌드의 `/campus/?lobby=1`에서 인하폰을 열면 장소를 바로 찾을 수 있다. 인경호까지 걸을 필요가 없다.
+- 검색 버튼만 숨기려면 `campusFind=0`을 붙인다. 검색만 시험하려면 `/campus/?campusExplore=0&campusJournal=0&lobby=1`로 들어간다.
+- 기존 화면과 `campusWalk=0`에서는 새 검색 버튼이 나타나지 않는다.
 
 ## 28 · 앱과 장소
 

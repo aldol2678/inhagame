@@ -1,6 +1,6 @@
 # 인하월드 UI 25~27 · 인경호 다음 산책
 
-프리뷰에서 `/campus/?campusExplore=1&lobby=1`로 들어간다. 이 주소에서만 새 기능을 켠다. `campusExplore`를 빼면 UI 24 흐름으로 돌아간다. `campusWalk=0`과 기존 화면에서는 새 제안을 표시하지 않는다.
+공개 빌드에서 [캠퍼스 입장](/campus/?lobby=1) 후 인경호 산책을 마치면 다음 장소를 제안한다. 제안만 끄려면 `campusExplore=0`을 붙인다. `campusWalk=0`과 기존 화면에서는 새 제안을 표시하지 않는다.
 
 ## 게스트로 체험하기
 

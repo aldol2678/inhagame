@@ -79,7 +79,7 @@ import { createSeatInteraction } from "./seat-interaction.js";
 import { personalRoomSeatAnchors, personalRoomSeatZone, resolveRoomSeatStandPoint } from "./rooms/personal-room-seats.js";
 import { campusSpawn, MAIN_GATE_SPAWN } from './campus-spawn.js';
 import { createExitCue } from "./ui/campus-exit.js";
-import { campusWalkEnabled } from "./ui/campus-mode.js";
+import { campusWalkSettings } from "./ui/campus-mode.js";
 import { createCampusComfort } from "./ui/campus-comfort.js";
 import { bindWalkFocus, createCampusStops, returnGuard } from "./ui/campus-stops.js";
 import { createWalkJournal } from "./ui/campus-journal.js";
@@ -2380,7 +2380,8 @@ const { renderNavigationHud: renderGuidance, setNavigationTarget } = createWorld
   isHudVisible: () => !lobbyWorld.active && !lobbyTransition.active && fullMap?.openState !== true
 });
 // Install once for both HUD and phone. Classic suspends the controls until the mode changes.
-const walkInstalled = campusWalkEnabled(startupParams.get('campusWalk'), document.documentElement.dataset.campusWalkDefault);
+const walkSettings = campusWalkSettings(startupParams, document.documentElement.dataset.campusWalkDefault);
+const walkInstalled = walkSettings.walk;
 const walkHud = walkInstalled ? createWalkHud({
   doc: document, navigation, autoMove: playerAutoMove, canMove: canUseAutoMove,
   canAct: () => inputFocus.can("WORLD_ACTION") && navigationSpaceId() === CAMPUS_NAV_SPACE,
@@ -2696,7 +2697,7 @@ const pauseWalk = () => {
   if (playerAutoMove?.active) playerAutoMove.pause(AUTO_MOVE_CANCEL_REASON.INTERACTION);
 };
 if (walkInstalled) bindWalkFocus({ doc: document, inputFocus, enabled: walkEnabled, pause: pauseWalk });
-const explore = walkInstalled && navigation && startupParams.get('campusExplore') === '1'
+const explore = walkInstalled && navigation && walkSettings.explore
   ? createCampusExplore({
     ...walkContext, position: () => player.getLocalPosition(),
     source: () => campusMapDataSource, guide: () => campusNavigation,
@@ -2706,7 +2707,7 @@ const explore = walkInstalled && navigation && startupParams.get('campusExplore'
     busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active)
   }) : null;
 if (explore) window.addEventListener('pagehide', explore.clear);
-const journal = walkInstalled && navigation && startupParams.get('campusJournal') === '1'
+const journal = walkInstalled && navigation && walkSettings.journal
   ? createWalkJournal({
     ...walkContext, position: () => player.getLocalPosition(),
     source: () => campusMapDataSource, guide: () => campusNavigation
@@ -2725,7 +2726,7 @@ const stops = walkInstalled ? createCampusStops({
 }) : null;
 const campusWalk = walkInstalled ? {
   explore, journal,
-  find: startupParams.get('campusFind') === '1' ? {
+  find: walkSettings.find ? {
     ...walkContext, position: () => player.getLocalPosition(),
     source: () => campusMapDataSource, guide: () => campusNavigation,
     busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active)
