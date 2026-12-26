@@ -120,7 +120,7 @@ export function createJeongseokInterior({ rooms, policy, layouts = JEONGSEOK_LAY
       if (distance <= portal.radius && (!best || distance < best.distance)) best = { portal, distance };
     }
     if (!best) return null;
-    return { id: "jeongseok-portal", icon: best.portal.icon, label: best.portal.label, priority: ROOM_CONTEXT_PRIORITY,
+    return { id: "jeongseok-portal", targetId: best.portal.id, icon: best.portal.icon, label: best.portal.label, priority: ROOM_CONTEXT_PRIORITY,
       distance: best.distance, pressed: false, trigger: () => usePortal(best.portal) };
   }
 

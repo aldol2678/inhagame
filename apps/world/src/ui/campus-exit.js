@@ -15,10 +15,25 @@ export function exitCue(space, point, yaw) {
   return destination + (range <= room.exit.radius ? ' · 도착' : ' ' + bearing + ' ' + Math.ceil(range) + 'm');
 }
 
+export function roomCue(space, point, yaw, action, policy) {
+  if (!space && action?.id === 'jeongseok-door' && policy?.allowsLobby()) {
+    return '정석학술정보관 · 1층\n공개 로비 입장 가능';
+  }
+  const direction = exitCue(space, point, yaw);
+  if (!direction) return null;
+  const lobby = space === JEONGSEOK_LOBBY_ROOM_ID;
+  const name = lobby ? '정석 · 1층 공개 로비' : JEONGSEOK_ROOMS[space].label;
+  const expired = !lobby && policy && !policy.allowsProtectedRoom();
+  return name + (expired ? ' · 출입 재확인' : '') + '\n' +
+    (direction.endsWith('도착') ? direction : '직선 · ' + direction);
+}
+
 export function createExitCue(doc) {
   let sign = null, previous = '';
-  return (space, point, yaw, blocked) => {
-    const label = space && !blocked && doc.body.dataset.campusUi && exitCue(space, point, yaw);
+  return (space, point, yaw, blocked, action, policy) => {
+    const walk = doc.documentElement?.dataset?.campusWalk === '1';
+    const label = !blocked && doc.body.dataset.campusUi &&
+      (walk ? roomCue(space, point, yaw, action, policy) : space && exitCue(space, point, yaw));
     if (!label) {
       if (sign && !sign.hidden) sign.hidden = true;
       return;

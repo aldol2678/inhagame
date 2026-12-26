@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-campus-default="phone">
+<html lang="ko" data-campus-default="phone" data-campus-walk-default="1">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -38,6 +38,9 @@
   <script defer src="/hub.js"></script>
   <script defer src="/hub-editorial.js"></script>
 <!-- Supabase removed in 2026-11-23 restore (guest/local mode only) -->
+  <script type="importmap">
+    {"imports":{"/src/ui/campus-mode.js":"/src/ui/campus-mode.js?v=f2c902f7267d"}}
+  </script>
   <script type="module" src="/hub-account.js"></script>
   <script type="module" src="/hub-world-sessions.mjs"></script>
   <script defer src="/hub-friends-client.js"></script>

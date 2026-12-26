@@ -1,0 +1,149 @@
+/* All settings remain device-local and the enhanced controls are preview only. */
+#walk-controls[hidden], #walk-controls:not([hidden]) + .settings2-intro { display:none }
+#view-settings #walk-controls {
+  display:grid; gap:7px; min-width:0; color:#12354b;
+  font:700 14px/1.35 system-ui,sans-serif;
+}
+#view-settings #walk-controls[hidden] { display:none }
+#view-settings #walk-controls button {
+  width:100%; min-width:0; min-height:44px; margin:0; padding:4px 2px;
+  border-radius:12px; border:1px solid #a9c7c7;
+  background:#f2f8f6; color:#173950; font:inherit; cursor:pointer;
+}
+#view-settings #walk-controls button[aria-pressed=true] {
+  color:white; background:#006b64; border-color:#005d59; box-shadow:inset 0 -3px #074d49;
+}
+#view-settings #walk-controls .walk-commit button:last-child {
+  background:#ffda73; border-color:#e2b950; box-shadow:inset 0 -3px #d59836;
+}
+#view-settings #walk-controls p {margin:0; color:#365969; font-size:.92em; word-break:keep-all}
+.walk-choice,.walk-commit,.walk-caption { display:grid; align-items:center; gap:5px; grid-template-columns:1.12fr 1fr 1fr }
+.walk-caption {grid-template-columns:1.6fr 1fr}
+.walk-sample {
+  display:flex; justify-content:space-between; align-items:end; gap:5px;
+  padding:9px; border-radius:16px; background:linear-gradient(160deg,#2e6076,#0b283f);
+  min-height:112px; box-sizing:border-box;
+}
+.walk-sample[data-side=right] { flex-direction:row-reverse }
+.walk-sample > img {
+  box-sizing:border-box; width:calc(46px * var(--sample-size)); max-width:32%;
+  aspect-ratio:1; height:auto; border-radius:50%; border:6px solid #71959f;
+  background:#f0fafd; padding:5px; margin:0 0 5px 0; box-shadow:0 0 0 1px white;
+}
+.walk-sample > div { display:grid; grid-template-columns:repeat(2,1fr); gap:4px; min-width:0 }
+.walk-sample[data-side=right] > div {direction:rtl}
+.walk-sample span {
+  display:grid; justify-items:center; align-content:center;
+  font-size:calc(10px * var(--sample-text)); background:#0c293e; color:white; border:1px solid #98bbcd;
+  border-radius:11px; width:calc(48px * var(--sample-size)); max-width:100%; height:calc(37px * var(--sample-size));
+}
+.walk-sample span img { width:calc(19px * var(--sample-size)); height:auto }
+.walk-sample[data-flight=false] span:is(:first-child,:last-child),
+.walk-sample[data-flight=true] span:nth-child(2) { background:#ffda73; color:#102e43; border-color:#fff7bb }
+html[data-campus-walk] .location-chip[role=button] { cursor:pointer; min-height:44px }
+html[data-campus-walk] :is(.location-chip,#walk-controls button,.walk-place button,#nav-guidance button):focus-visible {
+  outline:3px solid #146db1; box-shadow:0 0 0 5px #fff; outline-offset:0;
+}
+.walk-place {
+  box-sizing:border-box; width:min(350px,92vw); max-height:88dvh; overflow:auto;
+  padding:22px; border:none; border-radius:22px; background:#f5faf8; color:#102e43;
+  font:700 16px/1.45 system-ui,sans-serif; overflow-wrap:anywhere;
+}
+.walk-place::backdrop { background:#061d35ad }
+.walk-place small,.walk-place strong { display:block }
+.walk-place small { color:#006a66 }
+.walk-place strong { margin:4px 0 18px }
+.walk-place button { width:100%; min-height:46px; border:none; border-radius:13px; background:#ffdb70; color:inherit; font:inherit }
+
+/* A single touch size for each screen orientation. Keep the short side free for the map. */
+@media (pointer:coarse) {
+  html[data-campus-walk][data-walk-large] body { --walk-pad:128px }
+  html[data-campus-walk][data-walk-large] #joystick { width:var(--walk-pad);height:var(--walk-pad) }
+  html[data-campus-walk][data-walk-large] #joystick-knob { left:calc(50% - 22px); top:calc(50% - 22px) }
+}
+@media (pointer:coarse) and (orientation:portrait), (pointer:coarse) and (min-height:501px) {
+  html[data-campus-walk][data-walk-large] body {
+    --walk-base:max(32px,calc(env(safe-area-inset-bottom) + 21px));
+    --walk-step:88px;
+  }
+  html[data-campus-walk][data-walk-large] body :is(#run,#jump,#descend) {
+    width:80px; height:80px; bottom:var(--walk-base);
+  }
+  html[data-campus-walk][data-walk-large] body #run { bottom:calc(var(--walk-base) + var(--walk-step)) }
+  /* The base HUD has a separate rule when the F action is absent.
+     Keep the same slot and touch size in both states. */
+  html[data-campus-walk][data-walk-large] body[data-movement-state=MOUNT_FLIGHT] #jump,
+  html[data-campus-walk][data-walk-large] body :is(#transport-action,#context-action[hidden] + #transport-action) {
+    bottom:calc(var(--walk-base) + 2 * var(--walk-step));
+  }
+  html[data-campus-walk][data-walk-large] body :is(#transport-action,#context-action[hidden] + #transport-action) {min-width:80px; max-width:80px;min-height:56px}
+  html[data-campus-walk][data-walk-large] body[data-movement-state=MOUNT_FLIGHT] :is(#transport-action,#context-action[hidden] + #transport-action) {
+    bottom:calc(var(--walk-base) + 3 * var(--walk-step));
+  }
+  html[data-campus-walk][data-walk-large] body .social-cluster { bottom:calc(var(--walk-base) + 132px) }
+  html[data-campus-walk] body #context-action {
+    bottom:max(216px,calc(env(safe-area-inset-bottom) + 206px));
+    max-width:min(152px,calc(100vw - 212px)); padding-inline:4px;
+  }
+  html[data-campus-walk] body #campus-cycle {
+    bottom:max(284px,calc(env(safe-area-inset-bottom) + 274px));
+    max-width:min(152px,calc(100vw - 212px));
+  }
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
+  html[data-campus-walk][data-walk-large] body {
+    --ls-pad:var(--walk-pad); --ls-gap:6px;
+    /* Two rows below the map, including the bottom gesture inset. */
+    --ls-btn:clamp(70px,calc((100dvh - 156px - var(--ls-bottom)) / 2),82px);
+  }
+  html[data-campus-walk] body #campus-map-credit {bottom:0}
+  html[data-campus-walk] body.joystick-right #campus-cycle {
+    left:calc(50% - 37px);
+    max-width:clamp(44px,calc(100vw - 486px),148px);
+  }
+}
+html[data-campus-walk][data-walk-text] {
+  & #view-settings #walk-controls, & #view-settings .settings2-category strong,
+  & .campus-walk-link strong {font-size:16.8px}
+  & .walk-place {font-size:19.2px}
+  & body[data-campus-ui] #nav-guidance[data-walk-action] .nav-guidance-text strong,
+  & body[data-campus-ui] #context-action, & body[data-campus-ui] #campus-exit,
+  & body[data-campus-ui] .campus-grid button {font-size:15.6px}
+  & .location-chip #zone, & body[data-campus-ui] :is(#run,#jump,#descend)::after,
+  & body[data-campus-ui] #transport-action, & .campus-tabs button,
+  & body[data-campus-ui] #campus-walk-action:not([hidden]),
+  & body[data-campus-ui] #nav-guidance:not([data-walk-action=retry]) #nav-guidance-detail {
+    font-size:14.4px;
+  }
+  & .walk-postcard p {font-size:16.8px}
+  & .campus-walk-link small, & .social-cluster #chat-toggle::after {font-size:13.2px}
+}
+@media (max-width:480px), (max-height:400px) {
+  html[data-campus-walk][data-walk-text] :is(.world-time-chip,.progression-badge) {display:none}
+  html[data-campus-walk][data-walk-text] #campus-walk-action:not([hidden]) {padding:0 3px}
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-campus-walk] :is(#world-smartphone,#view-settings,.walk-place,.walk-postcard,#nav-guidance,.campus-topbar) *,
+  html[data-campus-walk] :is(#world-smartphone,.walk-place,.walk-postcard,#nav-guidance,#jump,#run,#descend,#context-action,#transport-action) {
+    animation:none !important; transition:none !important; scroll-behavior:auto !important;
+  }
+}
+@media (pointer:fine) {
+  html[data-campus-walk] body #context-action,
+  html[data-campus-walk] body :is(#transport-action,#context-action[hidden] + #transport-action) {
+    bottom:max(31px,calc(env(safe-area-inset-bottom) + 21px)); min-height:46px;
+  }
+  html[data-campus-walk] body #campus-cycle {bottom:101px}
+  html[data-campus-walk] body #descend {bottom:94px}
+}
+@media (orientation:portrait) {
+  .walk-sample > div {grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,auto)}
+  .walk-sample span {height:calc(32px * var(--sample-size))}
+  .walk-sample span img {width:calc(16px * var(--sample-size))}
+  .walk-sample span:nth-child(n+3) {grid-column:2}
+  .walk-sample[data-flight=true] > div {grid-template-rows:repeat(4,auto)}
+  .walk-sample[data-flight=true] span {grid-column:2}
+}
+html[data-campus-walk][data-walk-text] body[data-campus-ui] :is(#run[aria-label^="달리기"],#jump[aria-label=점프])::after {
+  font-size:15.6px;
+}

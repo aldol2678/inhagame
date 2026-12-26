@@ -272,3 +272,167 @@ body[data-campus-ui] .guestbook-world-marker-pointer { translate: var(--campus-t
 body[data-campus-ui]:has(> #nav-guidance:not([hidden])) .guestbook-world-label:not(.is-near) {
   visibility: hidden;
 }
+
+/* Walk preview. Keep the existing tabs and the student card in the same grid cell. */
+.campus-launcher .campus-walk-stack {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  grid-area: 1 / 1;
+}
+#world-smartphone.campus-launcher .campus-walk-stack .campus-id {
+  min-height: 48px;
+  padding: 8px 12px;
+  grid-template-columns: 34px minmax(0,1fr) auto;
+  border-radius: 14px;
+}
+#world-smartphone .campus-walk-stack .campus-id img { width: 34px; }
+.campus-walk-stack .campus-id strong { font-size: 16px; }
+.campus-launcher button.campus-walk-link {
+  display: grid;
+  grid-template-columns: 34px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 13px;
+  background: #ffdf80;
+  color: #112f45;
+  border: 1px solid #edc255;
+  border-radius: 14px;
+  text-align: left;
+}
+.campus-walk-link img { width: 32px; }
+.campus-walk-link small { font: 700 11px/1.35 system-ui,sans-serif; }
+.campus-walk-link strong { display:block; font:800 14px/1.35 system-ui,sans-serif; overflow-wrap:anywhere; }
+.campus-walk-link span:last-child { font:800 18px/1 system-ui,sans-serif; }
+@media (orientation:landscape) and (max-height:500px) {
+  .campus-launcher .smartphone-content:has(.campus-walk-stack) {
+    grid-template-rows: auto auto auto auto;
+  }
+  .campus-launcher .campus-walk-stack { display:contents }
+  .campus-launcher .campus-walk-link { grid-area:2 / 1 }
+  .campus-launcher .campus-walk-stack ~ .campus-tools { grid-area:3 / 1 }
+  .campus-launcher .campus-walk-stack ~ .campus-compare { grid-area:4 / 1 }
+  .campus-launcher .campus-walk-stack ~ .campus-grid { grid-area:2 / 2 / 5 }
+  #world-smartphone.campus-launcher .campus-walk-stack .campus-id,
+  .campus-launcher button.campus-walk-link {padding:4px 6px;gap:4px;min-height:44px}
+  .campus-walk-stack .campus-id small {display:none}
+  .campus-walk-link strong {font-size:13px}
+}
+
+body[data-campus-ui] #auto-move-hud[data-walk-joined] {display:none}
+body[data-campus-ui] #nav-guidance[data-walk-action] {gap:4px;padding-left:5px}
+#campus-walk-action:not([hidden]) {
+  pointer-events: auto;
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 6px;
+  font:800 12px/1.2 system-ui,sans-serif;
+  border:0;
+  border-radius:12px;
+  background: #ffdb70;
+  color:#102e43;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#nav-guidance[data-walk-action=pause] #campus-walk-action {background:#97efdc}
+#nav-guidance[data-walk-action=resume] #campus-walk-action {background:#ffdf80}
+body[data-campus-ui] #nav-guidance[data-walk-action] .nav-guidance-arrow {
+  width:22px; height:22px; flex-basis:22px; font-size:16px;
+}
+body[data-campus-ui] #nav-guidance[data-walk-action] .nav-guidance-text strong {font-size:13px}
+body[data-campus-ui] #nav-guidance[data-walk-action=retry] #nav-guidance-detail {font-size:0}
+body[data-campus-ui] #nav-guidance[data-walk-action=retry] #nav-guidance-detail::after {content:"경로 없음";font-size:12px}
+
+@media (max-width:370px) {
+  body[data-campus-ui] #nav-guidance[data-walk-action] { gap:2px; padding-left:3px }
+  body[data-campus-ui] #nav-guidance[data-walk-action] .nav-guidance-arrow {
+    width:18px; height:18px; flex-basis:18px; font-size:14px;
+  }
+  #campus-walk-action:not([hidden]) {
+    min-width:44px; width:44px; padding:0 8px; white-space:normal; word-break:break-all;
+  }
+}
+
+/* UI 19–21. The registered arrival and room exit share the navigation slot.
+   Neither of them covers the separate F interaction or claims the joystick. */
+html[data-campus-walk] body[data-campus-ui] {
+  --walk-rail-width: min(245px, calc(100vw - var(--world-right-rail-map-size) - 36px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+}
+html[data-campus-walk] body[data-campus-ui] :is(#campus-arrival,#campus-exit) {
+  position: fixed;
+  top:var(--world-right-rail-top);
+  left:max(12px,env(safe-area-inset-left));
+  width:var(--walk-rail-width);
+  box-sizing:border-box;
+  z-index:12;
+}
+html[data-campus-walk] body[data-campus-ui] #campus-exit:not([hidden]) {
+  display:block;
+  padding:7px 6px 7px 33px;
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+  font-size:12px;
+  line-height:1.36;
+  background-position:7px center;
+}
+html[data-campus-walk] #campus-exit::first-line {color:#98f1de;font-size:11px}
+html[data-campus-walk] body:has(> :is(#campus-arrival,#campus-exit):not([hidden])) > :is(#nav-guidance,#auto-move-hud,#quest-hud,#tour),
+html[data-campus-walk][data-walk-covered] body > :is(#campus-exit,#campus-arrival,#jeongseok-gate,#nav-guidance,#auto-move-hud),
+#campus-arrival[hidden],html:not([data-campus-walk]) #campus-arrival {display:none !important}
+html[data-campus-walk] body[data-campus-ui] #jeongseok-gate {
+  top:calc(var(--world-right-rail-top) + 67px);
+  left:max(12px,env(safe-area-inset-left)); transform:none;
+  width:var(--walk-rail-width);
+  padding:8px 10px; grid-template-columns:1fr; gap:3px;
+  pointer-events:none;
+}
+html[data-campus-walk] #jeongseok-gate .jeongseok-gate-reader {display:none}
+html[data-campus-walk] #jeongseok-gate :is(strong,p) {font-size:12px;word-break:keep-all}
+#campus-arrival {
+  display:flex; align-items:center; padding:2px;
+  background:#10364c; color:white; border:1px solid #ffe1a0; border-radius:16px;
+  box-shadow:0 4px 16px #102b4245;
+}
+:where(#campus-arrival,.walk-postcard) button {
+  border:0; cursor:pointer; touch-action:manipulation;
+  color:inherit; background:transparent; font:800 14px/1.3 system-ui,sans-serif;
+  min-height:44px; min-width:44px; padding:0; border-radius:13px;
+}
+#campus-arrival .walk-reveal { display:flex;align-items:center;gap:8px;flex:1;padding-left:3px;text-align:left }
+.walk-thumb { width:42px;height:38px;border-radius:10px;object-fit:cover }
+.walk-caption { display:grid;gap:2px;font-size:13px }
+.walk-caption small {color:#ffdb70;font-size:12px}
+:where(#campus-arrival,.walk-postcard) .walk-dismiss {font:500 24px/1 system-ui,sans-serif}
+.walk-postcard {
+  position:fixed; margin:auto; padding:0; width:min(348px, calc(100vw - 28px));
+  max-height:calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow:auto;
+  box-sizing:border-box; color:#103249; background:#fffcf4;
+  border:4px solid #fffcf4; border-radius:23px; box-shadow:0 14px 50px #06233961;
+  font-family:system-ui,sans-serif; text-align:left;
+}
+.walk-postcard::backdrop {background:#061f36a3}
+.walk-postcard .walk-scene {display:block;object-fit:cover;aspect-ratio:1.85;width:100%;border-radius:18px 18px 4px 4px}
+.walk-postcard .walk-dismiss {position:absolute;top:7px;right:7px;background:#102e43ee;color:#fff;border:1px solid #ffffff73}
+.walk-copy {padding:17px 14px 12px}
+.walk-stamp {font-size:11px;letter-spacing:.09em;font-weight:850;color:#146361}
+.walk-copy h2 {margin:5px 0;font-size:25px;line-height:1.2;font-weight:900}
+.walk-copy p {margin:6px 0 17px;word-break:keep-all;font-size:14px;line-height:1.5;color:#425b67}
+.walk-options {display:flex;gap:7px;flex-wrap:wrap}
+.walk-options .walk-camera {flex:1;background:#d4eee9;color:#104650}
+.walk-options .walk-next {flex:1.3;background:#ffdb70;color:#103249}
+.walk-options button {white-space:nowrap;padding:0 7px;border:1px solid #1032491c}
+.walk-options button:active {transform:translateY(1px);filter:brightness(.92)}
+@media (orientation:landscape) and (max-height:500px) {
+  .walk-postcard[open] {display:grid;grid-template-columns:36% 1fr;width:min(540px,calc(100vw - 28px))}
+  .walk-postcard .walk-scene {height:100%;border-radius:18px 4px 4px 18px}
+  .walk-postcard .walk-dismiss {left:6px;right:auto}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
+  html[data-campus-walk] body[data-campus-ui] {--walk-rail-width:min(220px,calc(100vw - var(--ls-chip-right) - 185px))}
+  html[data-campus-walk] body[data-campus-ui] :is(#campus-exit,#jeongseok-gate,#campus-arrival) {left:auto;right:var(--ls-chip-right)}
+  html[data-campus-walk] body[data-campus-ui] #jeongseok-gate {top:calc(var(--world-right-rail-top) + 56px)}
+  html[data-campus-walk] #jeongseok-gate small {display:none}
+}
