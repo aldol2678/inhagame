@@ -1,15 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { updateCampusEntry } from '../src/ui/campus-mode.js';
 import { campusUiMode, createCampusUi } from '../src/ui/campus-ui.js';
 
-test('Campus UI only activates for an explicit comparison query; no default DOM writes', () => {
+test('Development pages without a deployment default retain the opt-in launcher', () => {
   for (const search of ['', '?look=anime', '?campusUi', '?campusUi=PHONE', '?campusUi=invalid']) {
     assert.equal(campusUiMode(search), null);
     assert.equal(createCampusUi({win:{location:{search}}}), null);
   }
   for (const mode of ['classic','hud','phone']) {
     assert.equal(campusUiMode('?lobby=1&campusUi='+mode+'&look=anime'), mode);
+  }
+});
+
+test('Public pages use the new phone unless a known mode is requested', async () => {
+  for (const search of ['', '?lobby=1', '?look=anime', '?campusUi=typo']) {
+    assert.equal(campusUiMode(search, 'phone'), 'phone');
+  }
+  for (const mode of ['classic','hud','phone']) {
+    assert.equal(campusUiMode('?campusUi='+mode+'&lobby=1', 'phone'), mode);
+  }
+  const read = path => readFile(new URL('../release/cloudflare-live/'+path,import.meta.url),'utf8');
+  assert.match(await read('overrides/index.html'), /<html [^>]*data-campus-default="phone"/);
+  assert.match(await read('campus.patch'), /^\+<html [^>]*data-campus-default="phone"/m);
+  const { files, versionedModules } = JSON.parse(await read('reference.json'));
+  assert.ok(files['src/ui/campus-mode.js'] && versionedModules.includes('src/ui/campus-mode.js'));
+});
+
+test('Classic survives hub navigation and switching back restores the default lobby', () => {
+  const entries = [{href:'https://example.org/campus/'}, {href:'https://example.org/campus/?lobby=1'}];
+  const dataset = {campusDefault:'phone'};
+  const doc = {documentElement:{dataset}, getElementById:()=>null, querySelectorAll:()=>entries};
+  updateCampusEntry(doc,'classic');
+  assert.deepEqual(entries.map(a=>a.href), ['/campus/?campusUi=classic','/campus/?lobby=1&campusUi=classic']);
+  assert.equal(dataset.campusEntry,undefined);
+
+  doc.getElementById = () => ({});
+  for (const mode of ['classic','hud','phone','classic']) {
+    updateCampusEntry(doc,mode);
+    assert.equal(dataset.campusEntry,mode === 'classic' ? undefined : 'lobby');
+    for (const link of entries) assert.equal(link.href,mode === 'phone' ? '/' : '/?campusUi='+mode);
   }
 });
 

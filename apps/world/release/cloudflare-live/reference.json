@@ -372,7 +372,7 @@
     "campus/icons/icon-192.png": "2e72a2ab7e1711279f468a8accec9091f9fff5723ae56066237b7f8174891302",
     "campus/icons/icon-512.png": "d6dc5f7bf59e939d6d6060b30383a51024e05ab3d13f752e2d094d96b8ec2478",
     "campus/icons/icon-maskable-512.png": "c816ecce53f927559ccf59e1a198cce7d41ff1f2fe9d46da5b51c99f256707a6",
-    "campus/index.html": "cac4df33584904c8af7d1c9d5e574720fb43a551d1a1a199d3e01bc889c0afd6",
+    "campus/index.html": "3187996aed0c4b0ac64b17f7d5ff82d81ab51fa379fb02550084fe72f2694074",
     "campus/induck-store-v0.2.1.html": "1f80d8a2d0c45460e1297d1c09bd85f7f9c52f9933155ffdc0a80cee6d4b6647",
     "campus/manifest.webmanifest": "3f550cbc90b8739bb2039f61e90ed3193309e8c3dcd1bca4b3d322fac5a7e1b6",
     "cinematic.css": "145f17a214eccf0348c374d4fd0b26de0147e4a0be5f7854d5217d22e2aa85e7",
@@ -430,7 +430,7 @@
     "hub-world-sessions.mjs": "8852c464abc7b13d1b2ca4ddca7e2af8fb0493479d4d175d6dd00c635b8ef2ae",
     "hub.css": "84c0c6010e6040a0eddc98f451a5ee22a1e2eb3f5991d4385a6808adaf58c08f",
     "hub.js": "29d43bb4830c63721ffc9ab10e117ad3c0daa20641fab3c630779c93c08dd04c",
-    "index.html": "48ef08afae3bdc6119c60a9082da52f81cc6b0cfc058b92a1a9f40e5e821a806",
+    "index.html": "1d7328ae952d1ffd7b3a3fa382cda6d55db07e64b162af1f7ecf34f620408eb0",
     "learn.css": "6b0b88732a5ecb21c233a11e2ca277ee3d650e94c775eadc9c4eec825c5d06db",
     "learn/index.html": "8c46bec8cd64caa9097965f940da60044d26620ee07759a9bc84ffadd9c0b590",
     "learning.css": "dda4790d7fc306266bb2eb20bb9037cc11ac8b144ef80246faf631f40e706e86",
@@ -1346,12 +1346,13 @@
     "src/ui/campus-community.js": "4043b69b46b3c490940c78c669acde1f6492e364ac84934089442db9a98c067f",
     "src/ui/campus-controls.css": "c3dc83aac6a63d33216b6a002879f9067eb0a877393de8f355ff033ccb827b83",
     "src/ui/campus-entry.css": "ca30ffc2f4be1f8a77d47c6268576096bceb433ae30df0be0ef4179658e2c13b",
-    "src/ui/campus-entry.js": "f204c3d40c60fa9db705fce0a1c491a5f65a1f8d8458b6ae2bc0bfb4892a61f9",
+    "src/ui/campus-entry.js": "f538c1ef79b94778275caf2ca3d09b62602089c42afb2b6a576b9706111af2c1",
     "src/ui/campus-exit.js": "6046bbf559b63922fddea2acb193a5e71d40c0fdcdcd24f13bc6e4476ac157fc",
+    "src/ui/campus-mode.js": "7c1498e7a85a422911c77cbc731315b2f65c2e810487094f1c3267983a2df963",
     "src/ui/campus-places.js": "b1ed3057e657cd63311cc8e47e41ac74c878db74f8909d4c30f238ef540edafc",
     "src/ui/campus-prompts.js": "c2fda2c36b3a00df4b2ea194df046ba59913db0151a7abd4798ebbf3e2e8e877",
     "src/ui/campus-ui.css": "88f1ac1b0258f699cd8de733ee7981310828c7351bd67e30ea9c1694f2629f7a",
-    "src/ui/campus-ui.js": "ac2f3f85a6e2d4a1e116e734020ba16d0b788da5df69b886972784a523fdaf93",
+    "src/ui/campus-ui.js": "b5ccaa2c0199f6df691a4f7ce0fb54d36bd4d97e920626081dd0be85b3308096",
     "src/ui/ui-icon-runtime.js": "0307e954fe9d454bff1d1820bd4a93fbdd1cc0d46f3524fb7af09b4f001b7647",
     "src/view-distance-settings.js": "dfcacadf8561370cb705b75677abe8b442a65b5db44e44164f27c5895a38466d",
     "src/view-distance.js": "c119b38912238ce47490966ce38eeb08d89b8bbbaad1dbf5ef45a122daf540ad",
@@ -1702,6 +1703,7 @@
     "src/ui/campus-prompts.js",
     "src/shop/shop-panel.js",
     "src/daily-quiz/daily-quiz-panel.js",
-    "src/attendance/attendance-panel.js"
+    "src/attendance/attendance-panel.js",
+    "src/ui/campus-mode.js"
   ]
 }

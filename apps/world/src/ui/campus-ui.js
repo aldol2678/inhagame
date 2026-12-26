@@ -1,11 +1,6 @@
 import { connectCommunity } from './campus-community.js';
-// Optional campus presentation. The phone shell and the original world panels retain
-// input ownership. No game state or personal launcher preferences are copied here.
-const MODES = [['classic', '기존'], ['hud', '산책 HUD'], ['phone', '인하폰']];
-export function campusUiMode(search) {
-  const requested = new URLSearchParams(search).get('campusUi');
-  return MODES.some(([key]) => key === requested) ? requested : null;
-}
+import { MODES, campusUiMode, updateCampusEntry } from './campus-mode.js';
+export { campusUiMode } from './campus-mode.js';
 
 // Each entry refers either to a registered app or to an existing action button.
 const TABS = [
@@ -30,7 +25,7 @@ const TABS = [
 
 export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn, el,
   root, content, title, home, getName, mapSource, unread }) {
-  let mode = campusUiMode(win?.location?.search);
+  let mode = campusUiMode(win?.location?.search, doc?.documentElement?.dataset?.campusDefault);
   if (!mode) return null;
   const byId = id => doc.getElementById(id);
   const menu = byId('hud-menu'), phone = byId('phone-toggle');
@@ -80,8 +75,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     fold(false);
     if (mode === 'classic') delete doc.body.dataset.campusUi;
     else doc.body.dataset.campusUi = mode;
-    const homeLink = doc.querySelector('.campus-topbar .return-home');
-    if (homeLink) homeLink.href = mode === 'classic' ? '/' : '/?campusUi=' + mode;
+    updateCampusEntry(doc, mode);
     phone.textContent = integrated() ? '인하폰' : originalIcon;
     phone.setAttribute('aria-label', integrated() ? '인하폰 열기 (N)' : originalLabel);
     expand.hidden = mode === 'classic';
@@ -107,7 +101,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   function comparison() {
     const buttons = el('div', 'campus-compare');
     buttons.setAttribute('role', 'group');
-    buttons.setAttribute('aria-label', '화면 배치 비교');
+    buttons.setAttribute('aria-label', '화면 선택');
     for (const [key, label] of MODES) {
       const b = btn(label, event => {
         event.stopPropagation();
