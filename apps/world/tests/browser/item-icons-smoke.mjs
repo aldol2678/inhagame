@@ -16,7 +16,7 @@ const assets=manifest.items.flatMap(item=>item.exports.map(file=>`${prefix}${fil
 const modules=['src/inventory/inventory-display-query.js', 'src/collection/item-acquisition-guide.js',
   'src/collection/item-acquisition-guide-view.js', 'src/shop/shop-client.js', 'src/shop/shop-routes.js',
   'src/inventory/inventory-query.css', 'src/collection/item-acquisition-guide.css',
-  'src/inventory/inventory-panel.js','src/inventory/inventory-client.js',
+  'src/ui/campus-collection.js', 'src/inventory/inventory-panel.js','src/inventory/inventory-client.js',
   'src/inventory/inventory-category-registry.js','src/collection/item-catalog.js','src/collection/item-icon.js',
   'src/collection/collection-book-view.js','src/collection/collection-book-client.js'];
 const paths=[...modules,...assets,'styles.css','tests/browser/item-icons-harness.html'];

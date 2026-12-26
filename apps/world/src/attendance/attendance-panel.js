@@ -1,3 +1,4 @@
+import { celebrateGrant } from "../ui/campus-prompts.js";
 // INHA WORLD · 캠퍼스 출석부 panel (P1f). Presentation only: the month, today, the attended dates, the
 // count and the milestones all come from the server status. The calendar is laid out from the server
 // month (plain date arithmetic on that string, never the device clock). Only the explicit button claims.
@@ -39,6 +40,20 @@ export const ATTENDANCE_TEXT = Object.freeze({
   allDone: "이번 달 누적 보상을 모두 받았어요"
 });
 
+export function attendanceReadNotice({state, readIssue, usesGuestSession}) {
+  if (state === ATTENDANCE_STATE.SIGNED_OUT) {
+    return usesGuestSession
+      ? { text: "접속 정보가 없어요. 메인허브에서 캠퍼스에 다시 입장해 주세요." }
+      : { text: ATTENDANCE_TEXT.signedOut };
+  }
+  if (readIssue === "MEMBER") return { text: "회원 전용 출석부예요. 메인허브에서 로그인한 뒤 다시 열어 주세요." };
+  if (readIssue === "SESSION") return {
+    text: "접속 정보를 확인할 수 없어요. 다시 확인해도 열리지 않으면 캠퍼스에 다시 입장해 주세요.",
+    action: "접속 다시 확인"
+  };
+  return { text: "출석부를 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.", action: "다시 조회" };
+}
+
 export function createAttendancePanel({ panel, attendance, onOpenChange = () => {}, doc = globalThis.document } = {}) {
   if (!panel || !attendance) throw new Error("Attendance panel requires its panel and attendance client");
 
@@ -72,14 +87,20 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
   function renderSnapshot(body, s) {
     const summary = el("div", "inventory-item attendance-summary");
     if (s.claimedToday) {
-      summary.append(el("strong", "inventory-item-name attendance-done", ATTENDANCE_TEXT.done));
+      summary.append(el("strong", "inventory-item-name attendance-done", doc.body?.dataset?.campusUi ? "오늘 출석 완료" : ATTENDANCE_TEXT.done));
       summary.append(el("p", "inventory-item-description", s.nextMilestone
         ? `다음 보상: ${s.nextMilestone.days}일 출석까지 ${s.nextMilestone.days - s.attendedDays}일`
         : ATTENDANCE_TEXT.allDone));
     } else {
       const rewards = el("ul", "attendance-rewards");
-      rewards.append(el("li", "", `오늘 출석 🪙 +${s.dailyCoin}`));
-      if (s.nextMilestone) rewards.append(el("li", "", `누적 ${s.nextMilestone.days}일 🪙 +${s.nextMilestone.bonusCoin}`));
+      const addReward = (label, amount) => {
+        const item = el("li", "", label);
+        if (doc.body?.dataset?.campusUi) item.append(el("strong", "", `인덕코인 +${amount}`));
+        else item.textContent += ` 🪙 +${amount}`;
+        rewards.append(item);
+      };
+      addReward("오늘 출석", s.dailyCoin);
+      if (s.nextMilestone) addReward(`누적 ${s.nextMilestone.days}일`, s.nextMilestone.bonusCoin);
       const button = el("button", "shop-offer-buy attendance-claim", attendance.pending ? ATTENDANCE_TEXT.claiming : ATTENDANCE_TEXT.claim);
       button.type = "button";
       button.disabled = attendance.pending;
@@ -92,6 +113,8 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
         if (!open || epoch !== noticeEpoch) return;
         if (result.outcome === "FAILED" || result.outcome === "REFUSED") notice = { text: ATTENDANCE_TEXT.failed, rewardDate };
         render();
+        if (result.outcome === "CLAIMED" && attendance.snapshot?.claimedToday && attendance.snapshot.rewardDate === rewardDate)
+          celebrateGrant(panel,result.rewards);
       });
       summary.append(rewards, trackAction(button, `claim:${s.rewardDate}`, summary));
     }
@@ -103,6 +126,13 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
       row.dataset.days = String(m.days);
       row.append(el("span", "", `${m.days}일`), el("span", "", m.claimed ? "✓" : "○"), el("span", "", `+${m.bonusCoin}`));
       steps.append(row);
+    }
+    if (doc.body?.dataset?.campusUi && s.nextMilestone) {
+      const meter = el("progress","campus-attendance-meter");
+      meter.max = s.nextMilestone.days;
+      meter.value = s.attendedDays;
+      meter.setAttribute("aria-label", "누적 출석 " + s.attendedDays + "일, 다음 보상 " + s.nextMilestone.days + "일");
+      body.append(meter);
     }
     body.append(steps);
 
@@ -118,6 +148,7 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
       if (cell.future) classes.push("attendance-future");
       const node = el("span", classes.join(" "), cell.attended ? "🐥" : String(cell.day));
       node.dataset.day = String(cell.day);
+      if (doc.body?.dataset?.campusUi && cell.today) node.setAttribute("aria-current","date");
       node.setAttribute("aria-label", `${cell.day}일${cell.attended ? " 출석" : ""}`);
       grid.append(node);
     }
@@ -144,7 +175,7 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
     if (notice?.text === ATTENDANCE_TEXT.failed && snapshot?.claimedToday && snapshot.rewardDate === notice.rewardDate) notice = null;
     const head = el("div", "shop-panel-head");
     const titles = el("div", "shop-panel-titles");
-    const title = el("h2", "", ATTENDANCE_TEXT.title);
+    const title = el("h2", "", doc.body?.dataset?.campusUi ? "캠퍼스 출석부" : ATTENDANCE_TEXT.title);
     title.id = "attendance-panel-title";
     titles.append(title);
     if (snapshot) {
@@ -159,14 +190,27 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
     head.append(titles, closeButton);
 
     const body = el("div", "shop-panel-body attendance-body");
-    if (attendance.state === ATTENDANCE_STATE.SIGNED_OUT) body.append(el("p", "shop-empty", ATTENDANCE_TEXT.signedOut));
+    const walk = doc.documentElement?.dataset?.campusWalk === "1";
+    if (walk && !snapshot && attendance.state !== ATTENDANCE_STATE.LOADING) {
+      const issue = attendanceReadNotice(attendance);
+      const message = el("p", "shop-empty", issue.text);
+      message.setAttribute("role", "status");
+      body.append(message);
+      if (issue.action) {
+        const retry = trackAction(el("button", "shop-retry", issue.action), "retry");
+        retry.type = "button";
+        retry.addEventListener("click", () => void attendance.refresh("retry"));
+        body.append(retry);
+      }
+    } else if (attendance.state === ATTENDANCE_STATE.SIGNED_OUT) body.append(el("p", "shop-empty", ATTENDANCE_TEXT.signedOut));
     else if (attendance.state === ATTENDANCE_STATE.LOADING) body.append(el("p", "shop-empty", ATTENDANCE_TEXT.loading));
     else if (!snapshot) {
       const retry = el("button", "shop-retry", ATTENDANCE_TEXT.retry);
       retry.type = "button";
       trackAction(retry, "retry");
       retry.addEventListener("click", () => void attendance.refresh("retry"));
-      body.append(el("p", "shop-empty", ATTENDANCE_TEXT.unavailable), retry);
+      body.append(el("p", "shop-empty", doc.body?.dataset?.campusUi
+        ? "출석 정보를 받지 못했어요. 잠시 후 다시 시도해 주세요." : ATTENDANCE_TEXT.unavailable), retry);
     } else renderSnapshot(body, snapshot);
     if (notice) body.append(el("p", "shop-hint", notice.text));
     panel.dataset.state = attendance.state;

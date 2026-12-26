@@ -1,0 +1,230 @@
+/* These two additions can stay mounted while comparing with the classic HUD. */
+.campus-chat-tools, .campus-setting-summary { display:none }
+body[data-campus-ui] {
+  --ink:#112f46; --paper:#f8fbf9; --muted:#41626b; --teal:#12615f;
+  --card-line:1px solid #c9dfdf; --ui-shadow:0 3px 8px #0b344512;
+}
+body[data-campus-ui] #world-smartphone {
+  & .smartphone-content:has(> :is(.smartphone-student-card,.phone-messages,.smartphone-notifications-host,#view-settings)) {
+    background:linear-gradient(#e5f1f1,#f9f9f3); padding:14px; color:var(--ink);
+    overflow-wrap:anywhere; word-break:keep-all; scroll-padding-block:10px;
+  }
+  & :is(.phone-notifications,.phone-messages,.smartphone-content:has(>.smartphone-student-card)) button {
+    background:#fff; color:var(--ink); border:var(--card-line);
+    border-radius:14px; min-height:44px; font-size:14px; font-weight:750; padding:9px 12px;
+  }
+  & :is(.phone-notifications,.phone-messages,#view-settings,.smartphone-content:has(>.smartphone-student-card)) :focus-visible {
+    outline:3px solid #007c79; outline-offset:1px;
+  }
+  & .smartphone-student-card {
+    color:var(--ink); border-radius:23px; text-align:left; overflow:hidden; background:#fff;
+    padding:0 16px 16px; border:var(--card-line); box-shadow:0 8px 20px #0d334716;
+  }
+  & .smartphone-student-card .smartphone-eyebrow {
+    display:flex; justify-content:space-between; align-items:flex-start; margin:0 -16px;
+    background:linear-gradient(105deg,#0d394f 3%,#124762ba 48%,#0b28484a),
+      url(../../assets/hub/renewal/place-mainhall.webp) 50% 40%/cover;
+    color:white; padding:16px 15px 43px; font-size:12px; letter-spacing:.1em; font-weight:900; line-height:24px;
+  }
+  & .campus-pass-state { font-size:12px; letter-spacing:0; background:var(--app-gold); color:var(--ink); padding:0 10px; border-radius:99px }
+  & .campus-pass-profile { display:flex; gap:11px; align-items:flex-start; margin-top:-27px; }
+  & .smartphone-student-avatar {
+    width:78px; height:82px; border-radius:22px; background:#ddf4ee; border:4px solid #fff;
+    display:grid; place-items:center; margin:0; flex:none; box-shadow:var(--ui-shadow);
+  }
+  & .smartphone-student-avatar img { width:58px; height:58px }
+  & .campus-pass-name {padding-top:35px; min-width:0}
+  & .smartphone-student-card h3 {font-size:21px; font-weight:850; margin:0 0 5px; line-height:1.25}
+  & .smartphone-student-card p:not(.smartphone-eyebrow) {margin:0; color:var(--muted); font-size:14px; line-height:1.5}
+  & .campus-pass-stats {display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:16px 0 10px}
+  & .campus-pass-stats > div {padding:12px 10px; border-radius:14px; background:#eaf5f2}
+  & .campus-pass-stats span {display:block; margin-bottom:5px; color:var(--teal); font-size:12px; font-weight:750}
+  & .campus-pass-stats :is(strong,p):not(.smartphone-eyebrow) {color:var(--ink); font-size:14px; font-weight:800; line-height:1.4}
+  & .smartphone-student-card small {font-size:12px; line-height:1.55; color:var(--muted); padding-top:10px; border-top:1px dashed #acc8cc}
+  & .smartphone-student-card .smartphone-student-mail[data-verified=true] {color:var(--teal); font-weight:800}
+  & .smartphone-student-card[data-face=back] .smartphone-eyebrow {
+    background-image:linear-gradient(95deg,#0a304ae8,transparent),url(../../assets/hub/renewal/place-lake.webp); margin-bottom:16px;
+  }
+  & .smartphone-student-card progress {display:block; width:100%; margin:8px 0; accent-color:#108578}
+  & .smartphone-badges {display:grid; gap:6px; margin:12px 0}
+  & .smartphone-badges span {display:block; text-align:left; border-radius:12px; color:var(--ink); padding:11px 8px 11px 44px;
+    background:#fff5d3 url(../../assets/ui-icons/campus-apps/medal.svg) 9px center/27px no-repeat; font:700 14px/1.5 system-ui;}
+  & .smartphone-content:has(>.smartphone-student-card) > button {display:block; width:100%; margin:10px 0 0}
+  & .smartphone-content:has(>.smartphone-student-card) > .campus-pass-flip {
+    background:var(--app-gold); font-size:15px; border-color:#f2cf76; display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  & .campus-pass-flip::before {content:""; width:26px; height:26px; background:url(../../assets/ui-icons/campus-apps/flip.svg) center/contain no-repeat}
+  & .campus-book-guide {
+    width:100%; display:flex; margin:10px 0 0; gap:8px; align-items:center; font-size:14px; color:var(--ink);
+    border-radius:16px; background:#fff6d7; border:1px solid #efd792; text-align:left; padding:11px;
+  }
+  & .campus-book-guide::before {content:""; flex:none; width:36px; height:36px; background:url(../../assets/ui-icons/campus-apps/book.svg) center/contain no-repeat}
+  & .campus-book-guide small {display:block; font-size:12px; color:#665534; margin-top:4px; line-height:1.45; word-break:keep-all}
+  & .campus-book-guide span:last-child {flex:none; margin-left:auto; font-size:12px; color:var(--teal); font-weight:850}
+}
+body[data-campus-ui] :is(#profile-panel,#guestbook-panel) {
+  background:#102e44; border:1px solid #a3c9cc; border-radius:23px; padding:16px;
+  max-height:calc(100dvh - 26px); overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+  overflow-wrap:anywhere; word-break:keep-all; color:white;
+  & .profile-close {background:#ffffff12 url(../../assets/ui-icons/campus-apps/close.svg) center/24px no-repeat;
+    width:44px; height:44px; border-radius:14px; font-size:0; border:var(--app-rule); top:12px; right:12px;}
+}
+body[data-campus-ui] #profile-panel {
+  background:linear-gradient(#143652aa,#10334c 106px),url(../../assets/hub/renewal/place-mainhall.webp) top center/100% auto no-repeat #10334c;
+  & #profile-title {font-size:19px; min-height:40px; display:flex; gap:6px; align-items:center}
+  & p {margin:12px 0; line-height:1.5; font-size:14px; color:#d6eaee}
+  & p:has(#profile-name) {background:#ecf6f3; color:var(--teal); border-radius:16px; padding:14px; font-size:13px}
+  & #profile-name {display:block; color:var(--ink); font-size:21px}
+  & #profile-link {display:flex; align-items:center; justify-content:center; border-radius:14px; min-height:44px; font-weight:850; color:var(--ink); background:var(--app-gold); text-decoration:none}
+}
+body[data-campus-ui] #guestbook-panel {
+  & .guestbook-panel-head {padding-right:46px; margin-bottom:14px}
+  & .guestbook-panel-titles {padding-left:52px; background:url(../../assets/ui-icons/campus-apps/book.svg) left center/43px no-repeat}
+  & .guestbook-panel-titles h2 {font-size:19px}
+  & .guestbook-panel-titles p {color:#c9e6e7}
+  & .guestbook-editor h3 {color:var(--ink); font-size:15px}
+  & .guestbook-avatar[data-portrait] {font-size:0; width:26px; height:26px; background:url(../../assets/ui-icons/campus-apps/profile.svg) center/contain no-repeat}
+  & .guestbook-avatar[data-portrait=scholar] {background-image:url(../../assets/ui-icons/campus-apps/scholar.svg)}
+  & .guestbook-avatar[data-portrait=explorer] {background-image:url(../../assets/ui-icons/campus-apps/compass.svg)}
+  & .guestbook-avatar[data-portrait=star] {background-image:url(../../assets/ui-icons/campus-apps/star.svg)}
+  & .guestbook-editor {background:#dff2ec; color:var(--ink); border-radius:18px}
+  & .guestbook-editor :is(.guestbook-rate,.guestbook-counter,.guestbook-limit-note) {color:var(--muted); font-size:12px}
+  & .guestbook-textarea {background:#fff; color:var(--ink); border:var(--card-line); font-size:16px; border-radius:12px; width:100%; padding:10px}
+  & .guestbook-textarea::placeholder {color:var(--muted)}
+  & .guestbook-editor-footer, & .guestbook-entry-head {flex-wrap:wrap; gap:6px}
+  & button:not(.profile-close) {border-radius:13px; min-height:44px; font-weight:750}
+  & .guestbook-save {background:var(--teal); color:#fff; padding-inline:15px}
+  & .guestbook-cancel {background:#fff; color:var(--ink)}
+  & .guestbook-entry {background:var(--paper); color:var(--ink); padding:9px 12px 12px; margin-top:10px; border-radius:16px; border:0}
+  & .guestbook-entry-identity {color:var(--ink); flex-wrap:wrap; min-width:0; max-width:100%; text-align:left; padding:0 19px 0 0; position:relative; flex:1 1 100%}
+  & .guestbook-profile-chevron {position:absolute;right:2px;top:50%;transform:translateY(-50%)}
+  & .guestbook-entry-identity strong {white-space:normal; overflow-wrap:anywhere}
+  & .guestbook-time, & .guestbook-profile-chevron {color:var(--muted)}
+  & .guestbook-content {font-size:15px; color:var(--ink); line-height:1.6; margin:6px 0; white-space:pre-wrap}
+  & :is(.guestbook-mine,.guestbook-verified,.guestbook-entry-edit) {background:#dcf0eb; color:var(--teal)}
+  & .guestbook-entry-delete {background:#ffede9; color:#993637}
+  & .guestbook-more {background:#e4f5ef; color:var(--ink)}
+}
+/* Open composer and live region stay together above the visual keyboard. */
+body[data-campus-ui] #chat {
+  & .chat-feed {background:#0a2c43e8; border-radius:15px; padding:9px 12px; color:#fff}
+  & .chat-name {color:#83efdb}
+  & .chat-self .chat-name {color:#ffe18d}
+  & .chat-hint:not(:empty) {background:#102f46f7; padding:7px 10px; border-radius:12px; width:fit-content; max-width:calc(100vw - 32px); font-size:13px; line-height:1.5}
+}
+body[data-campus-ui] #chat:has(#chat-form:not([hidden])) {
+  position:fixed; z-index:29; display:flex; flex-direction:column; gap:5px;
+  --chat-inset:max(10px,env(safe-area-inset-bottom),var(--keyboard-inset,0px));
+  bottom:var(--chat-inset); left:max(10px,env(safe-area-inset-left)); right:max(10px,env(safe-area-inset-right));
+  margin:auto; max-width:470px; max-height:calc(100dvh - var(--chat-inset) - 8px);
+  & :is(#chat-form,#chat-feed,#chat-hint) {position:static; width:100%; max-width:none; margin:0; box-sizing:border-box}
+  & #chat-feed {overflow:auto; min-height:0; max-height:min(26dvh,200px); pointer-events:auto; touch-action:pan-y; overscroll-behavior:contain}
+  & #chat-feed li {padding:4px 0; font-size:14px}
+  & #chat-hint {order:1; color:var(--app-gold); text-align:center; flex:none}
+  & #chat-hint:empty {display:none}
+  & #chat-form {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; order:2; flex:none;
+    background:#102e44; padding:0 9px 9px; border-radius:19px; border:var(--app-rule); box-shadow:0 7px 18px #06192f55; gap:0 6px;
+  }
+  & .campus-chat-tools {grid-column:1/-1; display:flex; align-items:center; color:white; font-size:14px; gap:8px}
+  & .campus-chat-tools strong {padding-left:34px; line-height:30px; background:url(../../assets/ui-icons/campus-apps/chat.svg) left center/27px no-repeat}
+  & .campus-chat-count {margin-left:auto; color:var(--app-sea); font:700 12px system-ui; font-variant-numeric:tabular-nums}
+  & .campus-chat-count[data-over=true] {color:var(--app-gold)}
+  & .campus-chat-tools button {width:44px; height:44px; border:0; background:transparent url(../../assets/ui-icons/campus-apps/close.svg) center/24px no-repeat; font-size:0}
+  & #chat-input {background:#fff; color:var(--ink); width:100%; min-width:0; border:var(--card-line); font-size:16px}
+  & #chat-form > button {padding:0 12px 0 38px; font-size:14px; color:var(--ink); background:var(--app-gold) url(../../assets/ui-icons/campus-apps/send.svg) 9px center/23px no-repeat}
+}
+body[data-campus-ui] #world-smartphone {
+  & .phone-messages {color:var(--ink); gap:12px}
+  & .phone-messages > h3:first-child {font-size:0}
+  & .phone-messages > h3:first-child::before {content:'메시지함'; font:850 19px/43px system-ui; padding-left:54px; background:url(../../assets/ui-icons/campus-apps/messages.svg) left center/40px no-repeat; display:block}
+  & :is(.phone-messages,.phone-notifications) .smartphone-empty-state {
+    text-align:center; font-size:14px; line-height:1.65; padding:20px 14px; margin:4px 0;
+    background:#fff; border-radius:19px; border:var(--card-line); color:var(--muted);
+  }
+  & .phone-messages:has(>.smartphone-empty-state):not(:has(form)) .smartphone-empty-state::before {
+    content:''; display:block; height:108px; margin:0 auto 15px;
+    background:url(../../assets/ui-icons/campus-apps/messages.svg) center/75px no-repeat,radial-gradient(circle,#ddf5ee 53px,transparent 54px);
+  }
+  & .phone-messages :is(input,textarea,select) {
+    padding:10px; color:var(--ink); background:white; border:1px solid #a1bcc1; border-radius:13px; min-height:44px; font-size:16px;
+  }
+  & .phone-messages :is(input,textarea)::placeholder {color:#476374}
+  & .phone-messages :is(.phone-messages-composer,.phone-messages-new) button {background:var(--teal); color:white}
+  & .phone-messages .phone-messages-inbox-item {gap:5px; padding:14px; grid-template-columns:minmax(0,1fr) auto}
+  & .phone-messages-inbox-item :is(small,span) {color:var(--muted); font-size:12px; opacity:1}
+  & .phone-messages-count {color:var(--ink); background:var(--app-gold)}
+  & .phone-messages-entry {color:var(--ink); background:white; border:var(--card-line); border-radius:16px 16px 16px 4px; margin-right:16px; padding:13px}
+  & .phone-messages-entry.is-mine {background:#d2f2e8; border-radius:16px 16px 4px; margin:0 0 0 16px}
+  & .phone-messages-notice, & .phone-notifications-error {background:#fff0df; color:#872b21; padding:10px; font-size:14px; border-radius:12px}
+}
+/* The menu, standalone settings and phone all use the same form. */
+body[data-campus-ui] #view-settings {
+  --category:url(../../assets/ui-icons/campus-apps/diagnostics.svg);
+  background:#eaf4f2; color:var(--ink); border-radius:22px; border:var(--card-line);
+  & .settings2-header {background:var(--ink); color:white; border-radius:14px; padding:4px}
+  & .settings2-header h2 {font-size:16px; color:inherit; line-height:1.35}
+  & .settings2-header :is(#settings-section-back,#close-settings) {width:44px; height:44px; border:var(--app-rule); font-size:0; background:#ffffff12 url(../../assets/ui-icons/campus-apps/close.svg) center/23px no-repeat; border-radius:13px}
+  & .settings2-header #settings-section-back {background-image:url(../../assets/ui-icons/campus-apps/back.svg)}
+  & .settings2-category {display:grid; grid-template-columns:44px minmax(0,1fr) 14px; padding:12px; gap:11px; border:var(--card-line); box-shadow:var(--ui-shadow); color:var(--ink); background:white; border-radius:18px; align-items:center; text-align:left}
+  & [data-settings-target=graphics] {--category:url(../../assets/ui-icons/campus-apps/graphics.svg)}
+  & [data-settings-target=audio] {--category:url(../../assets/ui-icons/campus-apps/speaker.svg)}
+  & [data-settings-target=controls] {--category:url(../../assets/ui-icons/campus-apps/controller.svg)}
+  & .settings2-category > span:first-child {background:#e3f5ef var(--category) center/34px no-repeat; font-size:0; border-radius:14px; height:44px; width:44px}
+  & .settings2-category > span:last-child {color:var(--teal); font:700 24px system-ui}
+  & .settings2-category strong {font-size:15px}
+  & .settings2-category small, & p {color:var(--muted); font-size:13px; line-height:1.5}
+  & .campus-setting-summary:not(:empty) {display:block; color:var(--teal); font-size:12px; margin-top:4px; font-weight:800}
+  & .settings2-page {background:white; border-radius:16px; padding:13px; border:var(--card-line); margin-top:10px; color:var(--ink)}
+  & .settings2-page h3 {color:var(--teal); margin-bottom:0}
+  & .settings2-page label {color:var(--ink); font-size:14px}
+  & .settings2-page :is(select,button) {background:#eff7f5; color:var(--ink); min-height:44px; border:1px solid #abcac8; border-radius:12px; font-size:15px; width:100%; padding:8px}
+  & .settings2-page label:has(input) {min-height:44px; display:flex; gap:9px; align-items:center}
+  & .settings2-page input[type=checkbox] {width:22px; height:22px; accent-color:var(--teal)}
+  & .settings2-status {color:var(--ink); background:#d7eae6; border-radius:12px}
+}
+body[data-campus-ui] #world-smartphone #view-settings[data-phone-hosted=true] {
+  background:none; border:0; padding:0; border-radius:0;
+  & .settings2-header:has(#settings-section-back[hidden]) {display:none}
+  & .settings2-header {top:-14px}
+  & .settings2-header #close-settings {display:none}
+  & .settings2-page h3 {display:none}
+}
+body[data-campus-ui] #world-smartphone {
+  & .smartphone-notification-handle[data-notification-handle=close] {background:#d6ebe7; color:var(--teal); margin-bottom:8px; min-height:44px; border-radius:14px}
+  & .phone-notifications {gap:10px; color:var(--ink)}
+  & .phone-notifications-hero {background:linear-gradient(110deg,#13364d,#136569); color:white; border-radius:19px; padding:16px}
+  & .phone-notifications-hero-icon {display:block; background:#fff4d0 url(../../assets/ui-icons/campus-apps/notification.svg) center/36px no-repeat; width:46px; height:46px; border-radius:16px; font-size:0; flex:none}
+  & .phone-notifications-summary {color:#baf3e8; font-size:14px}
+  & .phone-notifications button[aria-pressed=true] {background:var(--teal); color:#fff; border-color:var(--teal)}
+  & .phone-notifications .phone-notifications-filter {padding:6px 2px; font-size:12px; gap:3px}
+  & .phone-notifications button[aria-pressed=true] .phone-notifications-count {color:var(--ink); background:#dbf7ef}
+  & .phone-notifications-count {background:#e4f1ef; color:var(--ink); font-size:12px}
+  & .phone-notifications .campus-unread-only {justify-self:start; display:flex; align-items:center; gap:8px; font-size:13px}
+  & .campus-unread-only::before {content:''; display:block; border:1px solid #719493; border-radius:6px; width:17px; height:17px}
+  & .campus-unread-only[aria-pressed=true]::before {content:'✓'; color:var(--ink); background:var(--app-sea)}
+  & .phone-notification-item {background:#fff; color:var(--ink); border:var(--card-line); box-shadow:var(--ui-shadow); border-radius:18px; opacity:1}
+  & .phone-notification-item[data-unread=true] {border-left:4px solid #128475}
+  & .phone-notification-unread {color:#09645f}
+  & .phone-notification-icon {font-size:0; background:#e7f6ef url(../../assets/ui-icons/campus-apps/notification.svg) center/31px no-repeat}
+  & [data-category=messages] .phone-notification-icon {background-image:url(../../assets/ui-icons/campus-apps/messages.svg)}
+  & [data-category=daily] .phone-notification-icon {background-image:url(../../assets/ui-icons/campus-apps/attendance.svg)}
+  & [data-app=daily-quiz] .phone-notification-icon {background-image:url(../../assets/ui-icons/campus-apps/quiz.svg)}
+  & [data-category=friends] .phone-notification-icon {background-image:url(../../assets/ui-icons/campus-apps/friends.svg)}
+  & .phone-notifications .phone-notification-item .phone-notification-action {color:var(--ink); background:var(--app-gold); border:0; padding:8px 12px; font-size:13px}
+  & .phone-notifications-empty, & .phone-notifications-preferences {background:#fff; border:var(--card-line); padding:13px; border-radius:16px}
+  & .phone-notifications-empty-icon {width:55px; height:55px; background:url(../../assets/ui-icons/campus-apps/quiet.svg) center/contain no-repeat; font-size:0}
+  & .phone-notifications :is(.phone-notification-copy p,.phone-notifications-hint,.phone-notifications-footnote,.phone-notifications-empty p,.phone-notifications-history-note,.phone-notifications-history-time) {color:var(--muted); font-size:13px; line-height:1.55}
+  & .phone-notifications .phone-notifications-switch[aria-checked=true] {background:#17645f; color:white}
+}
+@media (max-width:360px),(max-height:450px) {
+  body[data-campus-ui] #world-smartphone .smartphone-content:has(> :is(.smartphone-student-card,.phone-messages,.smartphone-notifications-host,#view-settings)) {padding:9px}
+  body[data-campus-ui] #world-smartphone .smartphone-student-card {padding-inline:12px}
+  body[data-campus-ui] #world-smartphone .smartphone-student-card .smartphone-eyebrow {padding-bottom:35px; margin-inline:-12px}
+  body[data-campus-ui] #world-smartphone .campus-pass-stats {grid-template-columns:1fr; gap:5px}
+  body[data-campus-ui] #world-smartphone .campus-pass-stats > div {padding-block:6px}
+  body[data-campus-ui] #world-smartphone #view-settings[data-phone-hosted=true] .settings2-header {top:-9px}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  body[data-campus-ui] #world-smartphone .campus-book-guide {grid-column:1/-1; grid-row:4; margin:0}
+}

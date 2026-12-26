@@ -246,3 +246,22 @@ for (const mountId of [null, CAMPUS_BIKE_ID, DRAGON_MOUNT_ID]) {
     assert.equal(r.controller.moving, false);
   });
 }
+
+for (const [id,field] of [['jump','ascendHeld'],['descend','descendHeld']]) {
+  test(id + ' ignores capture loss from before an orientation reset', t => {
+    const { controller, elements } = rig(t);
+    const button = elements[id];
+    button.dispatch('pointerdown', right(0));
+    assert.equal(controller[field], true);
+    controller.setInputEnabled(false);
+    controller.setInputEnabled(true);
+    assert.equal(controller[field], false);
+    button.dispatch('pointerdown', left(2));
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+      button.dispatch(type, right(0));
+      assert.equal(controller[field], true);
+    }
+    button.dispatch('pointercancel', left(2));
+    assert.equal(controller[field], false);
+  });
+}

@@ -62,7 +62,16 @@ export function createGuestbookWorldLabel({
 
     element.dataset.state = available ? (nearby ? "near" : "ready") : "locked";
     element.classList?.toggle?.("is-near", nearby && available);
-    element.style.left = `${projected.x + rect.left}px`;
+    // Keep the whole 140/154px label (including its near scale) on the
+    // screen in the comparison HUD. The tip still points to the projected scene.
+    let center = projected.x;
+    if (element.ownerDocument?.body?.dataset?.campusUi) {
+      const inset = Math.min(canvas.clientWidth / 2, canvas.clientWidth <= 560 ? 82 : 90);
+      center = Math.max(inset, Math.min(canvas.clientWidth - inset, projected.x));
+      const offset = Math.max(18 - inset, Math.min(inset - 18, projected.x - center));
+      element.style.setProperty("--campus-tip-offset", `${offset}px`);
+    }
+    element.style.left = `${center + rect.left}px`;
     element.style.top = `${projected.y + rect.top}px`;
     element.style.setProperty?.("--guestbook-marker-distance", String(distance));
     element.hidden = false;

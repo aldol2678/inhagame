@@ -1,0 +1,230 @@
+/* UI 12–15. Keep the existing scene, panel scroll owners and input targets. */
+body[data-campus-ui] {
+  --activity-ink:#113046; --activity-muted:#406271; --activity-sea:#11645e;
+  --activity-rule:1px solid #c5dddf; --activity-sheet:#edf6f3;
+}
+body[data-campus-ui] :is(#shop-panel,#attendance-panel,#daily-quiz-panel,#npc-test-conversation,#back-gate-lock-dialog) button {
+  -webkit-tap-highlight-color:transparent;
+  &:active:not(:disabled) {filter:brightness(.92)}
+}
+body[data-campus-ui] :is(#shop-panel,#attendance-panel,#daily-quiz-panel) {
+  --tile:url(../../assets/ui-icons/campus-apps/basket.svg);
+  background:linear-gradient(145deg,#143951,#0b2439); color:white; border:1px solid #97bfc9;
+  border-radius:23px; box-shadow:0 14px 42px #03172a72; padding:14px;
+  word-break:keep-all; overflow-wrap:anywhere; box-sizing:border-box;
+  & button {min-height:44px; cursor:pointer; touch-action:manipulation}
+  & button:disabled {cursor:default}
+  & button:focus-visible {outline:3px solid #f3ad39; outline-offset:-3px}
+  & .shop-panel-head {align-items:center; gap:10px; padding:0; background:none; border:none; flex:none}
+  & .shop-panel-head::before {content:''; flex:0 0 46px; height:46px; border-radius:15px; background:#f4f8ec var(--tile) center/36px no-repeat}
+  & .shop-panel-titles {flex:1; color:#fff; min-width:0}
+  & .shop-panel-titles h2 {margin:0; font-size:18px; line-height:1.35; color:inherit}
+  & .shop-panel-titles h2::before {display:none}
+  & .shop-panel-level, & .shop-panel-wallet {margin:3px 8px 0 0; color:#b7dfeb; font-size:12px; font-weight:700; padding:0; background:transparent; border:0}
+  & .shop-panel-wallet:not([hidden]) {color:var(--app-gold); display:inline-flex; align-items:center; flex-wrap:wrap}
+  & .profile-close {
+    position:static; flex:0 0 44px; height:44px; border:var(--app-rule); border-radius:14px;
+    background:#ffffff12 url(../../assets/ui-icons/campus-apps/close.svg) center/24px no-repeat; font-size:0; padding:0;
+  }
+  & .shop-panel-body {margin-top:13px; padding:1px; background:none; border:0; scrollbar-width:thin; touch-action:pan-y}
+  & .shop-hint {line-height:1.5; font-size:13px; color:#ffe099; background:#081f31; border-radius:13px}
+  & .shop-empty {margin:0; text-align:center; border-radius:17px; padding:19px 14px; color:var(--activity-muted); font-size:14px; line-height:1.6; background:var(--activity-sheet)}
+  & .shop-empty::before {content:''; display:block; width:72px; height:72px; margin:0 auto 13px; border-radius:23px; background:#fff var(--tile) center/52px no-repeat}
+  & .shop-retry, & .shop-offer-buy {font-size:14px; font-weight:850; border-radius:13px; padding:9px 14px; border:1px solid transparent; line-height:1.4}
+  & .shop-retry {margin-top:9px; width:100%; color:var(--activity-ink); background:var(--app-gold)}
+  & .shop-offer-buy:enabled {color:white; background:var(--activity-sea)}
+  & .shop-offer-buy:disabled {color:#405c6c; background:#dce7ea; opacity:1}
+}
+body[data-campus-ui] #shop-panel {
+  & .shop-offer {color:var(--activity-ink); background:#f9fcfa; border:var(--activity-rule); border-radius:18px; padding:13px; opacity:1}
+  & .shop-offer-locked {border-style:dashed; background:#ebf2f3}
+  & .shop-offer-head {align-items:center; flex-wrap:wrap; gap:7px}
+  & .shop-offer-head .shop-offer-name {color:var(--activity-ink); font-size:16px; flex:1 1 96px; line-height:1.35}
+  & .shop-offer-head .shop-offer-price {font-size:13px; color:#774709; background:#ffefc7; padding:5px 8px; border-radius:10px; white-space:normal}
+  & .shop-offer-head :is(.item-icon,.campus-product-mark) {display:grid; place-items:center; width:52px; height:52px; background-color:#dff1ec; border-radius:14px; flex:none}
+  & .shop-offer-description, & .shop-offer-furniture, & .shop-furniture-note {font-size:13px; color:var(--activity-muted); line-height:1.55; margin-top:8px}
+  & .shop-offer-foot {gap:7px; flex-wrap:wrap; margin-top:10px}
+  & .shop-offer-meta {margin-right:auto; gap:4px 7px; font-weight:700}
+  & .shop-offer-level {color:#4f6571}
+  & .shop-offer-status {color:#0d675c}
+  & :is(.shop-offer-unavailable,.shop-offer-locked) .shop-offer-status {color:#835124}
+  & .campus-product-info {border:var(--activity-rule); background:white; color:var(--activity-ink); border-radius:13px; padding:8px 14px; font:750 14px/1.3 system-ui}
+  & .shop-showroom-tabs {margin-inline:0; touch-action:pan-x pan-y}
+  & .shop-showroom-count {color:#c8e5ed}
+  & .shop-showroom-tab {color:white; background:#193f57; border:var(--app-rule); border-radius:14px}
+  & .shop-showroom-tab:is([aria-pressed=true],[aria-selected=true]) {background:var(--app-sea); color:var(--activity-ink)}
+  & .shop-showroom-card {padding:0; border-radius:17px; overflow:hidden}
+  & .shop-showroom-copy {background:#fff; padding:10px}
+  & .shop-showroom-detail {background:#f8faf5; color:var(--activity-ink); padding:12px; border-radius:16px}
+  & .shop-showroom-detail :is(.shop-showroom-rotate,.shop-showroom-back) {color:var(--activity-ink); background:#daeae9; border:var(--activity-rule); border-radius:13px}
+  & .shop-showroom-detail-bottom {border-radius:15px; background:#e2f2ee; flex-wrap:wrap; gap:8px; padding:10px}
+  & .shop-showroom-detail :is(.shop-showroom-detail-price,.shop-showroom-detail-level,.shop-showroom-detail-name,.shop-showroom-detail-description,.shop-showroom-placement,.shop-showroom-use) {color:var(--activity-ink)}
+}
+body[data-campus-ui] .campus-product-mark {background:url(../../assets/ui-icons/campus-apps/parcel.svg) center/38px no-repeat}
+body[data-campus-ui] :is(#shop-panel,#npc-test-conversation) dialog.campus-prompt {
+  position:fixed; inset:0; margin:auto; padding:16px; box-sizing:border-box; width:min(370px,calc(100vw - 28px));
+  max-height:calc(100dvh - 28px); overflow-y:auto; overscroll-behavior:contain; color:var(--activity-ink);
+  border:1px solid white; background:#f7faf7; border-radius:23px; box-shadow:0 20px 56px #03162869;
+  font:500 14px/1.55 system-ui,sans-serif; word-break:keep-all; overflow-wrap:anywhere; text-align:left; pointer-events:auto;
+  &::backdrop {background:#051c31ab}
+  & .campus-prompt-header {display:flex; align-items:center; gap:12px; background:#12344d; color:white; margin:-16px -16px 0; padding:17px}
+  & .campus-prompt-header > :first-child {display:grid; place-items:center; width:58px; height:58px; border-radius:17px; flex:none; background-color:#e0f4ec}
+  & .campus-prompt-icon {background:url(../../assets/ui-icons/campus-apps/flag.svg) center/42px no-repeat}
+  & .campus-prompt-name span {font-size:12px; color:var(--app-sea); font-weight:800}
+  & h3 {color:white; font-size:19px; line-height:1.35; margin:3px 0 0}
+  & .campus-prompt-description {margin:14px 0 0; color:var(--activity-muted); line-height:1.55}
+  & dl {display:grid; grid-template-columns:auto minmax(0,1fr); margin:14px 0; padding:13px; gap:6px 10px; background:#e4f1ee; border-radius:15px}
+  & dt {color:var(--activity-muted)}
+  & dd {margin:0; font-weight:800; text-align:right}
+  & .campus-prompt-actions {display:flex; gap:9px; position:sticky; bottom:-16px; margin-bottom:-16px; padding:9px 0 16px; background:#f7faf7}
+  & .campus-prompt-actions button {min-height:46px; flex:1; border-radius:14px; font:800 15px/1.3 system-ui; color:var(--activity-ink); padding:8px; background:#fff; border:var(--activity-rule); text-align:center}
+  & .campus-prompt-actions .campus-accept {background:var(--app-gold); border-color:#f4c45b}
+  & button:focus-visible {outline:3px solid var(--activity-sea); outline-offset:-3px}
+}
+body[data-campus-ui] :is(#shop-panel,.campus-prompt) .item-icon-image {max-width:44px; height:auto}
+
+/* Keep portraits, native action ordering, dialogue turns and back controls. */
+body[data-campus-ui] #npc-test-panel.npc-live-panel.npc-conversation-open {
+  --campus-mint:#c9f1e5; --campus-accent:#ffda76; --campus-paper:#eff6f3; --campus-navy:#12334b;
+  border:1px solid #bbd7dd; border-radius:22px; background:var(--campus-paper); box-shadow:0 14px 38px #07162278;
+  & .npc-dialogue-header {background:linear-gradient(110deg,#102f48,#16545f); border-bottom:none; color:white}
+  & .campus-dialogue-kicker {color:#a5f4e3; letter-spacing:.05em}
+  & .npc-dialogue-portrait {background:linear-gradient(145deg,#fff5cb,var(--npc-accent,#a6e3d1)); border:2px solid #fff; border-radius:15px}
+  & #npc-test-close {border:var(--app-rule); background:#ffffff15 url(../../assets/ui-icons/campus-apps/close.svg) center/23px no-repeat; font-size:0; border-radius:14px}
+  & #npc-test-line {--campus-bubble:#fff; --campus-bubble-edge:#c4dbdc; color:var(--activity-ink); border-radius:5px 16px 16px; font-weight:600}
+  & #npc-test-player-line {--campus-bubble:#cdf3e8; --campus-bubble-edge:#9acfbe; color:#0c544e; border-radius:16px 5px 16px 16px}
+  & #npc-test-choice-title {color:var(--activity-muted); font-size:13px}
+  & #npc-test-choices button {min-height:44px; border-radius:13px; background:white; border:var(--activity-rule); color:var(--activity-ink); font-size:14px; font-weight:700; line-height:1.35}
+  & #npc-test-choices button[data-dialogue-choice=featured] {background:#ffebae; border-color:#ebc771}
+  & #npc-test-choices button[data-dialogue-choice=secondary] {background:#dfebe9; color:#254a58; border-color:transparent}
+  & .npc-dialogue-identity {min-width:0}
+  & #npc-test-choices .npc-quest-choice .campus-dialogue-icon {background:url(../../assets/ui-icons/campus-apps/chat-quest.svg) center/contain no-repeat; stroke:transparent; fill:none}
+  & #npc-test-choices button:disabled {opacity:.6}
+}
+body[data-campus-ui] #dorm-shop-dialogue {
+  border:1px solid #99c3c7!important; border-radius:22px!important; background:#112f46fa!important;
+  & #dorm-shop-dialogue-name {display:flex; align-items:center; gap:9px; font-size:17px}
+  & #dorm-shop-dialogue-name::before {content:''; width:38px; height:38px; background:url(../../assets/ui-icons/campus-apps/basket.svg) center/contain no-repeat}
+  & button {border-radius:14px!important; border-color:transparent!important; background:var(--app-gold)!important}
+  & button:last-child {background:#d7eeed!important}
+}
+body[data-campus-ui] #inkyung-daily-overlay #inkyung-daily-dialogue {background:#eef7f4; border-radius:21px; --campus-navy:#13354e; --campus-ink:#123044}
+
+/* Daily apps share the standalone and in-phone panels. */
+body[data-campus-ui] #world-smartphone .smartphone-content:has(> :is(#daily-quiz-panel,#attendance-panel)) {
+  background:linear-gradient(#e0efec,#f9f9f3); padding:10px;
+}
+body[data-campus-ui] :is(#daily-quiz-panel,#attendance-panel) {
+  &[data-phone-hosted=true] {width:100%; padding:12px; box-shadow:none; border:0; background:linear-gradient(#12344c,#12414e)}
+  & .inventory-item {position:relative; background:var(--activity-sheet); color:var(--activity-ink); border:var(--activity-rule); border-radius:17px; padding:14px; display:grid; gap:10px; overflow:hidden}
+  & .inventory-item-name {font-size:17px; color:var(--activity-ink); line-height:1.4}
+  & .inventory-item-description {font-size:14px; line-height:1.5; margin:0; color:var(--activity-muted)}
+  & :is(.daily-quiz-rewards,.attendance-rewards) {gap:6px; line-height:1.5}
+  & :is(.daily-quiz-rewards,.attendance-rewards) li {font-size:13px; color:#73450f; background:#ffedbb; border-radius:10px; padding:6px 9px}
+  & progress {display:block; height:8px; border:0; border-radius:10px; overflow:hidden; accent-color:var(--activity-sea); width:100%; background:#cce1e1}
+  & progress::-webkit-progress-bar {background:#cce1e1}
+  & progress::-webkit-progress-value {background:#188779; border-radius:8px}
+  & :is(.daily-quiz-passed,.daily-quiz-failed) {text-align:center; justify-items:center}
+  & .daily-quiz-passed::before, & .attendance-done::before {content:''; display:block; width:62px; height:62px; background:url(../../assets/ui-icons/campus-apps/result.svg) center/contain no-repeat}
+  & .attendance-done::before {width:39px; height:39px; background-image:url(../../assets/ui-icons/campus-apps/stamp.svg)}
+  & .attendance-done {display:flex; align-items:center; gap:9px; color:#0e6459}
+}
+body[data-campus-ui] #attendance-panel {
+  --tile:url(../../assets/ui-icons/campus-apps/attendance.svg);
+  & .attendance-count {font-weight:800; font-size:13px}
+  & .attendance-rewards {display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px}
+  & .attendance-rewards li {display:grid; justify-items:center; align-content:center; gap:2px; background:#fff; border:var(--activity-rule); text-align:center; color:var(--activity-ink)}
+  & .attendance-rewards li strong {color:#84551c}
+  & .attendance-rewards li::before {content:''; width:38px; height:38px; background:url(../../assets/ui-icons/campus-apps/gift.svg) center/contain no-repeat}
+  & .attendance-rewards li:first-child::before {background-image:url(../../assets/ui-icons/campus-apps/coins.svg)}
+  & .campus-attendance-meter {margin-top:14px}
+  & .campus-attendance-meter::-webkit-progress-bar {background:#3c5666}
+  & .campus-attendance-meter::-webkit-progress-value {background:var(--app-sea)}
+  & .attendance-milestone {color:#e7f2f9; border-radius:12px; background:#ffffff0b; gap:3px}
+  & .attendance-milestone span:last-child {color:var(--app-gold)}
+  & .attendance-milestone-claimed {background:#17625d; color:white; border-color:#81e0ca}
+  & .attendance-calendar {background:#f8fcfb; padding:12px; border-radius:17px; gap:4px}
+  & .attendance-weekday {color:var(--activity-muted); font-size:12px; margin-bottom:5px}
+  & .attendance-weekday:first-child {color:#b9433c}
+  & .attendance-day {color:var(--activity-ink); background:#e7f0ef; min-height:34px; border-radius:10px; font-size:13px}
+  & .attendance-blank {background:transparent}
+  & .attendance-future {color:#627481; background:#f2f5f4; opacity:1}
+  & .attendance-stamped {font-size:0; background:#cff1e6 url(../../assets/ui-icons/campus-apps/stamp.svg) center/25px no-repeat}
+  & .attendance-today {outline-color:#097564; outline-width:2px; background-color:#ffdf82}
+}
+body[data-campus-ui] #daily-quiz-panel {
+  --tile:url(../../assets/ui-icons/campus-apps/quiz.svg);
+  & .daily-quiz-step {color:var(--activity-sea); font-size:14px}
+  & .daily-quiz-prompt {font-size:17px; line-height:1.5; font-weight:850}
+  & .daily-quiz-card .daily-quiz-option {
+    display:flex; align-items:center; gap:10px; background:white; border:var(--activity-rule); color:var(--activity-ink); min-height:50px;
+    padding:10px 12px; font-size:15px; text-align:left; font-weight:700; line-height:1.45; white-space:normal; word-break:keep-all;
+  }
+  & .daily-quiz-option::before {content:attr(data-number); background:#d9f1ec; color:var(--activity-sea); border-radius:10px; flex:none; width:30px; height:30px; display:grid; place-items:center; font-weight:850}
+  & .daily-quiz-card .daily-quiz-option:enabled:is(:active,:focus-visible) {background:#ffedbc; border-color:#b3881f}
+  & .daily-quiz-card .daily-quiz-option:disabled {color:#56717a; background:#edf2f2}
+  & .daily-quiz-start:enabled {background:var(--app-gold); color:var(--activity-ink); font-size:16px; min-height:49px}
+  & .daily-quiz-feedback {border-radius:13px; padding:11px; font-size:14px; color:#183448}
+  & .daily-quiz-correct {background:#9cebd4}
+  & .daily-quiz-wrong {background:#ffd1bd}
+  & .daily-quiz-rewards li::before {content:""; display:inline-block; vertical-align:middle; width:20px; height:20px; margin-right:4px; background:url(../../assets/ui-icons/campus-apps/coins.svg) center/contain no-repeat}
+  & .daily-quiz-rewards li[data-reward=EXP]::before {background-image:url(../../assets/ui-icons/campus-apps/spark.svg)}
+  & .daily-quiz-passed .daily-quiz-rewards {justify-content:center}
+}
+body[data-campus-ui] .campus-grant-burst {
+  position:absolute; pointer-events:none; inset:0; display:grid; place-items:center; isolation:isolate;
+  & i {position:absolute; width:17px; height:17px; background:url(../../assets/ui-icons/campus-apps/spark.svg) center/contain no-repeat;
+    transform:rotate(var(--ray)) translateY(-43px); opacity:0}
+}
+body[data-campus-ui] :is(#follow-status,.mcm26-toast,.mcm26-game-toast) {
+  color:white; border:1px solid #88e0d1; border-radius:16px; background:#0e374bf7; font-weight:750; box-shadow:0 6px 18px #08263e44;
+  overflow-wrap:anywhere; word-break:keep-all; font-size:14px; line-height:1.5;
+}
+body[data-campus-ui] .mcm26-toast {border-color:#f6d589; background:#17354af5; color:#ffe7a2}
+body[data-campus-ui] #back-gate-lock-dialog {
+  & .world-lobby-lock-dialog-card {max-height:calc(100dvh - 46px); overflow-y:auto; border:1px solid #b6d4d5; border-radius:24px; background:#102f46; color:white}
+  & .world-lobby-lock-dialog-icon {width:49px; height:49px; margin:auto; font-size:0; background:#d4f1ea url(../../assets/ui-icons/campus-v1/lock.svg) center/35px no-repeat; border-radius:17px}
+  & #back-gate-lock-confirm {background:var(--app-gold); color:var(--activity-ink); border-radius:14px; min-height:44px}
+  & #back-gate-lock-close {border-radius:13px; min-width:44px; min-height:44px; background:#ffffff17 url(../../assets/ui-icons/campus-apps/close.svg) center/22px no-repeat; font-size:0}
+}
+body[data-campus-ui] .mcm26-modal .mcm26-card {border-radius:22px; border:1px solid #9ebdcb; box-shadow:0 16px 40px #051a2c7a}
+body[data-campus-ui] .mcm26-modal .mcm26-actions :is(a,button) {min-height:44px; border-radius:13px}
+@keyframes inha-enter {from {opacity:0; translate:0 8px} to {opacity:1; translate:0 0}}
+@keyframes inha-shade {from {opacity:0} to {opacity:1}}
+@keyframes inha-rays {from {opacity:0;transform:rotate(var(--ray)) translateY(-8px) scale(.6)} 15% {opacity:1} to {opacity:0;transform:rotate(var(--ray)) translateY(-115px) scale(1.1)}}
+@media (prefers-reduced-motion:no-preference) {
+  body[data-campus-ui] :is(#shop-panel,#daily-quiz-panel,#attendance-panel,.campus-prompt[open],#npc-test-conversation,#dorm-shop-dialogue,#follow-status,.mcm26-toast,.world-lobby-lock-dialog-card):not([hidden]) {
+    animation:inha-enter .19s ease-out;
+  }
+  body[data-campus-ui] .campus-prompt[open]::backdrop {animation:inha-shade .16s ease-out}
+  body[data-campus-ui] .campus-grant-burst {animation:inha-shade 1.15s both}
+  body[data-campus-ui] .campus-grant-burst i {animation:inha-rays 1s cubic-bezier(.12,.54,.25,1) forwards}
+  body[data-campus-ui] .campus-grant-burst i:nth-child(even) {animation-delay:100ms; width:22px; height:22px}
+}
+@media (max-width:360px),(max-height:480px) {
+  body[data-campus-ui] :is(#shop-panel,#daily-quiz-panel,#attendance-panel) {
+    padding:10px;
+    & .shop-panel-head {gap:7px}
+    & .shop-panel-head::before {width:38px; flex-basis:38px; height:38px; background-size:30px}
+    & .shop-panel-head h2 {font-size:16px}
+    & .shop-panel-body {margin-top:8px}
+    & .inventory-item {padding:10px; gap:7px}
+    & .attendance-calendar {padding:8px; gap:3px}
+    & .attendance-day {min-height:29px}
+  }
+  body[data-campus-ui] #daily-quiz-panel .daily-quiz-card .daily-quiz-option {padding:7px; font-size:14px; gap:7px}
+  body[data-campus-ui] #npc-test-panel.npc-conversation-open #npc-test-choices button {padding:6px 7px; font-size:13px}
+}
+@media (orientation:landscape) and (max-height:500px) {
+  body[data-campus-ui] #npc-test-panel.npc-conversation-open #npc-test-conversation:not([hidden]) {max-height:calc(100dvh - 42px)}
+  body[data-campus-ui] #npc-test-panel.npc-conversation-open #npc-test-choices {max-height:38dvh}
+  body[data-campus-ui] #daily-quiz-panel .daily-quiz-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-campus-ui] :is(#shop-panel,#npc-test-conversation) dialog.campus-prompt {
+    padding:11px;
+    & .campus-prompt-header {margin:-11px -11px 0; padding:9px 12px}
+    & .campus-prompt-header > :first-child {width:44px; height:44px}
+    & .campus-prompt-actions {bottom:-11px; margin-bottom:-11px; padding-bottom:11px}
+    & .campus-prompt-description, & dl {margin:7px 0; font-size:13px}
+    & dl {padding:8px 10px; gap:3px 7px}
+  }
+}

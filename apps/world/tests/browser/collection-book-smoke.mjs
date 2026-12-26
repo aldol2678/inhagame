@@ -17,7 +17,7 @@ const paths = ['src/collection/collection-book-client.js', 'src/collection/colle
   'src/inventory/inventory-display-query.js', 'src/collection/item-acquisition-guide.js',
   'src/collection/item-acquisition-guide-view.js', 'src/shop/shop-client.js', 'src/shop/shop-routes.js',
   'src/inventory/inventory-query.css', 'src/collection/item-acquisition-guide.css',
-  'src/inventory/inventory-panel.js', 'src/inventory/inventory-client.js',
+  'src/ui/campus-collection.js', 'src/inventory/inventory-panel.js', 'src/inventory/inventory-client.js',
   'src/collection/item-catalog.js', 'src/collection/item-icon.js', 'src/inventory/inventory-category-registry.js',
   'src/config/supabase-public-config.js', 'src/config/supabase-public-config.mjs',
   'src/collection/collection-discovery-contract.js', 'src/collection/collection-discovery-contract.mjs',

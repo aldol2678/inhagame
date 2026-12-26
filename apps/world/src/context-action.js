@@ -3,7 +3,7 @@
 // The World runs two independent slots: interaction (F) and transport (M). A slot `shortcut`
 // names the key that triggers it, so every action in the slot shows that key.
 
-export function selectContextAction(actions = []) {
+function ordered(actions) {
   return actions
     .filter(Boolean)
     .filter(action => action.visible !== false)
@@ -15,7 +15,31 @@ export function selectContextAction(actions = []) {
       const bd = Number.isFinite(b.distance) ? b.distance : Number.POSITIVE_INFINITY;
       if (ad !== bd) return ad - bd;
       return String(a.id ?? '').localeCompare(String(b.id ?? ''));
-    })[0] ?? null;
+    });
+}
+
+export function selectContextAction(actions = []) {
+  return ordered(actions)[0] ?? null;
+}
+
+// Providers refresh every frame. A fresh callback or a new distance does not imply
+// a new target, but a different person, seat, vehicle or instruction does.
+function targetKey(a) {
+  return a ? JSON.stringify([a.id, a.targetId, a.mobilityId, a.label, !!a.pressed, !!a.disabled]) : '';
+}
+
+export function actionPictogram(a, transport) {
+  if (transport) {
+    if (a.pressed || /하차|내리기|착륙|착지/.test(a.label)) return 'leave';
+    if (/자전거/.test(a.label)) return 'bike';
+    if (/셔틀|버스/.test(a.label)) return 'shuttle';
+    return 'ride';
+  }
+  if (a.id === 'jeongseok-gate') return 'card';
+  if (a.id === 'seat') return 'seat';
+  if (/talk|npc|guide/.test(a.id) || /대화|말 걸/.test(a.label)) return 'talk';
+  if (/door|exit|portal/.test(a.id) || /들어가기|나가기|이동|통과/.test(a.label)) return 'door';
+  return 'action';
 }
 
 export function createContextActionController({
@@ -30,14 +54,66 @@ export function createContextActionController({
   let active = null;
   let suspended = false;
 
+  const doc = button.ownerDocument;
+  const enhanced = () => !!doc?.body?.dataset?.campusUi;
+  let choice = '', alternatives = [], cycle = null, held = null;
+  function cycleTarget() {
+    if (!enhanced() || suspended || alternatives.length < 2) return;
+    const i = alternatives.indexOf(active);
+    choice = targetKey(alternatives[(i + 1) % alternatives.length]);
+    render();
+  }
+  function showChooser(show) {
+    if (!show) {
+      if (cycle && !cycle.hidden) cycle.hidden = true;
+      return;
+    }
+    if (!cycle) {
+      cycle = doc.createElement('button');
+      cycle.type = 'button';
+      cycle.id = 'campus-cycle';
+      cycle.setAttribute('aria-controls', button.id);
+      cycle.addEventListener('pointerdown', e => e.stopPropagation());
+      cycle.addEventListener('keydown', e => {
+        if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
+      });
+      cycle.addEventListener('click', e => { e.stopPropagation(); cycleTarget(); });
+      doc.body.append(cycle);
+    }
+    const i = alternatives.indexOf(active);
+    const next = alternatives[(i + 1) % alternatives.length];
+    const text = '다음 · ' + next.label;
+    if (cycle.textContent !== text) cycle.textContent = text;
+    const access = '행동 전환 ' + (i+1) + '/' + alternatives.length + ', 다음 ' + next.label;
+    if (cycle.getAttribute('aria-label') !== access) cycle.setAttribute('aria-label', access);
+    if (cycle.hidden) cycle.hidden = false;
+  }
+
   function render() {
     if (suspended) {
       active = null;
+      if (held) held.cancelled = true;
+      choice = '';
+      alternatives = [];
+      showChooser(false);
       button.hidden = true;
       return null;
     }
 
-    active = selectContextAction([...candidates.values()]);
+    const modern = enhanced();
+    alternatives = ordered([...candidates.values()]);
+    const multiple = modern && slotShortcut === 'F' && alternatives.length > 1;
+    const selected = multiple && choice && alternatives.find(a => targetKey(a) === choice);
+    if (!selected) choice = '';
+    active = selected || alternatives[0] || null;
+    if (held && held.key !== targetKey(active)) held.cancelled = true;
+    showChooser(multiple);
+    if (!modern || !active) {
+      if (button.dataset?.pictogram) delete button.dataset.pictogram;
+    } else {
+      const glyph = actionPictogram(active, slotShortcut === 'M');
+      if (button.dataset.pictogram !== glyph) button.dataset.pictogram = glyph;
+    }
     button.hidden = !active;
     if (!active) {
       button.textContent = '';
@@ -48,11 +124,15 @@ export function createContextActionController({
       return null;
     }
 
-    const icon = active.icon ? `${active.icon} ` : '';
+    const icon = !modern && active.icon ? `${active.icon} ` : '';
     const shortcut = slotShortcut ?? active.shortcut;
     // Touch HUD space is tight: an action may offer a short label; assistive tech keeps the full one.
-    const label = coarsePointer && active.compactLabel ? active.compactLabel : active.label;
-    button.textContent = `${icon}${label}`;
+    const short = coarsePointer && active.compactLabel && (!modern || slotShortcut === 'M');
+    const label = short ? active.compactLabel : active.label;
+    const caption = icon + label;
+    if (button.textContent !== caption) button.textContent = caption;
+    if (modern && button.title !== active.label) button.title = active.label;
+    if (!modern && button.title) button.removeAttribute('title');
     button.disabled = active.disabled === true;
     button.setAttribute('aria-label', coarsePointer || !shortcut
       ? active.label
@@ -73,15 +153,26 @@ export function createContextActionController({
   }
 
   function trigger() {
-    if (!active || active.disabled === true) return false;
-    const result = active.trigger?.();
+    if (suspended || !active || active.disabled === true) return false;
+    const action = active;
+    const result = action.trigger?.();
     if (result === false) return false;
-    try { onTriggered?.(active, result); } catch { /* Observers never break the shared action slot. */ }
+    try { onTriggered?.(action, result); } catch { /* Observers never break the shared action slot. */ }
     return true;
   }
 
-  button.addEventListener('click', trigger);
-  button.addEventListener('pointerdown', event => event.stopPropagation());
+  button.addEventListener('click', event => {
+    const press = held;
+    held = null;
+    if (press && event?.detail !== 0 &&
+        (press.cancelled || suspended || press.key !== targetKey(active))) return false;
+    return trigger();
+  });
+  button.addEventListener('pointerdown', event => {
+    event.stopPropagation();
+    if (enhanced()) held = { key: targetKey(active), cancelled: false };
+  });
+  button.addEventListener('pointercancel', () => { if (held) held.cancelled = true; });
   // Native button activation owns these keys. In particular, the World movement
   // handler must not prevent Space's default click or queue a jump behind the HUD.
   button.addEventListener('keydown', event => {

@@ -1,3 +1,5 @@
+import { campusPrompt, matchesOffer } from "../ui/campus-prompts.js";
+import { createItemIcon, resolveItemIcon } from "../collection/item-icon.js";
 // INHA WORLD P0-F3b · Student Center Shop panel (presentation).
 // Shows what the server returned: the lock state and the buy button follow each offer's
 // `purchasable` / `unavailableReason`. Pending operations and unconfirmed receipts pause repeat buys.
@@ -328,6 +330,36 @@ export function createShopPanel({
     return box;
   }
 
+  const campus = () => !!doc.body?.dataset?.campusUi;
+  function productArt(offer,view) {
+    const definition = describe(offer.itemId);
+    if (resolveItemIcon(definition)) return createItemIcon({doc,definition,name:view.name});
+    const image = el("span","campus-product-mark");
+    image.setAttribute("aria-hidden","true");
+    return image;
+  }
+  function askAbout(offer, view, trigger, purchase = false) {
+    const revision = openingRevision;
+    const account = shop.accountId;
+    const store = shop.shopId;
+    const quote = {...offer};
+    const furniture = furnitureOfferDetails(offer.itemId);
+    campusPrompt({
+      owner:panel, trigger, kind:purchase ? "purchase" : "product",
+      title:view.name, caption:purchase ? "구매 확인" : "상품 상세", art:productArt(offer,view),
+      description:view.description,
+      facts:[["수량",offer.quantity], ["필요 레벨",view.levelText],
+        ["구매 한도",offer.purchaseLimit], ["크기",furniture?.sizeText.replace(/^크기 /, "")],
+        ["놓을 곳",furniture?.surfaceText.replace(/^놓을 곳: /, "")],
+        ["판매 상태",view.statusText], ["가격",view.priceText]],
+      accept:purchase ? "구매 확정" : null,
+      current:() => open && revision === openingRevision && account && account === shop.accountId &&
+        store === shop.shopId && shop.state === SHOP_STATE.READY && !capabilityLocked() &&
+        !hasUnresolved(quote.listingId) && matchesOffer(quote,shop.snapshot?.offers.find(item => item.listingId === quote.listingId)),
+      onAccept:() => { void buy(quote.listingId); }
+    });
+  }
+
   function purchaseControl(offer, view, receipt, pending, location = "listing") {
     const button = el("button", "shop-offer-buy", receipt
       ? (receipt.phase === "checking" ? "보유 확인 중…" : confirmed(receipt) ? (pending ? "구매 중…" : "추가 구매") : "구매 완료")
@@ -341,7 +373,11 @@ export function createShopPanel({
     focusTargets.set(focusKey, button.disabled ? null : button);
     button.setAttribute("aria-label", `${view.name} ${recovering ? "이전 구매 결과 확인" : button.disabled ? receipt ? "구매 완료" : view.statusText : receipt ? "추가 구매" : "구매"}`);
     button.addEventListener("click", () => {
-      if (!button.disabled && focusTargets.get(focusKey) === button && panel.contains(button)) void buy(view.listingId);
+      if (button.disabled || focusTargets.get(focusKey) !== button || !panel.contains(button)) return;
+      // A recovery checks the previous request and must not issue a new quote.
+      if (campus() && recovering !== hasUnresolved(view.listingId)) return;
+      if (campus() && !recovering) askAbout(offer,view,button,true);
+      else void buy(view.listingId);
     });
     return button;
   }
@@ -383,6 +419,7 @@ export function createShopPanel({
     if (showroom) card.append(showroomThumb(offer, view));
     const copy = showroom ? el("div", "shop-showroom-copy") : card;
     const head = el("div", "shop-offer-head");
+    if (campus() && !showroom) head.append(productArt(offer,view));
     head.append(el("strong", "shop-offer-name", view.name), el("span", "shop-offer-price", view.priceText));
     copy.append(head);
     if (view.description && !showroom) copy.append(el("p", "shop-offer-description", view.description));
@@ -400,7 +437,17 @@ export function createShopPanel({
     card.tabIndex = -1;
     card.dataset.focusKey = focusKey;
     if (button.disabled) focusTargets.set(focusKey, card);
-    foot.append(meta, button);
+    foot.append(meta);
+    if (campus() && !showroom) {
+      const more = el("button","campus-product-info","상세");
+      more.type = "button";
+      more.setAttribute("aria-label",view.name+" 상품 상세");
+      more.dataset.focusKey = "product:"+view.listingId;
+      focusTargets.set(more.dataset.focusKey,more);
+      more.addEventListener("click",()=>askAbout(offer,view,more));
+      foot.append(more);
+    }
+    foot.append(button);
     copy.append(foot);
     if (receipt) copy.append(renderReceipt(offer.listingId, receipt));
     if (showroom) card.append(copy);

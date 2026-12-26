@@ -8,6 +8,7 @@ import { resolveItemAcquisition } from "../collection/item-acquisition-guide.js"
 import { renderItemAcquisitionGuide } from "../collection/item-acquisition-guide-view.js";
 import { renderCollectionBook } from "../collection/collection-book-view.js";
 import { createItemIcon } from "../collection/item-icon.js";
+import { collectionPreview } from "../ui/campus-collection.js";
 import { getItemDefinition } from "../collection/item-catalog.js";
 import { filterItemsForInventoryTab, INVENTORY_TAB, INVENTORY_TABS } from "./inventory-category-registry.js";
 import { INVENTORY_SORTS, queryInventoryItems } from "./inventory-display-query.js";
@@ -95,12 +96,15 @@ export function createInventoryPanel({
   let composing = false;
   let pendingRender = false;
   let acquisitionButtons = new Map();
+  const expandedItems = new Set();
+  const detailButtons = new Map();
 
   function renderItem(item) {
     const view = itemView(item, { describe });
     const card = el("li", `inventory-item inventory-item-with-icon${view.muted ? " inventory-item-muted" : ""}`);
     card.dataset.itemId = view.itemId;
     card.dataset.status = view.status;
+    if (doc.body?.dataset?.campusUi) card.dataset.rarity = describe(item.itemId)?.rarity ?? "UNKNOWN";
     const copy = el("div", "inventory-item-copy");
     card.append(createItemIcon({ doc, definition: describe(item.itemId), name: view.name }), copy);
     const head = el("div", "inventory-item-head");
@@ -126,6 +130,24 @@ export function createInventoryPanel({
       ? renderAcquisition({ doc, item, definition: describe(item.itemId) })
       : acquisitionView.element;
     if (acquisitionElement) copy.append(acquisitionElement);
+    if (doc.body?.dataset?.campusUi) {
+      const toggle = el("button", "browse-more", "상세");
+      toggle.type = "button";
+      toggle.setAttribute("aria-label", view.name + " 상세 정보");
+      toggle.dataset.focusKey = "detail:" + item.itemId;
+      detailButtons.set(item.itemId, toggle);
+      const expand = open => {
+        if (open) expandedItems.add(item.itemId);
+        else expandedItems.delete(item.itemId);
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.textContent = open ? "접기" : "상세";
+        copy.querySelector(".inventory-item-description").hidden = !open;
+        if (acquisitionElement) acquisitionElement.hidden = !open;
+      };
+      toggle.addEventListener("click", () => expand(toggle.getAttribute("aria-expanded") !== "true"));
+      expand(expandedItems.has(item.itemId));
+      head.append(toggle);
+    }
     return card;
   }
 
@@ -162,6 +184,7 @@ export function createInventoryPanel({
   function renderResults({ resetScroll = false } = {}) {
     if (!resultsElement || inventory.state !== INVENTORY_STATE.READY) return;
     acquisitionButtons = new Map();
+    detailButtons.clear();
     const items = inventory.snapshot.items;
     const visibleItems = queryInventoryItems(items, { tab: activeTab, query, sort, describe });
     const count = el("p", "inventory-search-count", `표시 ${formatCount(visibleItems.length)}종 · 전체 보유 ${formatCount(items.length)}종`);
@@ -238,6 +261,8 @@ export function createInventoryPanel({
     const scrollLeft = accountChanged ? 0 : bodyElement?.scrollLeft ?? 0;
     renderedAccount = inventory.accountId;
     if (accountChanged) {
+      expandedItems.clear();
+      detailButtons.clear();
       activeTab = INVENTORY_TAB.ALL; activeView = "inventory"; query = ""; sort = "server";
       composing = false; pendingRender = false;
     }
@@ -247,6 +272,7 @@ export function createInventoryPanel({
     const head = el("div", "shop-panel-head");
     const titles = el("div", "shop-panel-titles");
     const title = el("h2", "", activeView === "book" ? "📖 수집도감" : "🎒 인벤토리");
+    if (doc.body?.dataset?.campusUi) title.textContent = activeView === "book" ? "수집도감" : "가방";
     title.id = "inventory-panel-title";
     titles.append(title);
     if (snapshot && activeView === "inventory") titles.append(el("p", "inventory-summary", summaryText(snapshot)));
@@ -294,7 +320,7 @@ export function createInventoryPanel({
     } else if (inventory.state === INVENTORY_STATE.LOADING) {
       body.append(el("p", "shop-empty", "인벤토리를 불러오는 중…"));
     } else if (inventory.state === INVENTORY_STATE.UNAVAILABLE) {
-      body.append(el("p", "shop-empty", "인벤토리를 불러오지 못했어요."));
+      body.append(el("p", "shop-empty", doc.body?.dataset?.campusUi ? "내 보유 목록을 불러오지 못했어요. 공개 도감은 계속 볼 수 있어요." : "인벤토리를 불러오지 못했어요."));
       const retry = el("button", "shop-retry", "다시 시도");
       retry.type = "button";
       retry.dataset.focusKey = "retry";
@@ -307,6 +333,14 @@ export function createInventoryPanel({
       body.append(resultsElement);
       renderResults();
     }
+    if (doc.body?.dataset?.campusUi && activeView === "inventory" && inventory.state !== INVENTORY_STATE.LOADING && (!snapshot || snapshot.items.length === 0)) {
+      const preview = collectionPreview(doc, false);
+      if (preview) {
+        const tabs = body.querySelector(".collection-book-navigation");
+        if (tabs) tabs.after(preview);
+        else body.prepend(preview);
+      }
+    }
     panel.dataset.state = inventory.state;
     panel.dataset.inventoryTab = activeTab;
     panel.dataset.inventoryView = activeView;
@@ -315,6 +349,7 @@ export function createInventoryPanel({
     if (hadFocus) {
       let nextFocus = closeButton;
       if (focusKey === "search") nextFocus = searchInput ?? closeButton;
+      else if (focusKey?.startsWith("detail:")) nextFocus = detailButtons.get(focusKey.slice(7)) ?? closeButton;
       else if (focusKey?.startsWith("acquisition:")) nextFocus = acquisitionButtons.get(focusKey.slice(12)) ?? closeButton;
       else if (focusKey === "sort") nextFocus = sortSelect ?? closeButton;
       else if (focusKey === "book-retry") nextFocus = bookRetryButton?.disabled ? closeButton : bookRetryButton ?? closeButton;
@@ -339,6 +374,8 @@ export function createInventoryPanel({
     open = value;
     panel.hidden = !open;
     if (!open) {
+      expandedItems.clear();
+      detailButtons.clear();
       panel.replaceChildren();
       bodyElement = null; resultsElement = null; searchInput = null; sortSelect = null;
       composing = false; pendingRender = false;
