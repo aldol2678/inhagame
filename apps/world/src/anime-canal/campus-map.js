@@ -244,4 +244,3 @@ export function* reliefSteps({ heights, columns }) {
   }
   return data;
 }
-export const paintRelief = field => finish(reliefSteps(field));

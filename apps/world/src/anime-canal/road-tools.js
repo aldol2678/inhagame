@@ -50,24 +50,44 @@ export const curve = ([x, z], radius, from, to, steps = 8) => Array.from({ lengt
   return [x + Math.cos(a) * radius, z + Math.sin(a) * radius];
 });
 
+const RINGS = new WeakMap();
+/** What `parted` asks a ring again and again: which way it turns and the box around it. */
+function knownRing(ring) {
+  let known = RINGS.get(ring);
+  if (!known) {
+    const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z), turn = Math.sign(ring.reduce((sum, [x, z], i) => { const [p, q] = ring[(i + 1) % ring.length]; return sum + x * q - p * z; }, 0));
+    RINGS.set(ring, known = { turn, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
+  }
+  return known;
+}
 /** Parts a convex piece, corners as [x, y, z], along a convex ring: what lies in it (null when the two do not touch) and the pieces around it. */
 export function parted(corners, ring) {
-  const turn = Math.sign(ring.reduce((sum, [x, z], i) => { const [p, q] = ring[(i + 1) % ring.length]; return sum + x * q - p * z; }, 0)), around = [];
-  let rest = corners;
+  const { turn, x0, x1, z0, z1 } = knownRing(ring), around = [];
+  let left = true, right = true, under = true, over = true, rest = corners;
+  for (const [x, , z] of corners) { left &&= x < x0; right &&= x > x1; under &&= z < z0; over &&= z > z1; }
+  if (left || right || under || over) return null;
   for (let i = 0; i < ring.length && rest.length > 2; i++) {
-    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], within = [], beyond = [];
-    const side = ([x, , z]) => turn * ((bx - ax) * (z - az) - (bz - az) * (x - ax));
-    rest.forEach((p, k) => {
-      const q = rest[(k + 1) % rest.length], a = side(p), b = side(q);
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], dx = bx - ax, dz = bz - az, many = rest.length, sides = [];
+    let out = 0;
+    for (const [x, , z] of rest) { const side = turn * (dx * (z - az) - dz * (x - ax)); sides.push(side); if (!(side >= 0)) out++; }
+    if (!out) continue;
+    if (out === many) return null;
+    const within = [], beyond = [];
+    for (let k = 0; k < many; k++) {
+      const p = rest[k], q = rest[(k + 1) % many], a = sides[k], b = sides[(k + 1) % many];
       (a >= 0 ? within : beyond).push(p);
-      if (a >= 0 !== b >= 0) { const t = a / (a - b), cut = p.map((v, n) => v + (q[n] - v) * t); within.push(cut); beyond.push(cut); }
-    });
+      if (a >= 0 !== b >= 0) { const t = a / (a - b), cut = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]; within.push(cut); beyond.push(cut); }
+    }
     if (wide(beyond)) around.push(beyond);
     rest = within;
   }
   return wide(rest) ? { inner: rest, around } : null;
 }
-const wide = piece => piece.length > 2 && Math.abs(piece.reduce((sum, [x, , z], i) => { const [p, , q] = piece[(i + 1) % piece.length]; return sum + x * q - p * z; }, 0)) > 1e-4;
+function wide(piece) {
+  let sum = 0;
+  for (let i = 0, many = piece.length; i < many; i++) { const p = piece[i], q = piece[(i + 1) % many]; sum += p[0] * q[2] - q[0] * p[2]; }
+  return piece.length > 2 && Math.abs(sum) > 1e-4;
+}
 
 // A wheelchair in a box .7 wide and 1 high.
 const CHAIR = [[[.28, 1], [.36, 1]], [[.32, .84], [.36, .46], [.64, .46], [.78, .14], [.92, .18]], [[.34, .66], [.6, .66]],
@@ -298,13 +318,15 @@ function* cutOut(faces, holes) {
   if (!holes.length) return faces;
   const boxes = new Float64Array(holes.length * 4), { corners: from } = faces;
   holes.forEach(({ ring }, k) => { const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z); boxes.set([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], k * 4); });
-  /** The rings, in their order, whose boxes touch a square of the campus; most faces lie in one square. */
-  const SQUARE = 32, squares = new Map(), every = holes.map((_, k) => k), touching = (list, x0, x1, z0, z1) => list.filter(k => x1 >= boxes[k * 4] && x0 <= boxes[k * 4 + 1] && z1 >= boxes[k * 4 + 2] && z0 <= boxes[k * 4 + 3]);
-  const ringsNear = (x0, x1, z0, z1) => {
-    const i = Math.floor(x0 / SQUARE), j = Math.floor(z0 / SQUARE), key = i * 65536 + j;
-    if (x1 >= (i + 1) * SQUARE || z1 >= (j + 1) * SQUARE) return every;
-    if (!squares.has(key)) squares.set(key, touching(every, i * SQUARE, (i + 1) * SQUARE, j * SQUARE, (j + 1) * SQUARE));
-    return squares.get(key);
+  /** The rings, in their order, whose boxes touch a square of the campus. The squares overlap by half: a small face lies whole in a small one, a large face asks a large one. */
+  const HALF = [8, 32], squares = new Map(), every = holes.map((_, k) => k);
+  const ringsNear = (x0, x1, z0, z1, n = 0) => {
+    const half = HALF[n], i = Math.floor(x0 / half), j = Math.floor(z0 / half), key = (i * 4096 + j) * 2 + n, west = i * half, south = j * half, east = west + half * 2, north = south + half * 2;
+    if (!half) return every;
+    if (x1 >= east || z1 >= north) return ringsNear(x0, x1, z0, z1, n + 1);
+    let list = squares.get(key);
+    if (!list) squares.set(key, list = ringsNear(west, east, south, north, n + 1).filter(k => east >= boxes[k * 4] && west <= boxes[k * 4 + 1] && north >= boxes[k * 4 + 2] && south <= boxes[k * 4 + 3]));
+    return list;
   };
   /** The pieces of one face, or null when nothing is cut out of it. */
   const piecesOf = t => {

@@ -30,7 +30,8 @@ const linesOf = (row, from) => {
   return out;
 };
 
-const LETTERS = Object.fromEntries([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((letter, bits) => [letter, bits]));
+/** The number a letter of a packed text stands for. */
+export const LETTERS = Object.fromEntries([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((letter, bits) => [letter, bits]));
 /** Rows of whole numbers from their text: five bits a letter, the lowest first; the sixth tells that the number goes on, its last bit is the sign. The place in column `at` counts from the one in the row before. */
 function rowsFrom(text, at = -1) {
   let x = 0, z = 0;

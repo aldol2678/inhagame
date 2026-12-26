@@ -9,6 +9,7 @@ import { lumpsOf, PLANT_KINDS, PLANT_SHAPES } from '../src/anime-canal/plant-sha
 import { isOldPlant, OLD_PLANTS } from '../src/anime-canal/old-plants.js';
 import { insideRing } from '../src/anime-canal/campus-map.js';
 import { hillSoil } from '../src/anime-canal/raised-ground.js';
+import { wideHeight } from '../src/anime-canal/land-heights.js';
 import { beyond, LAND, landHeight, townPlan } from '../src/anime-canal/town-plan.js';
 import { BUILDINGS } from '../src/basic-campus.js';
 import { campusReliefHeight } from '../src/campus-relief.js';
@@ -100,7 +101,8 @@ test('the town around the campus stands where nobody can walk and joins the terr
   assert.deepEqual(townPlan(), townPlan(), 'the same town every time');
   assert.equal(landHeight(100, 100, ground), ground(100, 100));
   assert.ok(Math.abs(landHeight(LAND.maxX + .01, 0, ground) - ground(LAND.maxX, 0)) < .001);
-  assert.ok(Math.abs(landHeight(LAND.maxX + LAND.reach, 0, ground) - LAND.level) < 1e-6);
+  // At its rim, where the far town goes on, it has the height the real land has there.
+  for (const z of [-250, 0, 120, 300]) assert.ok(Math.abs(landHeight(LAND.maxX + LAND.reach, z, ground) - wideHeight(LAND.maxX + LAND.reach, z)) < 1e-6);
   for (const [x, z, dx, dz] of [[LAND.maxX, 20, 1, 0], [LAND.minX, 60, -1, 0], [40, LAND.maxZ, 0, 1], [140, LAND.minZ, 0, -1]]) for (let away = 0; away < LAND.reach; away += 2) {
     const [near, far] = [away, away + 2].map(d => landHeight(x + dx * d, z + dz * d, ground));
     assert.ok(Math.abs(far - near) < 2, `a cliff ${away} beyond ${x}, ${z}: ${near} -> ${far}`);

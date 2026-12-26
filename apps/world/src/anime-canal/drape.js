@@ -66,33 +66,39 @@ const PART = 1500;                     // triangles done at a time
  * With `shape` they take the height it gives, `heightAt` above the lawns of the canal over ground drawn at `groundAt`, cut along its folds if `fold`. In steps.
  */
 export function* drapeSteps(corners, tags, shape = null) {
-  const parts = [], floor = [[], []], own = [[], []];
-  for (let t = 0; t < tags.length; t++) { const high = corners[t * 9 + 1] > ABOVE_LAWNS / 2 ? 1 : 0; for (let k = 0; k < 9; k++) floor[high].push(corners[t * 9 + k]); own[high].push(tags[t]); }
+  const parts = [], own = [[], []];
+  for (let t = 0; t < tags.length; t++) own[corners[t * 9 + 1] > ABOVE_LAWNS / 2 ? 1 : 0].push(t);
   for (const high of [0, 1]) {
     const folds = shape ? foldsOf((x, z) => shape.heightAt(x, z) - shape.groundAt(x, z), shape.heightAt) : high ? foldsOf(hillGround) : HUMPS;
-    for (let t = 0; t < own[high].length; t += PART) { parts.push(drapePart(floor[high].slice(t * 9, (t + PART) * 9), own[high].slice(t, t + PART), high === 1, shape, folds)); yield; }
+    for (let t = 0; t < own[high].length; t += PART) { parts.push(drapePart(corners, tags, own[high].slice(t, t + PART), high === 1, shape, folds)); yield; }
   }
   const joined = (kind, name) => { const out = new kind(parts.reduce((sum, part) => sum + part[name].length, 0)); let at = 0; for (const part of parts) { out.set(part[name], at); at += part[name].length; } return out; };
   return { corners: joined(Float32Array, 'corners'), tags: joined(Uint16Array, 'tags'), normals: joined(Float32Array, 'normals') };
 }
 
-function drapePart(corners, tags, raised, shape, folds) {
-  const count = tags.length * 3, places = new Float64Array(count * 2), tag = new Float32Array(count);
-  for (let k = 0; k < count; k++) { places[k * 2] = corners[k * 3]; places[k * 2 + 1] = corners[k * 3 + 2]; tag[k] = tags[Math.floor(k / 3)]; }
-  const whole = { streams: [{ data: Float32Array.from(corners), size: 3 }, { data: tag, size: 1 }], indices: Uint32Array.from({ length: count }, (_, k) => k), places };
-  const { streams: [{ data: at }, { data: look }], indices } = shape && !shape.fold ? whole : cutTriangles(whole, folds) ?? whole;
-  const laid = new Float32Array(indices.length * 3), rows = new Uint16Array(indices.length / 3), normals = new Float32Array(indices.length);
-  indices.forEach((from, k) => {
-    const x = at[from * 3], z = at[from * 3 + 2];
-    laid[k * 3] = x; laid[k * 3 + 1] = at[from * 3 + 1] + (shape ? shape.heightAt(x, z) : raised ? 0 : campusReliefHeight(x, z)); laid[k * 3 + 2] = z;
+function drapePart(corners, tags, own, raised, shape, folds) {
+  const count = own.length * 3, places = new Float64Array(count * 2), tag = new Float32Array(count), from = new Float32Array(count * 3);
+  own.forEach((face, t) => {
+    for (let k = t * 3, c = face * 9; k < t * 3 + 3; k++, c += 3) { places[k * 2] = from[k * 3] = corners[c]; from[k * 3 + 1] = corners[c + 1]; places[k * 2 + 1] = from[k * 3 + 2] = corners[c + 2]; tag[k] = tags[face]; }
   });
-  for (let t = 0; t < rows.length; t++) {
-    rows[t] = look[indices[t * 3]];
-    const [ax, ay, az, bx, by, bz, cx, cy, cz] = laid.subarray(t * 9, t * 9 + 9), u = [bx - ax, by - ay, bz - az], v = [cx - ax, cy - ay, cz - az];
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], long = Math.hypot(...n) * Math.sign(n[1]);
-    // A gentle slope is lit like level ground, as every road on the hills is.
-    if (long && !(shape && n[1] / long > .985)) n.forEach((value, k) => { normals[t * 3 + k] = value / long; }); else normals[t * 3 + 1] = 1;
+  const whole = { streams: [{ data: from, size: 3 }, { data: tag, size: 1 }], indices: Uint32Array.from({ length: count }, (_, k) => k), places };
+  const { streams: [{ data: at }, { data: look }], indices } = shape && !shape.fold ? whole : cutTriangles(whole, folds) ?? whole;
+  // Heights above the lawns of the canal for the slope, and above the hills for the picture.
+  const points = at.length / 3, high = new Float32Array(points), low = new Float32Array(points);
+  for (let k = 0; k < points; k++) {
+    const x = at[k * 3], z = at[k * 3 + 2];
+    high[k] = at[k * 3 + 1] + (shape ? shape.heightAt(x, z) : raised ? 0 : campusReliefHeight(x, z));
+    low[k] = shape ? high[k] - shape.groundAt(x, z) : raised ? high[k] - (ABOVE_LAWNS + hillGround(x, z)) : high[k];
   }
-  if (raised || shape) for (let k = 0; k < laid.length; k += 3) laid[k + 1] -= shape ? shape.groundAt(laid[k], laid[k + 2]) : ABOVE_LAWNS + hillGround(laid[k], laid[k + 2]);
+  const laid = new Float32Array(indices.length * 3), rows = new Uint16Array(indices.length / 3), normals = new Float32Array(indices.length);
+  for (let k = 0; k < indices.length; k++) { const p = indices[k]; laid[k * 3] = at[p * 3]; laid[k * 3 + 1] = low[p]; laid[k * 3 + 2] = at[p * 3 + 2]; }
+  for (let t = 0; t < rows.length; t++) {
+    const a = indices[t * 3], b = indices[t * 3 + 1], c = indices[t * 3 + 2], ax = at[a * 3], az = at[a * 3 + 2];
+    const ux = at[b * 3] - ax, uy = high[b] - high[a], uz = at[b * 3 + 2] - az, vx = at[c * 3] - ax, vy = high[c] - high[a], vz = at[c * 3 + 2] - az;
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, long = Math.hypot(x, y, z) * Math.sign(y);
+    rows[t] = look[a];
+    // A gentle slope is lit like level ground, as every road on the hills is.
+    if (long && !(shape && y / long > .985)) { normals[t * 3] = x / long; normals[t * 3 + 1] = y / long; normals[t * 3 + 2] = z / long; } else normals[t * 3 + 1] = 1;
+  }
   return { corners: laid, tags: rows, normals };
 }

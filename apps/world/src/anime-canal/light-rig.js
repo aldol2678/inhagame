@@ -68,9 +68,6 @@ export function createAnimeLightRig({ app, lightEntity, environment, getSnow = (
     set('uAcSkyLod', [Math.max(0, Math.log2(degreesPerPixel * 13) - .35), Math.max(0, Math.log2(degreesPerPixel * 7) - .5), 1.2 / height, .62 * ease(6, 46, aloft)]);
     set('uAcKeyDir', state.keyDirection);
     set('uAcKeyColor', state.key.map(v => v * state.keyStrength));
-    const level = ease(-.02, .06, state.keyDirection[1]);
-    set('uAcLand', [...state.skyFill.map((v, i) => (v + state.key[i] * state.keyStrength * level) * state.exposure), state.daylight]);
-    set('uAcFar', [state.fogStart, state.fogEnd - state.fogStart]);
     set('uAcLampColor', LAMP);
     set('uAcLight', [state.shadow, 1 / PLAIN_LIGHT_GAIN, state.lamps, state.daylight]);
     set('uAcWeather', [state.wetness, state.snow, state.rain, state.overcast]);

@@ -1,4 +1,5 @@
 import * as pc from 'playcanvas';
+import { farHills } from './far-town.js';
 import { SKY_FRAGMENT_GLSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_GLSL, SKY_VERTEX_WGSL } from './sky-shader.js';
 
 /** One triangle behind everything, drawn after the campus so hidden sky costs nothing. */
@@ -14,6 +15,11 @@ export function createAnimeSky({ app }) {
   material.cull = pc.CULLFACE_NONE;
   material.depthWrite = false;
   material.blendType = pc.BLEND_NONE;
+  const hills = new pc.Texture(device, {
+    name: 'anime-canal-hills', width: 360, height: 1, format: pc.PIXELFORMAT_RGBA8, mipmaps: false, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+    levels: [new Uint8Array(farHills().flatMap(([near, far]) => [near * 4, far * 4, 0, 255]))]
+  });
+  material.setParameter('uAcHills', hills);
   material.update();
   const mesh = pc.createMesh(device, [-1, -1, 0, 3, -1, 0, -1, 3, 0], { indices: [0, 1, 2] });
   const instance = new pc.MeshInstance(mesh, material);
@@ -39,6 +45,6 @@ export function createAnimeSky({ app }) {
       }
       device.scope.resolve('uAcWeight').setValue(weight);
     },
-    destroy() { entity.destroy(); mesh.destroy(); material.destroy(); }
+    destroy() { entity.destroy(); for (const thing of [mesh, material, hills]) thing.destroy(); }
   };
 }

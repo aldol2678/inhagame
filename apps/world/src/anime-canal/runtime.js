@@ -60,7 +60,7 @@ export async function createAnimeCanal({ fetchImpl, wanted = () => true, covered
 }
 
 /** How much of the time the first so many steps take, as measured; only the progress bar depends on it. */
-const PACE = [[0, 0], [430, .39], [706, .56], [1016, .74], [1404, .88], [3700, 1]];
+const PACE = [[0, 0], [565, .39], [886, .53], [1277, .76], [1648, .9], [4100, 1]];
 function partDone(steps) {
   const next = PACE.findIndex(([many]) => many > steps);
   if (next < 1) return 1;
