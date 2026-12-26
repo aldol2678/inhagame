@@ -53,6 +53,11 @@ const readFrame = page => page.evaluate(() => {
       return { x: q.x, y: q.y, z: q.z };
     })(),
     bodyCinematic: document.body.dataset.cinematic ?? null,
+    arrivalVisible: (() => {
+      const el = document.getElementById("induck-journey-arrival");
+      const style = el && getComputedStyle(el);
+      return Boolean(style && style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > .05);
+    })(),
     skipVisible: (() => {
       const el = document.getElementById("cinematic-skip");
       const style = el ? getComputedStyle(el) : null;
@@ -104,13 +109,16 @@ try {
 
       const entry = { name: spec.name, viewport: spec.viewport, frames: [] };
       for (const shot of [
-        { id: "opening", elapsed: 0.65 },
-        { id: "rise", elapsed: 2.35 },
-        { id: "vista", elapsed: 5.15 }
+        { id: "opening", elapsed: 0.5 },
+        { id: "rise", elapsed: 1.1 },
+        { id: "vista", elapsed: 1.6 }
       ]) {
         await wait(target => {
           const c = window.__INHAGAME_P0__?.getStatus?.().cinematic;
-          return c?.active === true && c.elapsed >= target;
+          if (c?.active !== true || c.elapsed < target) return false;
+          // The opening is short and software rendering slow: the World holds its breath while it is looked at.
+          window.__INHAGAME_P0__.app.timeScale = 0;
+          return true;
         }, shot.elapsed, 30_000);
         const frame = await readFrame(page);
         assert.equal(frame.cinematic.sequenceId, "MAIN_GATE_REVEAL_V01");
@@ -120,8 +128,17 @@ try {
         assert.equal(frame.skipVisible, true);
         assert.deepEqual(frame.visibleHud, [], "ordinary gameplay HUD stays clear during the reveal");
         assert.ok(frame.fov >= 50 && frame.fov <= 75);
+        // The same moment of the sequence, as this screen and as a wide one would show it.
+        const framing = await page.evaluate(async () => {
+          const { MAIN_GATE_REVEAL_V01 } = await import("/src/cinematic/main-gate-reveal.js"), { app, getStatus } = window.__INHAGAME_P0__;
+          const { elapsed } = getStatus().cinematic, { width, height } = app.graphicsDevice;
+          return { elapsed, own: MAIN_GATE_REVEAL_V01.poseAt(elapsed, { aspect: width / height }).fov, wide: MAIN_GATE_REVEAL_V01.poseAt(elapsed, { aspect: 16 / 9 }).fov };
+        });
+        assert.ok(Math.abs(frame.fov - framing.own) < 0.05, `${shot.id}: ${frame.fov} is not the framing ${JSON.stringify(framing)}`);
+        if (spec.mobile) assert.ok(framing.wide - frame.fov > 1, `${shot.id}: portrait framing should tighten vertical FOV`);
         entry.frames.push({ shot: shot.id, ...frame });
         await capture(page, `${spec.name}-${shot.id}`);
+        await page.evaluate(() => { window.__INHAGAME_P0__.app.timeScale = 1; });
       }
 
       await wait(() => {
@@ -131,6 +148,7 @@ try {
       entry.completed = await readFrame(page);
       assert.equal(entry.completed.bodyCinematic, null);
       assert.equal(entry.completed.skipVisible, false);
+      assert.equal(entry.completed.arrivalVisible, false);
       assert.equal(entry.completed.inputEnabled, true);
       assert.equal(entry.completed.orbitInputEnabled, true);
       assert.ok(Math.abs(entry.completed.fov - 62) < 1e-6, "gameplay FOV is restored");
@@ -144,11 +162,7 @@ try {
   const desktop = report.cases.find(entry => entry.name === "desktop");
   const mobile = report.cases.find(entry => entry.name === "mobile");
   assert.ok(desktop && mobile, "desktop and mobile cinematic receipts are required");
-  for (let i = 0; i < desktop.frames.length; i++) {
-    assert.equal(mobile.frames[i].shot, desktop.frames[i].shot);
-    assert.ok(mobile.frames[i].fov < desktop.frames[i].fov,
-      `${mobile.frames[i].shot}: portrait framing should tighten vertical FOV`);
-  }
+  assert.deepEqual(mobile.frames.map(frame => frame.shot), desktop.frames.map(frame => frame.shot));
   report.status = "PASS";
 } catch (error) {
   report.status = "FAIL";

@@ -1,3 +1,6 @@
+import { readFileSync as readNpcStartupFile } from "node:fs";
+const npcStartupSource = readNpcStartupFile(new URL("../src/runtime/world-npc-startup.ts", import.meta.url), "utf8");
+const npcStartupBody = npcStartupSource.slice(npcStartupSource.indexOf("export async function loadWorldNpcRuntime")).replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "").replace("worldClock: worldClock,", "worldClock,");
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -123,7 +126,7 @@ test("7. main.js wires onQuestReward to the existing toast lane and re-reads aut
   const main = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
   const runtime = await readFile(new URL("../npc-factory/dev-runtime.mjs", import.meta.url), "utf8");
   assert.match(runtime, /onReward: onQuestReward/);
-  const block = main.slice(main.indexOf("onQuestReward:"), main.indexOf("getAiSession:", main.indexOf("onQuestReward:")));
+  const block = npcStartupBody.slice(npcStartupBody.indexOf("onQuestReward:"), npcStartupBody.indexOf("getAiSession:", npcStartupBody.indexOf("onQuestReward:")));
   assert.match(block, /mcmEventUi\.showReward\(/);
   assert.match(block, /progression\.refresh\(freshFirstCampusReward \? "core15-first-campus-reward" : "reward"\)/);
   // P1d: each authority is re-read only when a server entry touched it (First Campus has no CURRENCY).
@@ -137,7 +140,7 @@ test("7. main.js wires onQuestReward to the existing toast lane and re-reads aut
     "gameplay never directly asserts Product CORE-15 completion");
   assert.doesNotMatch(block, /offerFirstCampusReward/,
     "reward presentation does not own the persistent next-action HUD");
-  assert.match(main, /onQuestStateChange: progress => \{[\s\S]*?nextDiscovery\?\.syncProgress\(progress\)[\s\S]*?nextGoalSeen\(\)/,
+  assert.match(npcStartupBody, /onQuestStateChange: progress => \{[\s\S]*?nextDiscovery\?\.syncProgress\(progress\)[\s\S]*?nextGoalSeen\(\)/,
     "account-scoped quest status owns next-action visibility and next-goal observation");
   assert.match(main, /campusNavigation\?\.poiTarget\(\{[\s\S]*?poiId: "core15\.main2-guide"[\s\S]*?x: MAIN2_GUIDE_NPC\.position\.x,[\s\S]*?z: MAIN2_GUIDE_NPC\.position\.z[\s\S]*?\}, CAMPUS_NAV_SPACE\)/,
     "next discovery derives its route from the existing Main 2 guide and Campus Navigation authorities");

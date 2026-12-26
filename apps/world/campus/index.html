@@ -58,36 +58,48 @@
     }
   </script>
   <link rel="stylesheet" href="/src/rooms/room-loading-overlay.css" />
-  <link rel="stylesheet" href="/src/lobby/induck-loading-scene.css" />
+  <link rel="stylesheet" href="/src/lobby/induck-loading-scene.css?v=d114e2be1ada" />
   <link rel="stylesheet" href="/src/lobby/lobby-entry.css" />
 </head>
 <body>
   <section id="world-loading" tabindex="-1" class="world-loading" aria-label="INHA WORLD 로딩" aria-live="polite">
     <div class="world-loading-card">
-      <span class="world-loading-brand">INHA WORLD</span>
-      <div class="world-loading-scene" data-loading-scene="induck-footsteps" aria-hidden="true">
-        <div class="world-loading-ripples"><i></i><i></i></div>
-        <div class="world-loading-tracks"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="world-loading-stepper"><span></span></div>
+      <div class="world-loading-scene induck-journey-map" data-loading-scene="induck-footsteps" aria-hidden="true">
+        <div class="journey-gate-view">
+          <span class="journey-pin library" data-journey-at="25">정석학술정보관</span>
+          <span class="journey-pin building" data-journey-at="50">5호관</span>
+          <span class="journey-pin hall" data-journey-at="75">본관</span>
+          <span class="journey-pin gate" data-journey-at="100">정문</span>
+          <div class="journey-marker"><i><b></b></i></div>
+        </div>
       </div>
-      <h1>인하월드를 불러오는 중</h1>
-      <p id="world-loading-message" class="world-loading-message">인하월드를 여는 중…</p>
-      <div class="world-loading-progress" role="progressbar" aria-label="월드 준비 진행률" aria-valuemin="0" aria-valuemax="100">
-        <span id="world-loading-bar" style="width:6%"></span>
-      </div>
-      <div class="world-loading-progress-meta">
+      <header class="journey-title">
+        <span class="world-loading-brand">INHA WORLD</span>
+        <h1>인덕이의 등굣길</h1>
+      </header>
+      <div class="journey-status">
+        <div class="journey-now">
+          <p id="world-loading-message" class="world-loading-message">인하월드를 여는 중…</p>
+          <strong id="world-loading-percent">6%</strong>
+        </div>
+        <div class="world-loading-progress" role="progressbar" aria-label="월드 준비 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="6">
+          <span id="world-loading-bar" style="width:6%"></span>
+        </div>
         <span id="world-loading-detail">캐릭터와 첫 화면 렌더링이 끝나면 접속 화면이 열립니다.</span>
-        <strong id="world-loading-percent">6%</strong>
+        <p class="world-loading-affiliation">INHA WORLD는 인하대학교가 공식적으로 제작·운영·후원하는 서비스가 아닌 학생 창작 프로젝트입니다.</p>
+        <button id="world-loading-retry" type="button" hidden>다시 시도</button>
+        <button id="world-loading-continue" type="button" hidden>기본 월드 먼저 보기</button>
       </div>
-      <p class="world-loading-affiliation">INHA WORLD는 인하대학교가 공식적으로 제작·운영·후원하는 서비스가 아닌 학생 창작 프로젝트입니다.</p>
-      <button id="world-loading-retry" type="button" hidden>다시 시도</button>
-      <button id="world-loading-continue" type="button" hidden>기본 월드 먼저 보기</button>
     </div>
   </section>
   <script src="/src/lobby/boot-recovery.js"></script>
-  <script type="module" src="/src/ui/campus-entry.js?v=16"></script>
+  <script type="module" src="/src/ui/campus-entry.js?v=17"></script>
   <script type="module" data-world-boot src="/src/lobby/lobby-loading.js"></script>
   <canvas id="application" tabindex="-1" aria-label="INHAGAME Campus 3D canvas"></canvas>
+  <div id="induck-journey-arrival" class="induck-journey-arrival" aria-hidden="true">
+    <strong>인덕이, 캠퍼스 도착!</strong>
+    <span>정문에서 새 하루가 시작됩니다</span>
+  </div>
   <button id="cinematic-skip" class="cinematic-skip" type="button" aria-label="연출 건너뛰기" hidden>건너뛰기</button>
   <p id="pointer-lock-hint" class="pointer-lock-hint" role="status" aria-live="polite" hidden></p>
   <div id="lobby-transition-fade" class="lobby-transition-fade" aria-hidden="true" hidden></div>

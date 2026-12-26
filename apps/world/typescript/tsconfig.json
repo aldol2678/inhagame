@@ -31,6 +31,10 @@
     "../src/runtime/world-debug-status.ts",
     "../src/runtime/world-frame-readbacks.ts",
     "../src/world-scale.ts",
+    "../src/environment/world-environment-scene.ts",
+    "../src/photo/world-photo-bindings.ts",
+    "../src/runtime/world-npc-startup.ts",
+    "../src/online/world-online-bindings.ts",
     "type-contract.ts"
   ]
 }

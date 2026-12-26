@@ -1,12 +1,4 @@
 import { MAIN_GATE_SPAWN } from "../campus-spawn.js";
-import { TOUR_STOPS } from "../campus-layout.js";
-
-const mainStop = TOUR_STOPS.find(stop => stop.id === "main") ?? { x: 0, z: -20 };
-const dx = mainStop.x - MAIN_GATE_SPAWN.x;
-const dz = mainStop.z - MAIN_GATE_SPAWN.z;
-const length = Math.max(1, Math.hypot(dx, dz));
-const forward = Object.freeze({ x: dx / length, z: dz / length });
-const right = Object.freeze({ x: forward.z, z: -forward.x });
 
 const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
 const smooth = value => {
@@ -14,17 +6,13 @@ const smooth = value => {
   return t * t * (3 - 2 * t);
 };
 const lerp = (a, b, t) => a + (b - a) * t;
-const point = (along, side, y) => ({
-  x: MAIN_GATE_SPAWN.x + forward.x * along + right.x * side,
-  y,
-  z: MAIN_GATE_SPAWN.z + forward.z * along + right.z * side
-});
 const mixPoint = (a, b, t) => ({
   x: lerp(a.x, b.x, t),
   y: lerp(a.y, b.y, t),
   z: lerp(a.z, b.z, t)
 });
 
+const JOURNEY_REVEAL_SECONDS = 2.4;
 const PORTRAIT_ASPECT_MAX = 0.78;
 const PORTRAIT_ASPECT_FULL = 0.48;
 const portraitFactor = aspect => {
@@ -34,11 +22,11 @@ const portraitFactor = aspect => {
 const portraitFrame = (pose, time, aspect) => {
   const portrait = portraitFactor(aspect);
   if (portrait <= 0) return pose;
-  const progress = clamp01(time / 6.4);
+  const progress = clamp01(time / JOURNEY_REVEAL_SECONDS);
   // Portrait screens expose much more vertical FOV. Tilt down progressively so the campus
   // occupies the upper half instead of leaving a large sky slab, while keeping x/z path parity.
-  const lookDown = lerp(1.7, 3.0, progress) * portrait;
-  const fovTighten = lerp(1.2, 2.4, progress) * portrait;
+  const lookDown = lerp(0.65, 0.85, progress) * portrait;
+  const fovTighten = lerp(1.2, 1.8, progress) * portrait;
   return {
     pos: { ...pose.pos },
     look: { ...pose.look, y: pose.look.y - lookDown },
@@ -46,37 +34,38 @@ const portraitFrame = (pose, time, aspect) => {
   };
 };
 
+// The first frame is the picture of the loading screen: the same camera took it, in the World itself
+// (scripts/loading-scene-view.mjs). From there it is a short walk up to Induck, no trip to distant scenery. The
+// director blends back to the real gameplay camera (including collision correction) at the end. Whoever moves the
+// first frame takes the pictures again: node apps/world/scripts/capture-loading-scene.mjs
+const at = (x, y, z) => Object.freeze({ x: MAIN_GATE_SPAWN.x + x, y, z: MAIN_GATE_SPAWN.z + z });
 const SHOT_A = Object.freeze({
-  from: Object.freeze({ pos: point(-9, -8, 3.6), look: point(19, 0, 3.2), fov: 57 }),
-  to: Object.freeze({ pos: point(8, 13, 8.8), look: point(38, 0, 5.2), fov: 60 })
+  from: Object.freeze({ pos: at(-1.6, 2.8, -7.2), look: at(-.55, 2.45, 2.8), fov: 56 }),
+  to: Object.freeze({ pos: at(-1.25, 3.25, -6.1), look: at(.1, 2.6, 3.2), fov: 59 })
 });
 const SHOT_B = Object.freeze({
   from: SHOT_A.to,
-  to: Object.freeze({
-    pos: point(34, -18, 15.5),
-    look: Object.freeze({ x: mainStop.x, y: 6.2, z: mainStop.z }),
-    fov: 64
-  })
+  to: Object.freeze({ pos: at(-.5, 2.8, -4.7), look: at(.5, 2.1, 4.6), fov: 62 })
 });
 
 export const MAIN_GATE_REVEAL_V01 = Object.freeze({
   id: "MAIN_GATE_REVEAL_V01",
-  duration: 6.4,
+  duration: JOURNEY_REVEAL_SECONDS,
   blendSeconds: 0.48,
-  streamingLeadSeconds: 1.35,
+  streamingLeadSeconds: 0.8,
   skippable: true,
   poseAt(time = 0, { aspect = null } = {}) {
-    const t = Math.max(0, Math.min(6.4, Number(time) || 0));
+    const t = Math.max(0, Math.min(JOURNEY_REVEAL_SECONDS, Number(time) || 0));
     let pose;
-    if (t <= 2.35) {
-      const q = smooth(t / 2.35);
+    if (t <= 1.1) {
+      const q = smooth(t / 1.1);
       pose = {
         pos: mixPoint(SHOT_A.from.pos, SHOT_A.to.pos, q),
         look: mixPoint(SHOT_A.from.look, SHOT_A.to.look, q),
         fov: lerp(SHOT_A.from.fov, SHOT_A.to.fov, q)
       };
     } else {
-      const q = smooth((t - 2.35) / (6.4 - 2.35));
+      const q = smooth((t - 1.1) / (JOURNEY_REVEAL_SECONDS - 1.1));
       pose = {
         pos: mixPoint(SHOT_B.from.pos, SHOT_B.to.pos, q),
         look: mixPoint(SHOT_B.from.look, SHOT_B.to.look, q),

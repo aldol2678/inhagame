@@ -1,3 +1,6 @@
+import { readFileSync as readNpcStartupFile } from "node:fs";
+const npcStartupSource = readNpcStartupFile(new URL("../src/runtime/world-npc-startup.ts", import.meta.url), "utf8");
+const npcStartupBody = npcStartupSource.slice(npcStartupSource.indexOf("export async function loadWorldNpcRuntime")).replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "").replace("worldClock: worldClock,", "worldClock,");
 import { readFileSync as readFrameFile } from "node:fs";
 const frameReadbackSource = readFrameFile(new URL("../src/runtime/world-frame-readbacks.js", import.meta.url), "utf8").replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "");
 import test from "node:test";
@@ -188,15 +191,15 @@ test("METRIC-1 main wiring observes milestones without changing gameplay authori
   assert.match(firstMoveBlock,
     /^    firstPlayerMovement = true;\s*(?:\/\/[^\r\n]*\r?\n\s*)?const whenIdle = [^\r\n]+;\s*whenIdle\(\(\) => \{[^\r\n}]*\}, \{ timeout: \d+ \}\);\s*core15Funnel\?\.firstMove\(\);/m,
     "the one-shot movement gate records the milestone immediately, outside the idle callback");
-  assert.match(main, /onQuestStateChange: progress => \{[\s\S]*?firstGoalSeen\(\)[\s\S]*?questStarted\(\)[\s\S]*?nextGoalSeen\(\)/,
+  assert.match(npcStartupBody, /onQuestStateChange: progress => \{[\s\S]*?firstGoalSeen\(\)[\s\S]*?questStarted\(\)[\s\S]*?nextGoalSeen\(\)/,
     "authoritative quest status observes first-goal, quest-start and next-goal presentation");
-  assert.match(main, /firstCampusReward[\s\S]*?core15Funnel\?\.firstReward\(\)[\s\S]*?mcmEventUi\.showReward\([\s\S]*?core15Funnel\?\.rewardSeen\(\)/,
+  assert.match(npcStartupBody, /firstCampusReward[\s\S]*?core15Funnel\?\.firstReward\(\)[\s\S]*?mcmEventUi\.showReward\([\s\S]*?core15Funnel\?\.rewardSeen\(\)/,
     "First Campus settlement and its visible reward are distinct milestones");
   assert.match(main, /change\.reason === "core15-first-campus-reward"[\s\S]*?PROGRESSION_STATE\.READY[\s\S]*?core15Funnel\?\.growthSeen\(\)/,
     "server progression readback owns growth_seen");
-  assert.match(main, /freshFirstCampusReward[\s\S]*?core15Funnel\?\.coreLoopComplete\(\)/,
+  assert.match(npcStartupBody, /freshFirstCampusReward[\s\S]*?core15Funnel\?\.coreLoopComplete\(\)/,
     "legacy core_loop_complete remains at fresh reward settlement for historical continuity");
-  assert.doesNotMatch(main, /core15Funnel\?\.core15Complete\(/,
+  assert.doesNotMatch(main + npcStartupBody, /core15Funnel\?\.core15Complete\(/,
     "product core15_complete is emitted only by the telemetry gate, never directly by gameplay");
   assert.match(main, /core15Funnel\?\.nextDiscoveryClick\(\)/,
     "next discovery click remains a separate action milestone");

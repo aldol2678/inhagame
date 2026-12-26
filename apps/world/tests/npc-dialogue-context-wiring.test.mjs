@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const runtime = readFileSync(new URL('../npc-factory/dev-runtime.mjs', import.meta.url), 'utf8');
+const startup = readFileSync(new URL('../src/runtime/world-npc-startup.js', import.meta.url), 'utf8');
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 
 test('D2 runtime rebuilds a sanitized dialogue context and deterministic baseline', () => {
@@ -20,11 +21,12 @@ test('D2 runtime rebuilds a sanitized dialogue context and deterministic baselin
 });
 
 test('World supplies only dialogue-safe environment facts', () => {
-  const block = main.match(/getDialogueWorldContext:\s*\(\) => \{\s*const env = environment\.status\(\);\s*return \{[\s\S]*?\n\s*\};\s*\n\s*\},/)?.[0];
+  assert.match(main, /return loadWorldNpcRuntime\(\{/);
+  const block = startup.match(/getDialogueWorldContext:\s*\(\) => \{\s*const env = d\.environment\.status\(\);\s*return \{[\s\S]*?\n\s*\};\s*\n\s*\},/)?.[0];
   assert.ok(block, 'world dialogue context callback is wired beside NPC runtime');
   assert.match(block, /weather: env\.targetWeather/);
   assert.match(block, /environmentTime: env\.targetTime/);
-  assert.match(block, /placeZoneId: online\?\.network\?\.placeZoneId \?\? null/);
+  assert.match(block, /placeZoneId: d\.online\?\.network\?\.placeZoneId \?\? null/);
   assert.doesNotMatch(block, /userId|email|displayName|wallet|inventory|reward/i);
 });
 

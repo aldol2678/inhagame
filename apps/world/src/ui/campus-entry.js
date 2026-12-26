@@ -7,7 +7,7 @@ if (mode) {
   if (mode !== 'classic' || document.getElementById('world-lobby')) {
     const sheet = document.createElement('link');
     sheet.rel = 'stylesheet';
-    sheet.href = '/src/ui/campus-entry.css?v=15';
+    sheet.href = '/src/ui/campus-entry.css?v=16';
     document.head.append(sheet);
   }
 }

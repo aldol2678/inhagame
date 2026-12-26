@@ -1,122 +1,151 @@
-/* Presentation only: the existing loader owns progress, recovery and the first-frame gate. */
+/* Induck's way to school: the main gate as the World draws it, photographed in the game
+   (scripts/capture-loading-scene.mjs). Decoration only: the existing readiness gate controls progress and entry,
+   and nothing waits for a picture. Where Induck walks and where the names stand is calculated from the campus
+   itself in scripts/loading-scene-view.mjs; tests/loading-gate-scene.test.mjs compares the numbers here with it. */
+#world-loading {
+  display: block; padding: 0; text-align: left;
+  /* Sky, haze and road of the picture, so that it does not flash in. */
+  background: linear-gradient(180deg, #2f7fdc 0, #a9d4f5 43%, #8f8d8e 57%, #8f8d8e 100%);
+  color: #fff;
+}
 #world-loading .world-loading-card {
-  width: min(440px, 100%);
-  min-width: 0;
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 100%;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 24px;
+  padding: max(26px, env(safe-area-inset-top)) max(clamp(18px, 4vw, 56px), env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(clamp(18px, 4vw, 56px), env(safe-area-inset-left));
+  text-align: left;
 }
 
-.world-loading-scene {
-  position: relative;
-  isolation: isolate;
-  width: min(100%, 410px);
-  height: clamp(114px, 24vh, 166px);
-  overflow: hidden;
-  border: 1px solid #dfdfb638;
-  border-radius: 16px;
-  background:
-    linear-gradient(0deg, #091c16b8, transparent 62%),
-    #264437 url("./induck-loading-lake.webp") 60% 65% / cover no-repeat;
-  box-shadow: 0 16px 36px #08171965;
-  pointer-events: none;
+/* The picture covers the screen. What stands in it is placed in parts of the picture, not of the screen. */
+.induck-journey-map {
+  --journey-progress: 6%;
+  position: fixed; inset: 0; overflow: hidden; pointer-events: none; container-type: size;
 }
-
-.world-loading-stepper {
-  position: absolute;
-  z-index: 1;
-  left: 62%;
-  bottom: 14%;
-  width: clamp(61px, 23%, 91px);
-  aspect-ratio: 1;
-  animation: induck-loading-walk 1.22s cubic-bezier(.2,.72,.36,1) both;
+.journey-gate-view {
+  --ratio: 1.77778;
+  --from-x: 14.6%; --step-x: .414; --from-y: 73.2%; --step-y: .090; --size: 11.0%; --from-size: 74.8%; --step-size: .252;
+  --wide: max(100cqw, 100cqh * var(--ratio)); --tall: max(100cqh, 100cqw / var(--ratio));
+  position: absolute; left: calc(50% - var(--wide) / 2); top: calc((100cqh - var(--tall)) * .8);
+  width: var(--wide); height: var(--tall);
+  background: url("./loading-gate-wide.webp") 0 0 / 100% 100% no-repeat;
 }
+/* A little darker behind the words only. */
+.induck-journey-map::before, .induck-journey-map::after { content: ""; position: absolute; inset: 0 0 auto; height: 34%; z-index: 1; background: linear-gradient(180deg, #0a2f6c99, #0a2f6c00); }
+.induck-journey-map::after { inset: auto 0 0; height: max(28%, 200px); background: linear-gradient(0deg, #0b1622f0 0, #0b1622d6 46%, #0b162200); }
 
-.world-loading-stepper span {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: url("./induck-loading-walk.webp") 100% 0 / 400% 100% no-repeat;
-  filter: drop-shadow(0 4px 6px #081b17a8);
-  animation:
-    induck-loading-stride .38s steps(3, jump-end) 3,
-    induck-loading-rest 2.7s 1.24s ease-in-out infinite alternate;
+.journey-marker {
+  position: absolute; inset: 0; z-index: 2;
+  translate: calc(var(--from-x) + var(--journey-progress) * var(--step-x)) calc(var(--from-y) + var(--journey-progress) * var(--step-y));
+  transition: translate .8s ease-out;
 }
-
-.world-loading-tracks {
-  position: absolute;
-  left: 40%;
-  bottom: 19%;
-  display: flex;
-  gap: clamp(4px, 1.45vw, 8px);
-  transform: rotate(-9deg);
+/* The feet stand on the point itself. */
+.journey-marker i {
+  position: absolute; left: 0; bottom: 100%; height: calc(var(--size) * 1.12); aspect-ratio: 176 / 224; overflow: hidden;
+  translate: -50% 4.5%; transform-origin: 50% 95.5%;
+  scale: calc(var(--from-size) + var(--journey-progress) * var(--step-size)); transition: scale .8s ease-out;
 }
-
-.world-loading-tracks i {
-  width: 7px;
-  height: 8px;
-  background: #ffe1a6;
-  opacity: .78;
-  clip-path: polygon(50% 0, 65% 35%, 97% 18%, 87% 92%, 10% 100%, 8% 27%, 36% 38%);
-  animation: induck-loading-print .26s var(--print-delay, .1s) ease-out both;
+.journey-marker::before {
+  content: ""; position: absolute; left: 0; top: 0; width: calc(var(--size) * .42); aspect-ratio: 3.4; translate: -50% -55%;
+  background: radial-gradient(closest-side, #1c2434a8, #1c243400);
 }
-
-.world-loading-tracks i:nth-child(even) { transform: translateY(-5px) rotate(12deg); }
-.world-loading-tracks i:nth-child(2) { --print-delay: .28s; }
-.world-loading-tracks i:nth-child(3) { --print-delay: .46s; }
-.world-loading-tracks i:nth-child(4) { --print-delay: .65s; }
-.world-loading-tracks i:nth-child(5) { --print-delay: .83s; }
-
-.world-loading-ripples i {
-  position: absolute;
-  left: 40%;
-  top: 72%;
-  width: 12%;
-  aspect-ratio: 3.6;
-  border: 1px solid #fff3c7;
-  border-radius: 50%;
-  opacity: .48;
-  animation: induck-loading-ripple 3.2s ease-out infinite;
+.journey-marker b {
+  display: block; width: 600%; height: 100%;
+  background: url("./loading-induck-walk.webp") 0 0 / 100% 100% no-repeat;
+  animation: journey-walk .58s steps(6) infinite;
 }
+@keyframes journey-walk { to { transform: translateX(-100%); } }
 
-.world-loading-ripples i:nth-child(2) {
-  left: 81%;
-  top: 62%;
-  width: 9%;
-  animation-delay: -1.4s;
+/* The names of what one sees, each lit when Induck has come that far. */
+.journey-pin {
+  position: absolute; z-index: 1; translate: -50% -100%; padding: 5px 10px 6px; border-radius: 6px;
+  background: #10243ad9; color: #fff; font-size: clamp(11px, 1.15vw, 15px); font-weight: 800; line-height: 1.1; white-space: nowrap;
+  opacity: 0; transform: translateY(10px); transition: opacity .3s ease-out, transform .45s cubic-bezier(.2, .9, .3, 1.2);
 }
+.journey-pin::after { content: ""; position: absolute; left: calc(50% - 1px); top: 100%; width: 2px; height: 12px; background: #10243ad9; }
+.journey-pin[data-reached="true"] { opacity: 1; transform: translateY(-12px); }
+.journey-pin.library { left: 30.4%; top: 23.5%; }
+.journey-pin.building { left: 42.7%; top: 32.6%; }
+.journey-pin.hall { left: 71%; top: 34%; }
+.journey-pin.gate { left: 56%; top: 71.2%; background: #ffd34d; color: #1c2434; }
+.journey-pin.gate::after { background: #ffd34d; }
 
-@keyframes induck-loading-walk {
-  from { transform: translateX(-97%) rotate(-5deg); }
-  to { transform: none; }
+.journey-title { position: relative; display: grid; gap: 8px; text-shadow: 0 2px 18px #0a2f6c8c; }
+#world-loading .world-loading-brand { color: #fff; font-size: clamp(12px, 1.2vw, 15px); font-weight: 800; letter-spacing: .02em; }
+#world-loading h1 { font-size: clamp(34px, 4.4vw, 72px); font-weight: 900; line-height: 1.05; letter-spacing: -.045em; word-break: keep-all; }
+
+.journey-status { position: relative; display: grid; gap: 7px; }
+.journey-now { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+#world-loading .world-loading-message { color: #fff; font-size: clamp(15px, 1.5vw, 20px); font-weight: 800; }
+#world-loading-percent { font-size: clamp(24px, 2.8vw, 38px); font-weight: 900; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+/* The bar is the crossing Induck walks over: stripe after stripe lights up. */
+#world-loading .world-loading-progress {
+  height: 14px; margin: 0; border: 0; border-radius: 0; background: repeating-linear-gradient(100deg, #ffffff38 0 18px, #0000 18px 30px);
 }
+#world-loading .world-loading-progress > span { border-radius: 0; background: repeating-linear-gradient(100deg, #fff6e4 0 18px, #0000 18px 30px); }
+#world-loading-detail { color: #dbe6f0; font-size: 13px; line-height: 1.45; }
+#world-loading .world-loading-affiliation { max-width: none; margin: 0; color: #b9c7d4; font-size: 11px; line-height: 1.45; text-align: left; word-break: keep-all; }
+#world-loading .journey-status button { justify-self: start; }
+#world-loading[data-state="ERROR"] .world-loading-message { color: #ffc2b8; }
+#world-loading[data-state="ERROR"] .induck-journey-map::after { height: max(40%, 270px); }
+#world-loading[data-state="ERROR"] .journey-marker b, #world-loading[data-state="DONE"] .journey-marker b { animation: none; }
 
-@keyframes induck-loading-stride {
-  from { background-position-x: 0%; }
-  to { background-position-x: 100%; }
+/* The opening starts from the very place the picture was taken: the World itself is what one sees, these are two lines on it. */
+.induck-journey-arrival {
+  display: none; position: fixed; inset: auto 0 max(9vh, env(safe-area-inset-bottom)); z-index: 210; padding: 0 20px; pointer-events: none;
+  color: #fff; text-align: center; text-shadow: 0 2px 16px #0b1622, 0 1px 3px #0b1622; word-break: keep-all;
 }
+body[data-cinematic="MAIN_GATE_REVEAL_V01"] > .induck-journey-arrival { display: grid; gap: 6px; animation: journey-arrival 2.3s ease-out both; }
+.induck-journey-arrival strong { font-size: clamp(26px, 4vw, 48px); font-weight: 900; line-height: 1.1; letter-spacing: -.04em; }
+.induck-journey-arrival span { font-size: clamp(14px, 1.5vw, 18px); font-weight: 700; }
+@keyframes journey-arrival { 0% { opacity: 0; translate: 0 14px; } 16%, 72% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
 
-@keyframes induck-loading-rest {
-  to { transform: translateY(2%) rotate(2deg); }
+/* Not wide enough for the island on the left: Induck sets out from the middle of the crossing. */
+@media (max-aspect-ratio: 1/1) {
+  .journey-gate-view { --from-x: 29.1%; --step-x: .269; --from-y: 76.4%; --step-y: .059; --from-size: 83.6%; --step-size: .164; }
+  /* Of the library and the main hall only the inner part is on the screen; their names keep to its edges. */
+  .journey-pin.library { left: calc(50% - 50cqw + 12px); translate: 0 -100%; }
+  .journey-pin.library::after { left: 14px; }
+  .journey-pin.hall { left: calc(50% + 50cqw - 12px); translate: -100% -100%; }
+  .journey-pin.hall::after { left: auto; right: 14px; }
 }
-
-@keyframes induck-loading-print {
-  from { opacity: 0; }
+/* An upright phone has a picture of its own from the same place. */
+@media (max-aspect-ratio: 3/5) {
+  .journey-gate-view {
+    --ratio: .46209;
+    --from-x: 2.4%; --step-x: .707; --from-y: 72.3%; --step-y: .039; --size: 10.9%; --from-size: 89.3%; --step-size: .107;
+    background-image: url("./loading-gate-tall.webp");
+  }
+  .journey-pin.library { top: 25.4%; }
+  .journey-pin.building { left: 42%; top: 31.8%; }
+  .journey-pin.hall { top: 28.6%; }
+  .journey-pin.gate { left: 73.2%; top: 65.4%; }
+  #world-loading h1 { font-size: clamp(38px, 12.6vw, 56px); }
 }
-
-@keyframes induck-loading-ripple {
-  from { transform: scale(.24); opacity: .58; }
-  to { transform: scale(1.55); opacity: 0; }
+/* A short phone, or one with the bars of its browser: no sky is left for names at the edges. */
+@media (min-aspect-ratio: 1/2) and (max-aspect-ratio: 3/5) {
+  .journey-title { gap: 4px; }
+  #world-loading h1 { font-size: 7.6vw; }
+  .journey-pin.library, .journey-pin.hall { display: none; }
 }
-
-.world-loading[data-state="ERROR"] .world-loading-scene *,
-.world-loading[data-state="DONE"] .world-loading-scene *,
-.world-loading.is-leaving .world-loading-scene * {
-  animation: none;
+/* A long, low screen shows less sky: the title makes room for the name on the library. */
+@media (min-aspect-ratio: 19/10) {
+  .journey-title { justify-items: end; justify-content: end; text-align: right; }
 }
-
+/* A phone held sideways: the words take less of the road. */
 @media (max-height: 500px) {
-  .world-loading-scene { width: min(100%, 355px); height: clamp(66px, 23vh, 112px); }
-  .world-loading-stepper { width: clamp(52px, 17vh, 75px); }
+  #world-loading .world-loading-card { gap: 8px; padding-top: max(14px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .journey-title { display: flex; flex-flow: row wrap; align-items: baseline; gap: 3px 12px; }
+  #world-loading h1 { font-size: clamp(24px, 8.4vh, 40px); }
+  .journey-status { gap: 4px; }
+  #world-loading .world-loading-progress { height: 9px; }
+  #world-loading .world-loading-message { font-size: 14px; }
+  #world-loading-percent { font-size: 22px; }
+  #world-loading-detail { font-size: 11px; }
+  #world-loading .world-loading-affiliation { font-size: 10px; }
+  .induck-journey-map::after { height: 42%; }
+  #world-loading .journey-status button { position: absolute; right: 0; bottom: calc(100% + 6px); }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .world-loading-scene * { animation: none; }
+  .induck-journey-map *, .induck-journey-arrival { animation: none !important; transition: none !important; }
+  body[data-cinematic="MAIN_GATE_REVEAL_V01"] > .induck-journey-arrival { display: none; }
 }

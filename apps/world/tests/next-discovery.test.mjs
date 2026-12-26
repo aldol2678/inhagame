@@ -1,3 +1,6 @@
+import { readFileSync as readNpcStartupFile } from "node:fs";
+const npcStartupSource = readNpcStartupFile(new URL("../src/runtime/world-npc-startup.ts", import.meta.url), "utf8");
+const npcStartupBody = npcStartupSource.slice(npcStartupSource.indexOf("export async function loadWorldNpcRuntime")).replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "").replace("worldClock: worldClock,", "worldClock,");
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -182,7 +185,7 @@ test('runtime publishes both progress states and the action has one inline HUD l
   assert.match(runtime, /refreshMain2Quest: \(\) => main2Quest\.refresh\(\)/);
   assert.match(main, /onRetry: \(\) => npcTest\?\.refreshMain2Quest\?\.\(\)/);
   assert.match(runtime, /onQuestStateChange\(\{ quest: quest.status\(\), main2Quest: main2Quest.status\(\) \}\)/);
-  assert.match(main, /onQuestStateChange: progress => \{[\s\S]*?nextDiscovery\?\.syncProgress\(progress\)[\s\S]*?nextGoalSeen\(\)/);
+  assert.match(npcStartupBody, /onQuestStateChange: progress => \{[\s\S]*?nextDiscovery\?\.syncProgress\(progress\)[\s\S]*?nextGoalSeen\(\)/);
   assert.doesNotMatch(main, /offerFirstCampusReward|nextDiscovery\?\.dismiss/);
   const hud = html.match(/<section[^>]*id="quest-hud"[\s\S]*?<\/section>/)[0];
   assert.ok(hud.includes('id="next-discovery-primary"'));
