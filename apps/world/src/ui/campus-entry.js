@@ -5,7 +5,7 @@ if (mode === 'hud' || mode === 'phone') {
   document.documentElement.dataset.campusEntry = world ? 'lobby' : 'home';
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = '/src/ui/campus-entry.css?v=5';
+  sheet.href = '/src/ui/campus-entry.css?v=15';
   document.head.append(sheet);
   if (world) {
     for (const a of document.querySelectorAll('.world-lobby-menu-link[href="/"],.campus-topbar .return-home')) {

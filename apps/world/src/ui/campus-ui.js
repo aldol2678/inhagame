@@ -47,7 +47,10 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const apps = el('link');
   apps.rel = 'stylesheet';
   apps.href = new URL('./campus-apps.css?v=8', import.meta.url).href;
-  doc.head.append(style, controls, apps);
+  const activities = el('link');
+  activities.rel = 'stylesheet';
+  activities.href = new URL('./campus-activities.css?v=15', import.meta.url).href;
+  doc.head.append(style, controls, apps, activities);
   const listeners = new win.AbortController();
   const listen = (node, type, fn, capture = false) =>
     node.addEventListener(type, fn, { signal: listeners.signal, capture });
@@ -261,7 +264,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     destroy() {
       listeners.abort(); community.destroy();
       mode = 'classic'; apply();
-      expand.remove(); menuModes.remove(); apps.remove(); controls.remove(); style.remove();
+      expand.remove(); menuModes.remove(); activities.remove(); apps.remove(); controls.remove(); style.remove();
     }
   };
 }
