@@ -11,12 +11,39 @@ import { placed } from './placed-houses.js';
 const wall = (id, index) => wallsOf(placed(id).parts[0]).find(one => one.index === index), freeze = rows => Object.freeze(rows.map(Object.freeze));
 const pair = ({ x, z }) => [x, z];
 
-/** Before 서호관: a hall of one storey with the shop and the entrance, askew at its northern end. */
-export const WEST_HALL = Object.freeze({ wall: 4, corners: freeze([[22.4, 3.9], [38.3, 3.9], [37.9, 0], [18.85, 0]]), top: 2.55 });
+/**
+ * Before 서호관: a hall of one storey with the shop, askew at its northern end. Its
+ * parapet, the roof behind it, and at its southern end the porch, open to the front,
+ * where stairs as wide as the opening climb into the house. Measured in an aerial
+ * photograph of April 2026, as [along the front of the house, out]; the northern end
+ * is not on it.
+ */
+export const WEST_HALL = Object.freeze({ wall: 4, corners: freeze([[22.4, 3.95], [38.35, 3.95], [38.35, 0], [18.85, 0]]), top: 3.5, roof: 2.97 });
+export const WEST_PORCH = Object.freeze({ us: Object.freeze([34.45, 37.9]), lintel: 2.46, risers: 9, rise: .08, run: .165 });
 /** The front of 서호관, and the places of its forecourt as [x, z] of the campus. */
 export const WEST_FRONT = wall('bldg_seoho', WEST_HALL.wall), westAt = (u, out) => pair(WEST_FRONT.at(u, out));
-/** The terrace before the shop: from, to along the front, its depth, and the railings around it as lines of places. */
-export const WEST_TERRACE = Object.freeze({ us: Object.freeze([27.7, 35.6]), out: 5.9, high: .52, rails: freeze([[[27.7, 5.2], [27.7, 5.85], [30.75, 5.85]], [[32.9, 5.85], [35.55, 5.85], [35.55, 4.6]]]) });
+/** The terrace before the shop: from, to along the front, its depth, and the railings around it as lines of places. A pine hides its southern end. */
+export const WEST_TERRACE = Object.freeze({ us: Object.freeze([27.3, 33.9]), out: 5.4, high: .5, rails: freeze([[[27.35, 4], [27.35, 5.35]], [[28.3, 5.35], [33.85, 5.35], [33.85, 4]]]) });
+/**
+ * The forecourt: its edge with two low steps down to the garden in the west, that
+ * towards the garden in the south, the bollards towards the lane in the east, and
+ * the strip of the same stones that goes on along the terrace to the car park.
+ * Bicycles stand along the southern edge, scooters on the grass beside the porch.
+ */
+export const WEST_COURT = Object.freeze({
+  steps: freeze([[30.47, 8.15], [30.39, 8.9], [30.41, 9.6], [30.54, 10.3], [30.74, 10.8], [30.94, 11.3], [31.2, 11.67], [31.55, 11.8]]),
+  garden: freeze([[32.8, 11.6], [33.9, 11.35], [35, 11.5], [36.3, 10.6], [36.6, 9.2], [37.3, 8.2], [38.4, 7.95], [39.6, 7.8]]),
+  strip: freeze([[20.5, 6.35], [24.5, 6.8], [25.8, 7.1], [27.4, 7.7]]), bollards: freeze([[41.1, 4.2], [40.85, 5.35], [40.7, 6.4]]),
+  lawn: freeze([[38.4, .05], [41.2, .05], [41.3, 1.6], [41, 3.7], [38.4, 3.7]]), mouth: freeze([[20.5, 6.35], [21.55, 3]])
+});
+const back = places => [...places].reverse();
+/** Everything that is laid with its stones, walked round from the car park along the hall. */
+export const WEST_STONES = freeze([WEST_COURT.mouth[1], [22.4, 3.95], [38.4, 3.95], [38.4, 3.72], [41, 3.72], ...WEST_COURT.bollards, ...back(WEST_COURT.garden), ...back(WEST_COURT.steps), ...back(WEST_COURT.strip)]);
+/** How far they lie below the floor of the house: level before the porch, falling a little towards the garden, the car park and the lane; and the lane between the two houses as [along the front, out, its height]. */
+export const westFall = (u, out) => .03 + Math.max(0, out - 4.4) * .05 + Math.max(0, 27.5 - u) * .06 + Math.max(0, u - 38.5) * .04;
+export const WEST_LANE = freeze([[43.4, 9.1, 2.85], [43.2, 5.2, 3.12], [42.9, 0, 3.36], [42.3, -9, 3.48], [41.9, -15, 3.5]]);
+/** The covered bridge to 5호관: [along the side of the house from its corner], how far it reaches, its floor, the foot of its round roof and the crown. On the other side it ends in a block of concrete below the glass of a stair. */
+export const WEST_BRIDGE = Object.freeze({ us: Object.freeze([1.2, 2.95]), out: 4.36, floor: Object.freeze([2.95, 3.4]), sill: 3.9, crown: 4.9, end: Object.freeze([4.1, 6.2]) });
 
 /** In both courts of 제1생활관 one low storey joins the stair with the wing beside it. */
 export const DORM_LINKS = Object.freeze({ walls: Object.freeze([21, 13]), out: 1.5, top: 2.55 });

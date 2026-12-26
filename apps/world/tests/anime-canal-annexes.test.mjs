@@ -67,6 +67,12 @@ test('the posts of the porches and the shaft of 하이테크센터 are solid, an
   assert.ok(shaft.maxY > 20 && !free({ x: shaft.polygon.reduce((sum, { x }) => sum + x, 0) / 4, z: shaft.polygon.reduce((sum, { z }) => sum + z, 0) / 4 }));
 });
 
+test('every wall and roof of the houses and of the things beside the streets has its corners', () => {
+  // A ring handed over as pairs instead of places gives walls without numbers: they are not drawn at all, and the roof floats.
+  assert.ok(drawn.has('street_yards') && drawn.size > PLANNED.length + 10);
+  for (const [id, { position, span, index }] of drawn) assert.ok(index.length > 0 && position.every(Number.isFinite) && span.every(Number.isFinite), id);
+});
+
 test('the houses are as high as the aerial photographs show them, to within a unit', () => {
   // The highest roof of each house, counted from its floor. Two metres are one unit.
   const measured = { bldg_02_north: 9.4, bldg_04: 7.5, bldg_seoho: 9.3, bldg_nabille: 7.3, bldg_continuing: 6.6, bldg_dorm1: 10.3, bldg_dream1: 14.1, bldg_06: 11.4, bldg_09: 11.4, bldg_hitech: 29.7, bldg_c: .8 };

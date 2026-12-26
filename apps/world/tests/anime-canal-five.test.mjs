@@ -66,7 +66,8 @@ test('the lane before it: free from end to end, asphalt and one raised crossing 
   // Nothing grows on asphalt where the photographs show beds, and the short road up to the doors is a stair.
   for (const [[u0, u1], [v0, v1]] of Object.values(FIVE_BEDS)) assert.ok([KIND.soil, KIND.grass].includes(topAt((u0 + u1) / 2, (v0 + v1) / 2)));
   for (const [u, v] of line([[21.85, -6.4], [21.85, -12.8]], .3)) assert.notEqual(topAt(u, v), KIND.asphalt, `${u}, ${v}`);
-  assert.ok([19, 25].every(u => topAt(u, -8) === KIND.soil && topAt(u, -11.5) === KIND.grass));
+  // Beyond the beds a strip of lawn, and behind it the brick walk along the avenue, which ends beside the great plane before the doors.
+  assert.ok([19, 25].every(u => topAt(u, -8) === KIND.soil && topAt(u, -10) === KIND.grass) && [KIND.brick, KIND.marking].includes(topAt(19, -11.5)) && topAt(25, -11.5) === KIND.grass);
   for (const [from, to, v] of FIVE_BIKES) assert.ok(to > from && v > LANE_KERB && ![...cars].some(([u, w]) => u > from - .6 && u < to + .6 && Math.abs(w - v) < 1.1), `${from}`);
 });
 

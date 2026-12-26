@@ -253,7 +253,9 @@ void getAlbedo() {
   acSunny = sunny;
   // White walls stay white in the warm sun, and in the shade they gather light from the ground and the walls opposite.
   float lit = sunny * smoothstep(-.02, .20, facing) * uAcLight.w;
-  color *= mix(vec3(1.0), vec3(.98, 1.0, 1.07), lit);
+  // What stands around a coloured wall has mostly its own colour, and that light keeps its shade warm.
+  float warm = smoothstep(.16, .36, (color.r - color.b) / max(color.r, .001)) * uAcLight.w;
+  color *= mix(mix(vec3(1.0), vec3(1.36, 1.07, .88), warm), vec3(.98, 1.0, 1.07), lit);
   acOpen = vVertexColor.a * mix(.76, 1.0, foot) * mix(.80, 1.0, smoothstep(-.6, .4, normal.y)) * mix(1.30, 1.0, lit);
   dEmissionGlass = mix(shine, vec3(0.0), settled);
   dAlbedo = acNight(mix(color, ${glColor(C.snow)}, settled * .9), lamp);
@@ -478,7 +480,8 @@ fn getAlbedo() {
   color = mix(color * vec3f(.86, .90, .92), color, foot) * mix(1.0, .84, uniform.uAcWeather.x);
   acSunny = sunny;
   let lit = sunny * smoothstep(-.02, .20, facing) * uniform.uAcLight.w;
-  color = color * mix(vec3f(1.0), vec3f(.98, 1.0, 1.07), lit);
+  let warm = smoothstep(.16, .36, (color.r - color.b) / max(color.r, .001)) * uniform.uAcLight.w;
+  color = color * mix(mix(vec3f(1.0), vec3f(1.36, 1.07, .88), warm), vec3f(.98, 1.0, 1.07), lit);
   acOpen = vVertexColor.a * mix(.76, 1.0, foot) * mix(.80, 1.0, smoothstep(-.6, .4, normal.y)) * mix(1.30, 1.0, lit);
   dEmissionGlass = mix(shine, vec3f(0.0), settled);
   dAlbedo = acNight(mix(color, ${wgColor(C.snow)}, settled * .9), lamp);

@@ -1,6 +1,8 @@
 import { HALL_LANE, HALL_ROAD, YARD_BED } from './campus-ways.js';
+import { KIND } from './ground-kinds.js';
 import { DREAM_TERRACE, DREAM_YARD, dreamAt } from './house-annexes.js';
 import { LEVEL, PAINT, along, beside, curve, rounded } from './road-tools.js';
+import { hallAt } from './student-hall.js';
 
 // The square before the student hall, the road at its southern end, the lane behind
 // the house and the little wood across the road, read off two aerial photographs of
@@ -20,13 +22,23 @@ const steps = '소/방/차/전/용';                  // one letter behind the o
 /** Under all of it there is no lawn, neither on the flat nor on the low hump of the game's ground here. */
 const OLD_LAWN = [[131.6, -35.2], [131.9, -33], [136.4, -23.9], [138.9, -21.2], [144, -20.6], [153.4, -26.6], [156.1, -28.6], [158.2, -29.6], [158.4, -40.4], [152, -46.4], [140, -46], [133, -40.4]];
 
+/** A place in metres in the frame of the house, on the campus. */
+const at = (x, z) => { const place = hallAt(x, z); return [place.x, place.z]; }, field = ring => ring.map(place => at(...place));
+/** Between the asphalt of the square and the plane trees runs a strip of brick: both of its edges. The game has a promenade twice as wide there, which gives way. */
+const STRIP = [[[-40, 30.2], [-34.9, 30.3], [-21.5, 31.1], [-8.6, 32.6], [5.3, 33.2], [18.7, 33.5], [31.6, 33.6], [36.1, 33.5]], [[-40, 32.4], [-34.9, 32.8], [-21.5, 33.6], [-8.6, 34.9], [5.3, 35.6], [18.7, 35.9], [31.6, 36.4], [36.3, 36.5]]];
+const PROMENADE = [{ kind: KIND.brick, paint: '#cd957c' }, { kind: KIND.plaza, paint: '#d9ccb0' }];
+
 function square(s) {
-  const [start, ...rest] = HALL_ROAD, north = beside(HALL_ROAD, -HALF + .1);
-  s.area(PAINT.lane, [north[0], [124.7, -8.4], [133.7, 10.4], [137, 14], [142, 6], [143, -10.6], [145.4, -13.6], [143.9, -17.2], ...north.slice(1, 4).reverse()], LEVEL.road);
+  const [start, ...rest] = HALL_ROAD, north = beside(HALL_ROAD, -HALF + .1), [inner, outer] = STRIP;
+  s.clear(field([[-40, 25.5], [-8.6, 28], [19, 28], [31.6, 29.4], [38.6, 28.6], [39.6, 37], [18.7, 37], [-8.6, 36], [-40, 33.4]]), PROMENADE);
+  s.area(PAINT.lane, [north[0], [124.7, -8.4], ...field([...inner, outer.at(-1), [36.3, 37.4], [37.4, 39.3], [37.4, 29.6], [38.3, 28.9], [38.3, 27.2], [28.4, 26.5], [20.8, 26.5], [6, 15], [-14, 13], [-35.5, 1.5]]), [143, -10.6], [145.4, -13.6], [143.9, -17.2], ...north.slice(1, 4).reverse()], LEVEL.road);
+  s.area(PAINT.brick, field([...inner, ...[...outer].reverse()]), LEVEL.road);
   s.strip(PAINT.road, [along(start, rest[0]).at(6), ...rest.slice(0, 4), [153.4, -25.1]], -HALF, HALF, LEVEL.lot);
   // Up to the terrace, the entrance and the bed of 드림센터.
   s.area(PAINT.road, [[125.9, -11.3], [128.6, -12.4], [134, -15.4], [141.5, -19.4], [144, -20.6], [138.9, -21.2], [133.7, -17.7], [127.2, -14.5], [126, -13]], LEVEL.lot);
-  s.line([[121.6, -6.9], [129.5, -10.9], [133.5, -3.6]], { ...YELLOW, width: .13 });
+  // A yellow line leads from the stair beside the tall end around two bays for disabled people and on to the road.
+  s.line([at(-39.5, 4.4), at(-39.4, 12.7), at(-55.3, 12.6), at(-55.2, 33.6)], { ...YELLOW, width: .13 });
+  s.bays(at(-39, 6.1), at(-45.8, 6.1), { deep: 2.2, pitch: 1.7, blue: [0, 1], share: 0 });
   for (const out of [0, .2]) s.line(beside([[129, -15.1], [133.6, -17.5]], out), { ...YELLOW, width: .07 });
   s.word('차량진입금지', [125.4, -11.75], [124.9, -12.62], { size: .5, high: 1.3, gap: .26, paint: PAINT.yellow });
   // The place for the fire brigade; the white words inside it could not be read on any photograph.

@@ -11,6 +11,9 @@ import { strokesOf } from '../src/anime-canal/lettering.js';
 import { FLIGHT, FLIGHTS, flightSides, frontOf, raisedLevel, RAMP, TERRACE } from '../src/anime-canal/library-front.js';
 import { backLevel, backOf, BRIDGE, CLIMB, EAST, PATH, STAIRS, WEST } from '../src/anime-canal/hall-back.js';
 import { hillWalk } from '../src/anime-canal/raised-ground.js';
+import { hallAt, hallOf } from '../src/anime-canal/student-hall.js';
+import { CURVE, FLOORS } from '../src/anime-canal/student-front.js';
+import { landingWalk } from '../src/anime-canal/five-east.js';
 import { BANK_ROWS, bankHeight, BED, BRINK, toPond } from '../src/anime-canal/pond-bank.js';
 import { POND_LEVEL, POND_WATER_Y } from '../src/anime-canal/pond-frame.js';
 import { techWalk } from '../src/anime-canal/tech-square.js';
@@ -44,12 +47,24 @@ const onBackSteps = (u, b, rim = .3) => (b > CLIMB.top - rim && b < CLIMB.foot +
 const belowHall = (u, b) => (u > WEST.end - .05 && u < WEST.end + .55 && b < 21.05) || (u > EAST.end - .55 && u < EAST.end + .05 && b < CLIMB.top + .05);
 /** The bed of 인경호 goes on below the floor of its pavilion, and the shore below the little bridge to it. */
 const underPavilion = (x, z) => polygonOverlap(x, z, GAZEBO.ring) || (Math.abs(z - GAZEBO.center.z) <= GAZEBO.entryHalfWidth && x > GAZEBO.center.x + GAZEBO.entryStart && x < GAZEBO.center.x);
-/** The bank of 인경호 is the one sheet with a shape of its own: it takes the place of the ground instead of lying on it, and has a test of its own. */
+/** Some sheets have a shape of their own: they take the place of the ground instead of lying on it. The bank of 인경호 has a test here; the stand above the courts, the avenue over it, the road west of 정석 and the western side of the stadium have theirs in anime-canal-stadium.test.mjs. */
 const isShaped = t => Boolean(scene.paints[scene.faces.tags[t]].shaped);
 /** Soil lies below the planters around 비룡탑, where nobody sees it. */
 const inPlanter = (x, z) => BEDS.some(({ ring }) => within(towerOf(x, z), ring));
 const walked = (x, z) => hillWalk(x, z, () => 0);
 const { base } = new CampusChunkRenderer(app, campus, new RenderChunkRegistry()), today = collectGround(base), scene = layRoads(today);
+/** What lies below a sheet with a shape of its own is not seen. */
+const SQUARE = 2, shapedIn = new Map(), squareOf = v => Math.floor(v / SQUARE);
+for (let t = scene.faces.laid; t < scene.faces.count; t++) if (isShaped(t)) {
+  const ring = [0, 3, 6].map(k => ({ x: scene.faces.corners[t * 9 + k], y: scene.faces.corners[t * 9 + k + 1], z: scene.faces.corners[t * 9 + k + 2] })), [xs, zs] = ['x', 'z'].map(axis => ring.map(p => p[axis]));
+  for (let i = squareOf(Math.min(...xs)); i <= squareOf(Math.max(...xs)); i++) for (let j = squareOf(Math.min(...zs)); j <= squareOf(Math.max(...zs)); j++) { const key = `${i},${j}`; if (!shapedIn.has(key)) shapedIn.set(key, []); shapedIn.get(key).push(ring); }
+}
+const shapedNear = (x, z, rim) => (shapedIn.get(`${squareOf(x)},${squareOf(z)}`) ?? []).filter(ring => polygonOverlap(x, z, ring, rim)), underShaped = (x, z) => shapedNear(x, z, .001).length > 0;      // also on the line between two of its pieces
+/** How high above the hills the uppermost of them lies at a place on it or at its edge. */
+const shapedAbove = (x, z) => Math.max(...shapedNear(x, z, .01).flatMap(([a, b, c]) => {
+  const size = (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x), s = ((x - a.x) * (c.z - a.z) - (z - a.z) * (c.x - a.x)) / size, w = ((b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x)) / size;
+  return Math.abs(size) < 1e-3 ? [] : [a.y + s * (b.y - a.y) + w * (c.y - a.y)];
+}));
 /** The highest sheet at a place: a road may go on below the edge of a terrace, where nobody sees it. */
 const { top } = finish(surfaceSteps(scene)), highestAt = (x, z) => top[Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step) * CAMPUS_MAP.columns + Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step)];
 
@@ -57,8 +72,9 @@ test('every part of the road plan lays or repaints something, and today\'s groun
   for (const [name, zone] of Object.entries(ROAD_ZONES)) {
     const sheets = new Sheets(today);
     zone(sheets);
-    assert.ok(sheets.tags.length + sheets.holes.length > 6, `${name}: ${sheets.tags.length} triangles`);
-    assert.ok(sheets.corners.every(Number.isFinite), name);
+    const shaped = sheets.shapes.flatMap(({ tags }) => tags);
+    assert.ok(sheets.tags.length + sheets.holes.length + shaped.length > 6, `${name}: ${sheets.tags.length} triangles`);
+    assert.ok(sheets.corners.every(Number.isFinite) && sheets.shapes.every(({ corners }) => corners.every(Number.isFinite)), name);
   }
   assert.ok(scene.faces.count > today.faces.count + 4000);
   assert.equal(scene.pieces, today.pieces);
@@ -68,6 +84,8 @@ test('every part of the road plan lays or repaints something, and today\'s groun
   const stairs = sheets.holes.filter(hole => !('will' in hole)).map(({ ring }) => ring.map(([x, z]) => ({ x, z })));
   // The two flights and the porch before 본관; behind it four pits, the stair of the path, and the bridge with its ramp.
   assert.equal(stairs.length, 3 + 7);
+  // The curved steps before 학생회관 stand in a hole as well; what else is dug out there has floors of its own.
+  stairs.push([...CURVE.high, ...[...CURVE.low].reverse()].map(([u, v]) => hallAt(u, v)));
   before.forEach((kind, k) => {
     if (kind === 255 || after[k] !== 255) return;
     const x = CAMPUS_FRAME.minX + (k % CAMPUS_MAP.columns + .5) * CAMPUS_MAP.step, z = CAMPUS_FRAME.minZ + (Math.floor(k / CAMPUS_MAP.columns) + .5) * CAMPUS_MAP.step;
@@ -108,10 +126,11 @@ test('the sheets lie flat on the ground that people walk on', context => {
 });
 
 test('the bank of 인경호 leads without a gap from the ground beside it down below the water, and lies nowhere else', () => {
-  const ground = loadLiftField().heightAt, water = POND_LEVEL + POND_WATER_Y, { corners, normals, tags, laid, count } = scene.faces, cover = new Map(), cell = .2, name = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  const own = new Sheets(today); ROAD_ZONES.pondBank(own);
+  const ground = loadLiftField().heightAt, water = POND_LEVEL + POND_WATER_Y, bank = finish(own.overSteps(today, ground)), { corners, normals, tags, laid, count } = bank.faces, cover = new Map(), cell = .2, name = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
   let faces = 0;
   for (let t = laid; t < count; t++) {
-    if (!isShaped(t)) continue;
+    if (!bank.paints[tags[t]].shaped) continue;
     faces++;
     const own = [0, 3, 6].map(k => [corners[t * 9 + k], corners[t * 9 + k + 1], corners[t * 9 + k + 2]]), area = ([ax, , az], [bx, , bz], [cx, , cz]) => (bx - ax) * (cz - az) - (cx - ax) * (bz - az), whole = area(...own);
     // Nothing hangs over, and nothing but a splinter stands upright.
@@ -152,7 +171,9 @@ test('no sheet runs through a stair or a terrace', context => {
     if ([[108.7, -14.8, 5.6], [54, 75, 3]].some(([u, v, r]) => Math.hypot(x - u, z - v) < r)) continue;
     const back = behindHall(x, z);
     if (onStairs(x, z) || inWall(...frontOf(x, z)) || (back && (onBackSteps(...back) || (backLevel(...back) !== null && highestAt(x, z) - roadviewGroundHeight(x, z) > -.05)))) continue;
-    if (inPlanter(x, z) || underPavilion(x, z)) continue;
+    if (inPlanter(x, z) || underPavilion(x, z) || underShaped(x, z)) continue;
+    // The square goes on below the stairs of 학생회관, and a path of the open map below the landing at the side door of 5호관: both are drawn with their houses, and their own tests look at what lies on top there.
+    if (Object.values(FLOORS).some(({ ring }) => within(hallOf(x, z), ring)) || landingWalk(x, z) !== null) continue;
     // The outer lane of the track goes on below the steps of the game's entries to the stadium.
     if (SPORTS_SIDE_ENTRIES.some(({ frame, u, width, run }) => { const p = frame.local({ x, z }); return Math.abs(p.u - u) < width / 2 + .5 && p.out < .5 && p.out > -run - .5; })) continue;
     // The greens of the open map go on below the terrace behind 9호관.
@@ -170,13 +191,17 @@ test('kerbs run straight along the roads that lie level, and no lawn is left ove
   // The road beside the stadium: against the straight line through the three units around.
   const ring = SPORTS_CUT_RING, beside = [];
   const away = (x, z) => Math.min(...ring.map((p, k) => { const q = ring[(k + 1) % ring.length], dx = q.x - p.x, dz = q.z - p.z, t = Math.min(1, Math.max(0, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - p.x - dx * t, z - p.z - dz * t); }));
-  for (const [ax, az, bx, bz] of asphaltEdges(scene.faces, triangle => scene.paints[scene.faces.tags[triangle]].kind === KIND.asphalt)) {
+  // Above the open side the avenue hides the kerb of today, and its own has a height of its own.
+  for (const own of [false, true]) for (const [ax, az, bx, bz] of asphaltEdges(scene.faces, triangle => scene.paints[scene.faces.tags[triangle]].kind === KIND.asphalt && isShaped(triangle) === own)) {
     const long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long;
-    if (long > .3) for (let u = .125; u < long; u += .25) if (away(ax + dx * u, az + dz * u) < 2.6) beside.push([ax + dx * u, az + dz * u, dx, dz]);
+    if (long > .3) for (let u = .125; u < long; u += .25) {
+      const x = ax + dx * u, z = az + dz * u, heights = Array.from({ length: 13 }, (_, k) => [x + dx * (k - 6) * .25, z + dz * (k - 6) * .25]).map(([px, pz]) => lift.heightAt(px, pz) + (own ? shapedAbove(px, pz) : 0));
+      if (away(x, z) < 2.6 && (own ? heights.every(Number.isFinite) : !underShaped(x, z))) beside.push([x, z, heights]);
+    }
   }
   assert.ok(beside.length > 200);
-  for (const [x, z, dx, dz] of beside) {
-    const heights = Array.from({ length: 13 }, (_, k) => lift.heightAt(x + dx * (k - 6) * .25, z + dz * (k - 6) * .25)), mean = heights.reduce((a, b) => a + b) / 13, rise = heights.reduce((a, h, k) => a + (k - 6) * h, 0) / 182;
+  for (const [x, z, heights] of beside) {
+    const mean = heights.reduce((a, b) => a + b) / 13, rise = heights.reduce((a, h, k) => a + (k - 6) * h, 0) / 182;
     assert.ok(heights.every((h, k) => Math.abs(h - mean - rise * (k - 6)) < .12), `the kerb waves at ${x}, ${z}`);
   }
   const { kind } = finish(surfaceSteps(scene)), kindAt = (x, z) => kind[Math.floor((z - CAMPUS_FRAME.minZ) / CAMPUS_MAP.step) * CAMPUS_MAP.columns + Math.floor((x - CAMPUS_FRAME.minX) / CAMPUS_MAP.step)];
@@ -186,23 +211,25 @@ test('kerbs run straight along the roads that lie level, and no lawn is left ove
 
 test('kerbs, paving and painted lines run evenly over the hills of the whole campus', async () => {
   const [{ asphaltEdges }, { along, joinEdges }] = await Promise.all([load('campus-map'), import('../scripts/anime-lift-edges.mjs')]), lift = loadLiftField();
-  for (const [name, kinds, least] of [['road', ['asphalt'], 15000], ['paving', ['plaza', 'paving', 'brick', 'setts'], 10000], ['line', ['marking'], 5000]]) {
+  // Those that can be seen on the hills, and the kerbs of the avenue above the stadium, whose sheets have heights of their own.
+  for (const [name, kinds, least, share, waves, own] of [['road', ['asphalt'], 15000, .995, 6], ['paving', ['plaza', 'paving', 'brick', 'setts'], 10000, .995, 6], ['line', ['marking'], 5000, .995, 6], ['avenue', ['asphalt'], 600, .97, 2, true]]) {
     const wanted = new Set(kinds.map(kind => KIND[kind])), far = [];
     let count = 0, even = 0;
-    for (const line of joinEdges(asphaltEdges(scene.faces, triangle => { const { kind, raised } = scene.paints[scene.faces.tags[triangle]]; return wanted.has(kind) && !raised; }))) {
-      const places = along(line), heights = places.map(([x, z]) => lift.heightAt(x, z));
+    for (const line of joinEdges(asphaltEdges(scene.faces, triangle => { const { kind, raised } = scene.paints[scene.faces.tags[triangle]]; return wanted.has(kind) && (own ? isShaped(triangle) : !raised); }))) {
+      const places = along(line), heights = places.map(([x, z]) => lift.heightAt(x, z) + (own ? shapedAbove(x, z) : 0));
       // Against the straight line through the three units around each place.
       for (let k = 6; k < heights.length - 6; k++) {
-        let sum = 0, rise = 0;
-        for (let q = -6; q <= 6; q++) { sum += heights[k + q]; rise += q * heights[k + q]; }
+        if (own ? !heights.slice(k - 6, k + 7).every(Number.isFinite) : underShaped(...places[k])) continue;
+        let sum = 0;
+        for (let q = -6; q <= 6; q++) sum += heights[k + q];
         const off = Math.abs(heights[k] - sum / 13);
         count++; if (off < .04) even++;
         if (off > .12 && !far.some(([x, z]) => Math.hypot(x - places[k][0], z - places[k][1]) < 8)) far.push(places[k]);
       }
     }
-    assert.ok(count > least && even / count > .995, `${name}: ${even} of ${count} places lie even`);
+    assert.ok(count > least && even / count > share, `${name}: ${even} of ${count} places lie even`);
     // What is left over lies at the feet of walls, stairs and banks, where the ground breaks off in one step of the grid.
-    assert.ok(far.length <= 6, `${name}: waves at ${far.map(([x, z]) => `${x.toFixed(1)}, ${z.toFixed(1)}`).join('; ')}`);
+    assert.ok(far.length <= waves, `${name}: waves at ${far.map(([x, z]) => `${x.toFixed(1)}, ${z.toFixed(1)}`).join('; ')}`);
   }
 });
 

@@ -1,18 +1,22 @@
 import { buildDorm1EntranceDetail } from '../dorm1-detail-geometry.js';
 import { arc, block, inward, partOf, wallFrom, wallsOf } from './building-shapes.js';
-import { DORM_BUSHES, DORM_LINKS, NABI_FLIGHT, NABI_LINK, NABI_STAIR, NABI_TREE, WEST_HALL } from './house-annexes.js';
+import { DORM_BUSHES, DORM_LINKS, NABI_FLIGHT, NABI_LINK, NABI_STAIR, NABI_TREE, WEST_BRIDGE, WEST_HALL, WEST_PORCH } from './house-annexes.js';
 import { FOOT, keep, LEAF, PALE, RIM, wallsBy, WHITE } from './house-kit.js';
 
 // 서호관, 나빌레관, 학군단, 평생교육관, 제1생활관.
 
+const CONCRETE = '#d9d2c3', SOFFIT = Object.freeze({ color: '#fff4f0', open: 1 });      // what looks down is lit by the ground alone
+
 /**
- * 서호관: white, with four rows of wide windows in pairs between thin uprights, a
- * gabled stair with a strip of green glass, a low hall with a blue awning before
- * it and a roof full of solar panels. Places and heights come from four aerials.
+ * 서호관: white, with four rows of wide windows in pairs between thin uprights over
+ * pale pink panels, a gabled stair with a strip of green glass, a low hall with a
+ * shop and the entrance before it and a roof full of solar panels. Places and
+ * heights come from five aerials, those of the front and of the hall from the
+ * clearest of them.
  */
 export function westHall(s, { rings: [ring] }) {
   const H = 8.85, EDGE = H + RIM, LOW = .735, TALL = 1.9, LAST = LOW + 4 * TALL, W = wallsBy(ring), front = W(4), side = W(3);
-  const white = { color: WHITE }, panel = '#f2e8e2', lined = { color: '#cbb3a9', style: 'west_row' };     // the colour of the wall is that of the thin line below every row
+  const white = { color: WHITE }, panel = '#efd8cf', lined = { color: '#cbb3a9', style: 'west_row' };     // the colour of the wall is that of the thin line below every row
   s.plinth([ring], '#c9bdb4');
   s.core(ring, H - .1);
   /** Windows in `many` columns with an upright after every second one, the first of them after column `first`. */
@@ -21,9 +25,11 @@ export function westHall(s, { rings: [ring] }) {
     return [to, [[LOW, white], [LOW + 3 * TALL, { ...lined, bays: many, floors: 3 }], [LAST, { ...lined, color: panel, bays: many }]]];
   };
   const tops = [LAST, EDGE], strip = { ...white, style: 'west_strip' }, corner = [[2.45, white], [7.85, { ...strip, bays: 1, floors: 14 }], [EDGE, white]];
-  s.front(front, tops, white, [[.35], run(front, .35, 14.7, 9, 1), [14.9], [18.8, null], [18.95], run(front, 18.95, 35.45, 9, 2), [39.8], [0, corner]]);
+  s.front(front, tops, white, [[.45], run(front, .45, 15.55, 9, 1), [15.75], [19.65, null], [19.9], run(front, 19.9, 37.05, 9, 2), [39.65], [0, corner]]);
+  // A thin ledge below the two upper storeys throws a line of shade.
+  for (const [from, to] of [[.45, 15.55], [19.9, 37.05]]) for (const k of [2, 3]) s.box(front, [from, to], [0, .07], [LOW + k * TALL - .06, LOW + k * TALL + .02], { ...white, under: true });
   const pane = { ...white, style: 'sixty_grey' };
-  s.front(side, tops, white, [[1.05, corner], [4.9], [5.6, [[4.8, white], [5.6, pane], [7, white], [7.7, pane], [EDGE, white]]], [7.4], run(side, 7.4, side.length - .4, 8, 2), [0]]);
+  s.front(side, tops, white, [[1.05, corner], [1.75], [2.4, [[5.3, white], [6, pane], [7.1, white], [7.8, pane], [EDGE, white]]], [3.4], run(side, 3.4, side.length - .4, 10, 2), [0]]);
   for (const [i, many] of [[0, 16], [1, 6], [2, 5]]) s.front(W(i), tops, white, [[.4], run(W(i), .4, W(i).length - .4, many, 2), [0]]);
   // The end towards 비룡주차장: two blank fields, a row of stair windows and the name of the university.
   const end = W(5), plain = { color: '#e3d0cb' };
@@ -31,31 +37,67 @@ export function westHall(s, { rings: [ring] }) {
   s.word(end, 1.5, 8.95, 1.2, '인하대학교', { step: [1.62, 0] });
 
   // The stair: rows of dark glass, a pale green one at every floor, a low gable over both; the block behind it crosses the whole house.
-  s.box(front, [14.9, 18.8], [-.9, .17], [0, 9.75], { ...white, lid: false });
-  s.gable(inward(front, 18.8, .17, -.9), [0, 1.07], [-3.9, 0], 9.75, .75, { color: '#e9ebea', end: WHITE, over: .04, style: 'plain' });
-  const glass = partOf(front, 15.75, 17.95, .19), bright = { ...white, style: 'west_floor', bays: 2 }, dark = { ...strip, bays: 2 };
+  s.box(front, [15.75, 19.65], [-.9, .17], [0, 9.75], { ...white, lid: false });
+  s.gable(inward(front, 19.65, .17, -.9), [0, 1.07], [-3.9, 0], 9.75, .75, { color: '#e9ebea', end: WHITE, over: .04, style: 'plain' });
+  const glass = partOf(front, 16.7, 18.9, .19), bright = { ...white, style: 'west_floor', bays: 2 }, dark = { ...strip, bays: 2 };
   s.rows(glass, 2.9, [[3.28, dark], [3.72, bright], [5.18, { ...dark, floors: 4 }], [5.62, bright], [7.08, { ...dark, floors: 4 }], [7.52, bright], [9.02, { ...dark, floors: 4 }]]);
-  s.shape(front, [[15.75, 9.02], [17.95, 9.02], [17.95, 9.3], [16.85, 9.8], [15.75, 9.3]], { ...strip, bay: 1.1, out: .19 });
-  s.box(front, [15.3, 20.7], [-9.8, -.9], [H, 10.5], { ...white, lid: { color: '#e4e5e2', style: 'roof' } });
-  s.wall(partOf(wallFrom(front.at(20.7, -.9), front.at(20.7, -9.8)), 1.4, 2.3, .01), H + .55, H + 1.15, { ...white, style: 'sixty_grey' });
+  s.shape(front, [[16.7, 9.02], [18.9, 9.02], [18.9, 9.3], [17.8, 9.8], [16.7, 9.3]], { ...strip, bay: 1.1, out: .19 });
+  s.box(front, [16.2, 21.6], [-9.8, -.9], [H, 10.5], { ...white, lid: { color: '#e4e5e2', style: 'roof' } });
+  s.wall(partOf(wallFrom(front.at(21.6, -.9), front.at(21.6, -9.8)), 1.4, 2.3, .01), H + .55, H + 1.15, { ...white, style: 'sixty_grey' });
 
-  // The hall before it: a glass front under a blue awning, a dark opening at its southern end.
-  const { corners, top } = WEST_HALL, hall = corners.map(([u, v]) => front.at(u, v)), [face, tail, , slant] = hall.map((p, k) => wallFrom(p, hall[(k + 1) % 4]));
-  s.front(face, [top, top, -1], white, [[.2], [3.1, [[-.6, white], [.95, { ...white, style: 'west_shop', bays: 2, floors: 4 }]]], [11.3, [[.75, { ...white, style: 'two_door', bays: 5 }]]], [0]]);
-  s.box(face, [2.7, 11.2], [0, .42], [1.12, 1.52], { color: '#1f74c4', under: true });
-  s.front(tail, [top, top, -1], white, [[.55], [3.15, [[.3, white], [1.45, { ...white, style: 'west_shop', bays: 1 }]]], [0]]);
-  s.rows(slant, -1, [[top, white]]);
-  s.level([hall], top, { color: '#dedbd3', style: 'roof' }); s.shades([hall], top);
-  s.box(face, [0, face.length], [-.22, .04], [top, top + .14], { color: '#e9dfcc' });
-  // Between this house and 5호관 people walk below a round roof of green glass.
-  s.box(side, [4.4, 7.4], [.02, 4.7], [2.3, 2.62], { ...white, under: true });
-  s.vault(side, [4.45, 7.35], [.05, 4.68], 2.62, 1.35, { color: '#69a898', end: '#4d8b7d', segments: 8 });
+  westEntrance(s, front);
+  // To 5호관 people cross a bridge below a round roof of green glass.
+  const { us: [b0, b1], out, floor: [low, base], sill, crown } = WEST_BRIDGE, over = inward(side, b1, .02, out);
+  s.box(side, [b0, b1], [.02, out], [low, base], { color: CONCRETE, under: SOFFIT });
+  s.box(side, [b0, b1], [.02, out], [base, sill], { ...white, style: 'west_shop', bay: .62, lid: false });
+  s.vault(over, [0, over.length], [0, b1 - b0], sill, crown - sill, { color: '#69a898', end: '#4d8b7d', segments: 8 });
 
   s.roof([ring], H, { color: '#e2e3e0', cap: WHITE });
   // Fields of solar panels, one sheet each; the strip along 5호관 stays free.
-  for (const [us, from, many, deep = 2.75] of [[[1, 14.6], -9.8, 3, 2.9], [[21.2, 40], -3.1, 1], [[31.4, 39.6], -6.3, 1], [[21, 38.2], -9.75, 1], [[30.4, 38.4], -12.9, 1, 2.9], [[30.4, 38.2], -16.4, 1, 2.9], [[30.6, 37.8], -22.7, 2, 2.9]])
+  for (const [us, from, many, deep = 2.75] of [[[1, 14.6], -9.8, 3, 2.9], [[22, 40], -3.1, 1], [[31.4, 39.6], -6.3, 1], [[22, 38.2], -9.75, 1], [[30.4, 38.4], -12.9, 1, 2.9], [[30.4, 38.2], -16.4, 1, 2.9], [[30.6, 37.8], -22.7, 2, 2.9]])
     s.solar(front, us, [from, from + many * (deep + .25)], H, { deep, step: deep + .25, tilt: .12, lift: .38 });
   s.coolers(front, [23.4, 29.4], [-6.5, -3.4], H);
+}
+
+/**
+ * The hall before 서호관: the shop with its tall windows under two blue awnings, a
+ * dark opening at the northern end, and at the southern end the porch, where stairs
+ * of red brick climb into the house between a sloping parapet and a white wall. A
+ * screen of open brickwork closes the porch towards 5호관.
+ */
+function westEntrance(s, front) {
+  const { corners, top, roof } = WEST_HALL, { us, lintel, risers, rise, run } = WEST_PORCH, white = { color: WHITE }, hall = corners.map(([u, v]) => front.at(u, v));
+  const [face, tail, , slant] = hall.map((p, k) => wallFrom(p, hall[(k + 1) % 4])), first = corners[0][0], [left, right] = us.map(u => u - first), shop = { ...white, style: 'west_shop', bays: 6 };
+  const show = [[.85, white], [1.2, shop], [1.7, shop], [2.02, { ...shop, bays: 6 }], [top, white]];
+  s.front(face, [top, top, -1], white, [[.2], [3.1, [[-.6, white], [.95, { ...white, style: 'west_shop', bays: 2, floors: 4 }]]], [4.25], [7.8, show], [8.1], [11.75, show], [left], [right, null], [0]]);
+  const awning = { color: '#2a7edb' };
+  for (const [a, b] of [[4.25, 7.8], [8.1, 11.75]]) s.plate(inward(face, b, .02, .47), [[0, 2.4], [.45, 1.98]], .02, [0, b - a], { top: awning, under: { color: '#2b6cb3', open: .8 }, rim: awning });
+
+  // The porch: a landing nine steps up, dark doors behind it.
+  const porch = partOf(face, left, right), wide = porch.length, back = .3 - corners[0][1], dim = { color: '#e6e3df', open: .62 };
+  s.wall(porch, lintel, top, white); s.wall(porch, -1, 0, { color: '#b9705a' });
+  for (let k = 0; k < risers; k++) {
+    const v = -k * run, y = (k + 1) * rise;
+    s.wall(partOf(porch, 0, wide, v), y - rise, y, { color: '#ad6552', open: .92 - k * .02 });
+    s.level([block(porch, [0, wide], [k < risers - 1 ? v - run : back, v])], y, { color: '#c78672', open: .98 - k * .03 });
+  }
+  s.rows(partOf(porch, 0, wide, back), risers * rise, [[2.2, { ...dim, style: 'two_door', bays: 4 }], [lintel, dim]]);
+  s.wall(inward(porch, 0, 0, back), 0, lintel, { ...dim, open: .8 });
+  s.level([block(porch, [0, wide], [back, 0])], lintel, { up: false, ...SOFFIT });
+  // Its side towards 5호관: the pier with a blue band, a gap, the parapet that rises with the steps and the screen above it, then plain wall.
+  const thick = face.length - right, screen = { color: '#d2714c', style: 'slabs', bay: .32, tall: .16 }, inner = inward(porch, wide, back, 0), turned = points => points.map(([u, y]) => [inner.length - u, y]).reverse();
+  s.front(tail, [top, top, -1], white, [[thick], [2.2, null], [0]]); s.wall(partOf(tail, thick, 2.2), lintel, top, white); s.wall(partOf(tail, thick, 2.2), -1, 0, white);
+  for (const [points, look] of [[[[thick, 0], [2.2, 0], [2.2, 1.46], [thick, .66]], white], [[[.9, .86], [2.2, 1.46], [2.2, lintel], [.9, lintel]], screen]]) { s.shape(tail, points, look); s.shape(inner, turned(points), look === screen ? { ...screen, color: '#ff9c6e' } : { ...look, open: .9 }); }
+  s.wall(partOf(inner, 0, inner.length - 2.2), 0, lintel, { ...dim, open: .75 }); s.wall(partOf(inner, inner.length - thick, inner.length), 0, lintel, white);
+  s.wall(wallFrom(face.at(face.length, -thick), face.at(right, -thick)), 0, lintel, white);
+  s.box(face, [right - .01, face.length + .01], [-thick - .01, .01], [1.05, 1.2], { color: '#4a86b8', lid: false });
+
+  // Above: a parapet with pale tiles on it, the skylight over the landing and a shaft beside it.
+  s.rows(slant, -1, [[top, white]]);
+  s.level([hall], roof, { color: '#d8d5cd', style: 'roof' }); s.shades([hall], top);
+  for (const wall of [face, tail, slant]) { s.box(wall, [0, wall.length], [-.36, .05], [top, top + .09], { color: '#dcd3c1', lid: { color: '#e4dccb', style: 'slabs', size: [1.1, 1.1] } }); s.wall(wallFrom(wall.at(wall.length, -.34), wall.at(0, -.34)), roof, top, { ...white, open: .9 }); }
+  s.body([[34.67, 1.07], [36.57, 1.47], [36.92, .69], [35.58, .05]].map(([u, v]) => front.at(u, v)), roof, roof + .4, { ...white, lid: { color: '#e6eeec', style: 'skylight', size: [.6, .6] } });
+  s.box(front, [37.4, 38.05], [.75, 2.1], [roof, roof + .16], { ...white, lid: { color: '#565d5f' } });
 }
 
 /**

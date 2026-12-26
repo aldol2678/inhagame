@@ -11,16 +11,25 @@ import { fountainGarden, fountainRoads } from './fountain-plan.js';
 import { EAST_KERB, HALF_MOON, LAWN_TIP } from './gate-front.js';
 import { eastLane, gatePavement, gateSquare, gateYards } from './gate-plan.js';
 import { BED, bedLevel, FLIGHT, FLIGHTS, flightSides, frontAt, frontOf, frontRing, LAWN_BEDS, LOOKOUT, pavingLevel, PODIUM, PODIUM_END, podiumEdge, RAMP, rampLevel, stripEdge, TERRACE, terraceEdge, WAY, wayFrom } from './library-front.js';
-import { BLOCK_PATH, COURT, FANS, FIELD, FOOTWAY, FRAME, ISLAND, MAT, RINGS, SLAB_PATHS, SMALL_LOT, STONES, turn, YARD, YARD_BAYS } from './library-garden.js';
+import { BLOCK_PATH, COURT, FANS, FIELD, FOOTWAY, FRAME, MAT, RINGS, SLAB_PATHS, SMALL_LOT, STONES, turn, YARD } from './library-garden.js';
 import { pondBank, pondBed, pondWood, shoreWalk } from './pond-plan.js';
 import { REAL_ZONES } from './real-ground.js';
 import { LEVEL, PAINT, Sheets, along, beside, curve, rounded } from './road-tools.js';
-import { sports } from './sports-plan.js';
+import { cageYard, sports } from './sports-plan.js';
+import { stadiumRoad } from './stadium-road-plan.js';
+import { bigLot, stadiumWest } from './stadium-west-plan.js';
+import { northStand } from './stand-plan.js';
+import { planeAvenue } from './avenue-plan.js';
 import { loadLiftField } from './lift.js';
 import { finish } from './steps.js';
+import { fiveEast } from './five-east-plan.js';
 import { fiveCourt, fiveLane } from './five-plan.js';
+import { studentFront } from './student-front-plan.js';
 import { studentSquare } from './student-plan.js';
 import { GATE_ISLAND } from './street-things.js';
+import { COLLEGE_LINE } from './side-lane.js';
+import { northGate } from './north-gate-plan.js';
+import { collegeYard, farLot, sideLane } from './side-plan.js';
 import { techLane, techSquare } from './tech-plan.js';
 import { brickWalk, planeLane, ringLane, towerPlaza, towerSquare } from './tower-plan.js';
 import { DREAM_FRONT, DREAM_TERRACE, dreamAt, HALLS_YARD } from './house-annexes.js';
@@ -225,10 +234,8 @@ function libraryGarden(s) {
   lay(PAINT.concrete, FIELD); for (const [u, end] of [[-21.2, 4.26], [-18.9, 4.5], [-16.2, 4.5]]) lay(PAINT.edge, [[u - .12, WAY.to], [u + .12, WAY.to], [u + .12, end], [u - .12, end]], LEVEL.bed);
   lay(PAINT.lot, SMALL_LOT, LEVEL.lot);
   lay(PAINT.slab, BLOCK_PATH, LEVEL.bed); for (let k = 1; k < 9; k++) { const t = k / 9, at = (p, q) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; s.line(frontRing([at(BLOCK_PATH[1], BLOCK_PATH[2]), at(BLOCK_PATH[0], BLOCK_PATH[5])]), { paint: PAINT.edge, width: .07 }); }
-  // The yard at the end of the basement; the edge line of the road stops at its mouth.
-  const { from, to, ...bays } = YARD_BAYS;
-  s.clear(frontRing([[-12.3, -30.4], [-12.3, -32.6], [6.8, -32.6], [6.8, -30.4]]), [PAINT.white]);
-  lay(PAINT.yard, YARD, LEVEL.lot); s.bed(rounded(frontRing(ISLAND), .5)); s.bays(...frontRing([from, to]), bays); s.hump(...frontRing([[-5.7, -29.6], [-10.9, -28.9]]), .8);
+  // The yard at the end of the basement; what lies in its mouth belongs to the road (stadium-road-plan.js).
+  lay(PAINT.yard, YARD, LEVEL.lot);
 }
 
 /**
@@ -239,12 +246,12 @@ function libraryGarden(s) {
 function lawRoad(s) {
   const f = along(...LAW_ROAD), ring = (...places) => places.map(([u, out]) => f.at(u, out));
   s.clear(ring([-13, .1], [-5.5, .1], [-.5, 1.6], [38.6, 1.6], [38.6, -5], [-13, -4]), [PAINT.white]);            // the edges of the thin lane
-  s.area(PAINT.road, ring([0, 1.5], [.35, 1.48], [.8, 1.08], [1.5, .95], [37.4, .93], [38.7, 1.18], [39.65, 2.3], [39.65, -5.7], [38.8, -4.6], [37.4, -4.2], [27.2, -4.2], [27, -6.6], [18, -6.6], [17.8, -4.95], [10.4, -4.95], [9.4, -4.6], [8.7, -4.25], [1.7, -4.2], [1.2, -4.5],
+  s.area(PAINT.road, ring([0, 1.5], [.35, 1.48], [.8, 1.08], [1.5, .95], [35.3, .93], [36.4, 1.2], [36.95, 2.25], [39.65, 2.3], [39.65, -5.7], [38.8, -4.6], [37.4, -4.2], [27.2, -4.2], [27, -6.6], [18, -6.6], [17.8, -4.95], [10.4, -4.95], [9.4, -4.6], [8.7, -4.25], [1.7, -4.2], [1.2, -4.5],
     [-.8, -4.4], [-.8, -4.15], [-12, -3.85], [-20.4, -3.65], [-21.8, -2.9], [-22.6, -2.1], [-17.3, .42], [-10.6, -.19], [0, -.2]));
-  s.area(PAINT.concrete, ring([.35, 1.95], [.35, 1.45], [.8, 1.05], [1.5, .92], [37.4, .9], [38.7, 1.15], [39.3, 1.95]), LEVEL.paving);
+  s.area(PAINT.concrete, ring([.35, 1.95], [.35, 1.45], [.8, 1.05], [1.5, .92], [35.3, .9], [36.4, 1.17], [36.7, 1.95]), LEVEL.paving);
   const [down, up] = [-.3, -2.75], middle = -1.5;               // the lane that leads away from the fork, and the one towards it
   s.dashes(f.at(-8.4, middle), f.at(11.4, middle), { paint: PAINT.yellow, dash: 1.35, gap: 1.25 }); s.dashes(f.at(27.6, middle), f.at(37, middle), { paint: PAINT.yellow, dash: 1.35, gap: 1.25 });
-  s.line([f.at(1.6, .7), f.at(37, .7)]);
+  s.line([f.at(1.6, .7), f.at(35.2, .7)]);
   s.hump(f.at(1.35, .55), f.at(1.35, -3.6)); s.hump(f.at(17.9, .55), f.at(17.9, -4.1));
   s.zebra(f.at(13.55, .6), f.at(13.55, -4.3), 1.45); s.zebra(f.at(15.1, .32), f.at(15.1, -4.58), 1.45);
   s.line([f.at(12, .6), f.at(12, -1.35)], { width: .24 }); s.line([f.at(-8.9, middle), f.at(-8.9, -3.75)], { width: .24 });
@@ -322,16 +329,6 @@ function engineering(s) {
   s.area(PAINT.road, [[73.6, 111.5], [75.1, 110.4], [75.8, 111], [75.4, 111.9], [74.6, 112.9]]);      // where the lane ends the game leaves a wedge of lawn between two roads
 }
 
-/** West of the library: bays under its long side. Who drives towards 로스쿨관 is told twice to go slowly, here and beside the garden (fountain-plan.js). */
-function libraryWest(s) {
-  const k = along([-29.81, 42.28], [-70.42, -28.45]);
-  for (const [from, to] of [[15, 22.6], [26, 33.6]]) {
-    s.area(PAINT.lot, rounded([k.at(from - .5, -1.6), k.at(from - .1, -4.4), k.at(to + .1, -4.4), k.at(to + .5, -1.6)], .3));
-    s.bays(k.at(from, -4.35), k.at(to, -4.35), { deep: 2.6 });
-  }
-  s.limit(20, k.at(4.7, .7), k.at(30, .7), { radius: .8 }); s.word('천천히', k.at(6.4, .7), k.at(30, .7), { size: .6 });
-}
-
 /**
  * The wood between the east road and 6·9호관. A brick walk runs through it between
  * two rows of plane trees, cars drive right in front of the houses, and the lane
@@ -393,27 +390,17 @@ function lawLot(s) {
   s.bays(f.at(3.05, -4.1), f.at(16, -4.1), { deep, share: 1 });
 }
 
-/** 비룡주차장: double rows from the stadium to the far side, where the coaches stand. */
-function bigLot(s) {
-  const edge = along([-126.96, 31.04], [-96.72, 83.19]), at = (u, v) => edge.at(u, -v), deep = 2.5;
-  for (const [u, from, to] of [[53.2, 4, 43], [44.8, 4, 48], [36.4, 4, 48], [28, 4, 48], [19.6, 4, 44], [11.2, 4, 34]]) {
-    s.bays(at(u, from), at(u, to), { deep }); s.bays(at(u, to), at(u, from), { deep });
-  }
-  s.bays(at(.4, 4), at(.4, 20.6), { deep }); s.bays(at(63.3, 28.8), at(63.3, 18.4), { deep });
-  s.bays(at(21.4, 59.2), at(40, 59.2), { deep: 1.9, pitch: 6.2 });
-}
-
 /** Before the main building of 인하공전: a lane with cars along both kerbs, and a garden beyond it. */
 function collegeFront(s) {
-  const f = along([147, -63], [182.3, -82.3]), row = { deep: 1.05, pitch: 2.9 };
+  const f = along(...COLLEGE_LINE), row = { deep: 1.05, pitch: 2.9 };
   s.strip(PAINT.lane, [f.at(-1.2, 3.7), f.at(43.5, 3.7)], -2, 2, LEVEL.lot);
   s.bed(rounded([f.at(4, 5.9), f.at(4, 9), f.at(40.6, 9), f.at(40.6, 5.9)], 1));
   s.bays(f.at(24.6, 1.7), f.at(39.4, 1.7), row); s.bays(f.at(2, 1.7), f.at(13.9, 1.7), row); s.bays(f.at(40, 5.7), f.at(4.6, 5.7), row);
 }
 
-export const ROAD_ZONES = Object.freeze({ borders, pondBed, pondBank, pondWood, shoreWalk, bends, canalRoads, lawnLanes, lawnEdge, gateSquare, gatePavement, eastLane, gateYards, libraryRoad, libraryFront, libraryLawn, libraryGarden, fountainGarden, fountainRoads, lawRoad, gateRoad, hallFront, hallBack, upperRoad, engineering, eveningLot, libraryWest, lawLot, bigLot, collegeFront, sports, junction, studentSquare, planeWalk, ringLane, brickWalk, planeLane, towerSquare, towerPlaza, techLane, techSquare, fiveLane, fiveCourt, westLot, nabiCourt, dormCourt, twoLane });
+export const ROAD_ZONES = Object.freeze({ borders, pondBed, pondBank, pondWood, shoreWalk, bends, canalRoads, lawnLanes, lawnEdge, gateSquare, gatePavement, eastLane, gateYards, libraryRoad, libraryFront, libraryLawn, libraryGarden, fountainGarden, fountainRoads, lawRoad, gateRoad, hallFront, hallBack, upperRoad, engineering, eveningLot, stadiumRoad, lawLot, bigLot, collegeFront, sports, cageYard, northStand, stadiumWest, junction, studentSquare, studentFront, planeWalk, ringLane, brickWalk, planeLane, towerSquare, towerPlaza, techLane, techSquare, fiveLane, fiveEast, planeAvenue, fiveCourt, westLot, nabiCourt, dormCourt, twoLane, northGate, sideLane, collegeYard, farLot });
 
-const ON_HILLS = new Set([pondBank, shoreWalk, libraryFront, libraryGarden, fountainGarden, hallBack, techSquare, towerSquare]), ON_FLAT = new Set([towerPlaza]), AT_GATE = new Set([gateSquare, gatePavement, eastLane, gateYards]);
+const ON_HILLS = new Set([pondBank, shoreWalk, libraryFront, libraryGarden, fountainGarden, hallBack, techSquare, towerSquare, northStand, stadiumWest, studentFront]), ON_FLAT = new Set([towerPlaza, cageYard]), AT_GATE = new Set([gateSquare, gatePavement, eastLane, gateYards]);
 /** Lays all of it over the ground that collectGround() found, which the look draws at `groundAt(x, z)`; `real: false` leaves the streets around the campus out, `hills: false` the terraces that need them and the gardens beside them; 비룡탑 has its old plaza then; `gate: false` the main gate. */
 export function* roadSteps(scene, { real = true, hills = true, gate = true, westSosung = true, stationPaving = null, groundAt = hills ? loadLiftField().heightAt : null } = {}) {
   const sheets = new Sheets(scene);

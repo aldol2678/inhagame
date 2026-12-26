@@ -1,5 +1,6 @@
 import { NORTH_APPROACHES } from '../north-campus-layout.js';
 import { arc, block, inward, joined, partOf, wallFrom, wallsOf } from './building-shapes.js';
+import { wayHeight } from './five-east.js';
 import { doorSteps, FOOT, LIME, MINT, PALE, wallsBy, WHITE } from './house-kit.js';
 import { porchPosts, TWO_STEPS, TWO_YARD } from './house-annexes.js';
 
@@ -170,25 +171,27 @@ export function hall60(s, { rings: [ring] }) {
   const glass = (wall, points, look, out = BACK) => s.face(points.map(([u, y]) => { const p = wall.at(u, out); return [p.x, y, p.z]; }), [wall.out.x, 0, wall.out.z],
     { ...look, cells: points.map(([u, y]) => [u / BAY, y / TALL]), size: [BAY, TALL], many: [Math.round(wall.length / BAY), 15] });
   const ribbon = (wall, points) => s.band(wall, points, HALF, [BACK, 0], metal);
-  s.plinth([ring], '#c3c5c1');
 
   // The slab. Its outline is the same on both sides: up from the ground in a curve, back under the glass, over the top and down.
-  const [a, b] = [.45, .45 + L], D = 12.8, front = partOf(south, a, b), rear = wallFrom(front.at(L, -D), front.at(0, -D)), LEG = 9.9, FOOT_AT = 3.1, r = 2, R = 1.9, side = TOP - HALF - R;
-  const outline = (d, foot) => [[LEG - d, 0], ...arc(LEG - r, FOOT_AT - r, r - d, 0, 90), ...arc(HALF + r, FOOT_AT + r, r + d, 270, 180), ...arc(HALF + R, side, R + d, 180, 90), ...arc(L - HALF - R, side, R + d, 90, 0), [L - HALF + d, foot]];
-  for (const [wall, turned, foot] of [[front, u => u, EDGE], [rear, u => L - u, 3.3]]) {
+  const [a, b] = [.45, .45 + L], D = 12.8, front = partOf(south, a, b), rear = wallFrom(front.at(L, -D), front.at(0, -D)), north = wallFrom(start.at(0), rear.at(0)), N = north.length, LEG = 9.9, FOOT_AT = 3.1, r = 2, R = 1.9, side = TOP - HALF - R;
+  // On the side of 5호관 the way lies below the floor, the more the farther south; there the glass reaches down to it (five-east.js).
+  const DOWN = -2.45, way = u => wayHeight(u) - 6.1;
+  s.plinth([[pond.at(1.55), pond.at(pond.length), start.at(0), north.at(0, -.95), north.at(N, -.95), rear.at(0, -1.35), rear.at(L - 1.15, -1.35)]], '#c3c5c1');
+  const outline = (d, foot, low = 0) => [[LEG - d, low], ...arc(LEG - r, FOOT_AT - r, r - d, 0, 90), ...arc(HALF + r, FOOT_AT + r, r + d, 270, 180), ...arc(HALF + R, side, R + d, 180, 90), ...arc(L - HALF - R, side, R + d, 90, 0), [L - HALF + d, foot]];
+  for (const [wall, turned, foot, low] of [[front, u => u, EDGE, 0], [rear, u => L - u, 3.3, DOWN]]) {
     const at = points => points.map(([u, y]) => [turned(u), y]);
     glass(wall, at([...arc(HALF + r, FOOT_AT + r, r, 270, 180), ...arc(HALF + R, side, R, 180, 90), ...arc(L - HALF - R, side, R, 90, 0), [L - HALF, FOOT_AT]]), teal);
-    glass(wall, at([[LEG, 0], [L, 0], [L, FOOT_AT], [LEG, FOOT_AT]]), teal);
+    glass(wall, at([[LEG, low], [L, low], [L, FOOT_AT], [LEG, FOOT_AT]]), teal);
     glass(wall, at([[LEG, FOOT_AT], ...arc(LEG - r, FOOT_AT - r, r, 0, 90)]), teal);
-    glass(wall, at([[1.1, 0], [LEG, 0], [LEG, FOOT_AT], [1.1, FOOT_AT]]), grey, -1.3);
-    ribbon(wall, at(outline(0, foot)));
+    glass(wall, at([[1.1, low], [LEG, low], [LEG, FOOT_AT], [1.1, FOOT_AT]]), grey, -1.3);
+    ribbon(wall, at(outline(0, foot, low)));
   }
   const edge = outline(HALF, FOOT_AT);
-  s.sheet(front, edge.slice(0, 15), [-D, 0], { color: '#9aa2a6', open: .7 });
+  s.sheet(front, edge.slice(0, 15), [-D, 0], { color: '#9aa2a6', open: .7 }); s.sheet(front, [[LEG - HALF, DOWN], [LEG - HALF, 0]], [-D, 1.3 - D], { color: '#9aa2a6', open: .7 });
   s.sheet(front, edge.slice(14, 21), [-D, 0], metal); s.sheet(front, edge.slice(21), [-D, 0], metal);
   s.roof([block(front, [HALF + R, L - HALF - R], [-D, 0])], TOP - 1, { color: '#d9d9d3', cap: metal.color, rim: 1, wide: .7 });
   s.shades([block(front, [0, L], [-D, 0])], TOP);
-  s.wall(wallFrom(front.at(1.1, 1.3 - D), front.at(1.1, -1.3)), 0, FOOT_AT, { ...grey, bay: BAY, tall: TALL });
+  s.wall(wallFrom(front.at(1.1, 1.3 - D), front.at(1.1, -1.3)), DOWN, FOOT_AT, { ...grey, bay: BAY, tall: TALL });
   const ends = [
     [wallFrom(front.at(0, -D), front.at(0)), FOOT_AT + r, [[5.6, [[17.4, ribs], [side, { ...teal, bay: BAY, tall: TALL }]]], [6.6, { ...teal, bays: 1, tall: TALL }, -.12], [0, ribs]], [8.4, 10.3]],
     [wallFrom(front.at(L), front.at(L, -D)), 0, [[4.7, ribs], [9.4, { ...teal, bay: BAY, tall: TALL }, -.12], [0, ribs]], [1.4, 3]]
@@ -202,14 +205,15 @@ export function hall60(s, { rings: [ring] }) {
   for (const [u, v] of [[20.3, -3.2], [20.3, -4.6], [20.3, -6], [20.3, -7.4], [18.6, -7.4], [17.2, -7.4], [15.8, -7.4], [18.6, -9], [17.2, -9]]) s.box(front, [u, u + .8], [v - 1, v], [TOP - 1, TOP + .15], { color: '#d5d8d7', lid: { color: '#8d9698' } });
   s.post(front, 11.4, -6.4, [TOP - 1, TOP + .1], .55, { color: '#c3c9cc', sides: 7 });
   for (let k = 0; k < 5; k++) s.box(front, [4.4 + k * .8, 4.56 + k * .8], [-4.6, -1.8], [TOP - 1, TOP + .7], { color: '#eceeed' });
-  // The door below the ribbon, where today's entrance is, and a planted edge towards the lane.
-  s.box(rear, [L - 8.6, L - 3.2], [-1.3, .1], [0, 2.3], { ...metal, style: 'two_door', bay: 1.35, lid: pale });
-  s.box(rear, [L - 9.2, L - 2.6], [-1.3, 1.1], [2.3, 2.52], { ...pale, under: true });
+  // The door below the ribbon, on the level of the way, and a planted edge towards the lane.
+  const sill = way(11);
+  s.box(rear, [L - 8.6, L - 3.2], [-1.3, .1], [sill - .1, sill + 1.5], { ...metal, style: 'two_door', bay: 1.35, lid: pale });
+  s.box(rear, [L - 9.2, L - 2.6], [-1.3, 1.1], [sill + 1.5, sill + 1.72], { ...pale, under: true });
   s.box(front, [10.6, 13.8], [.1, .8], [0, .42], { color: '#cfcfc6', lid: { color: '#6f9b4d', style: 'roof' } });
   s.box(front, [14.2, 17], [-.3, .1], [0, 2.2], { ...dark, style: 'two_door', bays: 2 }); s.box(front, [13.9, 17.3], [-.3, 1.2], [2.2, 2.4], { ...pale, under: true });
 
   // The long low house: a dark base towards the lane, and the ribbon that slants from its roof down to the middle.
-  const end = pond.length, north = wallFrom(start.at(0), rear.at(0)), N = north.length, tilt = 20 * Math.PI / 180, lean = Math.tan(tilt), q = 1.7, high = HIGH - HALF, LOWER = 1.3;
+  const end = pond.length, tilt = 20 * Math.PI / 180, lean = Math.tan(tilt), q = 1.7, high = HIGH - HALF, LOWER = 1.3;
   s.rows(partOf(pond, 17.4, end), -1, [[EDGE - .1, { ...dark, style: 'two_slot', bay: 2.7 }]]);
   s.level([block(pond, [17.4, end], [-1.4, 0])], EDGE - .1, pale); s.wall(wallFrom(pond.at(17.4, -1.4), pond.at(17.4)), 0, EDGE - .1, dark);
   s.box(pond, [17.2, end], [-1, .12], [EDGE - .1, EDGE + .1], { ...pale, under: true });
@@ -222,14 +226,16 @@ export function hall60(s, { rings: [ring] }) {
   const bowl = arc(bx, LOWER + q, q, 200, 270);
   glass(north, [[slantAt(LOW), LOW], ...bowl, [N - r + HALF, LOWER], ...arc(N - r + HALF, LOWER + r, r, 270, 345), [N, LOW]], { ...grey, color: '#8f9b98' });
   glass(north, [[0, SILL], [join, SILL], ...arc(nx, high - q, q, 20, 90), [0, high]], teal);
-  glass(north, [[DOOR, 0], [join, 0], [join, SILL], [DOOR, SILL]], teal); glass(north, [[join, 0], [N, 0], [N, LOWER], [join, LOWER]], teal);
+  glass(north, [[DOOR, DOWN], [join, DOWN], [join, SILL], [DOOR, SILL]], teal); glass(north, [[join, DOWN], [N, DOWN], [N, LOWER], [join, LOWER]], teal);
   glass(north, [[join, LOWER], [join, SILL], ...bowl], teal);
   glass(north, [[DOOR, SILL], ...arc(DOOR - q, SILL - q, q, 0, 90)], teal);
-  glass(north, [[0, 0], [DOOR, 0], [DOOR, SILL], [0, SILL]], grey, -.9);
-  s.sheet(north, [[DOOR - HALF, 0], ...arc(DOOR - q, SILL - q, q - HALF, 0, 90), [0, SILL - HALF]], [-.9, 0], { color: '#9aa2a6', open: .7 });
-  ribbon(north, [[0, SILL], ...arc(DOOR - q, SILL - q, q, 90, 0), [DOOR, 0]]);
+  glass(north, [[0, DOWN], [DOOR, DOWN], [DOOR, SILL], [0, SILL]], grey, -.9);
+  s.sheet(north, [[DOOR - HALF, DOWN], ...arc(DOOR - q, SILL - q, q - HALF, 0, 90), [0, SILL - HALF]], [-.9, 0], { color: '#9aa2a6', open: .7 });
+  ribbon(north, [[0, SILL], ...arc(DOOR - q, SILL - q, q, 90, 0), [DOOR, DOWN]]);
   ribbon(north, [[0, high], ...arc(nx, high - q, q, 90, 20), ...bowl, ...arc(N - r + HALF, LOWER + r, r, 270, 360)]);
-  s.box(north, [2.6, 8], [-.9, -.3], [0, 2.1], { ...metal, style: 'two_door', bay: 1.35, lid: pale }); s.box(north, [2.2, 8.4], [-.9, .9], [2.1, 2.3], { ...pale, under: true });
+  // Four double doors in a frame of pale bronze under a canopy of the same metal as the ribbon.
+  const step = way(61.9);
+  s.box(north, [2.4, 8], [-.9, -.3], [step - .1, step + 1.18], { color: '#c9b795', style: 'two_door', bay: 1.4, lid: pale }); s.box(north, [2.1, 8.9], [-.9, .75], [step + 1.18, step + 1.52], { ...metal, under: { color: '#fff4f0', open: 1 } });
   const last = partOf(W(1), 1);
   s.rows(last, 0, [[EDGE, { ...dark, style: 'two_slot', bay: 2.7 }], [high, { ...teal, bay: BAY, tall: TALL }], [HIGH, metal]]);
 

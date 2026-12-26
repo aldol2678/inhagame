@@ -281,11 +281,11 @@ export class Shell {
   }
 
   /** An upright round post, or part of one between two angles measured from the wall's outside. */
-  post(wall, u, v, [y0, y1], radius, { color, sides = 8, lid = true, from = -Math.PI, to = Math.PI, ...look }) {
+  post(wall, u, v, [y0, y1], radius, { color, sides = 8, lid = true, round = true, from = -Math.PI, to = Math.PI, ...look }) {
     const at = a => ({ x: wall.out.x * Math.cos(a) + wall.along.x * Math.sin(a), z: wall.out.z * Math.cos(a) + wall.along.z * Math.sin(a) }), c = wall.at(u, v);
     const across = look.bays ?? 1, floors = look.floors ?? 1, size = [radius * (to - from) / across, (y1 - y0) / floors], rim = [];
     for (let k = 0; k <= sides; k++) { const n = at(from + (to - from) * k / sides); rim.push({ n: [n.x, 0, n.z], p: { x: c.x + n.x * radius, z: c.z + n.z * radius } }); }
-    for (let k = 0; k < sides; k++) {
+    for (let k = 0; round && k < sides; k++) {
       const { n, p } = rim[k], { n: m, p: q } = rim[k + 1], s = k / sides * across, t = (k + 1) / sides * across;
       this.face([[p.x, y0, p.z], [q.x, y0, q.z], [q.x, y1, q.z], [p.x, y1, p.z]], [n, m, m, n], { color, ...look, cells: [[s, 0], [t, 0], [t, floors], [s, floors]], size });
     }
@@ -296,7 +296,7 @@ export class Shell {
   coolers(wall, [u0, u1], [v0, v1], y, { step = 1.25, color = '#d9dcdb', size = .86, high = .82 } = {}) {
     for (let u = u0 + size / 2; u <= u1 - size / 2 + 1e-6; u += step) for (let v = v0 + size / 2; v <= v1 - size / 2 + 1e-6; v += step * 1.25) {
       this.box(wall, [u - size / 2, u + size / 2], [v - size * .4, v + size * .4], [y, y + high], { color, lid: { color: '#c3c9ca' } });
-      this.post(wall, u, v, [y + high, y + high + .03], size * .3, { color: '#4a5459', sides: 7 });
+      this.post(wall, u, v, [y + high, y + high + .03], size * .3, { color: '#4a5459', sides: 7, round: false });      // so low that nobody sees its side
     }
   }
 

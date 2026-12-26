@@ -84,14 +84,14 @@ export class Sheets {
   /** What `work` lays lies on a raised floor, not on the lawn: `heightAt([x, z])` above the lawns of the canal, flat over every triangle. */
   raised(heightAt, work) { this.floor = heightAt; work(); this.floor = null; }
 
-  /** What `work` lays takes the place of the ground, holes or not: `heightAt(x, z, groundAt)` above the lawns of the canal, over ground that is drawn at `groundAt(x, z)`. `fold: false` for pieces that are flat themselves and need not follow the folds of the hills. */
-  shaped(heightAt, work, { fold = true } = {}) { this.shapes.push(this.shape = { heightAt, fold, corners: [], tags: [] }); work(); this.shape = null; }
+  /** What `work` lays takes the place of the ground, holes or not: `heightAt(x, z, groundAt)` above the lawns of the canal, over ground that is drawn at `groundAt(x, z)`, null where there are no hills. With `layers` the sheets keep their order one above the other, else all of them lie at that height. `fold: false` for pieces that are flat themselves and need not follow the folds of the hills. */
+  shaped(heightAt, work, { fold = true, layers = false } = {}) { this.shapes.push(this.shape = { heightAt, fold, layers, corners: [], tags: [] }); work(); this.shape = null; }
 
   /** Lays loose triangles, three pairs each. */
   lay({ kind, paint }, y, points) {
     if (this.shape) {
       const row = this.row({ kind, paint, raised: true, shaped: true });
-      for (const [x, z] of points) this.shape.corners.push(x, 0, z);
+      for (const [x, z] of points) this.shape.corners.push(x, this.shape.layers ? LEVEL.road + (y - LEVEL.road) * APART : 0, z);
       for (let k = 0; k < points.length; k += 3) this.shape.tags.push(row);
       return;
     }
@@ -167,6 +167,8 @@ export class Sheets {
 
   /** A place where a car stands without lines around it: the two corners behind it, then the two before it. */
   park(ring, share) { this.stalls.push({ ring, blue: false, share }); }
+  /** A place for a coach that stands along the first side of the ring. */
+  coach(ring, colour) { this.stalls.push({ ring, blue: false, colour }); }
 
   /** Stone stairs from the middle of the top step p down to q, drawn as slabs with their edges. */
   steps(p, q, wide, { step = .62 } = {}) {
@@ -278,7 +280,7 @@ export class Sheets {
     normals.set(faces.normals); normals.set(sheets.normals, faces.count * 3);
     yield;
     const parts = [yield* cutOut({ count, corners, tags, normals, laid: faces.count }, this.holes)];
-    for (const { heightAt, fold, ...shape } of this.shapes) parts.push(yield* drapeSteps(shape.corners, shape.tags, { heightAt: (x, z) => heightAt(x, z, groundAt), groundAt, fold }));
+    for (const { heightAt, fold, ...shape } of this.shapes) parts.push(yield* drapeSteps(shape.corners, shape.tags, { heightAt: (x, z) => heightAt(x, z, groundAt), groundAt: groundAt ?? (() => 0), fold }));
     return { ...scene, paints: this.paints, faces: parts.length > 1 ? together(parts) : parts[0] };
   }
 }

@@ -48,6 +48,8 @@ const NO_GROUND = /furniture|signals|memorial|gazebo|biryong_tower|aircraft|heli
 const BANDS = /^(site_\w+_sidewalk_|main_gate_campus_ground_links)/;
 // Round 인경호 today's look lays flat pieces for the stones of its banks. In this look boulders are planted there, and grass reaches the water.
 const SLAB = /^pond_surroundings_base_b8b4a5$/;
+// The lanes behind 5호관 and the joints between the slabs of the walk beside them are one mesh of one colour. The joints lie a little higher.
+const SEAMS = /^north_campus_roads_758b89$/, LANE_TOP = .024;
 // The mounds of its bank and its promenade at the northern end are not drawn at all: a bank and the real way round the shore take their place (pond-plan.js). Its shrubs, in two greens, are plants of old.
 const SHORE = /^(pond_surroundings_base_8c8a7c|inkyung_north_shore_(?!636e41|7f884d)[0-9a-f]{6})$/;
 // Those paths are thick slabs; the others are thin sheets that meet and cross at one level.
@@ -65,8 +67,9 @@ export function groundPaint(materialName, group = '') {
 /** Is this part of today's ground left out of the look? */
 export const leftOut = (group = '') => SHORE.test(group);
 
-/** What a single piece of a mesh stands for, if that depends on its place: `beside(x, z)` tells whether it lies at the water of 인경호. */
-export const placePaint = (group = '', beside) => SLAB.test(group) ? (x, z) => beside(x, z) ? { kind: KIND.grass, paint: LAWN } : null : null;
+/** What a single piece of a mesh stands for, if that depends on its place, given as x, z and height: `beside(x, z)` tells whether it lies at the water of 인경호. */
+export const placePaint = (group = '', beside) => SLAB.test(group) ? (x, z) => beside(x, z) ? { kind: KIND.grass, paint: LAWN } : null
+  : SEAMS.test(group) ? (x, z, y) => y > LANE_TOP ? { kind: KIND.marking, paint: '#b0aba2' } : null : null;
 
 /** The level at which a slab of the old paths is drawn, or null where today's height stays. */
 export const slabLevel = (group = '') => SLABS.find(([name]) => name.test(group))?.[1] ?? null;

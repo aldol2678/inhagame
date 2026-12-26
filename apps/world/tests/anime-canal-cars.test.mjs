@@ -16,7 +16,7 @@ test('the cars stand where the script parks them', () => {
 });
 
 test('they are of the listed kinds and colours, and no two share a place', () => {
-  assert.ok(cars.length > 700 && cars.filter(({ kind }) => kind === 'coach').length === 3, `${cars.length} cars`);
+  assert.ok(cars.length > 700 && cars.filter(({ kind }) => kind === 'coach').length === 5, `${cars.length} cars`);
   assert.deepEqual(unpackCars(packCars(cars)), cars);
   for (const { name } of CAR_KINDS) assert.ok(cars.some(({ kind }) => kind === name), name);
   assert.ok(cars.every(({ colour }) => CAR_COLOURS.includes(colour)));

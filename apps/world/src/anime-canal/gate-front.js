@@ -26,6 +26,27 @@ export function streetOf(x, z) {
 /** Where the game's own street ends in the east. */
 export const STREET_END = 121;
 
+// ------------------------------------------------------ the trees of the street --
+
+/** North kerb of 소성로 from the west, where the street of the open map bends into the one of the game (real-map.js), to the corner at the gate; and the back of the pavement in that bend. */
+export const WEST_STREET = Object.freeze([
+  [-65.53, -70.69], [-63.17, -71.74], [-60.65, -72.65], [-57.99, -73.44], [-55.2, -74.17], [-52.3, -74.86], [-49.32, -75.58], [-46.28, -76.36], [-43.19, -77.26], [-40.08, -78.35], [-36.98, -79.68],
+  ...streetRing([[0, 5], [4, 4.3], [9, 2.9], [12, 2.65], [16.2, 2.64]])
+].map(Object.freeze));
+export const WEST_BACK = Object.freeze([[-59.4, -71.2], [-57.52, -71.75], [-54.77, -72.43], [-51.88, -73.08], [-48.87, -73.75], [-45.77, -74.5], [-42.6, -75.4], [-39.37, -76.5], [-36.11, -77.88]].map(Object.freeze));
+/**
+ * Planes cut into tall eggs stand in a low hedge along the kerb. In the west their places
+ * are distances along `WEST_STREET`, in the east stations of the street. Seven could be
+ * counted in the west and ten in the east; the first one in the west and those east of 93
+ * go on in the same rhythm.
+ */
+export const STREET_TREES = Object.freeze({
+  west: Object.freeze([6.3, 10.9, 15.3, 20.4, 27, 29.4, 33.9, 43.2, 47.5]),
+  east: Object.freeze([54.4, 58.5, 62.4, 66, 70.1, 74.2, 79.6, 83.7, 87.6, 92.3, 96.6, 101, 109.2, 113.3, 117.4])
+});
+/** Where buses stop the green pavement reaches the kerb, and a shelter of dark glass stands on it. */
+export const BUS_STOP = Object.freeze({ gap: Object.freeze([72.3, 79.2]), s: Object.freeze([75.9, 78.4]), n: Object.freeze([5.55, 6.6]), high: 1.28 });
+
 // ------------------------------------------------------------------- the kerbs --
 
 /** North of the street, from the west into the lane that leads out of the gate. */
@@ -176,5 +197,6 @@ export const gateSolids = () => [
   box('gate_yard_shop', SHOP.ring, SHOP.top), box('gate_yard_annex', ANNEX, 1.9), box('gate_yard_wash', WASH.ring, WASH.top), box('gate_yard_tank', around(TANK.at, TANK.radius * .86), TANK.top),
   box('gate_yard_sheds', SHEDS.ring, SHEDS.top), box('gate_yard_station', STATION.ring, STATION.top), box('gate_yard_stair', STATION.stair, STATION.stairTop), box('gate_yard_tiled', tiledRing(), TILED.eave),
   ...band('gate_yard_barrier', BARRIER, .16, .62), ...band('gate_yard_wall', YARD_WALL, .12, 1.1),
-  ...band('gate_yard_shelter', [SHELTER.from, SHELTER.to], SHELTER.wide / 2, SHELTER.high)
+  ...band('gate_yard_shelter', [SHELTER.from, SHELTER.to], SHELTER.wide / 2, SHELTER.high),
+  box('gate_bus_stop', streetRing([[BUS_STOP.s[0], BUS_STOP.n[0]], [BUS_STOP.s[1], BUS_STOP.n[0]], [BUS_STOP.s[1], BUS_STOP.n[1]], [BUS_STOP.s[0], BUS_STOP.n[1]]]), BUS_STOP.high)
 ];

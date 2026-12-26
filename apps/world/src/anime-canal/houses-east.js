@@ -151,7 +151,7 @@ export function gym(s, { rings: [ring] }) {
  * dark windows stand in a row under the edge. No photograph shows the wall to the lane.
  */
 export function hallC(s, { rings: [ring] }) {
-  const H = HALL_C.roof, LOW = -3.3, W = wallsBy(ring), white = { color: '#eceff0' }, row = bays => [[-.85, {}], [.05, { style: 'tech_strip', bays }], [H, {}]];
+  const H = HALL_C.roof, LOW = -3.75, W = wallsBy(ring), white = { color: '#eceff0' }, row = bays => [[-.85, {}], [.05, { style: 'tech_strip', bays }], [H, {}]];
   s.front(W(4), [H, H, LOW], white, [[.3], [3.3, row(2)], [3.5], [5.4, row(1)], [0]]);
   s.front(W(3), [H, H, LOW], { color: '#d3d8da' }, [[.9], [4.4, row(2)], [5.2], [8.7, row(2)], [0]]);
   for (const i of [0, 1, 2]) s.wall(W(i), LOW, H, white);

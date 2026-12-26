@@ -1,65 +1,33 @@
+import { SPORTS_COLLIDERS, SPORTS_SIDE_ENTRIES } from '../stadium-stands-layout.js';
 import { block, Shell } from './building-shapes.js';
-import { METAL, WHITE } from './house-kit.js';
-import { BALL_NET, CAGES, COURTS, FENCES, FLOOR, HARD_COURTS, HOUSES, inCourts, inStadium, LAWN_COURTS, PITCH, SHELTERS, side, STAND, TENNIS_HALF, TERRACES, TERRACE_ACROSS } from './sports-ground.js';
+import { westSide } from './house-stand.js';
+import { WHITE } from './house-kit.js';
+import { FRAMES } from './plane-avenue.js';
+import { avenueHeight, CAGE, CHEEK, climbHeight, CLIMB, footHeight, HEDGES, isOldStand, LOW_STEPS, pavedHeight, RIM, rowHeight, SLOPE_TOP, SOUTH_END, STAND, standAt, standSurface } from './north-stand.js';
+import { BALL_NETS, CAGES, COURTS, FENCES, FLOOR, HARD_COURTS, HOUSES, inCourts, inStadium, LAWN_COURTS, PITCH, SHELTERS, side, SMALL, STAND as COVERED, TENNIS_HALF, TERRACES, TERRACE_ACROSS } from './sports-ground.js';
+import { bar, DARK, fence, floodlight, goal, lamp, panel, ridge, stake, STONE, WIRE } from './sports-kit.js';
+import { isOldWest, WEST_CAGE, WEST_FENCES, westSurface } from './stadium-west.js';
+import { bicycle } from './street-things.js';
 
-// What stands on the sports grounds: goals, hoops, nets, fences, lamps, the covered
-// stand and the terraces, the arched roofs in the pine wood and the container house
-// of the tennis lawn. Fences are posts, rails and wires; the dark screens of the
-// tennis courts are solid. Names and brands on boards and screens are left out.
+// What stands on the sports grounds: goals, hoops, nets, fences, lamps, the stand north
+// of the courts, the arched roofs in the pine wood and the container house of the tennis
+// lawn. The covered stand and the steps in the west are house-stand.js.
 
-const DARK = '#3b464c', WIRE = '#5d6a70', PALE = '#e4e2da', STONE = '#d3ccbd', SEAT = '#4a86cf', TEAL = '#55b5ad', SCREEN = '#4a5961', HOOP = '#e2703f';
+const SEAT = '#4a86cf', TEAL = '#55b5ad', HOOP = '#e2703f';
 const at3 = ([x, z], y) => [x, y, z];
 
-/** A thin bar with three sides between two places given as [x, y, z]. */
-function bar(s, a, b, radius, color) {
-  const d = b.map((v, i) => v - a[i]), long = Math.hypot(...d) || 1, [dx, dy, dz] = d.map(v => v / long);
-  const e = Math.abs(dy) > .9 ? [1, 0, 0] : [0, 1, 0], f = [dy * e[2] - dz * e[1], dz * e[0] - dx * e[2], dx * e[1] - dy * e[0]], size = Math.hypot(...f), p = f.map(v => v / size);
-  const q = [dy * p[2] - dz * p[1], dz * p[0] - dx * p[2], dx * p[1] - dy * p[0]], rim = [0, 1, 2].map(k => { const w = k * 2 * Math.PI / 3 + Math.PI / 2; return p.map((v, i) => v * Math.cos(w) + q[i] * Math.sin(w)); });
-  rim.forEach((n, k) => {
-    const m = rim[(k + 1) % 3], shift = (c, w) => c.map((v, i) => v + w[i] * radius), out = n.map((v, i) => v + m[i]), wide = Math.hypot(...out);
-    s.face([shift(a, n), shift(b, n), shift(b, m), shift(a, m)], out.map(v => v / wide), { color });
-  });
-}
-/** A wire: a flat ribbon, seen from both sides. */
-function wire(s, wall, [u0, u1], y, color, wide = .024) {
-  const p = wall.at(u0), q = wall.at(u1);
-  for (const way of [1, -1]) s.face([[p.x, y - wide / 2, p.z], [q.x, y - wide / 2, q.z], [q.x, y + wide / 2, q.z], [p.x, y + wide / 2, p.z]], [wall.out.x * way, 0, wall.out.z * way], { color });
-}
-/** A square post on the ground. */
-const stake = (s, wall, u, v, [y0, y1], half, color) => s.body(block(wall, [u - half, u + half], [v - half, v + half]), y0, y1, { color });
-/** A panel in the line of a wall, seen from both sides. */
-function panel(s, wall, [u0, u1], [y0, y1], color, v = 0) {
-  for (const way of [1, -1]) { const p = wall.at(u0, v), q = wall.at(u1, v); s.face([[p.x, y0, p.z], [q.x, y0, q.z], [q.x, y1, q.z], [p.x, y1, p.z]], [wall.out.x * way, 0, wall.out.z * way], { color, open: .92 }); }
-}
-/** A lamp on a pole; `heads` are the places of its lights along the line of the wall. */
-function lamp(s, wall, u, v, high, { color = '#eceeec', heads = [-.28, .28] } = {}) {
-  s.post(wall, u, v, [0, high], .055, { color, sides: 5 });
-  s.box(wall, [u + Math.min(...heads) - .1, u + Math.max(...heads) + .1], [v - .035, v + .035], [high - .1, high - .03], { color, under: true });
-  for (const h of heads) s.box(wall, [u + h - .13, u + h + .13], [v - .1, v + .16], [high - .06, high + .04], { color: '#fbf6e4', under: true });
-}
-/** The stretches of a line that its openings leave. */
-const open = (length, gates) => [...gates, [length, length]].reduce(({ out, from }, [a, b]) => ({ out: a - from > .1 ? [...out, [from, a]] : out, from: b }), { out: [], from: 0 }).out;
-
-/** A football goal: `wall` runs from post to post as seen from the pitch. */
-function goal(s, wall, high, deep, radius, strand) {
-  const long = wall.length, place = (u, v, y) => { const { x, z } = wall.at(u, v); return [x, y, z]; };
-  for (const u of [0, long]) { bar(s, place(u, 0, 0), place(u, 0, high), radius, WHITE); bar(s, place(u, 0, high), place(u, -deep * .4, high), radius * .6, WHITE); bar(s, place(u, -deep * .4, high), place(u, -deep, 0), radius * .6, WHITE); bar(s, place(u, 0, .03), place(u, -deep, .03), radius * .6, WHITE); }
-  bar(s, place(-radius, 0, high), place(long + radius, 0, high), radius, WHITE);
-  const many = Math.round(long / strand);
-  for (let k = 1; k < many; k++) { const u = long * k / many; bar(s, place(u, 0, high), place(u, -deep * .4, high), .011, '#dfe5e6'); bar(s, place(u, -deep * .4, high), place(u, -deep, 0), .011, '#dfe5e6'); }
-  for (const t of [0, .33, .66]) bar(s, place(0, -deep * (.4 + .6 * t), high * (1 - t)), place(long, -deep * (.4 + .6 * t), high * (1 - t)), .011, '#dfe5e6');
-}
-
-/** Everything that stands on the sunken floor. Heights count from there. */
-function stadium(s) {
+/** Everything that stands on the sunken floor. Heights count from there. With `hills` the two masts before the northern stand belong to it, and the western side is house-stand.js. */
+function stadium(s, hills) {
   const { from, to, middle, goal: half } = PITCH;
   goal(s, side(inStadium(from, middle - half), inStadium(from, middle + half)), 1.24, 1, .05, .37);
   goal(s, side(inStadium(to, middle + half), inStadium(to, middle - half)), 1.24, 1, .05, .37);
-  // A net on posts keeps the balls from the courts.
-  const net = side(...BALL_NET);
-  for (let k = 0; k <= 6; k++) stake(s, net, net.length * k / 6, 0, [0, 1.95], .045, DARK);
-  for (const y of [.12, .55, 1, 1.45, 1.9]) bar(s, at3(BALL_NET[0], y), at3(BALL_NET[1], y), y > 1.8 ? .022 : .013, WIRE);
-  for (const v of [26, 12]) goal(s, side(inStadium(68.4, v + .8), inStadium(68.4, v - .8)), .8, .55, .035, .4);
+  // A net on posts behind either goal keeps the balls back, and small pitches lie behind both.
+  for (const [p, q] of BALL_NETS) {
+    const net = side(p, q);
+    for (let k = 0; k <= 6; k++) stake(s, net, net.length * k / 6, 0, [0, 1.95], .045, DARK);
+    for (const y of [.12, .55, 1, 1.45, 1.9]) bar(s, at3(p, y), at3(q, y), y > 1.8 ? .022 : .013, WIRE);
+  }
+  for (const { us: [a, b], vs: [c, d] } of SMALL) for (const [v, way] of [[c, -1], [d, 1]]) { const m = (a + b) / 2; goal(s, side(inStadium(m + .8 * way, v), inStadium(m - .8 * way, v)), .8, .55, .035, .4); }
 
   // Hoops behind the end lines of the four courts, lamps beside them.
   COURTS.middles.forEach(a => {
@@ -76,13 +44,15 @@ function stadium(s) {
     }
   });
   const north = side(inCourts(0, 0), inCourts(10, 0));
-  for (const [u, v] of [[74.2, 30], [74.7, 11.1], [91.4, 30.5], [91.8, 11.5]]) { const p = inStadium(u, v), w = side(p, [p[0] + north.along.x, p[1] + north.along.z]); lamp(s, w, 0, 0, 3.65); }
-  { const p = inStadium(70.6, 43.8), w = side(p, [p[0] + north.along.x, p[1] + north.along.z]); lamp(s, w, 0, 0, 4.4); }
+  for (const [u, v] of [[74.2, 30], [74.7, 11.1], ...hills ? [] : [[91.4, 30.5], [91.8, 11.5]]]) { const p = inStadium(u, v), w = side(p, [p[0] + north.along.x, p[1] + north.along.z]); lamp(s, w, 0, 0, 3.65); }
+  // A tall mast at the foot of the steps lights the pitch.
+  floodlight(s, side(inStadium(71.2, 44.3), inStadium(72.2, 44.3)), 9.3, .16);
 
-  // Stone terraces along the west side, and the covered stand in its niche.
+  if (hills) return;
+  // Stone terraces along the west side, and a covered stand in its niche.
   const west = side(inStadium(0, 0), inStadium(1, 0)), rows = 3, [t0, t1] = TERRACE_ACROSS;
   for (const [a, b] of TERRACES) for (let k = 0; k < rows; k++) s.box(west, [a, b], [-t1, -(t0 + (t1 - t0) * k / rows)], [k * -FLOOR / rows, (k + 1) * -FLOOR / rows], { color: STONE });
-  const [[a, b], [c, d]] = STAND, deep = d - c;
+  const [[a, b], [c, d]] = COVERED, deep = d - c;
   for (let k = 0; k < 4; k++) {
     const y = .22 * (k + 1), v = c + deep * k / 4;
     s.box(west, [a, b], [-d, -v], [y - .22, y], { color: '#aeb0ab' });
@@ -92,23 +62,6 @@ function stadium(s) {
   for (let u = a + .15; u <= b + .01; u += (b - a - .3) / 4) bar(s, at3(inStadium(u, d - .12), 2.7), at3(inStadium(u, c - .2), 2.62), .05, '#e8ebea');
   s.box(west, [a - .3, b + .3], [-(d + .15), -(c - .5)], [2.75, 2.85], { color: WHITE, under: true });
   panel(s, west, [a, b], [.88, 1.9], '#dfe5e6', -(d - .02));
-}
-
-/** A fence with its posts, rails and wires; the levels of the ground are taken for every bay. */
-function fence(s, { kind, high, board, screen = 0, from, to, gates }, lift) {
-  const wall = side(from, to), every = kind === 'cage' ? 2.4 : 3;
-  for (const [a, b] of open(wall.length, gates)) {
-    const many = Math.max(1, Math.round((b - a) / every)), step = (b - a) / many;
-    for (let k = 0; k <= many; k++) { lift(wall.at(a + step * k)); stake(s, wall, a + step * k, 0, [-.1, high], kind === 'cage' ? .05 : .04, DARK); }
-    for (let k = 0; k < many; k++) {
-      const u0 = a + step * k, u1 = u0 + step, p = wall.at(u0), q = wall.at(u1), rail = (y, radius) => bar(s, [p.x, y, p.z], [q.x, y, q.z], radius, DARK);
-      lift(wall.at((u0 + u1) / 2));
-      if (kind === 'wall') { s.box(wall, [u0, u1], [-.07, .07], [-.1, high], { color: '#efefea' }); continue; }
-      rail(high, .035);
-      if (board) { s.box(wall, [u0, u1], [-.04, .04], [-.05, .42], { color: board === 'dark' ? '#454f53' : PALE }); for (const y of [.95, 1.45, 1.95]) wire(s, wall, [u0, u1], y, WIRE); }
-      if (screen) { panel(s, wall, [u0, u1], [.06, high * screen], SCREEN); if (screen < 1) for (const y of [1.2, 1.5]) wire(s, wall, [u0, u1], y, WIRE); }
-    }
-  }
 }
 
 /** Nets across the tennis courts, from `half` on both sides of the middles, and a high chair beside each. */
@@ -123,9 +76,15 @@ function nets(s, at, { middles, from, to }, lift, chairs = true) {
   }
 }
 
-/** Fences, lamps, arched roofs and the little houses at the level of the campus. */
-function grounds(s, lift) {
+/** Fences, lamps, arched roofs and the little houses at the level of the campus, and with `hills` the caged pitch in the west. */
+function grounds(s, lift, hills) {
   for (const line of FENCES) fence(s, line, lift);
+  if (hills) {
+    // Its whole border counts as the floor inside.
+    const { us: [a, b], vs: [c, d] } = WEST_CAGE, m = (c + d) / 2, inside = () => { const [x, z] = inStadium((a + b) / 2, m); lift({ x, z }); };
+    for (const line of WEST_FENCES) fence(s, line, inside);
+    inside(); for (const [u, way] of [[a + .75, -1], [b - .75, 1]]) goal(s, side(inStadium(u, m + .75 * way), inStadium(u, m - .75 * way)), 1, .55, .035, .38);
+  }
   // Small goals in the cages, back to back where two courts meet.
   for (const { along: [a, b], across: [c, d], halves } of CAGES) {
     const [e0, e1, m] = halves === 2 ? [a, b, (c + d) / 2] : [d, c, (a + b) / 2], at = halves === 2 ? inStadium : (e, w) => inStadium(w, e), part = (e1 - e0) / halves, turn = halves === 2 ? 1 : -1;
@@ -139,10 +98,7 @@ function grounds(s, lift) {
   for (const [u, v] of [[30.9, -15.3], [18.8, -19.4], [26.7, -10.4], [32.5, -2.2], [11.6, -10.4], [6, -1.6], [5.4, -18.8]]) pole(u, v, 4.1, { color: DARK });
   for (const [u, v] of [[-7, -25], [-7, -10], [-7, 5], [-23, -25], [-23, -10], [-23, 4.4]]) pole(u, v, 3.9, { color: DARK });
   // The mast at the corner of the long cage carries a whole frame of lights.
-  const m = inStadium(73.2, -.8), mast = side(m, inStadium(73.2, -1.8));
-  lift({ x: m[0], z: m[1] });
-  s.post(mast, 0, 0, [0, 5.3], .11, { color: METAL, sides: 6 });
-  for (const y of [4.35, 4.75, 5.15]) { s.box(mast, [-.8, .8], [-.03, .03], [y, y + .06], { color: METAL }); for (const u of [-.65, -.22, .22, .65]) s.box(mast, [u - .15, u + .15], [.04, .2], [y - .1, y + .16], { color: '#f6f3e6', under: true }); }
+  const m = inStadium(73.2, -.8); lift({ x: m[0], z: m[1] }); floodlight(s, side(m, inStadium(73.2, -1.8)), 5.3);
 
   for (const [p, q] of SHELTERS) shelter(s, p, q, lift);
   containers(s, lift);
@@ -157,7 +113,7 @@ function shelter(s, p, q, lift) {
   for (let k = 0; k < steps; k++) for (const way of [1, -1]) s.face([place(0, curve[k]), place(axis.length, curve[k]), place(axis.length, curve[k + 1]), place(0, curve[k + 1])], [lean(curve[k], way), lean(curve[k], way), lean(curve[k + 1], way), lean(curve[k + 1], way)], { color: way > 0 ? TEAL : '#7fd0c6', open: way > 0 ? 1 : .85 });
   for (let b = 0; b <= bays; b++) {
     const u = axis.length * b / bays;
-    for (const v of [-wide, wide]) stake(s, axis, u, v, [-.1, high + .04], .045, '#e9eeec');
+    for (const v of [-wide, wide]) stake(s, axis, u, v, [-.45, high + .04], .045, '#e9eeec');
     for (let k = 0; k < steps; k++) bar(s, place(u, curve[k]), place(u, curve[k + 1]), .035, '#e9eeec');
   }
   s.shades([block(axis, [0, axis.length], [-wide, wide])], high + rise);
@@ -181,15 +137,67 @@ function containers(s, lift) {
   }
 }
 
+/** The upright parts of the stand north of the courts and of the ground beside it, whose level parts are ground (stand-plan.js), and what is left of the walls around the stadium. Heights count from the floor of the courts. */
+function northStand(s) {
+  const RISER = '#cbc4b4', KERB = '#dcd8cc', CONCRETE = '#cfcabd', at = [0, 13.6, 39.7, 40.9, 42.2, 46.24, STAND.to];
+  for (let k = 1; k <= STAND.rows; k++) {
+    const out = STAND.foot + (k - 1) * STAND.run, wall = side(standAt(0, out), standAt(1, out));
+    for (let i = 1; i < at.length; i++) { const [a, b] = [at[i - 1], at[i]]; s.shape(wall, [[a, rowHeight(a, k - 1)], [b, rowHeight(b, k - 1)], [b, rowHeight(b, k)], [a, rowHeight(a, k)]], { color: RISER }); }
+  }
+  // The planes of the avenue stand in square stone frames on its upper edge.
+  const upper = side(standAt(0, FRAMES.out), standAt(1, FRAMES.out));
+  for (const a of FRAMES.at) {
+    const y = avenueHeight(a);
+    s.box(upper, [a - .41, a + .41], [-.38, .38], [y - .3, y + .06], { color: KERB }); s.level([block(upper, [a - .29, a + .29], [-.26, .26])], y + .066, { color: '#8c7455' });
+  }
+  // A pale stone at the foot of every hedge, and a low wall at the eastern end.
+  for (const a of HEDGES) s.box(side(standAt(0, 1), standAt(1, 1)), [a - .3, a + .3], [-.2, .2], [footHeight(a) - .05, footHeight(a) + .5], { color: KERB });
+  ridge(s, standAt(STAND.to + .1, .8), standAt(STAND.to + .1, STAND.kerb), [[0, CAGE + .16], [.06, CAGE + .2], [.875, avenueHeight(STAND.to) + .14], [1, avenueHeight(STAND.to) + .14]], CAGE - .1, .1, CONCRETE);
+  for (const a of [8.8, 28.9]) lamp(s, side(standAt(a, .75), standAt(a + 1, .75)), 0, 0, 4.2);
+
+  // The slope west of it: a wall at its lower end, and bollards along its upper edge.
+  const [[a0, o0], [a1, o1]] = CHEEK, end = SLOPE_TOP.at(-1);
+  ridge(s, standAt(a0, o0), standAt(a1, o1), [[0, RIM + .1], [1, RIM + .1]], 0, .08, STONE); ridge(s, standAt(a1, o1), standAt(end[0], end[1]), [[0, RIM + .1], [1, RIM + .04]], .3, .08, STONE);
+  for (let k = 0, left = 1.5, i = 1; k < 9 && i < SLOPE_TOP.length; k++, left += 1.42) {
+    let [p, q] = [SLOPE_TOP[i - 1], SLOPE_TOP[i]], long = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    while (left > long && ++i < SLOPE_TOP.length) { left -= long; [p, q] = [SLOPE_TOP[i - 1], SLOPE_TOP[i]]; long = Math.hypot(q[0] - p[0], q[1] - p[1]); }
+    if (i >= SLOPE_TOP.length) break;
+    const place = [0, 1, 2].map(n => p[n] + (q[n] - p[n]) * left / long);
+    s.post(side(standAt(place[0], place[1]), standAt(place[0] + 1, place[1])), 0, .12, [place[2] - .1, place[2] + .5], .055, { color: '#444b4f', sides: 6 });
+  }
+
+  // Three low steps up to the pitches, the wall that goes down with the ground at their southern end, the kerb beside the way up to the road.
+  const { at: [first, second, third], from, to } = LOW_STEPS;
+  [first, second, third].forEach((v, k) => s.wall(side(inStadium(to, -v), inStadium(from, -v)), CAGE * k / 3, CAGE * (k + 1) / 3, { color: '#a08a80' }));
+  for (const u of [from, to]) ridge(s, inStadium(u, -.8), inStadium(u, -1.6), [[0, .06], [.18, .1], [.82, CAGE + .05], [1, CAGE + .05]], -.05, .1, KERB);
+  ridge(s, inStadium(SOUTH_END, -.05), inStadium(from, -.05), [0, .2, .4, .6, .8, 1].map(t => [t, pavedHeight(SOUTH_END + (from - SOUTH_END) * t, -.05) + .1 * (1 - t)]), 0, .06, STONE);
+  const kerb = (CLIMB.from + 2.9) / (CLIMB.to + .25 + 2.9), high = climbHeight(CLIMB.us[1], CLIMB.to);
+  ridge(s, inStadium(CLIMB.us[1] + .1, -2.9), inStadium(CLIMB.us[1] + .1, CLIMB.to + .25), [[0, CAGE + .1], [kerb, CAGE + .1], [1, high + .08]], CAGE - .1, .1, KERB);
+  for (const u of [78.4, 79.7]) s.post(side(inStadium(u, -25), inStadium(u + 1, -25)), 0, 0, [high - .15, high + .45], .055, { color: '#444b4f', sides: 6 });
+  s.raise = CAGE * 64;
+  const row = side(standAt(41.9, -3.9), standAt(43.6, -7.9));                       // yellow bicycles for hire
+  for (let k = 0; k < 7; k++) bicycle(s, row, .3 + k * .42, .1, '#e9bd2f');
+  s.raise = 0;
+
+  // The walls that are left, and the stairs the game has through them in the east.
+  for (const { id, polygon } of SPORTS_COLLIDERS) if (!isOldStand({ id }) && !isOldWest({ id })) s.body(polygon, 0, 1, { color: STONE, style: 'slabs', bay: 2.4 });
+  for (const { frame, u, width, run, steps } of SPORTS_SIDE_ENTRIES.slice(0, 1)) for (let k = 0; k < steps; k++) {
+    const [near, far] = [k, k + 1].map(n => -run * n / steps), half = width / 2;
+    s.body([frame.at(u - half, far), frame.at(u + half, far), frame.at(u + half, near), frame.at(u - half, near)], 0, RIM * (1 - k / steps), { color: '#d9d4c7' });
+  }
+}
+
 /**
- * All of it as two bodies: one that stands on the floor of the stadium, one that
- * follows the ground around it. `heightAt(x, z)` tells how high the hills are.
+ * All of it as bodies: one that stands on the floor of the stadium, one that follows
+ * the ground around it, and with hills the stands north and west of it. `heightAt(x, z)` tells how high they are.
  */
 export function* sportsSteps(heightAt) {
-  const sunken = new Shell({ floor: FLOOR }), around = new Shell(), level = .5, rim = inStadium(74, -.05);
-  stadium(sunken); yield;
-  grounds(around, ({ x, z }) => { around.raise = heightAt ? Math.round((heightAt(x, z) - level) * 64) : 0; }); yield;
-  return [{ id: 'sports_stadium', shell: sunken, level: heightAt?.(...rim) ?? 0 }, { id: 'sports_grounds', shell: around, level: heightAt ? level : 0 }];
+  const sunken = new Shell({ floor: FLOOR }), around = new Shell(), level = .5, rim = inStadium(74, .5), ground = (x, z) => standSurface(x, z) ?? westSurface(x, z) ?? heightAt(x, z);
+  stadium(sunken, !!heightAt); yield;
+  grounds(around, ({ x, z }) => { around.raise = heightAt ? Math.round((ground(x, z) - level) * 64) : 0; }, !!heightAt); yield;
+  const stand = new Shell({ floor: FLOOR });                    // as high as the hills under it, so both spread alike with the distance
+  if (heightAt) { northStand(stand); yield; westSide(stand); yield; }
+  return [{ id: 'sports_stadium', shell: sunken, level: heightAt?.(...rim) ?? 0 }, { id: 'sports_grounds', shell: around, level: heightAt ? level : 0 }, ...heightAt ? [{ id: 'sports_stand', shell: stand, level: RIM }] : []];
 }
 /** Today's goals, hoops, fences and benches, which stand elsewhere. */
 export const OLD_SPORTS = /^fac_(stadium|basketball|tennis|south_court|biryong_parking)_details_/;

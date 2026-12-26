@@ -69,10 +69,8 @@ export const BLOCK_PATH = freeze([[-18.4, 7.15], [-18.75, 7.75], [-22.75, 5.2], 
 
 // ------------------------------------------------------------------- the yard --
 
-/** Asphalt between the end of the basement and the road to the stadium, an island in its mouth, and a few places for cars. */
-export const YARD = freeze([[4.8, -21.1], [podiumEdge(PODIUM_END), PODIUM_END - .02], ...measured([[-.24, -21.6], [-.24, -22.2], [-1.22, -22.04], [-2.55, -22.6], [-3.68, -23.43], [-4.35, -24.04], [-5.5, -25.7], [-6.2, -26.9], [-6.8, -28.6]]), [-12.4, -31.3], [6.9, -31.3], [6.9, -25.5], [4.75, -25.45]]);
-export const ISLAND = freeze([[-2.6, -30.6], [-5.3, -30.4], [-5.5, -28.3], [-4.8, -26.9], [-3.6, -26], [-.2, -26], [-1.4, -28.4]]);
-export const YARD_BAYS = Object.freeze({ from: [6.7, -27.3], to: [.7, -27.3], deep: 2.6, pitch: 1.5, lean: 1.1 });
+/** Asphalt between the end of the basement and the bays and the island beside the road to the stadium (stadium-road.js). */
+export const YARD = freeze([[4.8, -21.1], [podiumEdge(PODIUM_END), PODIUM_END - .02], ...measured([[-.24, -21.6], [-.24, -22.2], [-1.22, -22.04], [-2.55, -22.6], [-3.68, -23.43], [-4.35, -24.04], [-5.5, -25.7], [-6.2, -26.9], [-6.8, -28.6]]), [-11.1, -28.9], [-2.4, -28.76], [-2.4, -26.2], [4.76, -26.1]]);
 
 // ---------------------------------------------------- what nobody walks through --
 

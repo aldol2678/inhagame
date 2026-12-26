@@ -1,4 +1,6 @@
-import { block as area, inward, keepsShape, moved, partOf, wallFrom, wallsOf } from './building-shapes.js';
+import { block as area, inward, moved, partOf, wallFrom, wallsOf } from './building-shapes.js';
+import { COLLEGE } from './college-houses.js';
+import { bump, deepOf, dice, flat, isBox, longest, pick, sizeOf, skin, upstairs } from './neighbour-kit.js';
 
 // The houses around the campus: small apartment houses, shops, schools, blocks of
 // flats, towers. Where they stand, their outlines and some of their floors are
@@ -12,45 +14,7 @@ const FLAT = ['#58a483', '#4f9d78', '#62ab8b', '#56a07f', '#a7aaa5', '#bcb8ac', 
 const TILED = ['#4a83b8', '#b95a46', '#64707a', '#cf7d4c', '#4f9075', '#3f6f9f'];
 const FAR_FLATS = ['#efece2', '#e6e4de', '#ece5d4', '#dfe3e2'];
 const SIGNS = ['#d8584a', '#3f7fb5', '#e0a93c', '#4b9b78', '#6b5c93', '#e8e4d8', '#40505a', '#cf6f8c', '#2f8f9a'];
-const STONE = ['#b7b1a4', '#a9a79f', '#c4baa6', '#9c958a'], DOOR = ['#5f6f76', '#7a5a48', '#4d5b57', '#8b9296'], TANK = ['#4b86c4', '#e3bd4d', '#d9dcdb'];
-
-/** Numbers that belong to a place: the same house looks the same every time. */
-const dice = (x, z) => k => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
-const pick = (list, chance) => list[Math.min(list.length - 1, Math.floor(chance * list.length))];
-const sizeOf = ring => Math.abs(ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p.x * q.z - q.x * p.z; }, 0)) / 2;
-const isBox = walls => walls.length === 4 && walls.every((wall, i) => Math.abs(wall.along.x * walls[(i + 1) % 4].along.x + wall.along.z * walls[(i + 1) % 4].along.z) < .2);
-const longest = walls => walls.reduce((best, wall) => wall.length > best.length ? wall : best);
-
-/** One face from below the ground up to `y1`; the rows of windows are counted from the floor of the house. */
-function skin(s, wall, low, y0, y1, { color, style, bay = 2.4, floors = 1, least = 1.5, ...rest }) {
-  const a = wall.at(0), b = wall.at(wall.length), across = Math.max(1, Math.round(wall.length / bay)), size = [wall.length / across, (y1 - y0) / floors], foot = (low - y0) / size[1];
-  s.face([[a.x, low, a.z], [b.x, low, b.z], [b.x, y1, b.z], [a.x, y1, a.z]], [wall.out.x, 0, wall.out.z], {
-    color, style: wall.length < least ? 'plain' : style, cells: [[0, foot], [across, foot], [across, floors], [0, floors]], size, many: [across, floors],
-    seed: Math.round(Math.abs(a.x * 13.7 + a.z * 21.1 + y0 * 3.3)) % 61, ...rest
-  });
-}
-
-/** A flat roof whose rim is the top of the walls, which end at `y`. */
-function flat(s, ring, y, color, { rim = .32, wide = .2, cap = '#e9e5da' } = {}) {
-  if (rim && keepsShape(ring, moved(ring, -wide - .1))) s.roof([ring], y - rim, { color, rim, wide, cap, shade: 0 });
-  else { s.level([ring], y, { color, style: 'roof' }); s.shades([ring], y); }
-}
-/** What stands on it: the head of the stairs and a water tank. */
-function upstairs(s, front, deep, y, color, d) {
-  if (front.length < 3 || deep < 3) return;
-  const right = d(21) < .5, u = right ? front.length - .5 : .5, wide = 1.5 + d(22) * .5, us = right ? [u - wide, u] : [u, u + wide], v = -deep * .5 - .2;
-  s.box(front, us, [v - .85, v + .85], [y, y + 1.15], { color, lid: { color: '#c9c6bb' } });
-  if (d(23) < .55 && front.length > 4.2) { const at = right ? 1.1 : front.length - 1.1; s.box(front, [at - .38, at + .38], [v - .38, v + .38], [y + .12, y + .9], { color: pick(TANK, d(24)) }); }
-}
-/** Something flat on a wall: a board, a roof over a door, a cooling unit. Its back is left out. */
-function bump(s, wall, [u0, u1], out, [y0, y1], { color, under = true }) {
-  const lid = area(wall, [u0, u1], [0, out]);
-  s.wall(partOf(wall, u0, u1, out), y0, y1, { color });
-  s.wall(inward(wall, u0, 0, out), y0, y1, { color }); s.wall(inward(wall, u1, out, 0), y0, y1, { color });
-  s.level([lid], y1, { color });
-  if (under) s.level([lid], y0, { up: false, color, open: .55 });
-}
-const deepOf = (ring, front) => ring.reduce((most, { x, z }) => { const p = front.at(0); return Math.max(most, (p.x - x) * front.out.x + (p.z - z) * front.out.z); }, 0);
+const STONE = ['#b7b1a4', '#a9a79f', '#c4baa6', '#9c958a'], DOOR = ['#5f6f76', '#7a5a48', '#4d5b57', '#8b9296'];
 
 /** A door in its frame with a small roof over it. */
 function door(s, front, u, d, { high = 1.12, roof = true } = {}) {
@@ -316,7 +280,7 @@ function shed(s, h) {
 }
 
 /** Height of a floor and of what comes on top of the last one, for a house whose height nobody measured. */
-const TALL = Object.freeze({ villa: [1.5, .35], block: [1.62, .5], school: [1.95, .5], flats: [1.42, .4], tower: [1.55, .8], hall: [1.9, .6], market: [2.35, .8], church: [1.8, 0], shed: [1.35, .15], cafe: [1.8, .35], office: [1.62, .5], strips: [2, 0], grey: [1.6, .45], glass: [2.4, 0], bricks: [1.74, .6] });
+const TALL = Object.freeze({ villa: [1.5, .35], block: [1.62, .5], school: [1.95, .5], flats: [1.42, .4], tower: [1.55, .8], hall: [1.9, .6], market: [2.35, .8], church: [1.8, 0], shed: [1.35, .15], cafe: [1.8, .35], office: [1.62, .5], strips: [2, 0], grey: [1.6, .45], glass: [2.4, 0], bricks: [1.74, .6], ...Object.fromEntries(Object.entries(COLLEGE).map(([look, { tall }]) => [look, tall])) });
 const highOf = (look, floors) => floors * TALL[look][0] + TALL[look][1];
 export const heightOf = ({ look, floors, height }) => height || highOf(look, floors);
 /** How the windows of a far house lie: rooms, bands of balconies, hardly any. */
@@ -325,11 +289,11 @@ const FRONTS = Object.freeze({ villa: 0, block: 0, school: 0, church: 0, flats: 
 /** The same house from afar, as a box: its height, colours, whether it has a ridge, and how its windows lie. */
 export function boxLook({ x, z, wide, deep, look, floors, height = 0 }) {
   const d = dice(x, z), small = (look === 'villa' && floors <= 2 && wide * deep < 34 && d(2) < .62) || (look === 'shed' && d(2) < .6);
-  const wall = look === 'glass' ? '#6f9ea3' : look === 'tower' || look === 'flats' ? pick(FAR_FLATS, d(1)) : pick(look === 'villa' || look === 'shed' ? VILLA : look === 'school' ? ['#f0efe9', '#e6dfd0'] : BLOCK, d(1));
-  return { high: heightOf({ look, floors, height }), gable: small, wall, roof: small ? pick(TILED, d(4)) : look === 'glass' || look === 'tower' || look === 'flats' ? '#a9b0ae' : pick(FLAT, d(5)), front: FRONTS[look] };
+  const wall = look === 'glass' ? '#6f9ea3' : look === 'tower' || look === 'flats' ? pick(FAR_FLATS, d(1)) : pick(look === 'villa' || look === 'shed' ? VILLA : look === 'school' ? ['#f0efe9', '#e6dfd0'] : COLLEGE[look] ? [COLLEGE[look].wall] : BLOCK, d(1));
+  return { high: heightOf({ look, floors, height }), gable: small, wall, roof: small ? pick(TILED, d(4)) : look === 'glass' || look === 'tower' || look === 'flats' ? '#a9b0ae' : pick(FLAT, d(5)), front: FRONTS[look] ?? 0 };
 }
 
-const DRAW = Object.freeze({ villa, block, school, flats, tower, hall, market, church: chapel, shed, cafe, office, strips, grey, glass: tower, bricks });
+const DRAW = Object.freeze({ villa, block, school, flats, tower, hall, market, church: chapel, shed, cafe, office, strips, grey, glass: tower, bricks, ...Object.fromEntries(Object.entries(COLLEGE).map(([look, { draw }]) => [look, draw])) });
 
 /**
  * Draws one house. `low` is how far its walls reach below its floor, `height` a

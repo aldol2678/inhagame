@@ -60,18 +60,23 @@ function eachUnder(list, at, visit) {
 /**
  * The outer edge of everything that is asphalt, as short pieces. Roads overlap
  * where they meet, so an edge counts only where no other asphalt lies beyond it.
+ * Where a road of the look ends, one of the game may go on under grass or soil of
+ * the look: with `shown`, which tells whether a place is seen as asphalt, that one
+ * does not count either.
  */
-export function* edgeSteps(faces, isAsphalt) {
-  const CELL = 4, FAR = 1 << 20, cells = new Map(), list = [], shared = new Set(), points = new Map();      // `list`: x and z of three corners, anticlockwise from above
+export function* edgeSteps(faces, isAsphalt, shown = null) {
+  const CELL = 4, FAR = 1 << 20, cells = new Map(), list = [], of = [], shared = new Set(), points = new Map();      // `list`: x and z of three corners, anticlockwise from above; `of`: which triangle that is
+  let own = Infinity;                                   // where the triangles of the look begin in it
   const cellOf = (x, z) => Math.floor(x / CELL) * FAR + Math.floor(z / CELL), side = (from, to) => from * 0x4000000 + to;
   const pointOf = (x, z) => { const key = Math.round(x * 50) * FAR * 4 + Math.round(z * 50); let n = points.get(key); if (n === undefined) points.set(key, n = points.size); return n; };
   for (let t = 0; t < faces.count; t++) {
     if (t % 4096 === 4095) yield;
     if (!isAsphalt(t) || faces.normals[t * 3 + 1] < .8) continue;
+    if (t >= faces.laid && own === Infinity) own = list.length;
     const c = faces.corners, at = t * 9, bx = c[at + 3], bz = c[at + 5], from = list.length;
     let ax = c[at], az = c[at + 2], cx = c[at + 6], cz = c[at + 8];
     if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) < 0) [ax, az, cx, cz] = [cx, cz, ax, az];
-    list.push(ax, az, bx, bz, cx, cz);
+    list.push(ax, az, bx, bz, cx, cz); of.push(t);
     const i1 = Math.floor(Math.max(ax, bx, cx) / CELL), j0 = Math.floor(Math.min(az, bz, cz) / CELL), j1 = Math.floor(Math.max(az, bz, cz) / CELL);
     for (let i = Math.floor(Math.min(ax, bx, cx) / CELL); i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const cell = cells.get(i * FAR + j);
@@ -81,12 +86,21 @@ export function* edgeSteps(faces, isAsphalt) {
     shared.add(side(a, b)); shared.add(side(b, d)); shared.add(side(d, a));
   }
   const inside = (px, pz, qx, qz, x, z) => (qx - px) * (z - pz) - (qz - pz) * (x - px) >= 0;
+  const holds = (n, x, z) => inside(list[n], list[n + 1], list[n + 2], list[n + 3], x, z) && inside(list[n + 2], list[n + 3], list[n + 4], list[n + 5], x, z) && inside(list[n + 4], list[n + 5], list[n], list[n + 1], x, z);
+  /** 0 where no asphalt lies, 1 where only one of the game does, 2 on a road of the look. */
   const covered = (x, z) => {
-    for (const n of cells.get(cellOf(x, z)) ?? []) {
-      const ax = list[n], az = list[n + 1], bx = list[n + 2], bz = list[n + 3], cx = list[n + 4], cz = list[n + 5];
-      if (inside(ax, az, bx, bz, x, z) && inside(bx, bz, cx, cz, x, z) && inside(cx, cz, ax, az, x, z)) return true;
+    let by = 0;
+    for (const n of cells.get(cellOf(x, z)) ?? []) if (holds(n, x, z)) { if (n >= own) return 2; by = 1; }
+    return by;
+  };
+  /** How high the uppermost of these faces lies at a place. */
+  const topAt = (x, z) => {
+    let top = -Infinity;
+    for (const n of cells.get(cellOf(x, z)) ?? []) if (holds(n, x, z)) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = faces.corners.subarray(of[n / 6] * 9, of[n / 6] * 9 + 9), area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+      top = Math.max(top, ay + ((by - ay) * ((x - ax) * (cz - az) - (z - az) * (cx - ax)) + (cy - ay) * ((bx - ax) * (z - az) - (bz - az) * (x - ax))) / area);
     }
-    return false;
+    return top;
   };
   const edges = [];
   for (let from = 0; from < list.length; from += 6) for (let k = 0; k < 6; k += 2) {
@@ -95,26 +109,26 @@ export function* edgeSteps(faces, isAsphalt) {
     if (long < 1e-4 || shared.has(side(pointOf(qx, qz), pointOf(px, pz)))) continue;
     const parts = Math.max(1, Math.ceil(long / 1.5)), nx = (qz - pz) / long, nz = -(qx - px) / long;    // to the outside
     for (let n = 0; n < parts; n++) {
-      const a = n / parts, b = (n + 1) / parts, m = (a + b) / 2;
-      if (covered(px + (qx - px) * m + nx * .04, pz + (qz - pz) * m + nz * .04)) continue;
+      const a = n / parts, b = (n + 1) / parts, m = (a + b) / 2, mx = px + (qx - px) * m, mz = pz + (qz - pz) * m, beyond = covered(mx + nx * .04, mz + nz * .04);
+      if (beyond === 2 || beyond === 1 && !(shown && from >= own && !shown(mx + nx * .5, mz + nz * .5) && !shown(mx + nx * .9, mz + nz * .9))) continue;
       edges.push([px + (qx - px) * a, pz + (qz - pz) * a, px + (qx - px) * b, pz + (qz - pz) * b]);
     }
   }
-  return edges;
+  return Object.assign(edges, { topAt });
 }
 export const asphaltEdges = (faces, isAsphalt) => finish(edgeSteps(faces, isAsphalt));
 
-/** What lies on top at every map point: its kind, height and row of `paints`, and whether asphalt lies there or below. */
+/** What lies on top at every map point: its kind, height and row of `paints`, and whether that is asphalt, painted lines left out. */
 export function* surfaceSteps({ faces, paints }) {
   const count = CAMPUS_MAP.columns * CAMPUS_MAP.rows;
-  const top = new Float32Array(count).fill(-Infinity), kind = new Uint8Array(count).fill(255), look = new Uint16Array(count), road = new Uint8Array(count);
+  const top = new Float32Array(count).fill(-Infinity), kind = new Uint8Array(count).fill(255), look = new Uint16Array(count), bed = new Float32Array(count).fill(-Infinity), road = new Uint8Array(count);
   let work = 0;
   for (let t = 0; t < faces.count; t++) {
     const tag = faces.tags[t], { kind: own, shaped } = paints[tag];
     if (faces.normals[t * 3 + 1] < (shaped ? .2 : .8)) continue;
     eachUnder(faces.corners, t * 9, (k, y) => {
       work++;
-      if (own === KIND.asphalt) road[k] = 1;
+      if (own !== KIND.marking && y >= bed[k]) { bed[k] = y; road[k] = own === KIND.asphalt ? 1 : 0; }
       if (y >= top[k]) { top[k] = y; kind[k] = own; look[k] = tag; }
     });
     if (work > 40000) { work = 0; yield; }
@@ -140,15 +154,17 @@ export function* campusMapSteps(data, { faces, paints, plants = [], walls = [], 
     const dx = bx - ax, dz = bz - az, t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1));
     return far(x - ax - dx * t, z - az - dz * t);
   };
-  // A plaza laid over a road hides the road and its kerb; painted lines do not.
-  const isRoad = k => road[k] === 1 && (kind[k] === KIND.asphalt || kind[k] === KIND.marking);
+  // A plaza laid over a road hides the road and its kerb, with lines of its own as well; lines painted on the road do not.
+  const isRoad = k => road[k] === 1;
   const pointAt = (x, z) => Math.min(rows - 1, Math.max(0, Math.floor((z - minZ) / step))) * columns + Math.min(columns - 1, Math.max(0, Math.floor((x - minX) / step)));
-  const edges = (yield* edgeSteps(faces, t => paints[faces.tags[t]].kind === KIND.asphalt)).filter(([ax, az, bx, bz]) => {
-    const long = Math.hypot(bx - ax, bz - az), inX = -(bz - az) / long, inZ = (bx - ax) / long, x = (ax + bx) / 2, z = (az + bz) / 2;
-    return isRoad(pointAt(x + inX * .3, z + inZ * .3)) || isRoad(pointAt(x + inX * .7, z + inZ * .7));
+  const slabs = yield* edgeSteps(faces, t => t >= faces.laid && LAID_ON.has(paints[faces.tags[t]].kind));
+  const roads = yield* edgeSteps(faces, t => paints[faces.tags[t]].kind === KIND.asphalt, (x, z) => isRoad(pointAt(x, z)));
+  const edges = roads.filter(([ax, az, bx, bz]) => {
+    const long = Math.hypot(bx - ax, bz - az), inX = -(bz - az) / long, inZ = (bx - ax) / long, x = (ax + bx) / 2, z = (az + bz) / 2, spot = [x + inX * .06, z + inZ * .06];
+    return (isRoad(pointAt(x + inX * .3, z + inZ * .3)) || isRoad(pointAt(x + inX * .7, z + inZ * .7))) && slabs.topAt(...spot) <= roads.topAt(...spot);
   });
   // Bricks and slabs laid on asphalt have an edge of their own, with the road outside.
-  edges.push(...(yield* edgeSteps(faces, t => t >= faces.laid && LAID_ON.has(paints[faces.tags[t]].kind))).filter(([ax, az, bx, bz]) => {
+  edges.push(...slabs.filter(([ax, az, bx, bz]) => {
     const long = Math.hypot(bx - ax, bz - az), outX = (bz - az) / long, outZ = -(bx - ax) / long, x = (ax + bx) / 2, z = (az + bz) / 2;
     return isRoad(pointAt(x + outX * .5, z + outZ * .5)) && !isRoad(pointAt(x - outX * .5, z - outZ * .5));
   }));

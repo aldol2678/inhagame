@@ -1,6 +1,6 @@
 import { besides, moved, wallFrom, wallsOf } from './building-shapes.js';
 import {
-  ANNEX, BARRIER, BOOTH, boothRing, CANOPY, FRAME, GRASS_ISLAND, HEDGE_ISLANDS, PLANTERS, POLES, postsBelow, SHEDS, SHELTER, SHOP, SIGN_HIGH, SIGN_THICK, SIGN_WALLS, STATION, streetAt, TANK, TILED, tiledRing, VAULT, WASH,
+  ANNEX, BARRIER, BOOTH, boothRing, BUS_STOP, CANOPY, FRAME, GRASS_ISLAND, HEDGE_ISLANDS, PLANTERS, POLES, postsBelow, SHEDS, SHELTER, SHOP, SIGN_HIGH, SIGN_THICK, SIGN_WALLS, STATION, streetAt, TANK, TILED, tiledRing, VAULT, WASH,
   WHITE_POLES, WHITE_POSTS, YARD_WALL, YELLOW_POSTS
 } from './gate-front.js';
 import { engravedStrokes } from './lettering.js';
@@ -67,12 +67,23 @@ export function gateHouse(s) {
   s.around(ring(roof), eave, high, { color: WHITE }); s.level([ring(roof)], eave, { up: false, color: '#b9bab5', open: .6 }); s.roof([ring(roof)], high - .12, { color: '#dfe0dc', rim: .12, wide: .16, shade: .3 });
   s.box(wallsOf(ring(roof))[1], [.9, 1.7], [-1.5, -.9], [high - .1, high + .22], { color: '#cdd2d2' });
 
+  busStop(s);
   const line = wall(PLANTERS[0], PLANTERS.at(-1)), step = line.length / (PLANTERS.length - 1);
   PLANTERS.forEach((_, k) => planter(s, line, k * step));
   const post = ([x, z], top, radius, color) => s.post(line, (x - PLANTERS[0][0]) * line.along.x + (z - PLANTERS[0][1]) * line.along.z, (x - PLANTERS[0][0]) * line.out.x + (z - PLANTERS[0][1]) * line.out.z, [-.05, top], radius, { sides: 5, color });
   for (const p of YELLOW_POSTS) post(p, .42, .05, '#eabf45'); for (const p of POLES) post(p, .42, .045, '#eabf45');
   WHITE_POSTS.forEach((p, k) => post(p, .4, .055, k % 5 === 2 ? '#e08a5e' : '#eef0ec'));
   post(GRASS_ISLAND.stone, .5, .4, '#e9e7e0');
+}
+
+/** The shelter where buses stop: dark glass at the back and at both ends, a bench, a flat pale roof. */
+function busStop(s) {
+  const { s: [from, to], n: [near, far], high } = BUS_STOP, f = wall(streetAt(from, far), streetAt(to, far)), long = to - from, deep = far - near, dark = { color: '#3d444a' }, pane = { color: '#5c6f78', style: 'pane', bay: .82 };
+  for (const u of [.05, long / 2, long - .05]) s.box(f, [u - .04, u + .04], [0, .08], [-.12, high - .1], { ...dark, lid: false });
+  for (const u of [.05, long - .05]) s.box(f, [u - .04, u + .04], [deep - .3, deep - .22], [-.12, high - .1], { ...dark, lid: false });
+  s.box(f, [.09, long - .09], [.02, .05], [.16, high - .16], { ...pane, lid: false }); for (const u of [.03, long - .06]) s.box(f, [u, u + .03], [.08, deep - .3], [.16, high - .16], { ...pane, lid: false });
+  s.box(f, [.3, long - .3], [.14, .42], [.2, .25], { color: '#8a6a52', under: true }); for (const u of [.5, long - .6]) s.box(f, [u, u + .1], [.2, .36], [-.1, .2], { ...dark, lid: false });
+  s.box(f, [-.08, long + .08], [-.06, deep + .06], [high - .1, high], { color: '#dfe3e4', under: { color: '#c9ced0', open: .7 }, lid: { color: '#aeb7bb' } });
 }
 
 /** A roof on four posts, open below; `hole` leaves its middle out. */
@@ -133,7 +144,7 @@ export function* gateYardSteps(s) {
   yield;
 
   // The house with a roof of brown tiles behind, and its lower wing.
-  const [s0, s1] = TILED.s, [n0, n1] = TILED.n, back = tiledRing(), long = wall(streetAt(s0, n0), streetAt(TILED.wing, n0)), deep = Math.abs(n1 - n0), out = long.out.x * .4887 + long.out.z * .8725 > 0 ? -1 : 1, V = v => out > 0 ? [v[0], v[1]] : [-v[1], -v[0]];
+  const [s0, s1] = TILED.s, [n0, n1] = TILED.n, back = ring(tiledRing()), long = wall(streetAt(s0, n0), streetAt(TILED.wing, n0)), deep = Math.abs(n1 - n0), out = long.out.x * .4887 + long.out.z * .8725 > 0 ? -1 : 1, V = v => out > 0 ? [v[0], v[1]] : [-v[1], -v[0]];
   s.around(back, -.12, TILED.eave, { color: '#b98a72', style: 'two_slab', bay: 2.6, tall: 2.35 });
   hipped(s, long, [0, s1 - s0], V([0, deep]), TILED.eave, TILED.ridge); hipped(s, long, [s1 - s0, TILED.wing - s0], V([.8, deep - .8]), TILED.eave, TILED.eave + 1.3);
 }

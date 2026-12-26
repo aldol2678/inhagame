@@ -14,7 +14,7 @@ import { MAIN_HALL_APPROACH } from '../src/main-hall-approach.js';
 
 // The houses of the anime look as plain numbers, and what they take the place of.
 const { pc, app } = await nullApp();
-const [{ drawHouse, ON_HILLS, PLANNED }, { createAnimeBuildings }, { collectGround }, { layRoads }, { parted }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }, { buildCampusFacilities }] =
+const [{ drawHouse, ON_FLAT, ON_HILLS, PLANNED }, { createAnimeBuildings }, { collectGround }, { layRoads }, { parted }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }, { buildCampusFacilities }] =
   await Promise.all([import('../src/anime-canal/building-plans.js'), import('../src/anime-canal/buildings.js'), import('../src/anime-canal/ground-tiles.js'), import('../src/anime-canal/road-plan.js'), import('../src/anime-canal/road-tools.js'), import('../src/anime-canal/lift.js'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js'), import('../src/facility-blockout.js')]);
 const campus = new pc.Entity('CampusCoordinateFrame'), registry = new RenderChunkRegistry();
 campus.setLocalScale(1, 1, -1);
@@ -155,7 +155,8 @@ test('today\'s shells give way, and steps, ways and signs stay', () => {
   // The stairs of 본관 and 정석 go with the hills: on flat ground today's stay, and nothing is drawn in their place.
   const stairs = [...names.keys()].filter(name => /^hall_(stone_foundation|grand_stair_.*)$|^library_canonical_approaches_/.test(name)), flat = createAnimeBuildings({ app, hills: false });
   assert.ok(stairs.length > 6 && stairs.every(goes) && !stairs.some(name => flat.replaces(names.get(name))));
-  assert.equal(flat.status().houses, HOUSES.length);
+  // There the front of 학생회관 stays as well, and a house without one is drawn behind it.
+  assert.deepEqual(ON_FLAT, ['bldg_07_flat']); assert.equal(flat.status().houses, HOUSES.length + ON_FLAT.length);
   flat.destroy();
   // Whatever of today still rises high above a house would show through the new one.
   const left = [];

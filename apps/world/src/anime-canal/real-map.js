@@ -30,21 +30,38 @@ const linesOf = (row, from) => {
   return out;
 };
 
+const LETTERS = Object.fromEntries([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((letter, bits) => [letter, bits]));
+/** Rows of whole numbers from their text: five bits a letter, the lowest first; the sixth tells that the number goes on, its last bit is the sign. The place in column `at` counts from the one in the row before. */
+function rowsFrom(text, at = -1) {
+  let x = 0, z = 0;
+  return text.split(' ').map(word => {
+    const row = [];
+    let value = 0, shift = 0;
+    for (const letter of word) {
+      const bits = LETTERS[letter];
+      value |= (bits & 31) << shift; shift += 5;
+      if (bits < 32) { row.push(value & 1 ? -(value >> 1) : value >> 1); value = shift = 0; }
+    }
+    if (at >= 0) { x = row[at] += x; z = row[at + 1] += z; }
+    return row;
+  });
+}
+
 let unpacked = null;
 /** Streets (with the stretches the look has to draw itself), houses, boxes of the far town, greens and grounds. */
 export function realMap() {
   if (unpacked) return unpacked;
   const { names, kinds, looks, uses, streets, houses, town, greens, treeKinds, trees, grounds, green } = REAL_MAP;
   return unpacked = Object.freeze({
-    streets: streets.map(([name, kind, wide, walk, own, count, ...rest]) => ({
+    streets: rowsFrom(streets).map(([name, kind, wide, walk, own, count, ...rest]) => ({
       name: names[name], kind: kinds[kind], wide: wide / 10, walk: walk / 10, own: !!own,
       open: Array.from({ length: count }, (_, k) => [rest[k * 2] / 10, rest[k * 2 + 1] / 10]), points: linesOf(rest, count * 2)
     })),
-    houses: houses.map(([look, floors, high, made, front, busy, ...rest]) => ({ look: looks[look], floors, high, made: !!made, front, busy: !!busy, ring: linesOf(rest, 0) })),
-    town: town.map(([look, floors, high, made, x, z, wide, deep, turn]) => ({ look: looks[look], floors, high, made: !!made, x: x / 10, z: z / 10, wide: wide / 10, deep: deep / 10, turn: turn * Math.PI / 180 })),
-    greens: greens.map(([dense, ...rest]) => ({ dense: dense / 100, ring: linesOf(rest, 0) })),
-    trees: trees.map(([kind, x, z]) => ({ kind: treeKinds[kind], x: x / 10, z: z / 10 })),
-    grounds: grounds.map(([use, ...rest]) => ({ use: uses[use], ring: linesOf(rest, 0) })),
+    houses: rowsFrom(houses, 6).map(([look, floors, high, made, front, busy, ...rest]) => ({ look: looks[look], floors, high, made: !!made, front, busy: !!busy, ring: linesOf(rest, 0) })),
+    town: rowsFrom(town, 4).map(([look, floors, high, made, x, z, wide, deep, turn]) => ({ look: looks[look], floors, high, made: !!made, x: x / 10, z: z / 10, wide: wide / 10, deep: deep / 10, turn: turn * Math.PI / 180 })),
+    greens: rowsFrom(greens, 1).map(([dense, ...rest]) => ({ dense: dense / 100, ring: linesOf(rest, 0) })),
+    trees: rowsFrom(trees, 1).map(([kind, x, z]) => ({ kind: treeKinds[kind], x: x / 10, z: z / 10 })),
+    grounds: rowsFrom(grounds, 1).map(([use, ...rest]) => ({ use: uses[use], ring: linesOf(rest, 0) })),
     green
   });
 }

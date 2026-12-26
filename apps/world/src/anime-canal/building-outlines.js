@@ -5,7 +5,7 @@ import { neighbourHouses } from './neighbours.js';
 import { PLACED } from './placed-houses.js';
 
 const OWN_SHAPE = 'bldg_07';     // 학생회관 stands beside its outline in the campus data
-const TOWER = 'bldg_biryong';    // 비룡탑 is no house of the campus data
+const OTHERS = ['bldg_biryong', 'sports_stand'];      // 비룡탑 and the covered stand of the stadium are no houses of the campus data
 const LEAST = 1;                 // what rises less throws no shade worth painting
 
 const HOUSES = [
@@ -26,7 +26,7 @@ export function buildingOutlines(blocks = {}) {
     return [...outline, ...bodies.filter(body => body.height > Math.max(low, LEAST))];
   });
   return [
-    ...houses, { ring: REAR_RING, height: 9 }, ...(blocks[TOWER] ?? []).filter(({ height }) => height > LEAST),
+    ...houses, { ring: REAR_RING, height: 9 }, ...OTHERS.flatMap(id => blocks[id] ?? []).filter(({ height }) => height > LEAST),
     ...neighbourHouses().map(house => ({ ring: house.ring, height: heightOf(house) })).filter(({ height }) => height > LEAST)
   ].filter(({ ring }) => ring?.length > 2);
 }

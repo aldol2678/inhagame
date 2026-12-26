@@ -16,21 +16,26 @@ const water=[projectPolygon(getCanonicalLandmark('lmk_inkyung_pond').polygon),
 // This persistent foundation is not garden decoration. Keep it below the lawn
 // (.018), paving (.020+) and water (.025), without changing gameplay grounding.
 // Water keeps its exact boundary and own material; lowered areas are never capped.
+const material=()=>surface('#8b9274');
+const addMesh=(root,name,data)=>{
+  const mesh=pc.createMesh(pc.Application.getApplication().graphicsDevice,data.positions,{normals:data.normals,indices:data.indices});
+  const entity=new pc.Entity(name);
+  entity.addComponent('render',{type:'asset',castShadows:false,meshInstances:[new pc.MeshInstance(mesh,material())]});
+  root.addChild(entity);entity.on('destroy',()=>mesh.destroy());return entity;
+};
+/** The upright sides of one lowered area. */
+export function buildCampusTerrainSides(root,id){
+  const q=depressions.find(q=>q.id===id);
+  addMesh(root,`campus_terrain_${q.id}_sides`,buildCampusTerrainSidesGeometry(q.polygon,q.floor));
+}
 export function buildCampusTerrain(root,bounds){
   const data=buildCampusTerrainGeometry(bounds,[...water,...depressions.map(q=>q.polygon)]);
-  const material=surface('#8b9274');
-  const addMesh=(name,data)=>{
-    const mesh=pc.createMesh(pc.Application.getApplication().graphicsDevice,data.positions,{normals:data.normals,indices:data.indices});
-    const entity=new pc.Entity(name);
-    entity.addComponent('render',{type:'asset',castShadows:false,meshInstances:[new pc.MeshInstance(mesh,material)]});
-    root.addChild(entity);entity.on('destroy',()=>mesh.destroy());return entity;
-  };
-  const terrain=addMesh('campus_terrain',data);
+  const terrain=addMesh(root,'campus_terrain',data);
   // Plain floor surfaces only. Existing stairs, ramps, courts and walls retain
   // their own render/collision authority and can be restored independently.
   for(const q of depressions){
-    polygon(root,`campus_terrain_${q.id}_floor`,q.polygon,material,{y:q.floor});
-    addMesh(`campus_terrain_${q.id}_sides`,buildCampusTerrainSidesGeometry(q.polygon,q.floor));
+    polygon(root,`campus_terrain_${q.id}_floor`,q.polygon,material(),{y:q.floor});
+    buildCampusTerrainSides(root,q.id);
   }
   return terrain;
 }

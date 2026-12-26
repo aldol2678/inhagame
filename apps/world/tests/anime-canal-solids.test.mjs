@@ -5,6 +5,8 @@ import { OBSTACLES, WORLD_BOUNDS } from '../src/campus-layout.js';
 import { WALK_SHAPE } from '../src/player-dimensions.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
 import { triangulatePolygon } from '../src/reality-adapter.js';
+import { hallAt } from '../src/anime-canal/student-hall.js';
+import { STAIR_WAY, WALK_PART } from '../src/anime-canal/student-yard.js';
 import { campusObstacles, cameraObstaclesNear, cameraSafeFraction, canOccupy, moveAroundObstacles, resolveHeight } from '../src/world-collision.js';
 
 // What nobody walks through while the look is shown, and that nothing of it is left afterwards.
@@ -39,8 +41,11 @@ test('every new obstacle is a sound outline, and none lies in the way of a route
   for (const { id, polygon, minY, maxY } of all) { assert.doesNotThrow(() => triangulatePolygon(polygon), id); assert.ok(maxY > minY && Number.isFinite(minY + maxY), id); }
   assert.equal(new Set([...OBSTACLES, ...all].map(({ id }) => id)).size, new Set(OBSTACLES.map(({ id }) => id)).size + all.length);
   const free = (p, what) => { const solid = all.find(({ polygon, minY }) => minY < .5 && polygonOverlap(p.x, p.z, polygon, WALK_SHAPE.radius)); assert.equal(solid, undefined, `${what} at ${p.x}, ${p.z} in ${solid?.id}`); };
-  // The road behind 본관 and the lane before 5호관 are walked where the look draws them.
-  for (const { id, points } of campusNavPolylines()) { const way = fiveWay(rightWay(points.map(({ x, z }) => [x, z]))).map(([x, z]) => ({ x, z })); for (let i = 1; i < way.length; i++) {
+  const isAt = ([x, z], place) => { const p = hallAt(...place); return Math.hypot(p.x - x, p.z - z) < .1; }, pairOf = place => { const { x, z } = hallAt(...place); return [x, z]; };
+  const aroundStair = way => way.flatMap((p, i) => i && isAt(way[i - 1], WALK_PART[0]) && isAt(p, WALK_PART[1]) ? [...STAIR_WAY.slice(1, -1).map(pairOf), p] : [p]);
+  // The road behind 본관 and the lane before 5호관 are walked where the look draws them, and the walk to the back gate begins round the foot of the stair of 학생회관, as the guide leads there.
+  assert.ok(campusNavPolylines().some(({ points }) => aroundStair(points.map(({ x, z }) => [x, z])).length === points.length + STAIR_WAY.length - 2));
+  for (const { id, points } of campusNavPolylines()) { const way = aroundStair(fiveWay(rightWay(points.map(({ x, z }) => [x, z])))).map(([x, z]) => ({ x, z })); for (let i = 1; i < way.length; i++) {
     const a = way[i - 1], b = way[i], many = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .25);
     for (let k = 0; k <= many; k++) free({ x: a.x + (b.x - a.x) * k / many, z: a.z + (b.z - a.z) * k / many }, id);
   } }

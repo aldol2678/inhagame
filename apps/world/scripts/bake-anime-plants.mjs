@@ -12,12 +12,12 @@ import { peoplesWays } from './anime-peoples-ways.mjs';
 const { pc, app } = await nullApp();
 const load = async names => Object.assign({}, ...await Promise.all(names.map(name => import(`../src/${name}.js`))));
 const {
-  MATCHING_TREE, SITE_FEATURES, BUILDINGS, CAMPUS_ROADS, BACK_ROADS, BACK_TREES, BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_ROADSIDE_ASSETS, WALKWAY_PROPS, NORTH_LANES, FIVE_FRONT_TREES, GATE_DORM_CORRIDORS,
-  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK, frontSolids, isOldFront, keptSolids, gardenSolids, lawSolids, movedSolids, aircraftSolids, rearSolids, backSolids, studentSolids, towerSolids, hillWalk, placed,
+  MATCHING_TREE, SITE_FEATURES, BUILDINGS, CAMPUS_ROADS, BACK_ROADS, BACK_TREES, BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_ROADSIDE_ASSETS, NORTH_LANES, FIVE_FRONT_TREES, GATE_DORM_CORRIDORS,
+  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK, frontSolids, isOldFront, keptSolids, gardenSolids, lawSolids, movedSolids, aircraftSolids, rearSolids, backSolids, studentSolids, towerSolids, standSolids, westSolids, eastSolids, gateSolids, hillWalk, placed,
   KIND, collectGround, layRoads, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps, insideRing, campusLamps, buildingOutlines, PLANT_SHAPES, HEDGE_LENGTH, cloudsOf, packPlants, unpackPlants, growPlants, paintCampusMap, POND_RING, realMap, sosungWestTransition, CORE, INKYUNG_NORTH_SHORE, SHORE_WALK, loadLiftField
 } = await load(['matching-tree-layout', 'basic-campus', 'campus-road-layout', 'back-gate-layout', 'back-furniture-layout', 'back-roadside-layout', 'north-campus-layout', 'main-gate-road-layout',
-  'library-garden-layout', 'north-walkway-layout', 'campus-layout', 'roadview-layout', 'campus-relief', 'main-hall-approach', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
-  'anime-canal/hall-front', 'anime-canal/library-front', 'anime-canal/library-garden', 'anime-canal/law-front', 'anime-canal/placed-houses', 'anime-canal/aircraft', 'anime-canal/hall-back', 'anime-canal/student-hall', 'anime-canal/tower-square', 'anime-canal/raised-ground', 'anime-canal/solids', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list', 'anime-canal/real-map', 'anime-canal/campus-ways', 'anime-canal/lift', 'inkyung-north-shore-layout']);
+  'library-garden-layout', 'campus-layout', 'roadview-layout', 'campus-relief', 'main-hall-approach', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
+  'anime-canal/hall-front', 'anime-canal/library-front', 'anime-canal/library-garden', 'anime-canal/law-front', 'anime-canal/placed-houses', 'anime-canal/aircraft', 'anime-canal/hall-back', 'anime-canal/student-front', 'anime-canal/tower-square', 'anime-canal/gate-front', 'anime-canal/north-stand', 'anime-canal/stadium-west', 'anime-canal/five-east', 'anime-canal/raised-ground', 'anime-canal/solids', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list', 'anime-canal/real-map', 'anime-canal/campus-ways', 'anime-canal/lift', 'inkyung-north-shore-layout']);
 const { WALK_SHAPE } = await import('../src/player-dimensions.js'), OUT = new URL('../src/anime-canal/plant-data.js', import.meta.url);
 
 // ------------------------------------------------------- what the game has --
@@ -73,8 +73,9 @@ function nearby(entries, reach) {
   }
   return (x, z) => cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? [];
 }
-const walls = nearby(buildingOutlines().map(({ ring }) => ({ points: ring })), 4);
-const obstacles = nearby([...keptSolids(OBSTACLES), ...frontSolids(), ...gardenSolids(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...backSolids(), ...towerSolids(), ...studentSolids().filter(({ minY }) => minY < 2)].map(({ id, polygon, minX: a, maxX: b, minZ: c, maxZ: d }) => ({ id, points: polygon ?? [{ x: a, z: c }, { x: b, z: c }, { x: b, z: d }, { x: a, z: d }] })), 2);
+// The little houses in the yards across from the main gate are walls to a tree as well.
+const walls = nearby([...buildingOutlines().map(({ ring }) => ring), ...gateSolids().filter(({ maxY }) => maxY > 2.5).map(({ polygon }) => polygon)].map(points => ({ points })), 4);
+const obstacles = nearby([...keptSolids(OBSTACLES), ...frontSolids(), ...gardenSolids(), ...movedSolids(), ...lawSolids(), ...aircraftSolids(), ...rearSolids(), ...backSolids(), ...towerSolids(), ...standSolids(), ...westSolids(), ...eastSolids(), ...gateSolids(), ...studentSolids().filter(({ minY }) => minY < 2)].map(({ id, polygon, minX: a, maxX: b, minZ: c, maxZ: d }) => ({ id, points: polygon ?? [{ x: a, z: c }, { x: b, z: c }, { x: b, z: d }, { x: a, z: d }] })), 2);
 // The walk along the northern shore of 인경호 lies nearer to the water here than in the game.
 const routes = nearby([...campusNavPolylines().filter(({ id }) => id !== INKYUNG_NORTH_SHORE.id), { points: SHORE_WALK }].flatMap(({ points }) => points.slice(1).map((p, i) => ({ points: [points[i], p].map(q => Array.isArray(q) ? { x: q[0], z: q[1] } : q) }))), 2);
 const posts = campusLamps().map(lamp => lamp.center ?? lamp.head);
@@ -184,8 +185,8 @@ const tables = plantTables({
   lawn: id => turned(SITE_FEATURES.find(f => f.id === id)?.vertices ?? placed(id).rings[0]), building: id => turned(outlineOf(id)),
   shore: {
     matching: [{ ...MATCHING_TREE.center, yaw: Math.atan2(MATCHING_TREE.axis.z, MATCHING_TREE.axis.x) }], seats: pondSeatTrees().map(({ center }) => center), bank: pondBankTrees(), back: BACK_TREES, garden: GARDEN_TREES.filter(tree => !isOldFront(tree)), fiveFront: FIVE_FRONT_TREES,
-    ring: POND_RING, street: [...BACK_FURNITURE, ...BACK_ROADSIDE_ASSETS].filter(({ kind }) => kind === 'tree').map(({ center }) => center),
-    planters: BACK_FURNITURE.filter(({ kind }) => kind === 'planter').map(({ center }) => center), walkway: WALKWAY_PROPS.filter(({ kind }) => kind === 'tree').map(({ position }) => position),
+    ring: POND_RING, street: BACK_ROADSIDE_ASSETS.filter(({ kind }) => kind === 'tree').map(({ center }) => center), belt: BACK_FURNITURE.filter(({ kind }) => kind === 'tree').map(({ center }) => center),
+    planters: BACK_FURNITURE.filter(({ kind }) => kind === 'planter').map(({ center }) => center),
     hedges: BACK_FURNITURE_WALLS.filter(({ kind }) => kind === 'hedge').map(({ center, frame }) => { const a = frame.at(0), b = frame.at(1); return { x: center.x, z: center.z, yaw: Math.atan2(b.z - a.z, b.x - a.x) }; })
   }
 });
@@ -257,7 +258,7 @@ for (const { mix, u, out, size, along = false } of tables.bank) {
 // ------------------------------------------------- the people of the campus --
 
 // People also cut across open ground, on ways no rule above knows. Nobody walks through a trunk or a shrub: a plant that somebody
-// would touch stands aside, as near by as it can, or is left out. A hedge does not step out of its row; people have their gap in it.
+// would touch stands aside, as near by as it can, or is left out; shrubs and stones never step out of their bed. A hedge does not step out of its row; people have their gap in it.
 const people = await peoplesWays(), BODY = WALK_SHAPE.radius + .05, ASIDE = { ball: 1.2, stones: 1.2, clump: 2.4, hedge: 0 };
 const touched = plant => {
   const { kind, size, x, z, yaw } = plant, { crown, trunk } = PLANT_SHAPES[kind], bushy = LOW.has(kind) || crown.low * size < .6;
@@ -269,11 +270,11 @@ const touched = plant => {
 const stay = [];
 for (const plant of planted.all) {
   if (!touched(plant)) { stay.push(plant); continue; }
-  const before = [null, trouble(plant, { tight: true })], others = planted.near(plant.x, plant.z).filter(other => other !== plant);
+  const before = [null, trouble(plant, { tight: true })], bed = LOW.has(plant.kind) && SOFT.has(kindAt(plant.x, plant.z)), others = planted.near(plant.x, plant.z).filter(other => other !== plant);
   let aside = null;
   for (let r = .1; !aside && r <= (ASIDE[plant.kind] ?? 1.6); r += .1) for (let k = 0; k < 16 && !aside; k++) {
     const place = { ...plant, x: plant.x + Math.cos(k * Math.PI / 8) * r, z: plant.z + Math.sin(k * Math.PI / 8) * r };
-    if (!touched(place) && before.includes(trouble(place, { tight: true })) && !onSteps(place) && !onBank(place)
+    if (!touched(place) && before.includes(trouble(place, { tight: true })) && (!bed || SOFT.has(kindAt(place.x, place.z))) && !onSteps(place) && !onBank(place)
       && others.every(o => Math.hypot(o.x - place.x, o.z - place.z) >= Math.min(.8, Math.hypot(o.x - plant.x, o.z - plant.z)))) aside = place;
   }
   note('in the way of people', aside ? `${plant.kind} stands aside` : `${plant.kind} left out`);

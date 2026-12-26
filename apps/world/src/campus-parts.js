@@ -27,7 +27,7 @@ export const REDRAWN_PARTS = Object.freeze({
     back_west_base: but('#d6d1bf'), back_west_near: all, back_west_detail: all, back_market_base: all, back_market_near: all, back_market_detail: all,
     market_interior_base: but('#747d7b', '#92968e', '#aaa899', '#b6b2a0', '#c1bfb1', '#d6d1bf'), market_interior_near: all, market_interior_detail: all,
     culture_street_base: all, culture_street_near: all, culture_street_detail: all,
-    back_gate_structure: only('#527447', '#6c5942'), back_furniture: only('#527447', '#66866b'), back_roadside: only('#527447', '#66866b')
+    back_gate_structure: all, back_street_signals: all, back_furniture: only('#527447', '#66866b'), back_roadside: only('#527447', '#66866b')
   },
   // Student center, high-tech center, dream centers, halls 6 and 9
   east: {
@@ -38,7 +38,7 @@ export const REDRAWN_PARTS = Object.freeze({
   west: {
     bldg_jungseok: all, library_gate_route: all, library_garden_base: all, library_garden_detail: all, bldg_lawschool: all, bldg_rotc: all,
     lmk_hawaii_park_details: but('#666d69', '#8c8b83', '#d7d3c7'), hawaii_junction: only('#617449', '#637449', '#71834d'),
-    fac_basketball_details: all, fac_basketball_NEAR: all, fac_biryong_parking_details: all, fac_stadium_NEAR: all, fac_tennis_NEAR: all, fac_south_court_NEAR: all
+    stadium_stands: all, campus_terrain_sports_sides: all, fac_basketball_details: all, fac_basketball_NEAR: all, fac_biryong_parking_details: all, fac_stadium_NEAR: all, fac_tennis_NEAR: all, fac_south_court_NEAR: all
   }
 });
 const REDRAWN = new Map(Object.values(REDRAWN_PARTS).flatMap(Object.entries));

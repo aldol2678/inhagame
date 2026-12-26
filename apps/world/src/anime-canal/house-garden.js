@@ -6,14 +6,18 @@ import { BENCH_HIGH, BENCHES, BOWL, DROPS, FRAME, LOW_BED, lowBedWalls, PLINTH, 
 // What stands in the garden south of 정석학술정보관. Heights count from the lawns of
 // the canal, places are in the frame of the library's front.
 
-const GRANITE = '#b9bcb8', PALE = '#e4e2da', RAW = '#bdb3a3', RED = '#b8544a';
+const GRANITE = '#b9bcb8', PALE = '#f1f0ec', RAW = '#bdb3a3', RED = '#b8544a';
 
 /**
- * Polished steel: every ring of a drop shows another part of what is around it,
- * the pale ground below, the dark line where the ground ends, light air above it,
- * and then the blue of the sky. [part of the height, part of the radius, colour of the band that ends there]
+ * Polished steel: every ring of a drop shows another part of what is around it.
+ * Its lower half mirrors the pale plinth, a dark line runs where the ground ends,
+ * and the shoulder above it is grey with one bright side. The long stem is silver
+ * with a breath of brown: streaks of trees and houses, light and dark beside each other.
+ * [part of the height, part of the radius, colours of the band that ends there, side by side]
  */
-const STEEL = [[0, .12], [.018, .62, '#b7a98f'], [.046, .94, '#d3c9b6'], [.074, 1, '#76838e'], [.1, .93, '#e6eef2'], [.14, .66, '#86b9e4'], [.19, .41, '#5a9ad6'], [.27, .29, '#8fb9da'], [.42, .24, '#c3d3de'], [1, .11, '#aebfcc']];
+const STEM = ['#7d7461', '#91887a', '#cfd1ce', '#6f6755', '#857c68', '#a8a294', '#dfe3e2', '#776e5c'];
+const STEEL = [[0, .04], [.006, .4, ['#85837d']], [.02, .69, ['#a3a19b']], [.042, .91, ['#c4c3bd', '#b3b2ac']], [.065, 1, ['#dddcd6', '#cbcac4']], [.074, .99, ['#4a4642']], [.098, .88, ['#76736e', '#66635f', '#8f8d88', '#a9a8a3', '#7f7c76']], [.127, .67, ['#94928d', '#7b7873', '#c9c9c5', '#e9e9e6', '#8b8882']], [.152, .45, ['#a5a39e', '#84817b', '#dcdcd9', '#c6c6c2', '#928f89']],
+  [.175, .34, ['#b9bab6', '#8d8a80']], [.4, .27, STEM], [.62, .21, STEM], [.83, .125, STEM], [1, .03, STEM]];
 
 export function libraryGarden(s) {
   const L = LIBRARY_LINE, { along, out } = L, { put, ground } = hillWalls(s), points = ring => ring.map(p => frontAt(...p));
@@ -23,9 +27,9 @@ export function libraryGarden(s) {
   s.body(points(ring), 0, top, { color: '#d3d1c9', open: .9, lid: { color: PALE } });
   const sides = 8, turns = Array.from({ length: sides + 1 }, (_, k) => { const a = (k + .5) * 2 * Math.PI / sides; return [Math.cos(a), Math.sin(a)]; });
   for (const [u, v] of places) for (let j = 1; j < STEEL.length; j++) {
-    const [[t0, r0], [t1, r1, color]] = [STEEL[j - 1], STEEL[j]], slope = (r0 - r1) * radius / ((t1 - t0) * high), long = Math.hypot(1, slope);
+    const [[t0, r0], [t1, r1, colors]] = [STEEL[j - 1], STEEL[j]], slope = (r0 - r1) * radius / ((t1 - t0) * high), long = Math.hypot(1, slope);
     const place = ([a, b], t, r) => put(u + a * r * radius, v + b * r * radius + lean * high * t, top + high * t), normal = ([a, b]) => [(along.x * a + out.x * b) / long, slope / long, (along.z * a + out.z * b) / long];
-    for (let k = 1; k <= sides; k++) { const [p, q] = [turns[k - 1], turns[k]]; s.face([place(p, t0, r0), place(q, t0, r0), place(q, t1, r1), place(p, t1, r1)], [normal(p), normal(q), normal(q), normal(p)], { color, open: j < 3 ? .8 : 1 }); }
+    for (let k = 1; k <= sides; k++) { const [p, q] = [turns[k - 1], turns[k]]; s.face([place(p, t0, r0), place(q, t0, r0), place(q, t1, r1), place(p, t1, r1)], [normal(p), normal(q), normal(q), normal(p)], { color: colors[k % colors.length], open: j < 3 ? .8 : 1 }); }
   }
   s.post(L, ...BOWL.at, [top, top + BOWL.high], BOWL.radius, { sides: 8, color: '#a9b3b8', lid: '#dfe3e2' });
 

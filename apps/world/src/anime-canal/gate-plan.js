@@ -1,7 +1,7 @@
 import { GATE_LANE } from './campus-ways.js';
 import { CANAL_ENDS, CANAL_SIDES, canalAt } from './canal-roads.js';
 import {
-  CHEVRON, EAST_KERB, EAST_LAWN, EAST_YARD, FOOTPATH, FOOTPATH_LINK, FOOTPATH_WIDTH, GRASS_ISLAND, HALF_MOON, HEDGE_ISLANDS, LAWN_TIP, REFUGE, SOUTH_KERB, STREET_END, streetAt, streetRing, TREE_STRIP, WEST_KERB, WEST_YARD, YARD_MOUTH
+  BUS_STOP, CHEVRON, EAST_KERB, EAST_LAWN, EAST_YARD, FOOTPATH, FOOTPATH_LINK, FOOTPATH_WIDTH, GRASS_ISLAND, HALF_MOON, HEDGE_ISLANDS, LAWN_TIP, REFUGE, SOUTH_KERB, STREET_END, streetAt, streetRing, TREE_STRIP, WEST_BACK, WEST_KERB, WEST_STREET, WEST_YARD, YARD_MOUTH
 } from './gate-front.js';
 import { groundPaint } from './ground-kinds.js';
 import { EVENING_EDGE } from './house-annexes.js';
@@ -102,7 +102,7 @@ export function gatePavement(s) {
   s.line([[-17.5, -91.8], [-16, -91], [-14, -90.25], [-10, -89], [-8.7, -88.2]], { paint: PAINT.yellow, width: .32, y: LEVEL.bed });
   s.line([[-21.2, -88.35], [-16.95, -90.45], [-11.6, -88.4], [-9.3, -87.2]], { paint: PAINT.kerb, width: .2, y: LEVEL.bed });
   s.area(PAINT.cobble, [...streetRing([[0, 5], [4, 4.3], [9, 2.9], [12, 2.65], [17.4, 2.64]]), [-19.2, -89.4], ...streetRing([[17, 4.45], [15.7, 4.35], [9, 4.75], [4, 5.7], [0, 6.2]])], LEVEL.paving);
-  s.area(PAINT.clay, streetRing([[0, 6.2], [4, 5.7], [9, 4.75], [15.7, 4.35], [17, 4.45], [18.6, 5.3], [15.7, 5.15], [9, 5.55], [4, 6.4], [0, 7]]), LEVEL.paving);
+  s.area(PAINT.litter, streetRing([[0, 6.2], [4, 5.7], [9, 4.75], [15.7, 4.35], [17, 4.45], [18.6, 5.3], [15.7, 5.15], [9, 5.55], [4, 6.4], [0, 7]]), LEVEL.paving);
   // East: brick around the booth, slabs along the wall, and at the corner the green pavement that follows the street under its plane trees.
   const booth = [[5.05, -95.2], [5.9, -96.85], [6.7, -96.6], [10.2, -95.6], [10.5, -93.1], [10.45, -90.75]];
   s.area(PAINT.brick, [...booth, ...kerbOf(EAST_KERB, 11, 18)], LEVEL.paving);
@@ -110,7 +110,14 @@ export function gatePavement(s) {
   s.line([[5.9, -96.85], [6.65, -98.75], [8.15, -102.5]], { paint: PAINT.kerb, width: .2, y: LEVEL.bed });
   s.area(PAINT.teal, [[7, -104.9], [8.3, -103], [9.1, -103.6], [7.9, -105.3]], LEVEL.paving);
   s.strip(PAINT.teal, streetRing([[50, 6.3], [108, 6.3], [END, 6.85]]), -.95, .95, LEVEL.paving);
-  s.area(PAINT.litter, [[7.1, -105], [7.9, -105.3], ...streetRing([[50, 5.35], [108, 5.35], [END, 5.9], [END, 5.2], [STREET_END - 1, 4.9], [108, 4.45], [60, 4.5]])], LEVEL.paving);
+  const [gap, on] = BUS_STOP.gap;
+  s.area(PAINT.litter, [[7.1, -105], [7.9, -105.3], ...streetRing([[50, 5.35], [gap, 5.35], [gap, 4.49], [60, 4.5]])], LEVEL.paving); s.area(PAINT.teal, streetRing([[gap, 4.5], [gap, 5.35], [on, 5.35], [on, 4.48]]), LEVEL.paving);
+  s.area(PAINT.litter, streetRing([[on, 5.35], [108, 5.35], [END, 5.9], [END, 5.2], [STREET_END - 1, 4.9], [108, 4.45], [on, 4.48]]), LEVEL.paving);
+  // In the west the trees stand in a strip of earth behind the kerb; at the back of the pavement a bed full of shrubs goes on along the car park of 로스쿨관.
+  s.strip(PAINT.litter, WEST_STREET, -.95, -.2, LEVEL.bed);
+  s.area(PAINT.litter, [...WEST_BACK, [-36.4, -76.2], [-32.5, -73.1], [-34.7, -71.95], [-36, -72], [-49.3, -67.8], [-52.4, -64.6], [-59.4, -65.4]], .03);
+  // The slope before 평생교육관.
+  s.area(PAINT.litter, [...streetRing([[73.5, 7.25], [103, 7.25]]), [56.9, -125.9], [52.9, -121.5], [46.6, -119.1], [36.7, -112.5], [27.4, -109]]);
   // Leaves cover the ground of both woods.
   s.area(PAINT.litter, [[-6.65, -84], [-7.5, -85.2], [-8.6, -86.9], [-9.3, -87.2], [-11.6, -88.4], [-16.95, -90.45], [-19.2, -89.4], ...streetRing([[18.6, 5.3], [15.7, 5.15], [9, 5.55], [4, 6.4], [0, 7]]), [-36.4, -76.2], [-30, -71.6], [-24.6, -68.9], [-19.6, -65.6], [-10.9, -80.2], [-8.6, -83.9]]);
   s.area(PAINT.litter, [[8.3, -103], [8.1, -102.5], [6.65, -98.75], [5.9, -96.85], [6.7, -96.6], [10.2, -95.6], [10.5, -93.1], [10.45, -90.75], [19.2, -90.6], [45.8, -90.65], [46, -93.8], ...EVENING_EDGE, [24.6, -104.4], [27.4, -109.6], ...streetRing([[73.5, 7.25], [50, 7.25]]), [9.1, -103.6]]);

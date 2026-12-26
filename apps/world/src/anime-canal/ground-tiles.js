@@ -1,6 +1,7 @@
 import * as pc from 'playcanvas';
 import { CENTRAL_CANAL_COLORS } from '../campus-grounds.js';
 import { groundPaint, KIND, leftOut, placePaint, slabLevel } from './ground-kinds.js';
+import { hiddenBetween } from './ground-layers.js';
 import { cutTriangles } from './lift-cut.js';
 import { besidePond } from './pond-frame.js';
 
@@ -82,7 +83,7 @@ export function collectGround(base) {
         if (size < 1e-7 || n[1] < -size * .5 || (thin && n[1] < size * .5)) continue;
         for (let k = 0; k < 9; k++) corners.push(flat !== null && k % 3 === 1 ? flat : read.corners[t * 9 + k]);
         for (let k = 0; k < 3; k++) normals.push(n[k] / size);
-        const at = t * 9, own = other?.((read.corners[at] + read.corners[at + 3] + read.corners[at + 6]) / 3, (read.corners[at + 2] + read.corners[at + 5] + read.corners[at + 8]) / 3);
+        const at = t * 9, own = other?.((read.corners[at] + read.corners[at + 3] + read.corners[at + 6]) / 3, (read.corners[at + 2] + read.corners[at + 5] + read.corners[at + 8]) / 3, (read.corners[at + 1] + read.corners[at + 4] + read.corners[at + 7]) / 3);
         tags.push(own ? tagOf(own) : tag);
       }
       pieces.push(instance);
@@ -103,7 +104,7 @@ const BATCH = 512, PIECES = 3000;      // triangles taken from today's ground, a
 
 /** The triangles of one tile: three corners and one look each. */
 class Tile {
-  constructor() { this.count = 0; this.at = new Float32Array(9 * 256); this.look = new Uint32Array(256); }
+  constructor(i, j) { this.corner = [i * TILE, j * TILE]; this.count = 0; this.at = new Float32Array(9 * 256); this.look = new Uint32Array(256); }
   add(at, a, b, c, look) {
     if (this.count === this.look.length) {
       const wider = new Float32Array(this.at.length * 2), more = new Uint32Array(this.look.length * 2);
@@ -113,10 +114,11 @@ class Tile {
     for (const from of [a, b, c]) for (let n = 0; n < 3; n++) this.at[to++] = at[from + n];
     this.look[this.count++] = look;
   }
-  /** Its triangles, the top layer first: what that covers is then thrown away before it is painted. */
+  /** Its triangles without those between two others, the top layer first: what that covers is then thrown away before it is painted. */
   fromAbove() {
-    const { at, count } = this, layers = new Map(), order = new Uint32Array(count);
+    const { at, count } = this, layers = new Map(), hidden = hiddenBetween(at, count, ...this.corner, TILE), order = new Uint32Array(count - hidden.reduce((sum, one) => sum + one, 0));
     for (let t = 0; t < count; t++) {
+      if (hidden[t]) continue;
       const height = Math.max(at[t * 9 + 1], at[t * 9 + 4], at[t * 9 + 7]), layer = layers.get(height);
       if (layer) layer.push(t); else layers.set(height, [t]);
     }
@@ -164,9 +166,9 @@ export function* groundTiles(device, { faces, paints }, field) {
     const { streams: [{ data: at }, { data: look }], indices: cut } = (field && cutTriangles(whole, field)) || whole;
     for (let t = 0; t < cut.length; t += 3) {
       const a = cut[t] * 3, b = cut[t + 1] * 3, c = cut[t + 2] * 3;
-      const key = Math.floor((at[a] + at[b] + at[c]) / 3 / TILE) * 65536 + Math.floor((at[a + 2] + at[b + 2] + at[c + 2]) / 3 / TILE);
+      const i = Math.floor((at[a] + at[b] + at[c]) / 3 / TILE), j = Math.floor((at[a + 2] + at[b + 2] + at[c + 2]) / 3 / TILE), key = i * 65536 + j;
       let tile = tiles.get(key);
-      if (!tile) tiles.set(key, tile = new Tile());
+      if (!tile) tiles.set(key, tile = new Tile(i, j));
       tile.add(at, a, b, c, Math.round(look[cut[t]]));
     }
     yield;
@@ -175,7 +177,7 @@ export function* groundTiles(device, { faces, paints }, field) {
   let whole = false;
   try {
     for (const tile of tiles.values()) {
-      const { at, look, count } = tile, order = tile.fromAbove(), corners = new Corners(count * 3), index = new Uint32Array(count * 3);
+      const { at, look } = tile, order = tile.fromAbove(), count = order.length, corners = new Corners(count * 3), index = new Uint32Array(count * 3);
       const position = new Float32Array(count * 9), normal = new Int8Array(count * 12), color = new Uint8Array(count * 12);
       const put = (k, name) => {
         const before = corners.count, to = corners.number(at[k], at[k + 1], at[k + 2], name);

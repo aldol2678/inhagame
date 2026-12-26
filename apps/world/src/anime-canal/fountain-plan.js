@@ -42,9 +42,8 @@ export function fountainGarden(s) {
     for (const { outer: square } of PLANTERS) lay(PAINT.umber, square, LEVEL.fill);
   });
 
-  // Beside the library: slabs from the foot of the ramp to the garden, and the asphalt that comes in from the road.
+  // Beside the library: slabs from the foot of the ramp to the garden, and the asphalt that comes in from the road (stadium-road-plan.js).
   lay(PAINT.cobble, [[41.4, -17.6], [43.4, -17.6], [43.4, -25.44], [46.24, -25.44], [46.24, -4.94], [43.4, -4.94], [43.4, -6.2], [41.4, -7]]);
-  lay(PAINT.lot, [[41.5, -30.5], [45.9, -30.5], [45.9, -25.4], [43.38, -25.4], [43.38, -26.4], [41.5, -27.2]], LEVEL.lot);
   fields(PAINT.lot, [45.5, 49, 53.2], [LOW_KERB - .05, -29, -25.4], land);
   s.raised(place => land(...frontOf(...place)), () => s.bays(...frontRing([[53, -26.35], [50.45, -26.35]]), { deep: 2.6, blue: [1] }));
   const { sides: [w0, w1], lane, top: landing } = WAY_DOWN;
@@ -75,10 +74,9 @@ export function fountainRoads(s) {
   // The lower one, between the courts and the garden.
   s.area(PAINT.road, frontRing([[41.6, -30.9], [41.6, -30.3], [45.6, LOW_KERB], [75.3, LOW_KERB], [76.2, -29], [76.75, -28.4], [76.95, -27.6], [78, -27.6], [78, -30.6]]));
   s.clear(frontRing([[41.5, -29], [41.5, -31.2], [79, -31.2], [79, -29]]), [PAINT.white]);
-  const yellow = { paint: PAINT.yellow, dash: 1.15, gap: 1.35 }, west = -32.85, eastward = -30.2;
-  s.dashes(place(43.6, -31.5), place(54.9, -31.5), yellow); s.dashes(place(58, -31.5), place(73.2, -31.5), yellow);
+  const yellow = { paint: PAINT.yellow, dash: 1.15, gap: 1.35 }, west = -32.85;
+  s.dashes(place(58, -31.5), place(73.2, -31.5), yellow);
   s.limit(20, place(65.3, west), place(50, west), { radius: .8 }); s.word('천천히', place(63.7, west), place(50, west), { size: .6 });
-  s.limit(20, place(46.6, eastward), place(60, eastward), { radius: .8 }); s.word('천천히', place(48.3, eastward), place(60, eastward), { size: .6 });
   s.hump(place(74.4, -33.9), place(74.4, LOW_KERB), 1.6);
   // The upper one, along the plane trees; `r` runs away from the junction, plus is the side of the trees.
   const r = along(place(80.84, 1.74), place(78.79, -26.47)), up = .88, down = -.88, u = v => (1.74 - v) * r.length / 28.21;

@@ -8,8 +8,8 @@ export const CANAL_ROADS = Object.freeze({ west: [[3.4, -74.38], [18.07, -45.13]
 /** The brick walk between two rows of plane trees, from the evening college past 6·9호관 to the student hall. */
 export const PLANE_WALK = Object.freeze([[69.1, -102.6], [82.2, -77], [120, -22], [126.2, -12.9]]);
 export const PLANE_WALK_WIDTH = 2.4;
-/** The brick walk between 인경호 and 학생회관, from the plane trees across the road to the stairs of the hall and the walk to the back gate. */
-export const POND_WALK = Object.freeze([[126.9, -11.3], [125.3, -7.2], [126.4, -3], [128.5, 2], [131.5, 8], [134, 14], [137.5, 20], [140.5, 26], [143, 32], [144.32, 34.04]].map(Object.freeze));
+/** The brick walk between 인경호 and 학생회관, from the plane trees across the road to the stairs of the hall and the walk to the back gate. Before the hall it keeps to the strip that its steps leave free (student-front.js). */
+export const POND_WALK = Object.freeze([[126.9, -11.3], [125.3, -7.2], [126.4, -3], [127.81, 2.39], [130.72, 8.43], [133.21, 14.43], [136.3, 20.67], [139.43, 26.59], [142.53, 32.25], [144.32, 34.04]].map(Object.freeze));
 export const POND_WALK_WIDTH = 2.6;
 /**
  * The way round the western and northern shore of 인경호, from the corner of the road at its southern end to the walk

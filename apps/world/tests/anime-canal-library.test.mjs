@@ -11,8 +11,8 @@ import { canOccupy, moveAroundObstacles } from '../src/world-collision.js';
 
 // The terrace before 정석, the gardens beside it and the stairs of 로스쿨관: where people walk on other ground than today while the look is shown.
 await nullApp();
-const [front, { addedSolids, createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }, garden, { isOldAircraft }, { isOldStudent }, { isOldTower }, { isOldGate }, { isOldPavilion }, { isLowered }] = await Promise.all([
-  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden', 'fountain-garden', 'aircraft', 'student-hall', 'tower-square', 'gate-front', 'pond-pavilion', 'house-annexes'
+const [front, { addedSolids, createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }, garden, { isOldAircraft }, { isOldStudent }, { isOldTower }, { isOldGate }, { isOldPavilion }, { isLowered }, { isOldStand }, { isOldWest }, { isOldNorthGate }] = await Promise.all([
+  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden', 'fountain-garden', 'aircraft', 'student-front', 'tower-square', 'gate-front', 'pond-pavilion', 'house-annexes', 'north-stand', 'stadium-west', 'north-gate'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
 const { FLIGHT, FLIGHTS, FRONT_DOOR, FRONT_WAYS, PODIUM_END, TERRACE, WAY, frontAt, frontGround, frontOf, frontWalk, isOldFront, raisedLevel } = front;
 const { lawAt, lawWalk, RAMP: LAW_RAMP, STAIRS, STAIRS_FOOT } = law;
@@ -40,11 +40,13 @@ test('without the look nothing of the terrace is there', () => {
   assert.ok(above.some((y, i) => Math.abs(y - today[i]) > 1));
   assert.deepEqual(places.map(({ x, z }) => roadviewGroundHeight(x, z)), today);
   setRaisedGround(() => 3); assert.equal(roadviewGroundHeight(0, 0), 3); setRaisedGround(); assert.notEqual(roadviewGroundHeight(0, 0), 3);
-  // Only today's own guards and beds before the house make room for it, 로스쿨관 and 우남호, which move, the walls of 5호관, whose court is wider, the upper floors of 학생회관, the pillars and benches of 비룡탑, the booth and the two walls at the main gate, and the round pavilion in 인경호.
-  const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft), upper = OBSTACLES.filter(isOldStudent), tower = OBSTACLES.filter(isOldTower), gate = OBSTACLES.filter(isOldGate), pavilion = OBSTACLES.filter(isOldPavilion), lowered = OBSTACLES.filter(isLowered);
+  // Only today's own guards and beds before the house make room for it, 로스쿨관 and 우남호, which move, the walls of 5호관, whose court is wider, the upper floors and the front of 학생회관, the pillars and benches of 비룡탑, the booth and the two walls at the main gate, the round pavilion in 인경호, the walls of the stadium where it is open now, and the old back gate with its booth, its two signals and the three rails of the street across its new opening.
+  const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft), upper = OBSTACLES.filter(solid => isOldStudent(solid, { hills: false })), facade = OBSTACLES.filter(solid => isOldStudent(solid) && !upper.includes(solid)), north = OBSTACLES.filter(isOldNorthGate), tower = OBSTACLES.filter(isOldTower), gate = OBSTACLES.filter(isOldGate), pavilion = OBSTACLES.filter(isOldPavilion), lowered = OBSTACLES.filter(isLowered), open = OBSTACLES.filter(solid => isOldStand(solid) || isOldWest(solid));
   assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_')) && moved.length > 0 && moved.every(({ id }) => /^bldg_(lawschool|05)_/.test(id)) && keptSolids(OBSTACLES).some(({ id }) => id === 'bldg_05_clock_core'));
   assert.ok(flown.length > 3 && flown.every(({ id }) => id.startsWith('aircraft_')));
-  assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length - flown.length - upper.length - tower.length - gate.length - pavilion.length - lowered.length);
+  assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length - flown.length - upper.length - facade.length - north.length - tower.length - gate.length - pavilion.length - lowered.length - open.length);
+  assert.ok(open.length === 19 && open.every(({ id }) => /^sports_(retaining|side_steps_1)_/.test(id)));
+  assert.deepEqual(north.map(({ id }) => id).sort(), ['back_gate_booth', 'back_gate_lintel', 'back_gate_pillar_0', 'back_gate_pillar_1', 'back_gate_pillar_2', 'back_signal_main_-1', 'back_signal_main_1', 'back_street_rail_10', 'back_street_rail_8', 'back_street_rail_9']);
   // C호관 is far lower than its obstacle: a body as high as its railing takes the place of the old one.
   assert.deepEqual(lowered.map(({ id }) => id), ['bldg_c_0']); assert.ok(addedSolids().some(({ id, maxY }) => id === 'annex_bldg_c_0' && maxY < 1.5 && lowered[0].maxY > 9));
   assert.ok(pavilion.length > 5 && pavilion.every(({ id }) => id.startsWith('gazebo_')) && pavilion.length === OBSTACLES.filter(({ id }) => id?.startsWith('gazebo')).length);
@@ -54,6 +56,11 @@ test('without the look nothing of the terrace is there', () => {
   assert.equal(keptSolids(OBSTACLES).filter(({ id }) => id.startsWith('echo_stone_')).length, 18); assert.ok(tower.every(solid => keptSolids(OBSTACLES, { hills: false }).includes(solid)));
   // Every wall, stair, rail and counter of the two floors that people walk through still stands there.
   assert.ok(upper.length > 60 && upper.every(({ id }) => id.startsWith('student:')) && !upper.some(({ id }) => /interior|Stair|ExtStep|PlazaCurve|TERRACE|Rail_2F|Lobby|Core(A|BMass)|PublicWing/.test(id)));
+  // With the hills its front goes too: the terrace on its pillars with the rails, steps and cheeks before it, and the slabs above the rooms. On flat ground all of that stays.
+  // So do the floor plates that are only a few centimetres thick: the ground at the back doors lies as high as they do, and their edge would stop everybody who comes in from there.
+  const plates = facade.filter(({ maxY }) => maxY < .05); assert.ok(plates.length === 11 && plates.every(({ id, minY }) => minY >= 0 && /^student:/.test(id)));
+  assert.ok(facade.length === 93 && facade.every(({ id, maxY }) => maxY < .05 || /^student:(exterior:\d+:(SC1_RoundedCulture|SC2_TERRACE|HorizontalBand|Pilotis|Rail_2F|TerraceRail|ExtStep|StairCheek|SC1Entry)|interior1:\d+:SC1FloorCulture:|EntryApron:|PlazaCurveTread\d+:)/.test(id)));
+  assert.ok(facade.every(solid => keptSolids(OBSTACLES, { hills: false }).includes(solid)) && !upper.some(solid => keptSolids(OBSTACLES, { hills: false }).includes(solid)));
 });
 
 test('the hills under the terrace are stored as they were planned, and people stand on what is drawn', () => {

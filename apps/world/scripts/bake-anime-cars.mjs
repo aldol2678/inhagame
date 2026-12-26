@@ -15,9 +15,9 @@ const load = async names => Object.assign({}, ...await Promise.all(names.map(nam
 const {
   OBSTACLES, WORLD_BOUNDS, polygonOverlap, campusNavPolylines, createMiniMapDataSource, SHUTTLE_ROUTE, CampusChunkRenderer, RenderChunkRegistry,
   KIND, collectGround, layRoads, surfaceSteps, CAMPUS_FRAME, CAMPUS_MAP, Sheets, ROAD_ZONES, campusLamps, unpackPlants, PLANT_DATA, PLANT_SHAPES, realMap, stretch, within, CORE,
-  neighbourHouses, carPlaces, builtSolids, keptSolids, footOf, packCars, unpackCars, guideGraphSteps, finish, fiveWay
+  neighbourHouses, carPlaces, builtSolids, keptSolids, footOf, packCars, unpackCars, guideGraphSteps, finish, fiveWay, CROSSING, northOf
 } = await load(['campus-layout', 'polygon-collision', 'navigation/campus-navigation', 'minimap/minimap-data', 'mobility/transit-runtime', 'campus-chunk-renderer', 'render-chunk-registry',
-  ...['ground-tiles', 'road-plan', 'road-tools', 'campus-map', 'plant-list', 'plant-data', 'plant-shapes', 'real-map', 'neighbours', 'neighbour-houses', 'solids', 'car-list', 'guide', 'steps', 'five-front'].map(name => `anime-canal/${name}`)]);
+  ...['ground-tiles', 'road-plan', 'road-tools', 'campus-map', 'plant-list', 'plant-data', 'plant-shapes', 'real-map', 'neighbours', 'neighbour-houses', 'solids', 'car-list', 'guide', 'steps', 'five-front', 'north-gate'].map(name => `anime-canal/${name}`)]);
 const { WALK_SHAPE } = await import('../src/player-dimensions.js'), spawn = await import('../src/campus-spawn.js'), OUT = new URL('../src/anime-canal/car-data.js', import.meta.url);
 
 // ------------------------------------------------------- what is in the way --
@@ -95,9 +95,9 @@ function park({ x, z, yaw }, share, mix, options) {
 const sheets = new Sheets(today);
 for (const lay of Object.values(ROAD_ZONES)) finish((function* () { yield* lay(sheets) ?? []; })());
 let coaches = 0;
-for (const { ring: [a, b, c, d], blue, share } of sheets.stalls) {
+for (const { ring: [a, b, c, d], blue, share, colour } of sheets.stalls) {
   const at = { x: (a[0] + b[0] + c[0] + d[0]) / 4, z: (a[1] + b[1] + c[1] + d[1]) / 4 }, wide = Math.hypot(b[0] - a[0], b[1] - a[1]), deep = Math.hypot(d[0] - a[0], d[1] - a[1]);
-  if (wide > 5) { const car = { ...at, yaw: Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI, kind: 'coach', colour: ['sky', 'red', 'red'][coaches++ % 3] }; if (!trouble(car, { ground: false })) cars.push(car); }
+  if (wide > 5) { const car = { ...at, yaw: Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI, kind: 'coach', colour: colour ?? ['sky', 'red', 'red'][coaches++ % 3] }; if (!trouble(car, { ground: false })) cars.push(car); }
   else if (wide > deep) { const right = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) < 0; park({ ...at, yaw: Math.atan2(b[1] - a[1], b[0] - a[0]) + (right ? Math.PI : 0) }, share ?? .68, ON_CAMPUS, { ground: false }); }
   else park({ ...at, yaw: Math.atan2(a[1] - d[1], a[0] - d[0]) + (dice(a[0], d[1])() < .24 ? Math.PI : 0) }, blue ? .3 : share ?? .76, ON_CAMPUS, { ground: false });
 }
@@ -105,13 +105,14 @@ const bays = cars.length;
 // One side of the streets around the campus, in groups. Nobody stops near the great crossings or before the main gate,
 // nor on the road and in the lane around 학생회관, where the fire brigade has its places.
 const KEPT_OPEN = [[116, -4], [128, -8], [148, -16], [158, -4], [168, 13], [175, 12], [160, -13], [156, -21], [171, -28], [172, -38], [150, -29], [126, -18]];
+const onCrossing = ([x, z]) => { const [u, v] = northOf(x, z), [from, to] = CROSSING.us; return u > from - 2.6 && u < to + 2.2 && Math.abs(v - CROSSING.middle[1]) < 5; };      // the crossing before the back gate
 const great = nearby(lines(realMap().streets.filter(({ kind }) => kind === 'main' || kind === 'express').map(({ points }) => points.map(([x, z]) => ({ x, z })))), 13), GATE = { x: -4, z: -100, reach: 34 };
 for (const { kind, wide, points } of realMap().streets) {
   if (!['lane', 'half', 'road'].includes(kind) || wide < 2.8) continue;
   const long = points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0), side = dice(...points[0])() < .5 ? -1 : 1, bends = points.slice(1, -1);
   for (let k = 0, s = 3.4; s < long - 3.4; s += 2.9, k++) {
     const [p, q] = stretch(points, s - .05, s + .05), yaw = Math.atan2(q[1] - p[1], q[0] - p[0]), out = (wide / 2 - .47 - .1) * side, at = { x: p[0] + Math.sin(yaw) * out, z: p[1] - Math.cos(yaw) * out };
-    if (within(p, CORE) || within(p, KEPT_OPEN) || Math.hypot(p[0] - GATE.x, p[1] - GATE.z) < GATE.reach || great(at).some(({ points: line }) => toSegment(at.x, at.z, line) < 13) || bends.some(([x, z]) => Math.hypot(x - p[0], z - p[1]) < 1.6)) continue;
+    if (within(p, CORE) || within(p, KEPT_OPEN) || onCrossing(p) || Math.hypot(p[0] - GATE.x, p[1] - GATE.z) < GATE.reach || great(at).some(({ points: line }) => toSegment(at.x, at.z, line) < 13) || bends.some(([x, z]) => Math.hypot(x - p[0], z - p[1]) < 1.6)) continue;
     const group = dice(points[0][0] + Math.floor(k / 4) * 7, points[0][1])();
     park({ ...at, yaw: side > 0 ? yaw : yaw + Math.PI }, group < .5 ? .72 : .06, IN_TOWN);
   }

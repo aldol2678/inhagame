@@ -2,26 +2,30 @@ import { SPORTS_CUT_RING } from '../stadium-stands-layout.js';
 import { GRASS_CARE, KIND } from './ground-kinds.js';
 import { along, curve, LEVEL, PAINT, rounded } from './road-tools.js';
 import {
-  BASKET_RING, BLUE, BLUE_ACROSS, BORDER, box, CAGES, COURTS, FLOOR, HARD_COURTS, inCourts, inStadium, LAWN_COURTS, LIME, oval, PASSAGE, PITCH, SHELTERS, SOUTH_RING, SPRINT, STADIUM_RING, TEAL, TENNIS_HALF, TENNIS_LEVEL, TENNIS_RING, TRACK, TRACK_WIDTH
+  ARCS, BASKET_RING, BLUE, BLUE_ACROSS, BORDER, box, CAGES, COURT_LANE, COURTS, FLOOR, HARD_COURTS, inCourts, inStadium, LAWN_COURTS, LIME, oval, PASSAGE, PITCH, SHELTERS, SMALL, SOUTH_RING, SPORT, SPRINT, STADIUM_RING, TEAL, TENNIS_HALF, TENNIS_LEVEL, TENNIS_RING, TRACK, TRACK_WIDTH
 } from './sports-ground.js';
+import { ACROSS, onRoad } from './stadium-road.js';
 
 // Paint of the sports grounds: running track, pitch and courts in the sunken
 // stadium, the caged pitches with the pine wood beside them, and the tennis courts.
+// The caged pitch in the west is part of stadium-west-plan.js.
 // The game's own courts are taken away first. Sizes of the markings are the usual ones.
 
 const court = paint => Object.freeze({ kind: KIND.court, paint });
-const SPORT = Object.freeze({
-  runoff: court('#c79a90'), turf: court('#58a464'), mown: court('#63ad6c'), track: court('#df8a7d'), teal: court('#5fc5b8'), lime: court('#7dc96f'), border: court('#d9857a'), rim: court('#4fa583'),
-  strip: court('#3f8fdc'), light: court('#8cc6f0'), hard: court('#3c74d2'), surround: court('#86b79b'), cage: court('#4b9a62'), crimson: court('#b9625f'),
-  mauve: Object.freeze({ kind: KIND.brick, paint: '#c3a79c' }), lawn: Object.freeze({ kind: KIND.soil, paint: '#c9cf92' })
-});
 const TODAY = Object.freeze({ turf: Object.freeze({ kind: KIND.grass, paint: GRASS_CARE[2] }), track: court('#da8267'), court: court('#7cc49a'), tennis: court('#dea271') });
+/** The pale blue kerb along the inner lane. */
+const KERB = Object.freeze({ kind: KIND.marking, paint: '#9fb7d8' });
 // On the sunken floor the lift does not spread thin sheets with the distance, so they lie further apart.
 const on = step => FLOOR + .015 * step;
-/** The middle of the road beside the stadium, from its bend southwards; the courts are on its right. */
-const ROADSIDE = along([-29.81, 42.28], [-70.42, -28.45]);
 const pairs = ring => ring.map(({ x, z }) => [x, z]), closed = ring => [...ring, ring[0]];
 const arc = (at, [u, v], radius, from, to, steps = 12) => curve([0, 0], radius, from, to, steps).map(([a, b]) => at(u + a, v + b));
+
+/** The lines of a small pitch from goal to goal along the first direction of `at`, `deep` the reach of its goal areas. */
+export function smallPitch(s, at, [e0, e1], [w0, w1], deep = 3, { more = {}, inset = [.75, .6] } = {}) {
+  const from = e0 + inset[0], to = e1 - inset[0], m = (w0 + w1) / 2, half = Math.abs(w1 - w0) / 2 - inset[1], line = points => s.line(points, { width: .09, ...more });
+  s.outline(box(at, [from, to], [m - half, m + half]), { width: .09, ...more }); line([at((from + to) / 2, m - half), at((from + to) / 2, m + half)]); line(arc(at, [(from + to) / 2, m], Math.min(1.5, half / 2.6), 0, 360, 16));
+  for (const [end, way] of [[from, 1], [to, -1]]) line([...arc(at, [end, m - .75], deep, way > 0 ? -90 : 270, way > 0 ? 0 : 180, 7), ...arc(at, [end, m + .75], deep, way > 0 ? 0 : 180, 90, 7)]);
+}
 
 /** Track, pitch and courts on the floor of the stadium. */
 function stadium(s) {
@@ -31,7 +35,7 @@ function stadium(s) {
   s.area(SPORT.turf, oval(inner), on(1)); s.between(SPORT.track, oval(inner), oval(inner + TRACK_WIDTH), on(1));
   s.area(SPORT.track, SPRINT, on(2));
   for (let k = 1; k <= lanes; k++) line(closed(oval(inner + k * lane - (k === lanes ? .05 : 0))));
-  s.line(closed(oval(inner + .06)), { paint: PAINT.slab, width: .16, y: on(2) });
+  s.line(closed(oval(inner + .06)), { paint: KERB, width: .16, y: on(2) });
   for (let k = 0; k <= lanes; k++) line([inStadium(TRACK.to, middle + inner + k * lane), inStadium(TRACK.sprint, middle + inner + k * lane)], 3);
   for (const u of [TRACK.from + 1.6, TRACK.to - 1.2, TRACK.sprint - 1.4]) line([inStadium(u, middle + inner), inStadium(u, middle + inner + TRACK_WIDTH)], 4, .14);
 
@@ -44,6 +48,9 @@ function stadium(s) {
     area(8.25, 10.08); area(2.75, 4.58); line(arc(at, [end + way * 5.5, 0], 4.57, turn - bend, turn + bend, 8), 3, .13);
     s.area(PAINT.white, arc(at, [end + way * 5.5, 0], .16, 0, 300, 5), on(3));
   }
+
+  // A small pitch in either bend behind the goals.
+  for (const { us, vs } of SMALL) smallPitch(s, (e, w) => inStadium(w, e), vs, us, 2, { more: { y: on(3) }, inset: [0, 0] });
 
   // Four basketball courts at the foot of the northern stand.
   s.area(SPORT.teal, TEAL, on(1)); s.area(SPORT.border, BORDER, on(1)); s.area(SPORT.lime, LIME, on(2)); s.area(SPORT.rim, [inCourts(38.3, .15), inCourts(39.55, .15), inCourts(39.3, 15.6), inCourts(38.3, 15.6)], on(1));
@@ -60,47 +67,36 @@ function stadium(s) {
     line([inCourts(a, centre - 2.4), inCourts(a, centre + 2.4)], 3, .08);
   });
 
-  // Blue strips for warming up, lighter in their middle.
-  for (const [u0, u1] of BLUE) {
-    const third = (u1 - u0) / 3;
-    s.area(SPORT.strip, box(inStadium, [u0, u1], BLUE_ACROSS), on(1)); s.area(SPORT.light, box(inStadium, [u0 + third, u1 - third], BLUE_ACROSS), on(2));
-    s.outline(box(inStadium, [u0 + .25, u1 - .25], [BLUE_ACROSS[0] + .3, BLUE_ACROSS[1] - .3]), { y: on(3), width: .09 });
-  }
+  // Mats for warming up in three fields, the middle one lighter; and two arcs beside them.
+  BLUE.forEach(([from, to], n) => {
+    const pale = n === BLUE.length - 2, part = (a, b) => box(inStadium, [from + (to - from) * a + .04, from + (to - from) * b - .04], BLUE_ACROSS);
+    for (const [a, b, paint] of [[0, .375, pale ? SPORT.light : SPORT.strip], [.375, .625, pale ? SPORT.cream : SPORT.light], [.625, 1, pale ? SPORT.light : SPORT.strip]]) s.area(paint, part(a, b), on(1));
+  });
+  for (const radius of ARCS.radii) line(arc(inStadium, ARCS.at, radius, 180, 360), 2, .12);
 }
 
-/** The caged pitches, the way between them and the wood with its covered ways. */
-function cages(s) {
-  const [long, short] = CAGES, [[p0, p1], [q0, q1]] = PASSAGE, path = [long.across[1] - .1, long.across[1] - 1.9];
+/** Where no hills are drawn: the ground round the caged pitches and the way between them. With hills it lies as north-stand.js has it. */
+export function cageYard(s) {
+  const [long, short] = CAGES, [[p0, p1], [, q1]] = PASSAGE, path = [long.across[1] - .1, long.across[1] - 1.9];
   s.area(SPORT.mauve, [inStadium(36.4, -.1), inStadium(74.6, -.1), inStadium(78.2, -.15), inStadium(93, -.6), inStadium(93.3, -22.7), inStadium(p1, -22.7), inStadium(p1, q1), inStadium(p0, q1), inStadium(p0, path[1]), inStadium(36.4, path[1])], LEVEL.road);
-  s.area(PAINT.litter, [inStadium(35.6, path[1]), ROADSIDE.at(42.6, 5.2), ROADSIDE.at(.8, 5.2), inStadium(p0, path[1])], LEVEL.road);
   s.area(PAINT.lawn, box(inStadium, [long.along[1] + .1, p0], [long.across[0], path[0]]), LEVEL.paving);
-  for (const line of SHELTERS) { const f = along(...line); s.strip(SPORT.mauve, [f.at(-.45), f.at(f.length + .3)], -.95, .95, LEVEL.paving); }
   // A strip with clipped shrubs keeps the short pitch from the road.
   s.area(PAINT.litter, rounded(box(inStadium, [p1 + .1, 93.2], [short.across[1] - .15, -24.7]), .5), LEVEL.paving);
   s.line([inStadium(p1 + .4, -24.75), inStadium(93.2, -24.75)], { paint: PAINT.kerb, width: .18 });
   for (let u = p1 + 1; u < 93; u += 1.9) s.line([inStadium(u, -24.75), inStadium(u + .3, -24.75)], { paint: PAINT.yellow, width: .22, y: LEVEL.letter });
   for (let v = -4; v > -21; v -= 1.35) s.line([inStadium(90.3, v), inStadium(92.8, v - 1.2)], { width: .08 });
-  for (const { along: [u0, u1], across: [v0, v1], halves } of CAGES) {
-    s.area(SPORT.cage, box(inStadium, [u0, u1], [v0, v1]), LEVEL.paving);
-    const lengthwise = halves === 2, [e0, e1, w0, w1] = lengthwise ? [u0, u1, v1, v0] : [v1, v0, u0, u1], at = lengthwise ? inStadium : (e, w) => inStadium(w, e), part = (e1 - e0) / halves, m = (w0 + w1) / 2;
-    for (let k = 0; k < halves; k++) {
-      const from = e0 + k * part + .75, to = e0 + (k + 1) * part - .75, half = (w1 - w0) / 2 - .6, line = points => s.line(points, { width: .09 });
-      s.outline(box(at, [from, to], [m - half, m + half]), { width: .09 }); line([at((from + to) / 2, m - half), at((from + to) / 2, m + half)]); line(arc(at, [(from + to) / 2, m], 1.5, 0, 360, 16));
-      for (const [end, way] of [[from, 1], [to, -1]]) line([...arc(at, [end, m - .75], 3, way > 0 ? -90 : 270, way > 0 ? 0 : 180, 7), ...arc(at, [end, m + .75], 3, way > 0 ? 0 : 180, 90, 7)]);
-    }
-  }
 }
 
-/** The bays along road 681 end before the crossing; a red foot strip runs behind them. */
-function roadside(s) {
-  const k = ROADSIDE;
-  s.strip(PAINT.lot, [k.at(1.3), k.at(78.6)], 1.6, 4.4); s.bays(k.at(72.6, 4.35), k.at(7.2, 4.35), { deep: 2.6 });
-  s.bed(rounded([k.at(73.4, 4.6), k.at(76.4, 4.6), k.at(76.4, 1.9), k.at(73.4, 1.9)], 1.2), PAINT.litter);
-  s.strip(SPORT.crimson, [k.at(1.4), k.at(42.4)], 4.4, 5.25, LEVEL.paving);
-  const yellow = { paint: PAINT.yellow, width: .1 };
-  s.line([k.at(1.5, 1.85), k.at(1.5, 4.25), k.at(7, 4.25), k.at(7, 1.85), k.at(1.5, 1.85)], yellow);
-  for (let u = 1.7; u < 6.6; u += .8) s.line([k.at(u, 1.9), k.at(Math.min(7, u + 1.1), 4.2)], yellow);
-  s.hump(k.at(0, -2.95), k.at(0, 1.75), 1.5);
+/** The caged pitches, and the wood beside the road with its covered ways. */
+function cages(s) {
+  const [long] = CAGES, path = long.across[1] - 1.9;
+  s.area(PAINT.litter, [inStadium(35.6, path), onRoad(43.6, ACROSS.strip), onRoad(.8, ACROSS.strip), inStadium(PASSAGE[0][0], path)], LEVEL.road);
+  for (const line of SHELTERS) { const f = along(...line); s.strip(SPORT.mauve, [f.at(-.45), f.at(f.length + .3)], -.95, .95, LEVEL.paving); }
+  for (const { along: [u0, u1], across: [v0, v1], halves } of CAGES) {
+    s.area(SPORT.cage, box(inStadium, [u0, u1], [v0, v1]), LEVEL.paving);
+    const lengthwise = halves === 2, [e0, e1, w0, w1] = lengthwise ? [u0, u1, v1, v0] : [v1, v0, u0, u1], at = lengthwise ? inStadium : (e, w) => inStadium(w, e), part = (e1 - e0) / halves;
+    for (let k = 0; k < halves; k++) smallPitch(s, at, [e0 + k * part, e0 + (k + 1) * part], [w0, w1]);
+  }
 }
 
 /** The tennis lawn beside the stadium, and the blue hard courts before the law school. */
@@ -122,4 +118,12 @@ function tennis(s) {
   lines(across, HARD_COURTS);
 }
 
-export function sports(s) { stadium(s); cages(s); roadside(s); tennis(s); }
+/** The lane between the lawn and the hard courts. */
+function courtLane(s) {
+  const { fence, kerb, south, bays: [from, to], deep, lean } = COURT_LANE, field = places => places.map(([u, v]) => inStadium(u, v));
+  s.area(PAINT.road, field([[kerb, .5], [kerb, -18.6], [1.4, -20.7], [-.75, -21.4], [-.8, -23.6], [-4.5, -23.6], [south, -20], [south, .5]]));
+  s.area(PAINT.litter, field([[fence, .3], [kerb, .3], [kerb, -18.6], [2.6, -20.2], [fence, -20.2]]));
+  s.bays(inStadium(kerb, from), inStadium(kerb, to), { deep, lean, pitch: 1.65, share: .34 });
+}
+
+export function sports(s) { stadium(s); cages(s); tennis(s); courtLane(s); }
