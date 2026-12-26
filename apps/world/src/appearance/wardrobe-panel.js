@@ -9,6 +9,8 @@
 // buttons as a hint (DISABLED / HIDDEN / UNKNOWN_ITEM) and never guesses a slot the catalog does not give.
 // Wearing something here does not change the 3D avatar: projection is a later step.
 
+import { createItemIcon } from "../collection/item-icon.js";
+import { collectionPreview } from "../ui/campus-collection.js";
 import { getItemDefinition } from "../collection/item-catalog.js";
 import { INVENTORY_STATE } from "../inventory/inventory-client.js";
 import { APPEARANCE_SLOTS, LOADOUT_STATE } from "./loadout-client.js";
@@ -226,6 +228,11 @@ export function createWardrobePanel({
         card.dataset.status = item.catalogStatus;
         card.dataset.equipped = String(item.equipped);
         const head = el("div", "inventory-item-head");
+        if (doc.body?.dataset?.campusUi) {
+          const definition = describe(item.itemId);
+          card.dataset.rarity = definition?.rarity ?? "UNKNOWN";
+          head.append(createItemIcon({doc,definition,name:item.name}));
+        }
         head.append(el("strong", "inventory-item-name", item.name));
         if (item.equipped) head.append(el("span", "wardrobe-equipped-chip", "장착 중"));
         card.append(head, el("p", "inventory-item-description", item.description));
@@ -275,9 +282,9 @@ export function createWardrobePanel({
     focusTargets.clear();
     const head = el("div", "shop-panel-head");
     const titles = el("div", "shop-panel-titles");
-    const title = el("h2", "", "👕 옷장");
+    const title = el("h2", "", doc.body?.dataset?.campusUi ? "옷장" : "👕 옷장");
     title.id = "wardrobe-panel-title";
-    titles.append(title, el("p", "wardrobe-subtitle", "보유한 착용 아이템을 슬롯별로 관리해요"));
+    titles.append(title, el("p", "wardrobe-subtitle", doc.body?.dataset?.campusUi ? "착용 미리보기와 장착 관리" : "보유한 착용 아이템을 슬롯별로 관리해요"));
     closeButton = el("button", "profile-close", "×");
     closeButton.type = "button";
     closeButton.dataset.focusKey = "close";
@@ -297,7 +304,7 @@ export function createWardrobePanel({
     } else if (loadout.state === LOADOUT_STATE.LOADING || inventory.accountId !== loadout.accountId) {
       body.append(el("p", "shop-empty", "옷장을 불러오는 중…"));
     } else if (loadout.state === LOADOUT_STATE.UNAVAILABLE) {
-      body.append(el("p", "shop-empty", "옷장을 불러오지 못했어요."));
+      body.append(el("p", "shop-empty", doc.body?.dataset?.campusUi ? "내 장착 정보를 불러오지 못했어요. 입어보기는 계속 이용할 수 있어요." : "옷장을 불러오지 못했어요."));
       const retry = el("button", "shop-retry", "다시 시도");
       retry.type = "button";
       retry.dataset.focusKey = "retry";
@@ -308,6 +315,10 @@ export function createWardrobePanel({
       const slots = loadout.snapshot.slots;
       body.append(el("h3", "wardrobe-section-title", "현재 장착"), renderSlots(slots), renderOwned(slots),
         el("p", "wardrobe-note", "3D 모델이 지원되는 장비는 캐릭터에 바로 반영돼요."));
+    }
+    if (doc.body?.dataset?.campusUi && loadout.state !== LOADOUT_STATE.LOADING) {
+      const preview = collectionPreview(doc, true);
+      if (preview) body.prepend(preview);
     }
     panel.dataset.state = loadout.state;
     panel.replaceChildren(head, status, body);

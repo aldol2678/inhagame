@@ -21,8 +21,8 @@ const TABS = [
     ['open-keyboard-help', '조작 도움말', 'help']
   ]],
   ['소통', [
-    ['messages', '메시지', 'chat'], ['notifications', '알림센터', 'notification'],
-    ['open-friends', '친구', 'friends'], ['nearby-toggle', '주변', 'friends'],
+    ['messages', '메시지', 'messages'], ['notifications', '알림센터', 'notification'],
+    ['open-friends', '친구', 'friends'], ['nearby-toggle', '주변', 'nearby'],
     ['emote-toggle', '감정표현', 'profile'], ['chat-toggle', '근처 채팅', 'chat']
   ]]
 ];
@@ -43,7 +43,10 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const controls = el('link');
   controls.rel = 'stylesheet';
   controls.href = new URL('./campus-controls.css?v=5', import.meta.url).href;
-  doc.head.append(style, controls);
+  const apps = el('link');
+  apps.rel = 'stylesheet';
+  apps.href = new URL('./campus-apps.css?v=8', import.meta.url).href;
+  doc.head.append(style, controls, apps);
   const listeners = new win.AbortController();
   const listen = (node, type, fn, capture = false) =>
     node.addEventListener(type, fn, { signal: listeners.signal, capture });
@@ -155,7 +158,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     b.dataset.campusAction = id;
     if (target?.disabled) b.disabled = true;
     const img = el('img');
-    img.src = new URL('../../assets/ui-icons/p0-v1/svg/' + icon + '.svg', import.meta.url).href;
+    img.src = new URL('../../assets/ui-icons/campus-apps/' + icon + '.svg', import.meta.url).href;
     img.alt = ''; img.draggable = false;
     b.append(img, el('span', '', label));
     if (id === 'messages' || id === 'notifications') {
@@ -181,7 +184,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     const card = action(['student-id', '학생증', 'student-id']);
     card.className = 'campus-id';
     const text = el('span');
-    text.append(el('small', '', 'INHA WORLD   /   STUDENT ID'), el('strong', '', getName()));
+    text.append(el('small', '', 'INHA WORLD   ·   CAMPUS PASS'), el('strong', '', getName()));
     card.replaceChildren(card.firstChild, text, el('span', '', '학생증 ›'));
     const tabs = el('div', 'campus-tabs'), grid = el('div', 'campus-grid');
     tabs.setAttribute('role', 'group');
@@ -218,6 +221,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     if (state === 'CLOSED') personal = false;
     if (state !== 'CLOSED') pendingPanel = null;
     home.textContent = integrated() && personal ? '인하폰으로' : '홈';
+    root.querySelector('.smartphone-header button')?.setAttribute('aria-label', direct ? '캠퍼스로 돌아가기' : '뒤로');
     if (direct) renderLauncher();
     return direct;
   }
@@ -237,7 +241,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     destroy() {
       listeners.abort();
       mode = 'classic'; apply();
-      expand.remove(); menuModes.remove(); controls.remove(); style.remove();
+      expand.remove(); menuModes.remove(); apps.remove(); controls.remove(); style.remove();
     }
   };
 }
