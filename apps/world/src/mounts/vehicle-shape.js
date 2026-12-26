@@ -107,8 +107,8 @@ export class VehicleShape {
     }
   }
 
-  /** A soft skin over rows of points that all go round the same way; `caps` closes its ends. */
-  skin(rows, color, { ring = true, caps = true } = {}) {
+  /** A soft skin over rows of points that all go round the same way; `caps` closes its ends, `inward` shows its inner side. */
+  skin(rows, color, { ring = true, caps = true, inward = false } = {}) {
     const many = rows[0].length, sum = rows.map(row => row.map(() => [0, 0, 0]));
     const middle = row => [0, 1, 2].map(c => row.reduce((total, p) => total + p[c], 0) / many);
     for (let r = 0; r + 1 < rows.length; r++) for (let k = 0; k < many - (ring ? 0 : 1); k++) {
@@ -118,8 +118,28 @@ export class VehicleShape {
       if (dot(n, out) < 0) n = n.map(v => -v);
       for (const [row, point] of [[r, k], [r, j], [r + 1, j], [r + 1, k]]) for (let i = 0; i < 3; i++) sum[row][point][i] += n[i];
     }
-    this.weave(rows.map((row, r) => row.map((p, k) => [p, unit(sum[r][k])])), color, { ring });
+    this.weave(rows.map((row, r) => row.map((p, k) => [p, unit(inward ? sum[r][k].map(v => -v) : sum[r][k])])), color, { ring });
     if (caps) for (const [end, next] of [[0, 1], [rows.length - 1, rows.length - 2]]) this.flat(rows[end], unit(sub(middle(rows[end]), middle(rows[next]))), typeof color === 'function' ? color(end) : color);
+  }
+
+  /** An egg: its middle and its half sizes. */
+  ball([x, y, z], [rx, ry, rz], color, { sides = 10, rows = 6 } = {}) {
+    this.weave(range(rows + 1).map(r => {
+      const down = r / rows * Math.PI, wide = Math.sin(down), up = Math.cos(down);
+      return range(sides).map(k => { const a = k / sides * Math.PI * 2, c = Math.cos(a) * wide, s = Math.sin(a) * wide; return [[x + c * rx, y + up * ry, z + s * rz], [c / rx, up / ry, s / rz]]; });
+    }), color);
+  }
+
+  /** A steering wheel that looks along z, leaning by `pitch`. */
+  steering({ x, y, z, radius, pitch }) {
+    this.inside({ at: [x, y, z], pitch }, () => {
+      // The ring stands across z, while ring() goes round x, so it is laid by hand.
+      const around = range(16).map(k => { const a = k / 16 * Math.PI * 2; return [Math.cos(a), Math.sin(a)]; });
+      this.weave(around.map(([c, s]) => range(6).map(k => { const b = k / 6 * Math.PI * 2, r = radius + Math.cos(b) * .013; return [[c * r, s * r, Math.sin(b) * .013], [c * Math.cos(b), s * Math.cos(b), Math.sin(b)]]; })), PAINT.tyre, { loop: true });
+      both(side => this.block([side * radius / 2, 0, 0], [radius, .02, .01], PAINT.iron, .003));
+      this.block([0, -radius / 2, 0], [.02, radius, .01], PAINT.iron, .003);
+      this.block([0, 0, -.004], [.06, .05, .024], PAINT.cream, .01);
+    });
   }
 }
 
