@@ -98,7 +98,7 @@ function court(root,batch,f,parts) {
   }
   fillSports(batch,f);
 }
-function landmark(root,batch,f) {
+function landmark(root,batch,f,parts) {
   if(f.style==='forest'){
     fillHeideggerForest(batch,f.center);
     return;
@@ -107,7 +107,7 @@ function landmark(root,batch,f) {
   if(f.style==='aircraft'){
     fillAircraft(batch,f.center);return;
   }
-  if(f.style==='gazebo'){
+  if(f.style==='gazebo'&&parts.has(f.id+'_details')){
     polygon(root,f.id+'_deck',GAZEBO.ring,surface('#93765e'),{height:GAZEBO.height});
     fillGazebo(batch);
   }
@@ -177,7 +177,7 @@ export function buildCampusFacilities(root,ids,tier='BASE',parts=EVERY_PART) {
     }else if(tier==='BASE'&&f.kind==='ground')court(group,batch,f,parts);
     else if(tier==='NEAR'&&['stadium','basketball','tennis','court'].includes(f.style)){if(parts.has(f.id+'_NEAR'))fillSports(batch,f,'NEAR');}
     else if(f.style==='dragon')fillBiryongTower(batch,tier);
-    else if(tier==='BASE')landmark(group,batch,f);
+    else if(tier==='BASE')landmark(group,batch,f,parts);
     batch.finish(group,f.id+'_details',{castShadows:f.kind==='landmark'});
 
   }

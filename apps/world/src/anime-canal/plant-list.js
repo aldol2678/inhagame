@@ -2,6 +2,7 @@ import { campusReliefHeight } from '../campus-relief.js';
 import { hallApproachHeight } from '../main-hall-approach.js';
 import { ANIME_CANAL_LEAVES } from './palette.js';
 import { PLANT_KINDS, PLANT_SHAPES, lumpsOf } from './plant-shapes.js';
+import { bankSoil } from './pond-bank.js';
 import { hillSoil } from './raised-ground.js';
 
 // Every plant of the campus as eight bytes: where it stands, what it is, how
@@ -36,9 +37,9 @@ export function unpackPlants(bytes) {
 
 const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-/** Adds what drawing needs: the ground of the game under each plant, the bank before 본관 or a terrace, and a number of its own. */
-export function growPlants(plants, { hills = true } = {}) {
-  return plants.map(plant => Object.freeze({ ...plant, y: (hills ? hillSoil(plant.x, plant.z) : null) ?? Math.max(campusReliefHeight(plant.x, plant.z), hallApproachHeight(plant.x, plant.z)), tint: hash(plant.z, plant.x), radius: PLANT_SHAPES[plant.kind].crown.radius * plant.size }));
+/** Adds what drawing needs: the ground of the game under each plant, the bank before 본관, a terrace or, where the look draws the ground at `groundAt`, the bank of 인경호, and a number of its own. */
+export function growPlants(plants, { hills = true, groundAt = null } = {}) {
+  return plants.map(plant => Object.freeze({ ...plant, y: (hills ? hillSoil(plant.x, plant.z) ?? (groundAt && bankSoil(plant.x, plant.z, groundAt)) : null) ?? Math.max(campusReliefHeight(plant.x, plant.z), hallApproachHeight(plant.x, plant.z)), tint: hash(plant.z, plant.x), radius: PLANT_SHAPES[plant.kind].crown.radius * plant.size }));
 }
 
 /** The leaf clouds of one plant in campus space, y above its own ground; at most `count`, larger ones where there are more. */

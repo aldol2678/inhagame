@@ -15,7 +15,7 @@ export const PAINT = Object.freeze({
   quarter: of(KIND.court, '#c5c0b3'),
   lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'), cement: of(KIND.asphalt, '#cbc6ba'), cycle: of(KIND.asphalt, '#cf7b70'), maroon: of(KIND.asphalt, '#a5655a'),     // red strips for bicycles, and a whole road in dark red
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'), flags: of(KIND.brick, '#cfcdc6'), setts: of(KIND.setts, '#c6bfb2'),      // the last two are stone, not brick
-  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.plaza, '#c6a598'), umber: of(KIND.plaza, '#8f7d6c'), teal: of(KIND.paving, '#78aa9d'), apron: of(KIND.court, '#cbbfa4'), walkway: of(KIND.brick, '#a88a74'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
+  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), flagstone: of(KIND.plaza, '#cfc9bb'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.plaza, '#c6a598'), umber: of(KIND.plaza, '#8f7d6c'), teal: of(KIND.paving, '#78aa9d'), apron: of(KIND.court, '#cbbfa4'), walkway: of(KIND.brick, '#a88a74'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
   green: of(KIND.court, '#4f9a72'), mint: of(KIND.court, '#8fcf9f'), rose: of(KIND.court, '#e39a94'), blue: of(KIND.court, '#4a93d8'),
   edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0'), rubber: of(KIND.marking, '#47484c'), mat: of(KIND.marking, '#579b74'),
   dashes: of(KIND.marking, '#d9cfb8'), plinth: of(KIND.plaza, '#e6e0d1'), pavement: of(KIND.plaza, '#dad4c5'), patch: of(KIND.asphalt, '#878a8c')      // today's, to be taken away where the ground is drawn anew
@@ -78,14 +78,23 @@ export class Sheets {
     this.paints = [...paints]; this.rows = new Map(paints.map(({ kind, paint }, i) => [`${kind}:${paint}`, i]));
     this.corners = []; this.tags = []; this.holes = [];
     this.stalls = [];                                // every parking bay, for scripts/bake-anime-cars.mjs
-    this.floor = null;
+    this.floor = this.shape = null; this.shapes = [];
   }
 
   /** What `work` lays lies on a raised floor, not on the lawn: `heightAt([x, z])` above the lawns of the canal, flat over every triangle. */
   raised(heightAt, work) { this.floor = heightAt; work(); this.floor = null; }
 
+  /** What `work` lays takes the place of the ground, holes or not: `heightAt(x, z, groundAt)` above the lawns of the canal, over ground that is drawn at `groundAt(x, z)`. `fold: false` for pieces that are flat themselves and need not follow the folds of the hills. */
+  shaped(heightAt, work, { fold = true } = {}) { this.shapes.push(this.shape = { heightAt, fold, corners: [], tags: [] }); work(); this.shape = null; }
+
   /** Lays loose triangles, three pairs each. */
   lay({ kind, paint }, y, points) {
+    if (this.shape) {
+      const row = this.row({ kind, paint, raised: true, shaped: true });
+      for (const [x, z] of points) this.shape.corners.push(x, 0, z);
+      for (let k = 0; k < points.length; k += 3) this.shape.tags.push(row);
+      return;
+    }
     const raised = !!this.floor, row = this.row({ kind, paint, raised });
     for (const [x, z] of points) this.corners.push(x, raised ? ABOVE_LAWNS + this.floor([x, z]) + LEVEL.paving + (y - LEVEL.paving) * APART : y, z);
     for (let k = 0; k < points.length; k += 3) this.tags.push(row);
@@ -233,10 +242,10 @@ export class Sheets {
     this.word('119', f.at(-(rows * high * .5 + .22)), to, { size: .46, high: .82, gap: .16, width: .13, paint });
   }
 
-  /** The row of a paint in `paints`; what lies on a raised floor has one of its own. */
-  row({ kind, paint, raised = false }) {
-    const key = `${kind}:${paint}${raised ? ':raised' : ''}`;
-    if (!this.rows.has(key)) { this.rows.set(key, this.paints.length); this.paints.push(raised ? { kind, paint, raised } : { kind, paint }); }
+  /** The row of a paint in `paints`; what lies on a raised floor or is shaped has one of its own. */
+  row({ kind, paint, raised = false, shaped = false }) {
+    const key = `${kind}:${paint}${shaped ? ':shaped' : raised ? ':raised' : ''}`;
+    if (!this.rows.has(key)) { this.rows.set(key, this.paints.length); this.paints.push({ kind, paint, ...raised && { raised }, ...shaped && { shaped } }); }
     return this.rows.get(key);
   }
 
@@ -260,16 +269,26 @@ export class Sheets {
     inner.forEach((a, k) => { const n = (k + 1) % inner.length; this.lay(paint, y, [a, inner[n], outer[n], a, outer[n], outer[k]]); });
   }
 
-  /** The scene with the sheets laid on top: today's faces first, the sheets from `laid` on. In steps. */
-  *overSteps({ faces, ...scene }) {
+  /** The scene with the sheets laid on top: today's faces first, the sheets from `laid` on, those with a shape last. `groundAt` is the height of the ground as it is drawn, which only they need. In steps. */
+  *overSteps({ faces, ...scene }, groundAt = null) {
     const sheets = yield* drapeSteps(this.corners, this.tags), count = faces.count + sheets.tags.length;
     const corners = new Float32Array(count * 9), tags = new Uint16Array(count), normals = new Float32Array(count * 3);
     corners.set(faces.corners); corners.set(sheets.corners, faces.count * 9);
     tags.set(faces.tags); tags.set(sheets.tags, faces.count);
     normals.set(faces.normals); normals.set(sheets.normals, faces.count * 3);
     yield;
-    return { ...scene, paints: this.paints, faces: yield* cutOut({ count, corners, tags, normals, laid: faces.count }, this.holes) };
+    const parts = [yield* cutOut({ count, corners, tags, normals, laid: faces.count }, this.holes)];
+    for (const { heightAt, fold, ...shape } of this.shapes) parts.push(yield* drapeSteps(shape.corners, shape.tags, { heightAt: (x, z) => heightAt(x, z, groundAt), groundAt, fold }));
+    return { ...scene, paints: this.paints, faces: parts.length > 1 ? together(parts) : parts[0] };
   }
+}
+
+/** Several lists of faces as one. */
+function together(parts) {
+  const all = parts.reduce((sum, { tags }) => sum + tags.length, 0), faces = { count: all, corners: new Float32Array(all * 9), tags: new Uint16Array(all), normals: new Float32Array(all * 3), laid: parts[0].laid };
+  let at = 0;
+  for (const { corners, tags, normals } of parts) { faces.corners.set(corners, at * 9); faces.tags.set(tags, at); faces.normals.set(normals, at * 3); at += tags.length; }
+  return faces;
 }
 
 /** The faces in their order, cut along some convex rings one after the other: what lies inside is left out, or gets the paint `will` where it had `was`; null takes just that paint away. */

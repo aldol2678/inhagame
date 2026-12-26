@@ -1,4 +1,4 @@
-import { backRing, BRIDGE, CLIMB, COVERS, EAST, FLOOR, GROVE_PATH, PATH, PITS, POND_PATH, REAR, SQUARE_EDGE, TERRACES, WEST } from './hall-back.js';
+import { backRing, BRIDGE, CLIMB, COVERS, EAST, FLOOR, GROVE_PATH, PATH, PITS, REAR, SQUARE_EDGE, TERRACES, WEST } from './hall-back.js';
 import { LEVEL, PAINT, beside, curve, rounded } from './road-tools.js';
 
 // The ground behind 본관 and the junction west of it, with the marks on the roads.
@@ -82,8 +82,6 @@ export function upperRoad(s) {
   const lane = [[33.4, 34.2], [30.2, 41.2]].map(p => at(...p));
   s.strip(PAINT.cycle, [at(31.7, 38), at(30.9, 39.8)], -1.4, 1.4, LEVEL.paving); s.arrow(at(31.6, 38), at(30.8, 39.8), { crossed: true }); s.word('진입/금지', at(32.6, 35.7), lane[1], { size: .7, high: .9 }); s.hump(at(36.2, 27.6), at(39.2, 28.9), .9);
   s.clear(backRing([[36.6, 26.2], [41.9, 26.2], [41.9, 28.2], [38.9, 28.6], [36.6, 27.4]]), [PAINT.white]); s.clear(backRing([[38.1, 29], [39.4, 29.4], [41.6, 27.2], [40.6, 26.5], [38.4, 27.9]]), [PAINT.pavement, PAINT.slab]);
-  // A way of natural stone leads up from the corner of the pond, below the ginkgos.
-  s.strip(PAINT.sandstone, POND_PATH.map(p => at(...p)), -.5, .5, LEVEL.paving);
 }
 
 /** Where the roads from 정석, 5호관 and 본관 meet: an open square of asphalt, a lane that leads past the café to the north, and a lot before 5호관. The game's short road to the upper one is a path between ginkgos. */

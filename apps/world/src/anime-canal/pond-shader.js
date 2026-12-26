@@ -1,26 +1,26 @@
 import { ANIME_CANAL_LEAVES as LEAF, ANIME_CANAL_SURFACES as C } from './palette.js';
-import { DUCK_HOUSE, DUCK_HOUSES, PAVILION, POND_WALLS } from './pond-frame.js';
+import { DUCK_HOUSE, DUCK_HOUSES, PAVILION, POND_LEVEL, POND_WALLS } from './pond-frame.js';
 import { POND_MIRROR as M } from './pond-mirror.js';
 import { SKY_GLSL, SKY_WGSL } from './sky-shader.js';
-import { LIFT_GLSL, LIFT_WGSL } from './lift-shader.js';
 import { glColor, gl2, glNumber as n, SHADE_GLSL, SHADE_WGSL, wgColor, wg2, wgTexture } from './shader-common.js';
 
 // 인경호: murky green water that mirrors the sky, the trees on its banks, the
 // pavilion and the duck houses. Boats, ducks and floats swim on it, so the
-// surface is flat; ripples only bend what is mirrored. AC_LITE leaves out the
-// finest layers for phones.
+// surface is flat and keeps its own height where the bank rises beside it;
+// ripples only bend what is mirrored. AC_LITE leaves out the finest layers for
+// phones.
 
 export const POND_VERTEX_GLSL = `
 attribute vec3 vertex_position;
 attribute float aAcShore;
 uniform mat4 matrix_viewProjection;
+uniform vec4 uAcLift;
 varying vec3 vWorld;
 varying float vShore;
-${LIFT_GLSL}
 void main(void) {
   vShore = aAcShore;
   vWorld = vertex_position;
-  vWorld.y += uAcLift.x * (acHeight(vertex_position) - uAcLift.y);
+  vWorld.y += uAcLift.x * (${n(POND_LEVEL)} - uAcLift.y);
   gl_Position = matrix_viewProjection * vec4(vWorld, 1.0);
 }`;
 
@@ -91,7 +91,7 @@ void main(void) {
 
   // --- the picture in the water: sky, banks, pavilion, duck houses
   float high = smoothstep(.15, .40, uAcSun.y);               // full day; low sun and night keep the colours of their sky
-  vec3 sink = mix(vec3(.74, .70, .78), vec3(.50, .68, .58), high);
+  vec3 sink = mix(vec3(.74, .70, .78), mix(vec3(.70, .72, .38), vec3(.56, .63, .48), uAcSkyMix.x), high);   // greyer below a grey sky
   vec3 blue = mix(mix(uAcHorizon, uAcMid, smoothstep(0.0, .30, bounce.y)), uAcZenith, smoothstep(.12, .72, bounce.y));
   float clouds = mix(1.0, .35 + .65 * smoothstep(9.0, 34.0, away), high * (1.0 - uAcSkyMix.x));
   vec3 mirror = mix(blue, acSky(bounce), clouds) * sink;
@@ -118,7 +118,7 @@ ${FLOATS.map(({ name, slot: s }) => `  at = acBesides(p, way, bounce.y, ${name}.
   vec3 body = mix(${glColor(C.pondDeep)}, ${glColor(C.pondLight)}, clamp(smoothstep(.34, .66, wash) * .55 + acFall(.0, 1.0, vShore) * .5, 0.0, 1.0));
   body *= uAcFillSky * .80 + uAcKeyColor * sunny * .60;
   float facing = clamp(dot(-ray, normal), 0.0, 1.0);
-  float fresnel = .14 + .80 * pow(1.0 - facing, 3.0) + .16 * seen.a * (1.0 - facing);
+  float fresnel = (.14 + .80 * pow(1.0 - facing, 3.0)) * mix(1.0, .74, high * (1.0 - seen.a)) + .16 * seen.a * (1.0 - facing);   // the cloudy green keeps the upper hand over a day's blue
   vec3 water = mix(body, mirror, clamp(fresnel, 0.0, 1.0));
   water = mix(water, uAcMid * sink * 1.06, breeze * .16 * uAcLight.w * (1.0 - seen.a) * smoothstep(4.0, 16.0, away));
   water *= mix(.66, 1.0, smoothstep(.0, .22, vShore + g.x * .012));                           // shade below the stones
@@ -155,14 +155,14 @@ export const POND_VERTEX_WGSL = `
 attribute vertex_position: vec3f;
 attribute aAcShore: f32;
 uniform matrix_viewProjection: mat4x4f;
+uniform uAcLift: vec4f;
 varying vWorld: vec3f;
 varying vShore: f32;
-${LIFT_WGSL}
 @vertex
 fn vertexMain(input: VertexInput) -> VertexOutput {
   var output: VertexOutput;
   var world = input.vertex_position;
-  world.y = world.y + uniform.uAcLift.x * (acHeight(input.vertex_position) - uniform.uAcLift.y);
+  world.y = world.y + uniform.uAcLift.x * (${n(POND_LEVEL)} - uniform.uAcLift.y);
   output.vShore = input.aAcShore;
   output.vWorld = world;
   output.position = uniform.matrix_viewProjection * vec4f(world, 1.0);
@@ -239,7 +239,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   let way = vec2f(bounce.x, -bounce.z);
 
   let high = smoothstep(.15, .40, uniform.uAcSun.y);
-  let sink = mix(vec3f(.74, .70, .78), vec3f(.50, .68, .58), high);
+  let sink = mix(vec3f(.74, .70, .78), mix(vec3f(.70, .72, .38), vec3f(.56, .63, .48), uniform.uAcSkyMix.x), high);
   let blue = mix(mix(uniform.uAcHorizon, uniform.uAcMid, smoothstep(0.0, .30, bounce.y)), uniform.uAcZenith, smoothstep(.12, .72, bounce.y));
   let clouds = mix(1.0, .35 + .65 * smoothstep(9.0, 34.0, away), high * (1.0 - uniform.uAcSkyMix.x));
   var mirror = mix(blue, acSky(bounce), clouds) * sink;
@@ -268,7 +268,7 @@ ${FLOATS.map(({ name, slot: s }) => `  at = acBesides(p, way, bounce.y, uniform.
   var body = mix(${wgColor(C.pondDeep)}, ${wgColor(C.pondLight)}, clamp(smoothstep(.34, .66, wash) * .55 + acFall(.0, 1.0, shore) * .5, 0.0, 1.0));
   body = body * (uniform.uAcFillSky * .80 + uniform.uAcKeyColor * sunny * .60);
   let facing = clamp(dot(-ray, normal), 0.0, 1.0);
-  let fresnel = .14 + .80 * pow(1.0 - facing, 3.0) + .16 * seen.a * (1.0 - facing);
+  let fresnel = (.14 + .80 * pow(1.0 - facing, 3.0)) * mix(1.0, .74, high * (1.0 - seen.a)) + .16 * seen.a * (1.0 - facing);
   var water = mix(body, mirror, clamp(fresnel, 0.0, 1.0));
   water = mix(water, uniform.uAcMid * sink * 1.06, breeze * .16 * uniform.uAcLight.w * (1.0 - seen.a) * smoothstep(4.0, 16.0, away));
   water = water * mix(.66, 1.0, smoothstep(.0, .22, shore + g.x * .012));

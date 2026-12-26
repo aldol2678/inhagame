@@ -206,8 +206,6 @@ export const ROAD_MOVES = Object.freeze([[[-6.01, 23.94], [-6, 25.7]], [[5.01, 2
 const WRONG_WAY = Object.freeze([[-47.77, 21.49], [-6.01, 23.94]]);
 /** The pink path through the grove at the junction, where the game has a short road up to 2호관. */
 export const GROVE_PATH = Object.freeze([[-46.8, 26.3], [-44.7, 29.3], [-43.5, 32.6], [-42.5, 35.6], [-41.4, 38.6], [-39.6, 40.4], [-35.6, 41]].map(Object.freeze));
-/** A way of natural stone between the short road to 2호관 and the pond. */
-export const POND_PATH = Object.freeze([[40.5, 28.8], [39.9, 31.4], [39.1, 34.6], [38, 38], [37.2, 41]].map(Object.freeze));
 /** Where the guide leads people here; lines of the game that are no ways any more. */
 export const NO_WAYS = Object.freeze([WRONG_WAY, Object.freeze([[-47.77, 21.49], [-35.4, 40.96]])]);
 export const BACK_WAYS = Object.freeze([

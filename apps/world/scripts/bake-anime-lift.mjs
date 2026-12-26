@@ -8,12 +8,9 @@
 // open elevation model fills in (land-heights.js). None of it is a survey.
 // See docs/implementation/anime-campus.md.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { registerHooks } from 'node:module';
+import { nullApp } from '../tests/helpers/anime-canal-app.mjs';
 
-// The game's layout files name the engine; here only its math is needed.
-registerHooks({ resolve: (name, context, next) => next(name === 'playcanvas'
-  ? new URL('../vendor/playcanvas/2.22.4/playcanvas.min.mjs', import.meta.url).href : name, context) });
-
+const { pc, app } = await nullApp();
 const { SITE_FEATURES, BUILDINGS } = await import('../src/basic-campus.js');
 const { PLACED, placed } = await import('../src/anime-canal/placed-houses.js');
 const { CAMPUS_ROADS } = await import('../src/campus-road-layout.js');
@@ -23,7 +20,10 @@ const { NORTH_LANES, NORTH_APPROACHES, ANNIVERSARY_BACK_GATE_LINKS } = await imp
 const { GATE_DORM_CORRIDORS } = await import('../src/main-gate-road-layout.js');
 const { SPORTS_CUT_RING } = await import('../src/stadium-stands-layout.js');
 const { cageRing, CAGES, TENNIS_LEVEL } = await import('../src/anime-canal/sports-ground.js');
-const { POND_RING, AGORA } = await import('../src/roadview-layout.js');
+const { AGORA, pondSeatTrees } = await import('../src/roadview-layout.js');
+const { POND_BANK, POND_LEVEL } = await import('../src/anime-canal/pond-frame.js');
+const { toPond } = await import('../src/anime-canal/pond-bank.js');
+const { POND_WALK, POND_WALK_WIDTH, SHORE_WALK, SHORE_WALK_WIDTH } = await import('../src/anime-canal/campus-ways.js');
 const { hallApproachHeight, hallPoint } = await import('../src/main-hall-approach.js');
 const { HALL_BANK, HALL_PORCH, bankHeight, porchHeight } = await import('../src/anime-canal/hall-front.js');
 const { TERRACE } = await import('../src/anime-canal/library-front.js');
@@ -35,6 +35,7 @@ const { wideHeight } = await import('../src/anime-canal/land-heights.js');
 const { LIFT_GRID } = await import('../src/anime-canal/lift-shader.js');
 const { createLiftField, packLift, unpackLift } = await import('../src/anime-canal/lift-field.js');
 const { simplifyLift } = await import('./anime-lift-leaves.mjs');
+const { joinEdges, straighten } = await import('./anime-lift-edges.mjs');
 const { CORE, within } = await import('../src/anime-canal/real-map.js');
 
 const { minX, minZ, columns, rows } = LIFT_GRID;
@@ -65,7 +66,10 @@ const ROADS = {
   road_481241665: [[0, 5.3], [.72, 2.15], [1, 2.1]], road_216916384: [4.9, 4.95, 5.35, 5.3],
   road_481241664: [2.8, 3.2, 4.95],
   back_216916385: [4.9, 7.85], back_216916383: [8.25, 8.05, 7.85, 8, 7.2], back_216916382: [7, 7.2, 7.6, 7.75, 7.85],
-  back_1223158575: [8.4, 8.45, 8.3, 8.25, 8, 7.85, 7.8], student_walk: [4.2, 4.5, 4.9, 5.1, 5.85, 6.55, 7.25, 7.6, 8.05],
+  back_1223158575: [8.4, 8.45, 8.3, 8.25, 8, 7.85, 7.8],
+  // Between 인경호 and 학생회관: level with the square before the hall, then evenly up to the back gate; the way round the other shores stays close to the water
+  pond_walk: [3.35, 3.25, 3.15, 3.1, 3.1, 3.1, 3.15, 3.2, 3.25, 3.3], student_walk: [3.3, 3.3, 3.5, 3.8, 4.9, 6.2, 7.2, 7.6, 8.05],
+  shore_walk: [2.75, 2.75, 2.85, 2.95, 2.85, 2.6, 2.4, 2.35, 2.3, 2.3, 2.3, 2.3, 2.3, 2.35, 2.65, 2.9, 2.85, 2.7, 2.55, 2.5, 2.6, 2.8, 3, 3.25, 3.45],
   anniversary_east_lane: [5.4, 7.15], anniversary_back_gate_link: [7.15, 7.2], anniversary_perimeter_join: [7, 7.2],
   // East side
   road_481241661: [.7, .85, 1.35, 2.2, 3.1], road_1098539002: [2.1, 2.2], road_1098489687: [.7, -.55],
@@ -91,18 +95,20 @@ const GROUND_BEHIND = { bldg_jungseok: .55 };
 const AREAS = { fac_agora_courtyard: .75, fac_south_court: 0, fac_biryong_parking: .25 };
 /** The tennis lawn lies below the rim of the stadium, the caged pitches at its height. */
 const COURTS = [[TENNIS_LEVEL, .5], [cageRing(CAGES[0]), .9], [cageRing(CAGES[1]), 1]];
-const POOL_DEPTH = .6, POND_WATER = 2.1;
-/** Loose ground, held near each point only: [x, z, height]. */
+const POOL_DEPTH = .6, POND_SHORE = 2.3, SEAT = { height: 3, reach: 1.7 };      // the lawns west and north of 인경호 a step above the water, and the benches east of it
+/** Loose ground, held near each point only: [x, z, height, reach]; with a reach of its own also where a road beside it would hold it. */
 const OPEN_REACH = 3, OPEN = [
+  // Where people of the campus stop for a while on the slopes round 인경호 and beside the stadium: a level place each
+  [135.6, 48.9, 3, 2.4], [139.4, 45.9, 3.05, 1.1], [141.1, 46.4, 3.25, 1.1], [120.6, 33.9, 2.45, 1.7], [116.1, 40, 4.4, 1.3], [110.2, 21, 3.1, 1.3], [-10.7, 64.4, 2.55, 1.3],
   [backAt(31, 4), 1.7], [backAt(31, 14), 1.45], [backAt(37, 2), 1.6], [backAt(38, 16), 1.4],      // 우남호 stands in a hollow between three roads
   [backAt(-42.5, 7), 2.25],                                                    // a low mound west of 본관
   // The lawns stay low until the bank under 본관's road.
   ...[-34, -26, -18].map(u => [hallPoint(u, 20.5), .3]), ...[14, 22, 30, 38].map(u => [hallPoint(u, 20.5), .45 + (u - 14) * .02])
-].map(([a, b, c]) => c === undefined ? [a.x, a.z, b] : [a, b, c]);
+].map(([a, b, ...more]) => typeof a === 'object' ? [a.x, a.z, b] : [a, b, ...more]);
 
 // ------------------------------------------------------------- laying it out --
 
-const heights = new Float64Array(columns * rows), weight = new Float64Array(columns * rows), level = new Uint8Array(columns * rows);
+const heights = new Float64Array(columns * rows), weight = new Float64Array(columns * rows), level = new Uint8Array(columns * rows), planned = new Uint8Array(columns * rows);
 const at = (i, j) => j * columns + i;
 const eachPoint = visit => { for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) visit(at(i, j), i + minX, j + minZ); };
 const box = (polygon, pad) => {
@@ -143,7 +149,8 @@ const siteLine = SITE_FEATURES.filter(f => f.kind === 'path').map(f => ({ id: f.
 const lines = [
   ...siteLine, ...CAMPUS_ROADS,
   ...BACK_ROADS.map(r => ({ id: `back_${r.osmWayId}`, width: r.width, vertices: r.vertices })),
-  { id: 'student_walk', width: STUDENT_BACK_GATE_WALK.width, vertices: STUDENT_BACK_GATE_WALK.points },
+  { id: 'student_walk', width: STUDENT_BACK_GATE_WALK.width, pad: .9, vertices: STUDENT_BACK_GATE_WALK.points },
+  { id: 'pond_walk', width: POND_WALK_WIDTH, vertices: POND_WALK.map(([x, z]) => ({ x, z })) }, { id: 'shore_walk', width: SHORE_WALK_WIDTH, pad: .9, vertices: SHORE_WALK.map(([x, z]) => ({ x, z })) },
   ...[...NORTH_LANES.slice(0, 1), ...ANNIVERSARY_BACK_GATE_LINKS].map(l => ({ id: l.id, width: l.width, vertices: [l.frame.at(0), l.frame.at(l.frame.length)] })),
   ...GATE_DORM_CORRIDORS
 ];
@@ -160,14 +167,14 @@ function layRoads() {
   for (const [id, table] of Object.entries(ROADS)) {
     const line = lines.find(l => l.id === id);
     if (!line) throw Error(`No road ${id}`);
-    const { vertices, width } = line, values = Array.isArray(table) ? table : vertices.map(() => table);
+    const { vertices, width, pad = 1.42 } = line, values = Array.isArray(table) ? table : vertices.map(() => table);
     const stations = Array.isArray(values[0]) ? values : values.length === 2 ? [[0, values[0]], [1, values[1]]] : null;
     if (!stations && values.length !== vertices.length) throw Error(`${id} has ${vertices.length} points, the table ${values.length}`);
     const starts = [0];
     for (let i = 1; i < vertices.length; i++) starts.push(starts[i - 1] + Math.hypot(vertices[i].x - vertices[i - 1].x, vertices[i].z - vertices[i - 1].z));
     const total = starts[starts.length - 1];
     const heightAlong = (i, t) => stations ? stationHeight(stations, at2(starts[i - 1], starts[i], t) / total) : at2(values[i - 1], values[i], t);
-    const reach = width / 2 + 1.42, { x0, x1, z0, z1 } = box(vertices, reach);
+    const reach = width / 2 + pad, { x0, x1, z0, z1 } = box(vertices, reach);
     eachPoint((k, x, z) => {
       if (x < x0 || x > x1 || z < z0 || z > z1) return;
       let best = Infinity, value = 0;
@@ -197,9 +204,10 @@ function layLevels() {
   const houses = [...PLACED.filter(f => f.kind === 'building').map(f => ({ id: f.id, polygon: f.rings[0] })), ...BUILDINGS.map(b => ({ id: b.id, polygon: b.vertices }))];
   for (const { id, polygon } of houses) {
     if (HOUSES[id] === undefined) throw Error(`No floor for ${id}`);
-    if (LEVEL_AROUND[id]) setLevel(polygon, GROUND_BEHIND[id] ?? HOUSES[id], LEVEL_AROUND[id]); else holdInside(polygon, HOUSES[id]);
+    if (id === 'bldg_07') layStudentHall(polygon);
+    else if (LEVEL_AROUND[id]) setLevel(polygon, GROUND_BEHIND[id] ?? HOUSES[id], LEVEL_AROUND[id]); else holdInside(polygon, HOUSES[id]);
   }
-  setLevel(POND_RING, POND_WATER, 1.5);
+  layPond();
   for (const [id, height] of Object.entries(AREAS)) setLevel(placed(id).rings[0], height, 1.42);
   setLevel(SPORTS_CUT_RING, .9, .25);                                          // the kerb of the road beside it lies 1.6 away
   for (const [ring, height] of COURTS) setLevel(ring.map(([x, z]) => ({ x, z })), height, .3);
@@ -213,12 +221,42 @@ function layLevels() {
 
   layHallFront();
   // Before 정석 and behind 본관: the hills that carry their terraces.
-  eachPoint((k, x, z) => { const height = hillLift(x, z); if (height !== null) { heights[k] = height; weight[k] = 1; level[k] = 1; } });
+  eachPoint((k, x, z) => { const height = hillLift(x, z); if (height !== null) { heights[k] = height; weight[k] = 1; level[k] = 1; planned[k] = 1; } });
   // The blue rim of the canal and the asphalt beside it both have to run straight, and the bank between them is
   // hardly two cells wide. The cells that carry the rim reach .9 beyond it along the canal and 1.4 at its ends;
   // a wider floor would pull the edge of the road down with it.
   const { halfLength, halfWidth } = CANAL_FRAME;
   setLevel([[1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => fromCanal(a * (halfLength + .5), b * halfWidth)), -POOL_DEPTH, 1.05);
+}
+
+/**
+ * 학생회관: level ground before the house and along its stairs. Behind them it climbs with the walk to the back gate, which
+ * passes under the wing on its pillars; the closed part has no door there. Towards the lane in the east it lies level again.
+ */
+function layStudentHall(polygon) {
+  const floor = HOUSES.bldg_07, from = 32.5, climb = [[from, floor], ...lines.find(l => l.id === 'student_walk').vertices.map(({ z }, i) => [z, ROADS.student_walk[i]])];
+  setLevel(polygon, floor, LEVEL_AROUND.bldg_07);
+  eachPoint((k, x, z) => {
+    if (z <= from || outsideBy(x, z, polygon) > LEVEL_AROUND.bldg_07) return;
+    heights[k] = at2(stationHeight(climb, z), floor, Math.max(0, Math.min(1, (x - 154) / 10))); level[k] = 0;
+  });
+}
+
+/**
+ * 인경호: level water. The road south of it and the lawns end in a bank that is as steep as the grid can draw without
+ * teeth; the side of 학생회관 is left to find its own way down from the walk.
+ */
+function layPond() {
+  const { dry, wet } = POND_BANK, HALL_SIDE = 1;
+  eachPoint((k, x, z) => {
+    const { out, edge } = toPond(x, z), t = Math.max(0, (out + wet) / (dry + wet));
+    if (t > 1) return;
+    if (!t) { heights[k] = POND_LEVEL; weight[k] = 1; level[k] = 1; }
+    else if (weight[k] && !level[k]) heights[k] = at2(POND_LEVEL, heights[k], t);
+    else if (!weight[k] && edge !== HALL_SIDE) { heights[k] = at2(POND_LEVEL, POND_SHORE, t); weight[k] = 1; }
+  });
+  // The benches round the trees on that side stand level, a little below the walk.
+  for (const { center } of pondSeatTrees()) eachPoint((k, x, z) => { if (!weight[k] && Math.hypot(x - center.x, z - center.z) < SEAT.reach) { heights[k] = SEAT.height; weight[k] = 1; } });
 }
 
 /** 5호관: before its doors the lane rises to them, so that the slabs, the crossing and their lines lie on one slope. */
@@ -236,13 +274,14 @@ function layHallFront() {
   const line = lines.find(l => l.id === 'site_481241692').vertices, stations = ROADS.site_481241692;
   const a = hallPoint(0, 0), b = hallPoint(1, 0), c = hallPoint(0, 1), [from, to] = line.map(p => (p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z));
   const road = u => stationHeight(stations, Math.max(0, Math.min(1, (u - from) / (to - from))));
-  const lay = (u0, u1, out0, out1, heightAt) => eachPoint((k, x, z) => {
+  const eachIn = (u0, u1, out0, out1, set) => eachPoint((k, x, z) => {
     const u = (x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z), out = (x - a.x) * (c.x - a.x) + (z - a.z) * (c.z - a.z);
-    if (u < u0 || u > u1 || out < out0 || out > out1) return;
-    heights[k] = heightAt(u, out, x, z); weight[k] = 1; level[k] = 1;
+    if (u >= u0 && u <= u1 && out >= out0 && out <= out1) { planned[k] = 1; set?.(k, u, out, x, z); }
   });
+  const lay = (u0, u1, out0, out1, heightAt) => eachIn(u0, u1, out0, out1, (k, ...place) => { heights[k] = heightAt(...place); weight[k] = 1; level[k] = 1; });
   const { crown, toe, flights: [west, east] } = HALL_BANK, { half } = HALL_PORCH, reach = 6.6;
   lay(-29.5, -half, 1.4, reach, road); lay(half, 24, 1.4, reach, road); lay(24, 46, 4.9, reach, road); lay(-22, 18.5, reach, crown - .3, road);
+  eachIn(-22, 18.5, reach, crown + 1.2);                                       // its kerb runs level
   lay(west[0] - 2.8, east[1] + 2.8, crown - .8, toe + 1.2, bankHeight);
   lay(-half, half, -.01, reach, (u, out, x, z) => porchHeight(out) - hallApproachHeight(x, z));
 }
@@ -296,14 +335,29 @@ function soften(rounds) {
 }
 
 layRoads(); layLevels();
-for (const [x, z, height] of OPEN) eachPoint((k, a, b) => {
-  if (!weight[k] && Math.hypot(a - x, b - z) < OPEN_REACH) { heights[k] = height; weight[k] = 1; }
+for (const [x, z, height, reach] of OPEN) eachPoint((k, a, b) => {
+  if ((reach ? !level[k] : !weight[k]) && Math.hypot(a - x, b - z) < (reach ?? OPEN_REACH)) { heights[k] = height; weight[k] = 1; }
 });
 stretch(); soften(3);
 
+/** The edges of all asphalt, all paving and all painted lines the look draws on the hills, in plan: today's roads and what the road plan lays over them. */
+async function kerbs() {
+  const load = name => import(`../src/${name}.js`), { CampusChunkRenderer } = await load('campus-chunk-renderer'), { RenderChunkRegistry } = await load('render-chunk-registry');
+  const { collectGround, KIND } = await load('anime-canal/ground-tiles'), { layRoads } = await load('anime-canal/road-plan'), { asphaltEdges: outerEdges } = await load('anime-canal/campus-map');
+  const campus = new pc.Entity('CampusCoordinateFrame');
+  campus.setLocalScale(1, 1, -1);
+  app.root.addChild(campus);
+  const { faces, paints } = layRoads(collectGround(new CampusChunkRenderer(app, campus, new RenderChunkRegistry()).base), { westSosung: false, groundAt: () => 0 });
+  return [[KIND.asphalt], [KIND.plaza, KIND.paving, KIND.brick, KIND.setts], [KIND.marking]].flatMap(kinds => joinEdges(outerEdges(faces, t => { const { kind, raised } = paints[faces.tags[t]]; return !raised && kinds.includes(kind); })));
+}
+// Level ground under houses and stairs stays, only its outermost points give way a little; the bank before 본관 and the hills under the terraces
+// and gardens, where people walk at heights of their own, stay altogether.
+const beside = [1, columns - 1, columns, columns + 1].flatMap(step => [step, -step]);
+const evened = straighten(heights, await kerbs(), k => planned[k] ? Infinity : !level[k] ? 1 : beside.some(step => !level[k + step]) ? 8 : Infinity);
+
 // Around the campus the heights come from a coarse model: larger faces lose nothing there and keep the ground light.
 const inCore = k => within([k % columns + minX, Math.floor(k / columns) + minZ], CORE);
-const { heights: flat, leaves } = simplifyLift(heights, k => level[k] ? 0 : (weight[k] ? .04 : .1) * (inCore(k) ? 1 : weight[k] ? 2 : 2.5));
+const { heights: flat, leaves } = simplifyLift(heights, k => level[k] ? 0 : evened.get(k) > (inCore(k) ? .03 : .06) ? .02 : (weight[k] ? .04 : .1) * (inCore(k) ? 1 : weight[k] ? 2 : 2.5));
 const bytes = packLift(flat, leaves), back = createLiftField(unpackLift(bytes));
 let worst = 0;
 flat.forEach((h, k) => { worst = Math.max(worst, Math.abs(h - back.heights[k])); });
@@ -315,4 +369,4 @@ if (process.argv.includes('--check')) {
 } else writeFileSync(OUT, text);
 if (process.env.LIFT_DUMP) writeFileSync(process.env.LIFT_DUMP, Buffer.from(Float32Array.from(heights).buffer));
 if (steps.size) console.log('Level ground meets a road at another height near', Object.fromEntries(steps));
-console.log(JSON.stringify({ leaves: leaves.length, bytes: bytes.length, lowest: +flat.reduce((a, b) => Math.min(a, b)).toFixed(2), highest: +flat.reduce((a, b) => Math.max(a, b)).toFixed(2), faces: back.faces, worst: +worst.toFixed(4) }));
+console.log(JSON.stringify({ evened: `${[...evened.values()].filter(far => far > .03).length} points, ${Math.max(...evened.values()).toFixed(2)} at most`, leaves: leaves.length, bytes: bytes.length, lowest: +flat.reduce((a, b) => Math.min(a, b)).toFixed(2), highest: +flat.reduce((a, b) => Math.max(a, b)).toFixed(2), faces: back.faces, worst: +worst.toFixed(4) }));
