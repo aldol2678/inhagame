@@ -5,9 +5,10 @@ export const PHONE_OWNER = 'smartphone';
 export const PHONE_STATE = Object.freeze({ CLOSED: 'CLOSED', HOME: 'HOME', APP: 'APP', HOME_EDIT: 'HOME_EDIT', CAMERA: 'CAMERA', TRANSITION: 'TRANSITION' });
 
 // Only UI history and input ownership live here. Domain state stays in the injected apps.
-export function createPhoneShell({ inputFocus, registry, canOpen = () => true, beforeOpen = () => {}, onChange = () => {}, onError = () => {} }) {
+export function createPhoneShell({ inputFocus, registry, guardCamera, canOpen = () => true, beforeOpen = () => {}, onChange = () => {}, onError = () => {} }) {
   const owner = createInputFocusOwner({ manager: inputFocus, ownerId: PHONE_OWNER, policy: INPUT_FOCUS_POLICY.BLOCKING_UI });
   let state = PHONE_STATE.CLOSED, stack = [], destroyed = false, cameraSession = null;
+  let allowReturn = null;
   const snapshot = () => ({ state, stack: stack.map(x => ({ ...x })), current: stack.at(-1) ?? null, open: state !== PHONE_STATE.CLOSED });
   const publish = () => onChange(snapshot());
   const currentApp = () => registry.find(app => app.id === stack.at(-1)?.appId);
@@ -20,6 +21,7 @@ export function createPhoneShell({ inputFocus, registry, canOpen = () => true, b
   }
   function close() {
     if (state === PHONE_STATE.CLOSED) return false;
+    allowReturn = null;
     const oldCamera = cameraSession;
     cameraSession = null; state = PHONE_STATE.CLOSED;
     leaveApp(); stack = []; oldCamera?.close?.('phone-close');
@@ -47,12 +49,13 @@ export function createPhoneShell({ inputFocus, registry, canOpen = () => true, b
   }
   function camera(mode, purpose = 'normal') {
     if (!owner.active || destroyed) return false;
+    allowReturn = guardCamera?.() ?? null;
     leaveApp(); state = PHONE_STATE.TRANSITION; cameraSession = mode;
     // Photo Mode acquires first. Its synchronous open event releases Phone's claim.
     let started = false;
     try { started = mode.open({ origin: 'PHONE', purpose, entryOwner: PHONE_OWNER }); }
     catch (error) { cameraSession = null; mode.close?.('phone-error'); onError(error); }
-    if (!started) { cameraSession = null; state = PHONE_STATE.HOME; stack = []; publish(); }
+    if (!started) { allowReturn = null; cameraSession = null; state = PHONE_STATE.HOME; stack = []; publish(); }
     return started;
   }
   function cameraChanged({ active, origin, reason }) {
@@ -61,7 +64,9 @@ export function createPhoneShell({ inputFocus, registry, canOpen = () => true, b
     else {
       cameraSession = null;
       // Lifecycle/takeover must never resurrect a Phone above another modal/system lock.
-      if (!['close', 'escape'].includes(reason)) { state = PHONE_STATE.CLOSED; stack = []; publish(); return; }
+      const valid = allowReturn;
+      allowReturn = null;
+      if (!['close', 'escape'].includes(reason) || (valid && !valid())) { state = PHONE_STATE.CLOSED; stack = []; publish(); return; }
       owner.acquire(); state = PHONE_STATE.HOME; stack = []; publish();
     }
   }

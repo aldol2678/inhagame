@@ -85,11 +85,13 @@ export function createAttendanceClient({ getClient, onRewards = () => {}, onReco
   let snapshot = null;
   let pending = null;
   let reading = null;
+  let readIssue = null;
   let readVersion = 0;
   const listeners = new Set();
 
   function set(nextState, nextSnapshot, reason) {
     state = nextState;
+    if (state !== ATTENDANCE_STATE.UNAVAILABLE) readIssue = null;
     snapshot = nextSnapshot;
     const change = { state, snapshot, accountId, reason, pending: pending !== null };
     for (const listener of listeners) {
@@ -131,7 +133,13 @@ export function createAttendanceClient({ getClient, onRewards = () => {}, onReco
         const { data, error } = await call(ATTENDANCE_RPC.READ);
         if (gen !== generation || version !== readVersion) return false;
         const next = error ? null : parseAttendance(data);
-        if (error) console.warn("World attendance unavailable:", error?.message ?? error);
+        // Only the current read may update the reason. Do not expose raw server text to the panel.
+        const code = error?.message;
+        readIssue = next ? null
+          : attendanceErrorCode(error) === "PERMANENT_ACCOUNT_REQUIRED" ? "MEMBER"
+          : error?.status === 401 || ["AUTH_REQUIRED", "SIGNED_OUT", "SESSION_EXPIRED"].includes(code) ? "SESSION"
+          : "UNAVAILABLE";
+        if (error) console.warn("World attendance unavailable:", readIssue);
         if (next) set(ATTENDANCE_STATE.READY, next, reason);
         else set(ATTENDANCE_STATE.UNAVAILABLE, null, reason);
         return Boolean(next);
@@ -215,6 +223,7 @@ export function createAttendanceClient({ getClient, onRewards = () => {}, onReco
     refresh,
     claim,
     get state() { return state; },
+    get readIssue() { return readIssue; },
     get snapshot() { return snapshot; },
     get accountId() { return accountId; },
     get pending() { return pending !== null; },

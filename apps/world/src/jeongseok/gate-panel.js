@@ -34,7 +34,7 @@ export function gateContextAction(view, { distance, trigger }) {
   const label = view.state === GATE_STATE.READY_TO_ENTER ? "내부 게이트 통과"
     : [GATE_STATE.NEEDS_PASS, GATE_STATE.EXPIRED, GATE_STATE.INSUFFICIENT_FUNDS, GATE_STATE.UNKNOWN].includes(view.state) ? "출입 다시 확인"
       : "학생증 태그";
-  return { id: "jeongseok-gate", icon: view.state === GATE_STATE.READY_TO_ENTER ? "🚪" : "🎓", label,
+  return { id: "jeongseok-gate", targetId: view.state, icon: view.state === GATE_STATE.READY_TO_ENTER ? "🚪" : "🎓", label,
     priority: 155, distance, pressed: view.busy, trigger };
 }
 
@@ -49,6 +49,20 @@ export function gateMessage(view) {
   const notice = ENTRY_NOTICES[view.notice] ?? (view.notice && PURCHASE_ERRORS[view.notice]);
   if (!notice || view.state === GATE_STATE.INSUFFICIENT_FUNDS) return text;
   return /[.!?]$/.test(text) ? `${text} ${notice}` : `${text} · ${notice}`;
+}
+
+// Headings reflect the reader's view only. A final grant is still checked by the gate.
+export function gateHeading(view) {
+  if (view.state === GATE_STATE.READY_TO_ENTER)
+    return view.notice === 'INNER_ACCESS_GRANTED' ? '내부 출입 확인 완료' : '내부 입장 가능 · 통과 시 재확인';
+  if (view.state === GATE_STATE.PURCHASING) return '방문증 발급 확인 중';
+  if (view.busy) return '내부 출입 확인 중';
+  if (view.state === GATE_STATE.EXPIRED) return '방문증 만료';
+  if ([GATE_STATE.NEEDS_PASS, GATE_STATE.INSUFFICIENT_FUNDS].includes(view.state)) return '내부 방문증 필요';
+  if (view.state === GATE_STATE.UNKNOWN) return '출입 재확인 필요';
+  if (view.state === GATE_STATE.AUTH_REQUIRED) return '내부 출입 · 로그인 필요';
+  if ([GATE_STATE.ACCOUNT_BLOCKED, GATE_STATE.DISABLED].includes(view.state)) return '내부 입장 제한';
+  return '1층 공개 로비 · 내부 게이트';
 }
 
 export function createJeongseokGatePanel({ doc = document } = {}) {
@@ -69,6 +83,7 @@ export function createJeongseokGatePanel({ doc = document } = {}) {
   let near = false, last = "";
   function render(view) {
     root.hidden = !near;
+    title.textContent = doc.documentElement?.dataset?.campusWalk === '1' ? gateHeading(view) : '정석학술정보관 출입';
     root.dataset.state = view.state;
     root.dataset.light = LIGHT[view.state] ?? (view.state === GATE_STATE.IDLE ? "idle" : "red");
     card.textContent = view.via === "VISITOR_PASS" || [GATE_STATE.NEEDS_PASS, GATE_STATE.EXPIRED].includes(view.state) ? "🪪" : "🎓";

@@ -19,7 +19,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   getProgression, getCaptureContext, canOpen, beforeOpen, getClock = () => '', onAlbumViewed = () => {},
   toggle, mapElement, settingsElement, dailyQuizElement, attendanceElement,
   getDailyQuizPanel = () => null, getAttendancePanel = () => null,
-  getDailyQuiz = () => null, getAttendance = () => null,
+  getDailyQuiz = () => null, getAttendance = () => null, campusWalk = null,
   getSocial = () => null, onOpenFriends = () => false,
   onWarning = () => {}, learning = null, jeongseok = null, doc = globalThis.document, win = globalThis.window }) {
   const el = (tag, cls = '', text = '') => { const n=doc.createElement(tag); n.className=cls; n.textContent=text; return n; };
@@ -475,11 +475,11 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   let pointer=null,holdTimer=null,suppressClick=false,clickResetTimer=null,gesture=null,freeTap=null;
   const notificationHandle=btn('⌄',()=>{if(shell.state==='HOME')launch('notifications');},'알림센터 열기');
   notificationHandle.className='smartphone-notification-handle';notificationHandle.dataset.notificationHandle='open';statusBar.append(notificationHandle);
-  shell=createPhoneShell({inputFocus,registry,canOpen,beforeOpen:()=>{savedFocus=doc.activeElement;beforeOpen?.();},onChange:()=>render(),onError:()=>warn('앱을 열지 못했어요. 홈이나 닫기로 돌아갈 수 있어요.')});
+  shell=createPhoneShell({inputFocus,registry,canOpen,guardCamera:campusWalk?.guardCamera,beforeOpen:()=>{savedFocus=doc.activeElement;beforeOpen?.();},onChange:()=>render(),onError:()=>warn('앱을 열지 못했어요. 홈이나 닫기로 돌아갈 수 있어요.')});
   campusUi = createCampusUi({
     doc, win, shell, registry, launch, redraw: () => render(true), btn, el,
     root, content, title, home, getName: () => student.snapshot().nickname,
-    mapSource: () => getMap()?.status().mapSourceId,
+    campusWalk, mapSource: () => getMap()?.status().mapSourceId,
     unread: () => {
       const count = notifications.snapshot().unreadCount || 0;
       return { messages: messageUnread, notifications: count, total: count };

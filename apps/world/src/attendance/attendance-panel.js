@@ -40,6 +40,20 @@ export const ATTENDANCE_TEXT = Object.freeze({
   allDone: "이번 달 누적 보상을 모두 받았어요"
 });
 
+export function attendanceReadNotice({state, readIssue, usesGuestSession}) {
+  if (state === ATTENDANCE_STATE.SIGNED_OUT) {
+    return usesGuestSession
+      ? { text: "접속 정보가 없어요. 메인허브에서 캠퍼스에 다시 입장해 주세요." }
+      : { text: ATTENDANCE_TEXT.signedOut };
+  }
+  if (readIssue === "MEMBER") return { text: "회원 전용 출석부예요. 메인허브에서 로그인한 뒤 다시 열어 주세요." };
+  if (readIssue === "SESSION") return {
+    text: "접속 정보를 확인할 수 없어요. 다시 확인해도 열리지 않으면 캠퍼스에 다시 입장해 주세요.",
+    action: "접속 다시 확인"
+  };
+  return { text: "출석부를 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.", action: "다시 조회" };
+}
+
 export function createAttendancePanel({ panel, attendance, onOpenChange = () => {}, doc = globalThis.document } = {}) {
   if (!panel || !attendance) throw new Error("Attendance panel requires its panel and attendance client");
 
@@ -176,7 +190,19 @@ export function createAttendancePanel({ panel, attendance, onOpenChange = () => 
     head.append(titles, closeButton);
 
     const body = el("div", "shop-panel-body attendance-body");
-    if (attendance.state === ATTENDANCE_STATE.SIGNED_OUT) body.append(el("p", "shop-empty", ATTENDANCE_TEXT.signedOut));
+    const walk = doc.documentElement?.dataset?.campusWalk === "1";
+    if (walk && !snapshot && attendance.state !== ATTENDANCE_STATE.LOADING) {
+      const issue = attendanceReadNotice(attendance);
+      const message = el("p", "shop-empty", issue.text);
+      message.setAttribute("role", "status");
+      body.append(message);
+      if (issue.action) {
+        const retry = trackAction(el("button", "shop-retry", issue.action), "retry");
+        retry.type = "button";
+        retry.addEventListener("click", () => void attendance.refresh("retry"));
+        body.append(retry);
+      }
+    } else if (attendance.state === ATTENDANCE_STATE.SIGNED_OUT) body.append(el("p", "shop-empty", ATTENDANCE_TEXT.signedOut));
     else if (attendance.state === ATTENDANCE_STATE.LOADING) body.append(el("p", "shop-empty", ATTENDANCE_TEXT.loading));
     else if (!snapshot) {
       const retry = el("button", "shop-retry", ATTENDANCE_TEXT.retry);
