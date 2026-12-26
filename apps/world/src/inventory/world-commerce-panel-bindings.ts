@@ -157,15 +157,19 @@ export function createWorldCommercePanelBindings<P extends Poi, R>(d: WorldComme
         [d.CAMPUS_BALLOON_ID]: () => d.controller.summonBalloonNearPlayer(),
         "mount.campus_helicopter.prototype": () => d.controller.summonHelicopterWithPadFallback()
       };
-      // The light rides have no name of their own here: the registry says that they are ridden at once.
+      // The campus rides have no name of their own here: the registry says whether they are ridden at once or called nearby.
       const instantRide = definition.summonUX === "INSTANT" && definition.mountId !== d.CAMPUS_KICKBOARD_ID;
+      const calledRide = definition.summonUX === "NEARBY" && definition.mountId !== d.CAMPUS_KART_ID;
       const summoned = summonActions[definition.mountId]?.()
-        ?? (instantRide ? d.controller.summonCampusRide(definition.mountId) : false);
+        ?? (instantRide || calledRide ? d.controller.summonCampusRide(definition.mountId) : false);
       const placement = d.controller.lastSummonPlacement;
       const meters = placement?.mountId === definition.mountId && Number.isFinite(placement.distance)
         ? Math.max(1, Math.round(d.worldToMeters(placement.distance))) : null;
       let successMessage = `${definition.emoji} 주변 안전한 곳에 ${definition.displayName} 소환 완료`;
       if (instantRide) successMessage = `${definition.emoji} ${definition.displayName}를 꺼내 바로 탑승했어요.`;
+      if (calledRide) successMessage = meters
+        ? `${definition.emoji} ${definition.displayName}를 호출했어요. 약 ${meters}m 거리에 배치했습니다.`
+        : `${definition.emoji} ${definition.displayName}를 가까운 안전 지점에 배치했어요.`;
       if (definition.mountId === d.CAMPUS_KICKBOARD_ID) successMessage = "🛴 전동 킥보드를 꺼내 바로 탑승했어요.";
       else if (definition.mountId === d.CAMPUS_KART_ID) successMessage = meters
         ? `🛺 캠퍼스 카트를 호출했어요. 약 ${meters}m 거리에 배치했습니다.`
@@ -175,6 +179,7 @@ export function createWorldCommercePanelBindings<P extends Poi, R>(d: WorldComme
         : `🚁 가까운 착륙 가능 지점에 헬리콥터를 배치했어요${meters ? ` · 약 ${meters}m` : ""}.`;
       let failureMessage = "주변에 탈것을 놓을 안전한 공간이 없어요";
       if (instantRide) failureMessage = `${definition.emoji} 실외의 마른 지상에 서 있을 때 바로 탈 수 있어요.`;
+      if (calledRide) failureMessage = `${definition.emoji} 주변 약 50m 안에서 ${definition.displayName}를 놓을 수 있는 평탄한 공간을 찾지 못했어요.`;
       if (definition.mountId === d.CAMPUS_KICKBOARD_ID) failureMessage = "🛴 실외의 마른 지상에 서 있을 때 바로 탈 수 있어요.";
       else if (definition.mountId === d.CAMPUS_KART_ID) failureMessage = "🛺 주변 약 50m 안에서 카트를 놓을 수 있는 평탄한 공간을 찾지 못했어요.";
       else if (definition.mountId === "mount.campus_helicopter.prototype") failureMessage = "🚁 주변 착륙지와 대운동장 안전 패드를 모두 사용할 수 없어요.";

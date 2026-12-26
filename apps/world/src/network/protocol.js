@@ -30,7 +30,8 @@ export const Mount = Object.freeze({
   HELICOPTER: "helicopter",
   SCOOTER: "scooter",
   SKATEBOARD: "skateboard",
-  BASKET_BIKE: "basketbike"
+  BASKET_BIKE: "basketbike",
+  CAR: "car"
 });
 const MOUNT_VALUES = new Set(Object.values(Mount));
 export function isValidMount(value) { return typeof value === "string" && MOUNT_VALUES.has(value); }

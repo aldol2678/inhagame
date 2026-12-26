@@ -24,7 +24,8 @@ const MOUNTS = {
   helicopter: { module: 'campus-helicopter-world.js', id: 'CAMPUS_HELICOPTER_ID', park: 'parkCampusHelicopterAt', parked: 'stadium_campus_helicopter_root', rider: 'Rider_CampusHelicopter', reach: 6.2, aim: .8, near: { reach: 3.2, aim: .85 } },
   scooter: { module: 'campus-rides-world.js', id: 'CAMPUS_SCOOTER_ID', ride: true, parked: 'Parked_CampusScooter', rider: 'Rider_CampusScooter', reach: 1.9, aim: .45 },
   skateboard: { module: 'campus-rides-world.js', id: 'CAMPUS_SKATEBOARD_ID', ride: true, parked: 'Parked_CampusSkateboard', rider: 'Rider_CampusSkateboard', reach: 1.75, aim: .36 },
-  basketbike: { module: 'campus-rides-world.js', id: 'CAMPUS_BASKET_BIKE_ID', ride: true, parked: 'Parked_CampusBasketBike', rider: 'Rider_CampusBasketBike', reach: 2.0, aim: .42 }
+  basketbike: { module: 'campus-rides-world.js', id: 'CAMPUS_BASKET_BIKE_ID', ride: true, parked: 'Parked_CampusBasketBike', rider: 'Rider_CampusBasketBike', reach: 2.0, aim: .42 },
+  car: { module: 'campus-rides-world.js', id: 'CAMPUS_CAR_ID', ride: true, parked: 'Parked_CampusCar', rider: 'Rider_CampusCar', reach: 2.9, aim: .5, near: { reach: 1.5, aim: .7 } }
 };
 // Around the vehicle: degrees from its nose, and how high the camera looks from.
 const ANGLES = { front: [38, .42], side: [90, .16], back: [205, .5] };

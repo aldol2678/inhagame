@@ -7,7 +7,7 @@ import { DUCK_BOAT_ID,getDuckBoatParkedPose,parkDuckBoatAt,setDuckBoatPropVisibl
 import { INKYUNG_DOCK,INKYUNG_WATER_Y,findDuckBoatSummonPose,stepDuckBoat,constrainDuckBoat } from "./mounts/duck-boat-motion.js";
 import { createVehicleSeats } from "./mobility/vehicle-seats.js";
 import { CAMPUS_KART_ID, getCampusKartParkedPose, parkCampusKartAt, setCampusKartPropVisible } from "./mounts/campus-kart-world.js";
-import { CAR_LIGHT_PROFILE, stepLightCar } from "./mounts/ground-mount-motion.js";
+import { LIGHT_CAR_PROFILES, stepLightCar } from "./mounts/ground-mount-motion.js";
 import { CAMPUS_KICKBOARD_ID, getCampusKickboardParkedPose, parkCampusKickboardAt, setCampusKickboardPropVisible } from "./mounts/campus-kickboard-world.js";
 import { CAMPUS_RIDE_IDS, getCampusRideParkedPose, parkCampusRideAt, setCampusRidePropVisible } from "./mounts/campus-rides-world.js";
 import { GROUND_MOTION_PROFILES, stepGroundMount } from "./mounts/ground-mount-motion.js";
@@ -177,6 +177,8 @@ export class PlayerController {
 
   get onKickboard() { return this.mounted && this.mountId === CAMPUS_KICKBOARD_ID; }
   get onCampusRide() { return this.mounted && CAMPUS_RIDE_IDS.includes(this.mountId); }
+  /** The rides that are steered like a car: the kart and the car. */
+  get onLightCar() { return this.onKart || (this.onCampusRide && getMobilityByMountId(this.mountId).physicsProfile in LIGHT_CAR_PROFILES); }
   get onGroundMount() { return this.onBike || this.onKickboard || this.onKart || this.onCampusRide; }
   get onSurfaceMount() { return this.onGroundMount || this.onDuckBoat || this.onShuttle; }
 
@@ -459,7 +461,7 @@ export class PlayerController {
     return parkCampusKickboardAt(pose);
   }
 
-  // The kickboard and the light rides follow one set of rules; only the place where they are parked differs.
+  // The kickboard and the campus rides get on and off by one set of rules; only the place where they are parked differs.
   #instantRide(mountId) {
     return mountId === CAMPUS_KICKBOARD_ID
       ? { near: () => this.#nearParkedKickboard(), pose: getCampusKickboardParkedPose, park: parkCampusKickboardAt, show: setCampusKickboardPropVisible }
@@ -514,7 +516,11 @@ export class PlayerController {
   summonKickboardInstant() { return this.#summonInstant(CAMPUS_KICKBOARD_ID); }
   boardKickboard() { return this.#boardInstant(CAMPUS_KICKBOARD_ID); }
   dismountKickboard() { return this.onKickboard && this.#dismountInstant(); }
-  summonCampusRide(mountId) { return CAMPUS_RIDE_IDS.includes(mountId) && this.#summonInstant(mountId); }
+  summonCampusRide(mountId) {
+    if (!CAMPUS_RIDE_IDS.includes(mountId)) return false;
+    return getMobilityByMountId(mountId).summonUX === "NEARBY"
+      ? this.#summonNearby(mountId, pose => parkCampusRideAt(mountId, pose)) : this.#summonInstant(mountId);
+  }
   boardCampusRide(mountId) { return CAMPUS_RIDE_IDS.includes(mountId) && this.#boardInstant(mountId); }
   dismountCampusRide() { return this.onCampusRide && this.#dismountInstant(); }
 
@@ -538,11 +544,14 @@ export class PlayerController {
     return parkCampusKartAt(pose);
   }
 
-  summonKartNearby() {
+  summonKartNearby() { return this.#summonNearby(CAMPUS_KART_ID, parkCampusKartAt); }
+
+  // Puts a vehicle on the nearest free and level place; the player walks to it and gets in.
+  #summonNearby(mountId, park) {
     if (!this.inputEnabled) return false;
     const origin=this.entity.getLocalPosition();
     const pose=findNearbyGroundSummonPose({
-      definition:getMobilityByMountId(CAMPUS_KART_ID),origin,
+      definition:getMobilityByMountId(mountId),origin,
       yawDeg:this.entity.getLocalEulerAngles?.().y??0,spaceId:this.space.id,
       mounted:this.mounted,grounded:this.grounded,allowMount:this.allowMountHere,
       groundHeight:this.space.groundHeight,overWater:overPondWater,
@@ -550,9 +559,9 @@ export class PlayerController {
       bounds:this.bounds,groundY:this.groundY
     });
     if(!pose)return false;
-    this.preferredMountId=CAMPUS_KART_ID;
-    this.lastSummonPlacement={mountId:CAMPUS_KART_ID,mode:"NEARBY",distance:pose.distance??Math.hypot(pose.x-origin.x,pose.z-origin.z)};
-    return parkCampusKartAt(pose);
+    this.preferredMountId=mountId;
+    this.lastSummonPlacement={mountId,mode:"NEARBY",distance:pose.distance??Math.hypot(pose.x-origin.x,pose.z-origin.z)};
+    return park(pose);
   }
 
   boardKart() {
@@ -1180,7 +1189,7 @@ export class PlayerController {
       const moveLength = Math.hypot(velocityX, velocityZ);
       if (moveLength > 0.05) this.lastGroundMove = { x: velocityX / moveLength, z: velocityZ / moveLength };
     }
-    if (this.onKickboard || this.onCampusRide) {
+    if ((this.onKickboard || this.onCampusRide) && !this.onLightCar) {
       const profile = GROUND_MOTION_PROFILES[getMobilityByMountId(this.mountId).physicsProfile];
       this.groundMotion = stepGroundMount(this.groundMotion, {
         x: assisted ? this.assist.x : x*cos-z*sin, z: assisted ? this.assist.z : x*sin+z*cos, boost:sprint
@@ -1188,18 +1197,18 @@ export class PlayerController {
       velocityX=this.groundMotion.vx; velocityZ=this.groundMotion.vz;
       this.moving=this.groundMotion.speed > 0.01;
     }
-    if (this.onKart) {
-      const profile = (getMobilityByMountId(this.mountId).physicsProfile === "CAR_LIGHT" ? CAR_LIGHT_PROFILE : null);
+    if (this.onLightCar) {
+      const profile = LIGHT_CAR_PROFILES[getMobilityByMountId(this.mountId).physicsProfile] ?? null;
       const desiredYaw = assisted ? Math.atan2(this.assist.x,this.assist.z)*180/Math.PI : this.groundMotion.yaw;
       const steering = assisted ? Math.max(-1,Math.min(1,(((desiredYaw-this.groundMotion.yaw+540)%360)-180)/35)) : x;
-      const authorized = this.kartSeats.canDrive("local-player");
+      const authorized = !this.onKart || this.kartSeats.canDrive("local-player");
       this.groundMotion = stepLightCar(this.groundMotion, {
         x: authorized ? steering : 0, z: authorized ? (assisted ? 1 : z) : 0, boost:sprint
       }, dt, profile);
       velocityX=this.groundMotion.vx; velocityZ=this.groundMotion.vz;
       this.moving=Math.abs(this.groundMotion.speed) > 0.01;
     }
-    if (this.moving) this.entity.setLocalEulerAngles(0, this.onKart ? this.groundMotion.yaw : Math.atan2(velocityX, velocityZ) * 180 / Math.PI, 0);
+    if (this.moving) this.entity.setLocalEulerAngles(0, this.onLightCar ? this.groundMotion.yaw : Math.atan2(velocityX, velocityZ) * 180 / Math.PI, 0);
 
     if (this.mounted && !this.onGroundMount) {
       const ascend = (this.ascendHeld || this.keys.has("Space")) && !this.landing;

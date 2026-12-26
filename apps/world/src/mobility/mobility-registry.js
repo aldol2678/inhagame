@@ -3,7 +3,7 @@ import { CAMPUS_SHUTTLE_ID } from "../mounts/campus-shuttle-world.js";
 import { DUCK_BOAT_ID } from "../mounts/duck-boat-world.js";
 import { CAMPUS_KART_ID } from "../mounts/campus-kart-world.js";
 import { CAMPUS_KICKBOARD_ID } from "../mounts/campus-kickboard-world.js";
-import { CAMPUS_BASKET_BIKE_ID, CAMPUS_SCOOTER_ID, CAMPUS_SKATEBOARD_ID } from "../mounts/campus-rides-world.js";
+import { CAMPUS_BASKET_BIKE_ID, CAMPUS_CAR_ID, CAMPUS_SCOOTER_ID, CAMPUS_SKATEBOARD_ID } from "../mounts/campus-rides-world.js";
 // INHA WORLD · Mobility Registry P0.8.
 // Presentation/runtime metadata only. Ownership remains the Collection authority and no entry here
 // grants a player a mount. HIDDEN definitions remain addressable to code but never appear in the book.
@@ -152,6 +152,27 @@ export const MOBILITY_REGISTRY = Object.freeze([
     mobilityId: "vehicle.basket_bicycle.campus_prototype", mountId: CAMPUS_BASKET_BIKE_ID,
     displayName: "바구니 자전거", shortName: "자전거", emoji: "🚲", physicsProfile: "BASKET_BIKE", propulsion: "PEDAL",
     description: "앞뒤에 큰 바구니를 단 1인승 실험용 자전거입니다. 캠퍼스 자전거만큼 빨라요."
+  }),
+  freezeDefinition({
+    mobilityId: "vehicle.car.campus_prototype",
+    mountId: CAMPUS_CAR_ID, displayName: "전기 자동차", shortName: "자동차", emoji: "🚗",
+    category: "VEHICLE", domains: ["GROUND"],
+    availability: MOBILITY_AVAILABILITY.EXPERIMENTAL, access: MOBILITY_ACCESS.TEST_ONLY,
+    statusLabel: "실험중", accessLabel: "테스트 전용",
+    description: "지붕을 연 작은 전기차입니다. 카트보다 빠르고 크게 돌아요. 지금은 운전석만 이용할 수 있어요.",
+    activeEligible: false,
+    activeBlockedReason: "정식 소유권 연동 전에는 기본 탈것으로 설정할 수 없어요.",
+    physicsProfile: "CAR_ROAD", inputProfile: "CAR", propulsion: "WHEEL_MOTOR",
+    cameraProfile: "GROUND_CHASE", hudProfile: "GROUND_LIGHT", networkProfile: "VEHICLE_GROUND",
+    summonUX: "NEARBY",
+    summonPolicy: SUMMON_POLICY.CLEAR_AREA, summonClearance: { radius: 1.7, height: 2.5 },
+    spawnDomain: "GROUND", spawnAnchorPolicy: "NEAR_PLAYER_SAFE_AREA", summonEnabled: true,
+    primaryAction: "SUMMON_TEST", primaryLabel: "자동차 호출", summonLabel: "가까운 안전 지점 자동 배치",
+    summonHint: "현재 위치 주변을 최대 약 50m까지 탐색해 가장 가까운 평탄한 빈 공간에 자동차를 배치해요.",
+    seats: [{ id: "driver", role: "DRIVER", controls: true, offset: { x: -0.29, y: 0.32, z: -0.1 } }],
+    capabilities: { ride: true, park: true, jump: false },
+    technical: { PHYSICS: "CAR_ROAD", INPUT: "CAR", PROPULSION: "WHEEL_MOTOR",
+      CAMERA: "GROUND_CHASE", HUD: "GROUND_LIGHT", NETWORK: "VEHICLE_GROUND · 동승 미지원" }
   }),
   freezeDefinition({
     mobilityId: "vehicle.helicopter.campus_prototype",

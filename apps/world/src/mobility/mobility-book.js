@@ -134,7 +134,7 @@ export function createMobilityBook({
     ["aircraft.balloon.campus_prototype","balloon"], ["vehicle.kart.campus_prototype","kart"],
     ["vehicle.kickboard.campus_prototype","scooter"], ["vehicle.bicycle.campus_prototype","mobility"],
     ["vehicle.scooter.campus_prototype","moped"], ["vehicle.skateboard.campus_prototype","skateboard"],
-    ["vehicle.basket_bicycle.campus_prototype","basket-bike"],
+    ["vehicle.basket_bicycle.campus_prototype","basket-bike"], ["vehicle.car.campus_prototype","car"],
     ["vehicle.helicopter.campus_prototype","heli"], ["vessel.inkyung_duckboat","duckboat"],
     ["creature.annyongi_dragon","dragon"], ["transit.campus_shuttle","shuttle"],
     ["spacecraft.inha_explorer.prototype","rocket"]

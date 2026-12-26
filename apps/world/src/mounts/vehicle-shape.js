@@ -6,7 +6,8 @@
 export const PAINT = Object.freeze({
   mint: '#43b7a6', mintDeep: '#2b8f86', sky: '#5b9bd9', navy: '#33589a', cream: '#f4ecd8', white: '#f7f6f0',
   coral: '#ef7d5e', tan: '#b9794f', tyre: '#353b46', rubber: '#454c59', steel: '#c3cad0', iron: '#7d8794',
-  lamp: '#fff4cf', tail: '#d2463a', amber: '#f2a541', screen: '#27405c', cushion: '#e9d3ad', cane: '#d9a878'
+  lamp: '#fff4cf', tail: '#d2463a', amber: '#f2a541', screen: '#27405c', cushion: '#e9d3ad', cane: '#d9a878',
+  cherry: '#d9574c', cherryDeep: '#a83e3b'
 });
 
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);

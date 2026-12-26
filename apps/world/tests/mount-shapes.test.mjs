@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BASKET_BIKE_LOOK, BIKE_BASKETS, bikePedals, bikeShape, BIKE_GRIP, BIKE_RIDER, BIKE_SADDLE, addCranks } from '../src/mounts/campus-bike-shape.js';
 import { MAIN_GATE_CAMPUS_BIKE, MAIN_GATE_CAMPUS_BIKE_COLLIDER } from '../src/mounts/campus-bike-world.js';
+import { CAR_FLOOR_Y, CAR_RIDER, CAR_STEERING, carPane, carShape } from '../src/mounts/campus-car-shape.js';
 import { kartPane, kartShape, KART_STEERING } from '../src/mounts/campus-kart-shape.js';
 import { kickboardShape, KICKBOARD_DECK_Y, KICKBOARD_GRIP, KICKBOARD_RIDER } from '../src/mounts/campus-kickboard-shape.js';
 import { BALLOON_GRIP, BALLOON_RIDER, balloonShape, BASKET_FLOOR_Y } from '../src/mounts/campus-balloon-shape.js';
@@ -33,7 +34,9 @@ const shapes = {
   'scooter, ridden': [scooterShape(), 3400],
   skateboard: [skateboardShape(), 1500],
   'basket bike, parked': [bikeShape({ parked: true, look: BASKET_BIKE_LOOK }), 3900],
-  'basket bike, ridden': [bikeShape({ look: BASKET_BIKE_LOOK }), 3700]
+  'basket bike, ridden': [bikeShape({ look: BASKET_BIKE_LOOK }), 3700],
+  car: [carShape(), 5500],
+  'car windscreen': [carPane(), 8]
 };
 const corners = ({ positions }) => Array.from({ length: positions.length / 3 }, (_, i) => positions.slice(i * 3, i * 3 + 3));
 const box = shape => [0, 1, 2].map(axis => { const all = corners(shape).map(p => p[axis]); return [Math.min(...all), Math.max(...all)]; });
@@ -51,7 +54,7 @@ for (const [name, [shape, limit]] of Object.entries(shapes)) test(`${name}: a so
 });
 
 test('wheels and stands touch the road and nothing goes under it', () => {
-  for (const name of ['kickboard, parked', 'kickboard, ridden', 'bike, parked', 'bike, ridden', 'kart', 'balloon', 'helicopter', 'scooter, parked', 'scooter, ridden', 'skateboard', 'basket bike, parked', 'basket bike, ridden']) {
+  for (const name of ['kickboard, parked', 'kickboard, ridden', 'bike, parked', 'bike, ridden', 'kart', 'balloon', 'helicopter', 'scooter, parked', 'scooter, ridden', 'skateboard', 'basket bike, parked', 'basket bike, ridden', 'car']) {
     const [low] = box(shapes[name][0])[1];
     assert.ok(low > -.012 && low < .02, `${name} starts at ${low.toFixed(3)}`);
   }
@@ -64,6 +67,7 @@ test('the bikes, boards and karts have the size of real ones (1 unit is about 2 
   assert.ok(long('kart') > 2.2 && long('kart') < 6);
   assert.ok(long('scooter, ridden') > 1.6 && long('scooter, ridden') < 2.2);
   assert.ok(long('skateboard') > .7 && long('skateboard') < 1.25);
+  assert.ok(long('car') > 3.5 && long('car') < 5.6);
   assert.ok(long('basket bike, ridden') > 1.7 && long('basket bike, ridden') < 2.5);
 });
 
@@ -167,4 +171,14 @@ test('only the basket bike has baskets, a big one ahead and one behind, both ope
     assert.ok(rim(shapes['basket bike, ridden'][0]) > 30);
     assert.ok(rim(shapes['bike, ridden'][0]) < 30);
   }
+});
+
+test('the car fits its free space, and has a wheel, a floor and an open sky for the driver', () => {
+  const car = shapes.car[0], { radius, height } = getMobilityDefinition('vehicle.car.campus_prototype').summonClearance, [x, y, z] = CAR_RIDER.seat;
+  for (const [px, py, pz] of corners(car)) assert.ok(Math.hypot(px, pz) <= radius && py <= height);
+  assert.deepEqual(getMobilityDefinition('vehicle.car.campus_prototype').seats[0].offset, { x, y, z });
+  for (const side of [-1, 1]) assert.ok(nearest(car, [CAR_STEERING.x + side * CAR_STEERING.radius, CAR_STEERING.y, CAR_STEERING.z]) < .04);
+  for (const [, sole] of CAR_RIDER.feet(0)) assert.ok(sole > CAR_FLOOR_Y && sole < CAR_FLOOR_Y + .02);
+  assert.ok(corners(car).some(([, floor]) => Math.abs(floor - CAR_FLOOR_Y) < 1e-6));
+  assert.ok(nearest(car, [x, y + .875 - .1, z]) > .12, 'nothing is where the head is');
 });

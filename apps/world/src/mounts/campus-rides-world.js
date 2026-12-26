@@ -1,9 +1,11 @@
-// The light rides that are taken out of the mobility book and ridden at once: scooter, skateboard, basket bike.
+// The rides of the mobility book without rules of their own: scooter, skateboard and basket bike, ridden at once,
+// and the car, which is called to a free place nearby (`summonUX` in the registry tells them apart).
 // Where each one is parked, and the entity that shows it there. An entity is made when its ride is first parked.
 export const CAMPUS_SCOOTER_ID = "mount.campus_scooter.prototype";
 export const CAMPUS_SKATEBOARD_ID = "mount.campus_skateboard.prototype";
 export const CAMPUS_BASKET_BIKE_ID = "mount.campus_basket_bike.prototype";
-export const CAMPUS_RIDE_IDS = Object.freeze([CAMPUS_SCOOTER_ID, CAMPUS_SKATEBOARD_ID, CAMPUS_BASKET_BIKE_ID]);
+export const CAMPUS_CAR_ID = "mount.campus_car.prototype";
+export const CAMPUS_RIDE_IDS = Object.freeze([CAMPUS_SCOOTER_ID, CAMPUS_SKATEBOARD_ID, CAMPUS_BASKET_BIKE_ID, CAMPUS_CAR_ID]);
 
 const parked = new Map(); // id → { pose, visible, prop }
 let makeProp = null;
