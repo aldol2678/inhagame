@@ -376,7 +376,7 @@
     "campus/icons/icon-192.png": "2e72a2ab7e1711279f468a8accec9091f9fff5723ae56066237b7f8174891302",
     "campus/icons/icon-512.png": "d6dc5f7bf59e939d6d6060b30383a51024e05ab3d13f752e2d094d96b8ec2478",
     "campus/icons/icon-maskable-512.png": "c816ecce53f927559ccf59e1a198cce7d41ff1f2fe9d46da5b51c99f256707a6",
-    "campus/index.html": "0af259205c820c746dcf425efeb630c23e2345ebb7a706a79ecd3f4ed921e60c",
+    "campus/index.html": "ef7d3261def5b6c03e50e960bc29e4a498037dfa1741295643926008f2ff55b1",
     "campus/induck-store-v0.2.1.html": "1f80d8a2d0c45460e1297d1c09bd85f7f9c52f9933155ffdc0a80cee6d4b6647",
     "campus/manifest.webmanifest": "3f550cbc90b8739bb2039f61e90ed3193309e8c3dcd1bca4b3d322fac5a7e1b6",
     "cinematic.css": "145f17a214eccf0348c374d4fd0b26de0147e4a0be5f7854d5217d22e2aa85e7",
@@ -1004,7 +1004,6 @@
     "src/library-garden-layout.js": "f4920d6a022d14e8cf4a18ad497476d138c705fd07c9f87cd55672b59993fc36",
     "src/library-route-geometry.js": "69b8484bbed3f6cadcad12201fc0c27a4bbd463505ad95e699adc11579176db0",
     "src/library-route-layout.js": "d254cbd8e156f49900d404c92b81f4918e80c51b8139d394d9a71c4263ab5568",
-    "src/life-loop/block-mesh.js": "dab595d32ae3fba90fa3e9be44b5053b4e287578dbb9f74e4149c314f22871a4",
     "src/life-props.js": "8c7f8a000f3e1c348641b5115c2f169b033547a8aef4da76ebaaa655cd97c44c",
     "src/life-skills/life-progression-registry.js": "9d76950b4de26e7d7a65b16f7ee69169ff8cf24c53d28862f6ca448c8b3863f5",
     "src/life-skills/life-skill-book-client.js": "7e4353bf05e24748ea12c659de40803d0b963fd5b9cc2d28954a5432afbf99ac",
@@ -1402,7 +1401,7 @@
     "src/winter/crafting.js": "dbaee816cde232ae419fd642fba4dcb07c0b1d2a6790665e5c4a92d539176526",
     "src/winter/play.css": "403247ba01ee8125f5b2902801705a0813bba4ad95dc7f6186bb4603fe77d6e9",
     "src/winter/play.js": "abfe76ba5810fb5846ac3fd9e1ebdb61c2260188fe080d1677e8beb4fc6b5768",
-    "src/winter/snow-models.js": "c05a07eb0600c919020fa3883100048a51e70c034997d9720ded9cd50792025d",
+    "src/winter/snow-models.js": "58b007ab7eb29935e00ccc88dfd5ca8be884436f24aa96e27c7636209e7c7eb0",
     "src/world-collision.js": "d5886f2064ccf1be16f1a1d664bc893eb3cc7c6b85baa3e6a5a4f2bc673bd425",
     "src/world-exterior-bounds.js": "fc8f423d3c36ee193eed3c2f70f0ed84c86e7039deeadaf8f581c024b3718fee",
     "src/world-scale.js": "b4d4a1648805f321cc29e3e4b7ac1dbce8856fb226d58bbf3b95694411afb026",
@@ -1802,7 +1801,6 @@
     "src/ui/world-channels.js",
     "src/winter/play.js",
     "src/winter/crafting.js",
-    "src/winter/snow-models.js",
-    "src/life-loop/block-mesh.js"
+    "src/winter/snow-models.js"
   ]
 }

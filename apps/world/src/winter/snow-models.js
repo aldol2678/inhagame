@@ -1,5 +1,4 @@
 import * as pc from 'playcanvas';
-import { blockMaterial } from '../life-loop/block-mesh.js';
 import { VehicleShape, both } from '../mounts/vehicle-shape.js';
 import { HUMAN_HEIGHT, PLAYER_ORIGIN_Y } from '../player-dimensions.js';
 
@@ -76,7 +75,15 @@ function snowman(style) {
 export function createSnowModels({ app, root = app.root }) {
   const group = new pc.Entity('WinterSnowObjects', app);
   root.addChild(group);
-  const material = blockMaterial('winter-snow', { glow: .09 });
+  const material = new pc.StandardMaterial();
+  material.name = 'winter-snow';
+  material.diffuseVertexColor = material.vertexColorGamma = true;
+  material.specular.set(0, 0, 0);
+  material.gloss = .1;
+  material.emissive.set(1, 1, 1);
+  material.emissiveVertexColor = true;
+  material.emissiveIntensity = .09;
+  material.update();
   const meshes = new Map(), models = new Map();
   const axis = new pc.Vec3(), spin = new pc.Quat();
   let destroyed = false;
