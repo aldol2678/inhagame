@@ -14,21 +14,38 @@ export function campusWalkEnabled(requested, defaultWalk) {
   return requested === '1' || (requested !== '0' && defaultWalk === '1');
 }
 
+const walkOptions = ['campusExplore', 'campusFind', 'campusJournal'];
+
+export function campusWalkSettings(params, defaultWalk) {
+  const enabled = key => campusWalkEnabled(params.get(key), defaultWalk);
+  const walk = enabled('campusWalk');
+  return {
+    walk,
+    explore: walk && enabled('campusExplore'),
+    find: walk && enabled('campusFind'),
+    journal: walk && enabled('campusJournal')
+  };
+}
+
 export function updateCampusEntry(doc, mode) {
   const { dataset } = doc.documentElement;
   const world = doc.getElementById('world-lobby');
   if (mode === 'classic') delete dataset.campusEntry;
   else dataset.campusEntry = world ? 'lobby' : 'home';
 
-  const requested = new URLSearchParams(doc.location?.search).get('campusWalk');
+  const search = new URLSearchParams(doc.location?.search);
+  const requested = search.get('campusWalk');
   if (mode !== 'classic' && campusWalkEnabled(requested, dataset.campusWalkDefault)) dataset.campusWalk = '1';
   else delete dataset.campusWalk;
   const params = new URLSearchParams();
   if (mode !== dataset.campusDefault || (requested === '1' && !world)) params.set('campusUi', mode);
-  if (requested === '0' || requested === '1') params.set('campusWalk', requested);
+  for (const key of ['campusWalk', ...walkOptions]) {
+    const value = search.get(key);
+    if (value === '0' || value === '1') params.set(key, value);
+  }
   const query = params.size ? '?' + params : '';
   if (world) {
-    for (const link of doc.querySelectorAll('.world-lobby-menu-link[href="/"],.world-lobby-menu-link[href^="/?campusUi="],.world-lobby-menu-link[href^="/?campusWalk="],.campus-topbar .return-home')) {
+    for (const link of doc.querySelectorAll('.world-lobby-menu-link[href="/"],.world-lobby-menu-link[href^="/?campus"],.campus-topbar .return-home')) {
       link.href = '/' + query;
     }
   } else if (query) {
