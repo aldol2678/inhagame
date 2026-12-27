@@ -18,24 +18,18 @@ html[data-campus-entry=home] .renewal-home .hero-actions .btn-primary::before {
 }
 html[data-campus-entry=home] .renewal-home .hero-eyebrow {color:var(--entry-sun);letter-spacing:.15em}
 html[data-campus-entry=home] .renewal-home .hero-actions .btn-secondary {border-radius:18px;background:#102f4566}
+/* The loading screen is one full picture with its own layout (src/lobby/induck-loading-scene.css).
+   Here it only takes the colours, the mark and the buttons of the new entry. */
 html[data-campus-entry=lobby] #world-loading {
-  background:linear-gradient(180deg,#0b283c83,#0a2038eb),#163349 url(../../assets/hub/renewal/hero-campus.webp) center/cover no-repeat;
-  overflow-y:auto;
+  & :is(.world-loading-brand,#world-loading-percent) {color:var(--entry-sun)}
+  & .world-loading-brand {display:flex; align-items:center; gap:8px}
+  & .world-loading-brand::before {content:""; width:28px; height:28px; margin-block:-6px; background:url(../../assets/ui-icons/campus-apps/campus-pass.svg) center/contain no-repeat}
+  & .world-loading-message {color:#a3f6e0}
+  & #world-loading-bar {background:repeating-linear-gradient(100deg,var(--entry-sea) 0 18px,#0000 18px 30px)}
+  & :is(#world-loading-retry,#world-loading-continue) {min-height:44px; border-radius:14px; background:var(--entry-sun); color:var(--entry-ink)}
+  & #world-loading-continue {background:#b0f0e2}
+  &[data-state=ERROR] .world-loading-message {color:#ffd0c4}
 }
-html[data-campus-entry=lobby] #world-loading .world-loading-card {
-  background:#0b283ef0;
-  padding:clamp(14px,3vh,25px); border-radius:24px;
-  border:var(--entry-edge);box-shadow:0 12px 44px #07192840;
-  color:#fff;
-}
-html[data-campus-entry=lobby] #world-loading .world-loading-scene {
-  background:linear-gradient(0deg,#0d29406b,transparent),url(../../assets/hub/renewal/place-canal.webp) center/cover no-repeat;
-}
-html[data-campus-entry=lobby] #world-loading :is(.world-loading-brand,#world-loading-percent) {color:var(--entry-sun)}
-html[data-campus-entry=lobby] #world-loading .world-loading-message {color:#bdfff1}
-html[data-campus-entry=lobby] #world-loading .world-loading-progress {background:#345168;height:8px}
-html[data-campus-entry=lobby] #world-loading-bar {background:linear-gradient(90deg,#42cbbb,#adffdf)}
-html[data-campus-entry=lobby] #world-loading-retry {background:var(--entry-sun);color:var(--entry-ink);min-height:44px}
 html[data-campus-entry=lobby] #world-lobby {
   --lobby-ink:var(--entry-ink); --lobby-gold:var(--entry-sun);
   --lobby-panel:var(--entry-glass);--lobby-ivory:#f4ffff;--lobby-line:#bddfe963;
@@ -90,9 +84,6 @@ html[data-campus-entry=lobby] #world-lobby #back-gate-lock-confirm {background:v
 html[data-campus-entry=lobby] #world-lobby .world-lobby-map-credit {padding:1px 0 0;text-align:center;}
 html[data-campus-entry=lobby] #world-lobby button:focus-visible {outline:3px solid #74edda;outline-offset:2px}
 @media(max-height:530px) {
-  html[data-campus-entry=lobby] #world-loading {align-items:safe center; padding:8px}
-  html[data-campus-entry=lobby] #world-loading .world-loading-card {padding:12px;gap:6px}
-  html[data-campus-entry=lobby] #world-loading .world-loading-scene {display:none}
   html[data-campus-entry=lobby] #world-lobby .world-lobby-entry-slot {padding:9px;gap:5px;max-height:calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
   html[data-campus-entry=lobby] #world-lobby .world-lobby-entry-slot::before {display:none}
   html[data-campus-entry=lobby] #world-lobby :is(#main-gate-start,#resume-last-location,#back-gate-locked):not([hidden]) {min-height:44px; padding:6px 9px;}
@@ -106,27 +97,4 @@ html[data-campus-entry=lobby] #world-lobby button:focus-visible {outline:3px sol
   html[data-campus-entry=lobby] #world-lobby #resume-last-location {gap:6px;word-break:keep-all}
   html[data-campus-entry=lobby] #world-lobby #resume-last-location strong {font-size:14px}
   html[data-campus-entry=lobby] #world-lobby #resume-age {white-space:nowrap}
-}
-
-/* Let the loader drive both the progress bar and the scene. No second progress clock. */
-html[data-campus-entry=lobby] #world-loading {
-  background:linear-gradient(170deg,#0c354c80,#06192de8),#102d41 url(../../assets/hub/renewal/hero-campus.webp) center/cover no-repeat;
-  & .world-loading-card {gap:12px; background:linear-gradient(155deg,#15384afc,#0c253cfb); border-radius:29px; box-shadow:0 22px 55px #061a3370}
-  & .world-loading-brand {font-size:13px; display:flex; align-items:center; justify-content:center; gap:9px; letter-spacing:.12em}
-  & .world-loading-brand::before {content:""; background:url(../../assets/ui-icons/campus-apps/campus-pass.svg) center/contain no-repeat; width:35px; height:35px}
-  & .world-loading-scene {border:1px solid #94d8cb80; border-radius:19px; box-shadow:none; background:linear-gradient(0deg,#0b344477,transparent 70%),url(../../assets/hub/renewal/place-lake.webp) center 60%/cover}
-  & h1 {color:#fff; font-size:clamp(18px,5vw,23px); letter-spacing:-.035em}
-  & .world-loading-message {letter-spacing:-.01em; color:#a3f6e0; line-height:1.55}
-  & .world-loading-progress {height:11px; border-radius:10px; overflow:hidden; background:#041c2c}
-  & #world-loading-bar {background:linear-gradient(90deg,#45c9be,#98f0ca 75%,#ffdc79); border-radius:inherit}
-  & .world-loading-progress-meta {display:flex; gap:10px; align-items:flex-start; text-align:left}
-  & #world-loading-detail {color:#cde5ea; font-size:12px; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere}
-  & #world-loading-percent {font-size:17px; font-variant-numeric:tabular-nums}
-  & #world-loading-continue {min-height:44px; border-radius:14px; background:#b0f0e2; color:#123044}
-  &[data-state=ERROR] .world-loading-message {color:#ffd0c4}
-  &[data-state=ERROR] #world-loading-bar {background:#ffa187}
-}
-@media(max-height:540px) {
-  html[data-campus-entry=lobby] #world-loading .world-loading-card {gap:6px; padding-block:10px}
-  html[data-campus-entry=lobby] #world-loading .world-loading-brand::before {width:22px; height:22px}
 }
