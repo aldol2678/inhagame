@@ -306,10 +306,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
   const aiLoginHint = panel.querySelector('#npc-ai-login-hint');
   const chat = chatEnabled ? mountNpcChat({
     conversation, getSessionId: getNpcAiSessionId,
-    onReply(message, reply) {
-      setPlayerDialogueLine(message);
-      line.textContent = reply;
-    }
+    getLocalLine: () => activeDialogueActor()?.dialogue[0]
   }) : null;
   const socialProfile = panel.querySelector('#npc-social-profile');
   const expressionButtons = panel.querySelector('#npc-expression-buttons');

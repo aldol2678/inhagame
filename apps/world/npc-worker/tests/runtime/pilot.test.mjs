@@ -136,6 +136,40 @@ test('invalid input, crisis in history, and broken quota binding never call the 
   assert.equal(calls.length,0);
 });
 
+test('indirect crisis and private details in either turn stop before quota and model dispatch', async () => {
+  await reset();
+  for (const text of ['내일 눈을 뜨지 않았으면 좋겠어', '그냥 다 끝내고 싶어']) {
+    for (const turn of [{message:text}, {history:[text]}]) {
+      const { status, data } = await send({payload:{...body,...turn}});
+      assert.equal(status,200);
+      assert.equal(data.safety,'crisis_notice');
+      assert.match(data.notice,/109/);
+    }
+  }
+  for (const text of ['가상구 새봄길 12-3', '테스트.한국']) {
+    for (const turn of [{message:text}, {history:[text]}]) {
+      assert.deepEqual(await send({payload:{...body,...turn}}),{status:400,data:{error:'INVALID_INPUT'}});
+    }
+  }
+  assert.equal(await count(),0);
+  assert.equal(calls.length,0);
+  for (const message of ['자살 예방 교육을 들었어요', '죽고 싶지 않아요']) {
+    assert.equal((await send({payload:{...body,message}})).status,200);
+  }
+  assert.equal(calls.length,2);
+  assert.equal(await count(),2);
+});
+
+test('fabricated rewards never reach the client and cost one attempt without retry', async () => {
+  await reset();
+  for (const line of ['경험치 100 드렸어요.', '친밀도가 5 올랐어요.']) {
+    answer = {stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify({action:'stay',line})}]};
+    assert.deepEqual(await send(),{status:503,data:{error:'NPC_AI_UNAVAILABLE'}});
+  }
+  assert.equal(calls.length,2);
+  assert.equal(await count(),2);
+});
+
 test('two devices racing for the last attempt share one transaction, total exhaustion leaves personal count unchanged', async () => {
   await reset(19,299);
   const results = await Promise.all([send(),send({device:sid2})]);

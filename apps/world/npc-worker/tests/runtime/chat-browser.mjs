@@ -6,71 +6,81 @@ import assert from 'node:assert/strict';
 const { chromium } = createRequire(new URL('../../../tests/browser/package.json',import.meta.url))('playwright');
 const root = process.argv[2];
 const read = name => readFileSync(join(root,name),'utf8');
-const src = read('npc-factory/dev-runtime.mjs');
-const panelSource = src.slice(src.indexOf('function addPanel('),src.indexOf('export async function createNpcDevRuntime('));
+const imports = read('campus/index.html').match(/<script type="importmap">[\s\S]*?<\/script>/)[0];
 const main = read('src/main.js');
 assert.match(main,/getAiSession: async \(\) => null/);
 assert.match(main,/getNpcAiSessionId: \(\) => readSnapshotSessionId\(\)/);
-assert.match(src,/chat\?\.close\(\)/);
 const browser = await chromium.launch({executablePath: process.env.WORLD_SMOKE_EXECUTABLE || undefined});
 try {
   const page = await browser.newPage({ hasTouch:true });
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(12000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== 'https://campus.test') return route.abort();
-    if (url.pathname === '/') return route.fulfill({ contentType:'text/html', body:'<!doctype html><html lang="ko"><body></body></html>' });
-    if (['/npc-factory/npc-chat-panel.mjs','/npc-factory/npc-chat-policy.mjs'].includes(url.pathname)) {
-      return route.fulfill({ contentType:'text/javascript',body:read(url.pathname) });
-    }
+    if (url.pathname === '/') return route.fulfill({ contentType:'text/html', body:'<!doctype html><html lang="ko">'+imports+'<body></body></html>' });
+    if (/\.m?js$/.test(url.pathname)) return route.fulfill({contentType:'text/javascript',body:read(url.pathname)});
+    if (/^\/npc-factory\/data\/.*\.json$/.test(url.pathname)) return route.fulfill({contentType:'application/json',body:read(url.pathname)});
     return route.abort();
   });
   await page.goto('https://campus.test/');
   await page.addStyleTag({content:read('npc-factory/campus-dialogue.css')});
-  await page.addScriptTag({type:'module',content:`
-    import {mountNpcChat} from '/npc-factory/npc-chat-panel.mjs';
-    ${panelSource}
-    const panel=addPanel(true,true), conversation=panel.querySelector('#npc-test-conversation');
-    panel.classList.add('npc-conversation-open');
-    panel.hidden=conversation.hidden=false;
-    const queries=[], replies=[];
+  // Use the built runtime and roster. The null graphics device keeps 3D rendering out of the DOM test.
+  await page.evaluate(async () => {
+    const pc = await import('playcanvas');
+    const {createNpcDevRuntime} = await import('/npc-factory/dev-runtime.mjs');
+    const canvas = document.createElement('canvas');
+    const app = new pc.AppBase(canvas), options = new pc.AppOptions();
+    options.graphicsDevice = new pc.NullGraphicsDevice(canvas);
+    options.componentSystems = [pc.RenderComponentSystem,pc.CameraComponentSystem,pc.LightComponentSystem];
+    app.init(options);
+    const player = new pc.Entity('player');
+    app.root.addChild(player);
+    const queries = [], loadAsset = window.fetch.bind(window);
     let sid='device-a', allowed=true, resolve;
-    const chat=mountNpcChat({conversation,getSessionId:()=>sid,
-      fetcher:async(path,init)=>{
-        if (path!=='/api/npc-ai'||init.headers['X-Session-Id']!==sid||init.headers.Authorization) throw Error('wrong endpoint');
-        if (init.method==='GET') return Response.json({enabled:allowed});
-        queries.push(JSON.parse(init.body));
-        return new Promise(done=>{resolve=done;}); // intentionally ignores abort
+    window.fetch = async (path,init) => {
+      if (path !== '/api/npc-ai') return loadAsset(path,init);
+      if (init.headers['X-Session-Id']!==sid || init.headers.Authorization) throw Error('wrong session');
+      if (init.method==='GET') return Response.json({enabled:allowed});
+      queries.push(JSON.parse(init.body));
+      return new Promise(done=>{resolve=done;}); // intentionally ignores abort
+    };
+    const runtime = await createNpcDevRuntime({app, campusRoot:app.root, player, production:true,
+      externalContextAction:true, aiPilot:true, getNpcAiSessionId:()=>sid});
+    runtime.setAiSignedIn(true);
+    const conversation = document.querySelector('#npc-test-conversation');
+    const line = conversation.querySelector('#npc-test-line'), playerLine = conversation.querySelector('#npc-test-player-line');
+    window.qa={queries,allow:v=>allowed=v,
+      open(id){
+        runtime.selectNpc(id);
+        const pos = runtime.getStatus().selected_position;
+        if (!pos) throw Error('NPC is off campus: '+id);
+        player.setLocalPosition(pos.x,0,pos.z);
+        const action = runtime.getContextAction();
+        if (action?.targetId !== id) throw Error('Wrong talk target '+action?.targetId+' for '+id);
+        action.trigger();
+        return line.textContent;
       },
-      onReply:(question,line)=>{
-        replies.push(line);
-        panel.querySelector('#npc-test-line').textContent=line;
-        const player=panel.querySelector('#npc-test-player-line');
-        player.hidden=false;player.textContent=question;
-      }
-    });
-    panel.querySelector('#npc-test-speaker').textContent='나나율';
-    panel.querySelector('#npc-test-line').textContent='정문에서 만나요.';
-    const choice=document.createElement('button');
-    choice.textContent='관심사 이야기';
-    choice.onclick=()=>{chat.suspend();choice.textContent='선택지 사용 가능';};
-    panel.querySelector('#npc-test-choices').append(choice);
-    window.qa={chat,queries,replies,allow:v=>allowed=v,switch:()=>sid='device-b',
+      localLine:()=>runtime.getStatus().selected_dialogue[0],
+      close:()=>runtime.closeConversation(),
+      switch(next){sid=next;runtime.setAiSignedIn(Boolean(sid));},
+      texts:()=>[playerLine.textContent,line.textContent,conversation.querySelector('input').value,
+        conversation.querySelector('[role=status]').textContent],
       answer:(data,status=200)=>resolve(Response.json(data,{status}))};
-  `});
-  await page.waitForFunction(()=>window.qa);
+  });
   const form = page.locator('#npc-chat'), input = form.locator('input'), send = form.locator('button');
   const status = form.locator('[role=status]');
-  const open = id => page.evaluate(id=>qa.chat.home('INKYUNG-NPC-'+id),id);
-  await open('009');
+  const open = id => page.evaluate(id=>qa.open('INKYUNG-NPC-'+id),id);
+  const cleared = ['','','',''];
+  await open('003');
   assert.equal(await form.isVisible(),false);
   await page.evaluate(()=>qa.allow(false));
   await open('001');
   assert.equal(await form.isVisible(),false);
-  await page.evaluate(()=>{qa.chat.close();qa.allow(true);});
+  await page.evaluate(()=>qa.allow(true));
   await open('001');
+  assert.ok(await page.locator('#npc-test-line').textContent());
   for (const [width,height] of [[320,568],[568,320],[844,390],[1366,768],[390,844]]) {
     await page.setViewportSize({width,height});
     assert.ok(await form.isVisible());
@@ -81,34 +91,63 @@ try {
     assert.ok(box.x>=0 && box.x+box.width<=width && box.y>=0 && box.y+box.height<=height+1);
   }
   const submit = async text => { await input.fill(text); await send.tap(); };
-  await submit('죽고 싶어요');
-  assert.match(await status.innerText(),/109/);
-  await submit('010-1234-5678');
-  assert.match(await status.innerText(),/개인정보/);
+  for (const text of ['죽고 싶어요','그냥 다 끝내고 싶다','더 이상 살고 싶지 않아요']) {
+    await submit(text);
+    assert.match(await status.innerText(),/109/);
+  }
+  for (const text of ['010-1234-5678','가상시 새봄길 12-3','테스트.한국']) {
+    await submit(text);
+    assert.match(await status.innerText(),/개인정보/);
+  }
   assert.equal(await page.evaluate(()=>qa.queries.length),0);
   await submit('정문은 어때요?');
   await form.evaluate(el=>el.requestSubmit());
   assert.equal(await page.evaluate(()=>qa.queries.length),1);
   assert.match(await status.innerText(),/기다리고/);
   await page.evaluate(()=>qa.answer({npc_id:'INKYUNG-NPC-001',line:'아치가 멋져요.',action:'stay'}));
-  await page.waitForFunction(()=>qa.replies.length===1);
+  await page.waitForFunction(()=>qa.texts()[1]==='아치가 멋져요.');
+  assert.deepEqual(await page.evaluate(()=>qa.texts()),['정문은 어때요?','아치가 멋져요.','','']);
   await submit('또 뭐가 보이나요?');
   assert.deepEqual(await page.evaluate(()=>qa.queries.at(-1).history),['정문은 어때요?']);
-  await page.evaluate(()=>qa.chat.close());
-  await open('023');
+  assert.deepEqual(await page.evaluate(()=>{qa.close();return qa.texts();}),cleared);
+  const greeting = await open('023');
   await page.evaluate(()=>qa.answer({npc_id:'INKYUNG-NPC-001',line:'늦은 대사',action:'stay'}));
-  assert.equal(await page.evaluate(()=>qa.replies.length),1);
+  assert.deepEqual(await page.evaluate(()=>qa.texts()),['',greeting,'','']);
   await submit('어떤 책인가요?');
   assert.deepEqual(await page.evaluate(()=>qa.queries.at(-1).history),[]);
   await page.evaluate(()=>qa.answer({error:'PILOT_USER_DAILY_LIMIT'},429));
   await page.waitForFunction(()=>document.querySelector('#npc-chat [role=status]').textContent.includes('모두 사용'));
-  await page.locator('#npc-test-choices button').tap();
+  await page.locator('#npc-test-choices button').first().tap();
   assert.equal(await form.isVisible(),false);
   await open('002');
+  for (const [data,code] of [
+    [{error:'NPC_AI_UNAVAILABLE'},503],
+    [{npc_id:'INKYUNG-NPC-002',line:'친밀도를 5 올렸어요.',action:'stay'},200],
+    [{npc_id:'INKYUNG-NPC-002',line:'경험치 100 받았어요.',action:'stay'},200]
+  ]) {
+    await submit('자살 예방 교육이 있나요?');
+    await page.evaluate(([data,code])=>qa.answer(data,code),[data,code]);
+    await page.waitForFunction(()=>qa.texts()[3].includes('받지 못했어요'));
+    assert.equal(await page.locator('#npc-test-line').textContent(),await page.evaluate(()=>qa.localLine()));
+    assert.equal(await page.locator('#npc-test-choices button').first().isEnabled(),true);
+  }
   await submit('사진은요?');
-  await page.evaluate(()=>{qa.switch();qa.answer({npc_id:'INKYUNG-NPC-002',line:'다른 사용자',action:'stay'});});
+  assert.deepEqual(await page.evaluate(()=>qa.queries.at(-1).history),[]);
+  await page.evaluate(()=>qa.answer({npc_id:'INKYUNG-NPC-002',line:'반영이 멋져요.',action:'stay'}));
+  await page.waitForFunction(()=>qa.texts()[1]==='반영이 멋져요.');
+  await submit('어디서 찍었어요?');
+  assert.deepEqual(await page.evaluate(()=>{qa.switch('device-b');return qa.texts();}),cleared);
   await form.waitFor({state:'hidden'});
-  assert.equal(await page.evaluate(()=>qa.replies.length),1);
+  await page.evaluate(()=>qa.answer({npc_id:'INKYUNG-NPC-002',line:'다른 사용자',action:'stay'}));
+  assert.deepEqual(await page.evaluate(()=>qa.texts()),cleared);
+  await open('002');
+  await submit('죽고 싶지 않아요.');
+  assert.deepEqual(await page.evaluate(()=>qa.queries.at(-1).history),[]);
+  await page.evaluate(()=>qa.answer({npc_id:'INKYUNG-NPC-002',line:'이야기해 주셔서 고마워요.',action:'stay'}));
+  await page.waitForFunction(()=>qa.texts()[1]==='이야기해 주셔서 고마워요.');
+  assert.deepEqual(await page.evaluate(()=>{qa.switch(null);return qa.texts();}),cleared);
+  await open('002');
+  assert.equal(await form.isVisible(),false);
   assert.deepEqual(errors,[]);
-  console.log('PASS 5 viewports, eligibility, help, contact rejection, double submit, history, NPC change, 429, choice, account change');
+  console.log('PASS 5 viewports, eligibility, help, PII, double submit, history, NPC change, 429, choice, local fallback, close, switch & sign-out DOM cleanup');
 } finally { await browser.close(); }

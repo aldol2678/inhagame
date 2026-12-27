@@ -1,18 +1,18 @@
-import { CHAT_IDS, HELP, MAX_CHARS, needsHelp, normalizeMessage, validMessage } from './npc-chat-policy.mjs';
+import { CHAT_IDS, HELP, MAX_CHARS, needsHelp, normalizeMessage, validMessage, validReplyLine } from './npc-chat-policy.mjs';
 
 const endpoint = '/api/npc-ai';
-const fallback = '지금은 답변을 받을 수 없어요. 아래 이야기로 계속할 수 있어요.';
+const fallback = 'AI 답변을 받지 못했어요. 아래 이야기로 계속할 수 있어요.';
 const limit = '이번 자유 대화는 여기까지예요. 아래 이야기로 계속할 수 있어요.';
 const errors = {
   PILOT_CALL_LIMIT: '잠시 쉬었다 다시 보내 주세요. 아래 이야기는 계속할 수 있어요.',
   PILOT_GLOBAL_DAILY_LIMIT: '오늘 준비한 AI 대화가 모두 끝났어요. 아래 이야기로 계속해요.',
   PILOT_USER_DAILY_LIMIT: '오늘의 AI 대화를 모두 사용했어요. 아래 이야기로 계속해요.',
   PILOT_AUTH_REQUIRED: '로그인을 다시 확인해 주세요. 아래 이야기는 계속할 수 있어요.',
-  INVALID_INPUT: '내용을 확인해 주세요. 개인정보나 링크는 보낼 수 없어요.'
+  INVALID_INPUT: '주소, 연락처, 학번 등 개인정보나 링크를 빼고 다시 적어 주세요.'
 };
 
 // A new conversation, even with the same NPC, gets a new identity and no transcript.
-export function mountNpcChat({ conversation, getSessionId, onReply, fetcher = fetch }) {
+export function mountNpcChat({ conversation, getSessionId, getLocalLine, fetcher = fetch }) {
   const form = document.createElement('form');
   form.id = 'npc-chat';
   form.hidden = true;
@@ -23,14 +23,25 @@ export function mountNpcChat({ conversation, getSessionId, onReply, fetcher = fe
       <input id="npc-chat-input" aria-describedby="npc-chat-notice" placeholder="궁금한 걸 물어봐요" enterkeyhint="send" maxlength="${MAX_CHARS}" />
       <button type="submit">보내기</button>
     </div>
-    <small id="npc-chat-notice">입력한 글과 최근 질문을 Claude(Anthropic)에 보내 답변을 만들어요. 개인정보는 적지 마세요.</small>
+    <small id="npc-chat-notice">이번 글과 최근 질문 최대 4개를 Claude(Anthropic)에 보내요. 주소·연락처 등 개인정보는 적지 마세요. AI 대화로는 보상이나 친밀도를 얻을 수 없어요.</small>
     <div role="status" aria-live="polite"></div>`;
   const input = form.querySelector('input');
   const send = form.querySelector('button');
   const status = form.querySelector('[role=status]');
+  const playerLine = conversation.querySelector('#npc-test-player-line');
+  const npcLine = conversation.querySelector('#npc-test-line');
   const options = conversation.querySelector('.campus-dialogue-options');
   options.before(form);
   let session = null;
+  function showTurn(question, reply) {
+    playerLine.textContent = question;
+    playerLine.hidden = !question;
+    npcLine.textContent = reply;
+  }
+  function showFallback() {
+    showTurn('', getLocalLine() ?? '아래에서 이야기를 골라 주세요.');
+    status.textContent = fallback;
+  }
   function controls(busy = false) {
     input.readOnly = busy;
     send.disabled = busy || session?.attempts >= 6 || !input.value.trim();
@@ -45,6 +56,11 @@ export function mountNpcChat({ conversation, getSessionId, onReply, fetcher = fe
   }
   function close() {
     suspend();
+    // home() also calls close before the first session. Keep the local greeting then.
+    if (session) {
+      session.history.length = 0;
+      showTurn('', '');
+    }
     session = null;
   }
   function current(s, controller) {
@@ -119,7 +135,8 @@ export function mountNpcChat({ conversation, getSessionId, onReply, fetcher = fe
       const data = await response.json();
       if (!current(s, controller) || controller.signal.aborted) return;
       if (!response.ok) {
-        status.textContent = Object.hasOwn(errors, data?.error) ? errors[data.error] : fallback;
+        if (Object.hasOwn(errors, data?.error)) status.textContent = errors[data.error];
+        else showFallback();
         return;
       }
       if (data?.safety === 'crisis_notice') {
@@ -127,22 +144,21 @@ export function mountNpcChat({ conversation, getSessionId, onReply, fetcher = fe
         status.textContent = HELP;
         return;
       }
-      if (data?.npc_id !== s.id || data.action !== 'stay' || typeof data.line !== 'string' ||
-          !validMessage(data.line) || data.line !== normalizeMessage(data.line)) throw Error('Invalid chat reply');
+      if (data?.npc_id !== s.id || data.action !== 'stay' || !validReplyLine(data.line)) return showFallback();
       s.history = [...s.history, message].slice(-4);
       input.value = '';
       status.textContent = s.attempts >= 6 ? limit : '';
-      onReply(message, data.line);
+      showTurn(message, data.line);
       const turns = conversation.querySelector('.campus-dialogue-turns');
       turns.scrollTop = turns.scrollHeight;
     } catch {
-      if (current(s, controller)) status.textContent = fallback;
+      if (current(s, controller) && !controller.signal.aborted) showFallback();
     } finally {
       clearTimeout(timer);
       if (session === s && s.controller === controller) {
         if (s.sid !== getSessionId()) close();
         else if (!form.hidden) {
-          if (controller.signal.aborted) status.textContent = fallback;
+          if (controller.signal.aborted) showFallback();
           controls();
         }
       }
