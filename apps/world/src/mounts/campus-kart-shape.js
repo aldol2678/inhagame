@@ -80,10 +80,10 @@ export function kartShape() {
   shape.block([0, .345, -.99], [.2, .07, .008], PAINT.white, .003);
   both(side => fender(shape, side, WHEEL.rear, 15, 175));
 
-  // Four posts and a roof with a cream rim.
+  // Four posts and a roof with a cream rim. The feet of the posts stand in the cowl and the boot.
   both(side => {
-    shape.tube(bend([[side * .56, .56, .72], [side * .6, 1.25, .6], [side * .6, 1.93, .5]], 2), .021, PAINT.white, 7);
-    shape.tube(bend([[side * .56, .47, -.8], [side * .6, 1.2, -.8], [side * .6, 1.93, -.74]], 2), .021, PAINT.white, 7);
+    shape.tube([[side * .49, .52, .73], [side * .565, .64, .708], [side * .6, 1.25, .6], [side * .6, 1.93, .5]], .021, PAINT.white, 7);
+    shape.tube([[side * .49, .44, -.8], [side * .565, .56, -.8], [side * .6, 1.2, -.8], [side * .6, 1.93, -.74]], .021, PAINT.white, 7);
     shape.tube([[side * .6, .94, -.8], [side * .3, .94, -.82], [0, .94, -.82]], .012, PAINT.white, 5);
   });
   const roof = (y, inset) => { const [w, f, r, c] = [.72 - inset, .8 - inset, -.98 + inset, .16]; return [[w - c, f], [w - c * .3, f - c * .3], [w, f - c], [w, r + c], [w - c * .3, r + c * .3], [w - c, r], [c - w, r], [c * .3 - w, r + c * .3], [-w, r + c], [-w, f - c], [c * .3 - w, f - c * .3], [c - w, f]].map(([px, pz]) => [px, y, pz]); };

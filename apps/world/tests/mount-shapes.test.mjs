@@ -11,9 +11,9 @@ import { BALLOON_GRIP, BALLOON_RIDER, balloonShape, BASKET_FLOOR_Y } from '../sr
 import { HELICOPTER_GRIP, helicopterPane, helicopterShape, HELICOPTER_PIVOT, rotorBladesShape, tailRotorShape } from '../src/mounts/campus-helicopter-shape.js';
 import { SCOOTER_FLOOR_Y, SCOOTER_GRIP, SCOOTER_RIDER, SCOOTER_SADDLE, scooterShape } from '../src/mounts/campus-scooter-shape.js';
 import { SKATEBOARD_DECK_Y, SKATEBOARD_RIDER, skateboardShape } from '../src/mounts/campus-skateboard-shape.js';
-import { BOAT_RIDER, BOAT_STEERING, boatPedals, boatPedalShape, duckBoatShape } from '../src/mounts/duck-boat-shape.js';
+import { BOAT_RIDER, BOAT_STEERING, BOAT_WING, boatPedals, boatPedalShape, duckBoatShape } from '../src/mounts/duck-boat-shape.js';
 import { getMobilityDefinition } from '../src/mobility/mobility-registry.js';
-import { VehicleShape } from '../src/mounts/vehicle-shape.js';
+import { PAINT, VehicleShape } from '../src/mounts/vehicle-shape.js';
 
 const shapes = {
   'kickboard, parked': [kickboardShape({ parked: true }), 1700],
@@ -181,4 +181,19 @@ test('the car fits its free space, and has a wheel, a floor and an open sky for 
   for (const [, sole] of CAR_RIDER.feet(0)) assert.ok(sole > CAR_FLOOR_Y && sole < CAR_FLOOR_Y + .02);
   assert.ok(corners(car).some(([, floor]) => Math.abs(floor - CAR_FLOOR_Y) < 1e-6));
   assert.ok(nearest(car, [x, y + .875 - .1, z]) > .12, 'nothing is where the head is');
+});
+
+test('the roof posts of the kart stand in its body', () => {
+  // The flank is .53 wide. The lowest ring of every post has to lie inside it, below the top of the cowl and the boot.
+  const kart = corners(shapes.kart[0]);
+  for (const [z, y] of [[.73, .52], [-.8, .44]]) for (const side of [-1, 1]) {
+    const foot = kart.filter(p => Math.hypot(p[0] - side * .49, p[1] - y, p[2] - z) < .03 && Math.abs(p[0]) < .52);
+    assert.ok(foot.length >= 7, `${foot.length} corners of a post at ${side * .49}, ${y}, ${z}`);
+  }
+});
+
+test('the wings of the duck boat stand out from the hull', () => {
+  const light = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const contrast = (light(PAINT.white) + .05) / (light(BOAT_WING) + .05);
+  assert.ok(contrast > 1.4 && contrast < 2, `${contrast.toFixed(2)} to 1; it was 1.09`);
 });
