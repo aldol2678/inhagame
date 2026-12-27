@@ -92,6 +92,8 @@ import { createCampusExplore } from "./ui/campus-explore.js";
 import { createWalkHud, walkShortcut } from "./ui/campus-walk.js";
 import { createContextActionController } from "./context-action.js";
 import { createRoomPhotoStory } from "./rooms/room-photo-story.js";
+import { createLakeWalk, lakePreview } from "./ui/campus-lake.js";
+import { createLakeView } from "./ui/campus-lake-view.js";
 import { createPhotoMode } from "./photo/photo-mode.js";
 import { createPhotoCapture } from "./photo/photo-capture.js";
 import { createPhotoModePanel } from "./photo/photo-mode-panel.js";
@@ -1386,6 +1388,7 @@ const photoInput = createPhotoInput({
 const photoModePanel = createPhotoModePanel({ mode: photoMode, rig: photoCamera, input: photoInput, fallbackFocus: canvas,
   capture: createPhotoCapture({ app, canvas, mode: photoMode }),
   getCaptureContext: photoBindings.getCaptureContext,
+  beginCapture: context => lakeWalk?.beginCapture(context),
   onCaptured: photoBindings.onCaptured,
   getAlbumLatest: photoBindings.getAlbumLatest,
   onOpenAlbum: photoBindings.onOpenAlbum });
@@ -2535,7 +2538,21 @@ const journal = walkInstalled && navigation && walkSettings.journal
     source: () => campusMapDataSource, guide: () => campusNavigation
   }) : null;
 if (journal) window.addEventListener('pagehide', journal.clear);
+const lakeWalk = walkInstalled && navigation && startupParams.get('campusPhoto') !== '0'
+  ? createLakeWalk({
+    ...walkContext, position: () => player.getLocalPosition(),
+    source: () => campusMapDataSource, guide: () => campusNavigation,
+    busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active),
+    mode: photoMode, view: createLakeView({ doc: document, inputFocus, canvas }),
+    save: (result, context) => smartphone?.capture(result, context),
+    warn: showWorldStatus, finish: explore?.finish, preview: lakePreview(location.hostname)
+  }) : null;
+if (lakeWalk) {
+  window.addEventListener('pagehide', lakeWalk.clear);
+  if (lakePreview(location.hostname)) window.__INHAGAME_LAKE_WALK__ = Object.freeze({ status: lakeWalk.status });
+}
 const stops = walkInstalled ? createCampusStops({
+  lakeWalk,
   onLakeFinish: explore?.finish,
   ...walkContext, doc: document, inputFocus, position: () => player.getLocalPosition(),
   busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active),
@@ -2547,7 +2564,7 @@ const stops = walkInstalled ? createCampusStops({
   guide: setNavigationTarget, camera: () => photoMode.open({ origin: 'POSTCARD' }), warn: showWorldStatus
 }) : null;
 const campusWalk = walkInstalled ? {
-  explore, journal,
+  explore, journal, lakeWalk,
   find: walkSettings.find ? {
     ...walkContext, position: () => player.getLocalPosition(),
     source: () => campusMapDataSource, guide: () => campusNavigation,
@@ -2952,6 +2969,7 @@ app.on("update", (dt) => {
   campusExit(rooms.insideRoom && rooms.currentSpace, pos, orbit.yaw, contextActions.suspended,
     contextActions.active, jeongseokPolicy);
   stops?.sync();
+  lakeWalk?.sync();
   if (!inside && !npcTestMode && !firstPlayerMovement && ((pos.x-spawn.x)**2+(pos.z-spawn.z)**2) > 4) {
     firstPlayerMovement = true;
     // Walking is already working; prioritize the model immediately if a player mounts sooner.
@@ -3003,6 +3021,7 @@ try {
     if (roomFunctionIdentityChanged) {
       explore?.clear();
       journal?.clear();
+      lakeWalk?.clear();
       personalRoomInteraction?.cancelOpen?.();
       rooms?.cancelPending?.();
       inkyungWaterPath.close("ACCOUNT_CHANGE");
