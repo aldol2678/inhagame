@@ -8,8 +8,17 @@ import { startLocalStack } from '../../tools/local-stack.mjs';
 
 const { chromium } = createRequire(new URL('../../../tests/browser/package.json', import.meta.url))('playwright');
 const errors = [];
-const shot = (page, name) => process.env.WINTER_SHOTS
-  ? page.screenshot({ path: join(process.env.WINTER_SHOTS, name + '.png') }) : Promise.resolve();
+const captureOnly = process.env.WINTER_CAPTURE_ONLY === '1';
+if (captureOnly) console.log('Rendering only on capture; live input, simulation and Worker timers unchanged.');
+async function shot(page, name) {
+  if (!process.env.WINTER_SHOTS) return;
+  if (captureOnly) await page.evaluate(() => new Promise(resolve => {
+    const { app } = window.fixture;
+    app.once('postrender', () => resolve());
+    app.renderNextFrame = true;
+  }));
+  await page.screenshot({ path: join(process.env.WINTER_SHOTS, name + '.png') });
+}
 const stack = await startLocalStack({ site: true });
 let browser;
 
@@ -32,7 +41,7 @@ async function client(nickname, mobile) {
     <style>body{margin:0}canvas{width:100vw;height:100dvh;display:block}</style>
     <script type="importmap">{"imports":{"playcanvas":"/vendor/playcanvas/2.22.4/playcanvas.min.mjs"}}</script>
     <canvas id="application" width="480" height="320"></canvas></html>`);
-  await page.evaluate(async ({ id, userId }) => {
+  await page.evaluate(async ({ id, userId, captureOnly }) => {
     const { createInputFocusManager } = await import('/src/input/input-focus-manager.js');
     const pc = await import('playcanvas');
     const { bindWinterPlay } = await import('/src/winter/play.js');
@@ -75,11 +84,14 @@ async function client(nickname, mobile) {
     window.fixture = { app, online, inputFocus, controller };
     bindWinterPlay({ app, root: app.root, online, player, controller, inputFocus,
       doc: document, outside: () => true, available: () => true });
+    if (captureOnly) app.autoRender = false;
     app.start();
-  }, { id, userId });
+  }, { id, userId, captureOnly });
   page.setDefaultTimeout(25000);
+  // A pending join leaves the cancel action in the folded panel. Only
+  // the active arena's control is visible after the relay accepts.
   const tap = async selector => {
-    const el = page.locator(selector);
+    const el = page.locator(selector).filter({ visible: true });
     if (mobile) await el.tap();
     else await el.click();
   };
@@ -125,8 +137,8 @@ try {
   await b.tap('[data-mode=bot]');
   await b.page.waitForSelector('[data-op=throw]:enabled');
   await b.op('throw');
-  await shot(b.page, 'bot-landscape');
   await b.page.waitForFunction(() => document.querySelector('.match-scores').innerText.includes('눈송이 AI 1'));
+  await shot(b.page, 'bot-landscape');
   assert.equal(await a.page.evaluate(() => window.fixture.online.transport.winter.match.players.length), 1);
   await b.op('leave');
   await b.tap('[data-mode=target]');
