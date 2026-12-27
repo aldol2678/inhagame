@@ -10,6 +10,8 @@ import { CAMPUS_KART_ID, setCampusKartPropRoot } from "./mounts/campus-kart-worl
 import { createCampusKart } from "./mounts/campus-kart-render.js";
 import { CAMPUS_KICKBOARD_ID, setCampusKickboardPropRoot } from "./mounts/campus-kickboard-world.js";
 import { createCampusKickboard } from "./mounts/campus-kickboard-render.js";
+import { CAMPUS_BASKET_BIKE_ID, CAMPUS_CAR_ID, CAMPUS_SCOOTER_ID, setCampusRidePropFactory } from "./mounts/campus-rides-world.js";
+import { createCampusRide } from "./mounts/campus-rides-render.js";
 import * as pc from "playcanvas";
 import { createWorldFrameStages } from './runtime/world-frame-stages.js';
 import { PlayerController } from "./player-controller.js";
@@ -1149,6 +1151,7 @@ wardrobeButton?.addEventListener("click", () => wardrobePanel.setOpen(true));
 // Mobility Book P0.8 (☰ → 🛞 탈것). Registry metadata is presentation/runtime policy only:
 // it never grants ownership. Current bike/helicopter remain EXPERIMENTAL / TEST_ONLY.
 setCampusKickboardPropRoot(createCampusKickboard(campusRoot));
+setCampusRidePropFactory(id => createCampusRide(campusRoot, id));
 setCampusKartPropRoot(createCampusKart(campusRoot));
 setDuckBoatPropRoot(createDuckBoat(campusRoot));
 createInkyungDockMarker(campusRoot);
@@ -1762,7 +1765,8 @@ const worldSounds = worldAudio ? createWorldSoundDirector({
   getState: () => ({
     lobby: lobbyWorld.active || lobbyTransition.active,
     mounted: controller.mounted === true, moving: controller.moving === true,
-    ride: controller.onBike ? "bike" : controller.onKickboard || controller.onKart ? "electric"
+    ride: controller.onBike || controller.mountId === CAMPUS_BASKET_BIKE_ID ? "bike"
+      : controller.onKickboard || controller.onKart || [CAMPUS_SCOOTER_ID, CAMPUS_CAR_ID].includes(controller.mountId) ? "electric"
       : controller.onDuckBoat ? "duckboat" : controller.mountId === "annyongi" ? "annyong" : null,
     combat: combatRuntime.active === true, fishingOpen: fishingPanel?.open === true,
     snowing: environment.snowIntensity() > 0.05, snowCovered: snowWeatherEffects.getAccumulation() > 0.05,

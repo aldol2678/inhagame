@@ -80,8 +80,12 @@ assert.match(campusBikeRiderSource, /AXLE_Y = 0\.22/,
   "rider bike wheel axle keeps a small visual ground-clearance margin");
 assert.match(campusBikeRiderSource, /rear_wheel[\s\S]*spoke|name}_spoke_/,
   "rider bike wheels expose spokes instead of filled wheel discs");
-assert.match(campusBikeRiderSource, /function wireBasket/,
-  "rider bike uses an open wire basket instead of a solid cube");
+assert.match(campusBikeRiderSource, /const BIKE_LOOK = [^;]*baskets: false/,
+  "the campus bike carries no basket");
+assert.match(campusBikeRiderSource, /const BASKET_BIKE_LOOK = [^;]*baskets: true/,
+  "the basket bike carries its two baskets");
+assert.match(campusBikeRiderSource, /function caneBasket[\s\S]*inward: true/,
+  "the baskets are open and show their inner side instead of being solid cubes");
 assert.match(playerControllerSource, /CAMPUS_OBSTACLES_WITHOUT_BIKE/,
   "bike movement excludes the parked bike collider after boarding");
 

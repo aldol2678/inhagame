@@ -37,6 +37,7 @@ const prototypes = Object.fromEntries([
   ['CAMPUS_KICKBOARD_ID', 'createCampusKickboard'], ['CAMPUS_KART_ID', 'createCampusKart'],
   ['DUCK_BOAT_ID', 'createDuckBoat'], ['CAMPUS_SHUTTLE_ID', 'createCampusShuttle'], ['CAMPUS_BALLOON_ID', 'createCampusBalloon']
 ].flatMap(([id, factory]) => [[id, id], [factory, player => makeChild(player, id)]]));
+Object.assign(prototypes, { CAMPUS_RIDE_IDS: ['ride'], createCampusRide: (player, id) => makeChild(player, id) });
 // Exercise the shipping character code. Only the renderer/geometry factories and asset I/O are
 // replaced; animation, dimensions, equipment anchors and the canary owner are real modules.
 const source = readFileSync(new URL('../src/character-model.js', import.meta.url), 'utf8')
