@@ -3,6 +3,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { matchMenu, readDirection } = await import('../src/winter/matches.js');
 
+test('quick exit after joystick drag works without a synthetic click and ignores duplicate or stray taps', async () => {
+  const { bindMatchExit } = await import('../src/winter/matches.js');
+  const button = Object.assign(new EventTarget(), { isConnected: true, getBoundingClientRect: () =>
+    ({ left: 10, top: 10, right: 65, bottom: 54 }) });
+  let count = 0;
+  bindMatchExit(button, () => { count++; });
+  const tap = (target, clientX) => button.dispatchEvent(Object.assign(new Event('touchend', { cancelable: true }),
+    { changedTouches: [{ target, clientX, clientY: 35 }] }));
+  assert.ok(tap({}, 20));
+  assert.ok(tap(button, 80));
+  assert.equal(count, 0);
+  assert.equal(tap(button, 35), false);
+  assert.equal(count, 1);
+  button.dispatchEvent(new Event('click'));
+  assert.equal(count, 1);
+  const keyboard = Object.assign(new EventTarget(), { isConnected: true });
+  bindMatchExit(keyboard, () => { count++; });
+  keyboard.dispatchEvent(new Event('click'));
+  assert.equal(count, 2);
+});
+
 test('match menu never enters a game by proximity or lists an ordinary join during play', () => {
   const choices = (state, holding = false) => matchMenu(state, holding).actions.map(([, input]) => input);
   const waiting = { mode: 'team', phase: 'waiting', now: 100, players: [{ offlineUntil: 0 }] };

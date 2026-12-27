@@ -30,6 +30,28 @@ export function readDirection({ keys, touchVector }) {
   return { x: x / norm, z: z / norm };
 }
 
+// A quick tap just after dragging the joystick can deliver touchend without
+// a click. Keep native click for keyboards and mice, and exit exactly once.
+export function bindMatchExit(button, exit) {
+  let done = false;
+  const leave = () => {
+    if (done || !button.isConnected) return;
+    done = true;
+    exit();
+  };
+  button.addEventListener('click', leave);
+  button.addEventListener('touchend', event => {
+    const { left, right, top, bottom } = button.getBoundingClientRect();
+    for (const touch of event.changedTouches) {
+      const { clientX: x, clientY: y } = touch;
+      if (touch.target !== button || x < left || x > right || y < top || y > bottom) continue;
+      event.preventDefault();
+      leave();
+      return;
+    }
+  }, { passive: false });
+}
+
 // The existing controller still reads WASD and the configured touch pad. Lock
 // its avatar in place only for the person who chose to enter the arena.
 export function enterMatch({ app, doc, controller, inputFocus, send, sid, watching, exit }) {
@@ -44,10 +66,10 @@ export function enterMatch({ app, doc, controller, inputFocus, send, sid, watchi
     const el = doc.createElement(tag);
     el.className = 'match-' + name;
     if (label) el.textContent = label;
-    if (callback) {
+    if (tag === 'button') {
       el.type = 'button';
       el.dataset.op = name;
-      el.addEventListener('click', callback);
+      if (callback) el.addEventListener('click', callback);
     }
     parent.append(el);
     return el;
@@ -55,7 +77,7 @@ export function enterMatch({ app, doc, controller, inputFocus, send, sid, watchi
   let lastMove = -Infinity, moving = false;
   const bar = element('div', 'header', hud);
   const title = element('strong', 'title', bar);
-  element('button', 'leave', bar, '나가기', exit);
+  bindMatchExit(element('button', 'leave', bar, '나가기'), exit);
   const scores = element('div', 'scores', hud);
   const footer = element('div', 'footer', hud);
   const status = element('div', 'status', footer);
