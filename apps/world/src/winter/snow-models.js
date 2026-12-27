@@ -3,7 +3,7 @@ import { VehicleShape, both } from '../mounts/vehicle-shape.js';
 import { HUMAN_HEIGHT, PLAYER_ORIGIN_Y } from '../player-dimensions.js';
 
 const SNOW = '#f6fcff', COAL = '#283449', TWIG = '#854f35', CREAM = '#fff3d6';
-const WOOL = { berry: '#d63356', pine: '#158365', sky: '#338cd5' };
+const WOOL = { berry: '#d63356', pine: '#158365', sky: '#338cd5', aurora: '#6f5bdf' };
 const SMALL = { sides: 7, rows: 4 };
 const ROUND = { sides: 20, rows: 12 };
 
@@ -26,7 +26,24 @@ function dress(shape, style) {
   shape.tube([[0, 1.54, 0], [0, 1.69, 0], [0, 1.82, 0]], [.84, .81, .74], wool, 18);
   shape.tube([[.4, 1.73, .64], [.44, 1.39, .85], [.51, 1.03, .93], [.54, .88, .92]], .16, wool, 8, { flat: .42 });
   for (const y of [.96, 1.08]) shape.block([.52, y, .996], [.28, .048, .03], CREAM);
-  if (style === 'berry') {
+  if (style === 'aurora') {
+    const gold = '#ffb52d', mint = '#54eed8';
+    shape.tube([[0, 1.62, 0], [0, 1.7, 0], [0, 1.81, 0]], [.852, .842, .785], mint, 18);
+    band(1.66, .062, .852, '#4da6ec');
+    band(2.74, .22, .637, gold);
+    band(2.76, .046, .656, '#ffeb8b');
+    // Eight tapered gold points with alternating gems above the snow cap.
+    const point = (a, y, r) => [Math.sin(a) * r, y, Math.cos(a) * r];
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, tip = point(a, i % 2 ? 3.24 : 3.38, .69);
+      const lo = point(a - Math.PI / 8, 2.93, .63), hi = point(a + Math.PI / 8, 2.93, .63);
+      const outward = point(a, 0, 1);
+      shape.flat([lo, hi, tip], outward, gold);
+      shape.flat([hi, lo, tip], point(a, 0, -1), '#ed8a33');
+      shape.ball(tip, [.074, .074, .074], '#ffe584', SMALL);
+      shape.ball(point(a, 2.91, .643), [.083, .112, .083], i % 2 ? mint : wool, SMALL);
+    }
+  } else if (style === 'berry') {
     shape.ball([0, 2.76, 0], [.69, .58, .69], wool, ROUND);
     band(2.62, .16, .72, '#9d244e');
     band(2.71, .045, .727, CREAM);
@@ -72,25 +89,25 @@ function snowman(style) {
   return shape;
 }
 
-export function createSnowModels({ app, root = app.root }) {
-  const group = new pc.Entity('WinterSnowObjects', app);
+// Each owner has a finite palette of shapes. The material and meshes live
+// through object replacement, and are freed together on leaving the room.
+export function createWinterShapes(app, root, name, glow) {
+  const group = new pc.Entity(name, app);
   root.addChild(group);
   const material = new pc.StandardMaterial();
-  material.name = 'winter-snow';
+  material.name = name + 'Paint';
   material.diffuseVertexColor = material.vertexColorGamma = true;
   material.specular.set(0, 0, 0);
   material.gloss = .1;
   material.emissive.set(1, 1, 1);
   material.emissiveVertexColor = true;
-  material.emissiveIntensity = .09;
+  material.emissiveIntensity = glow;
   material.update();
-  const meshes = new Map(), models = new Map();
-  const axis = new pc.Vec3(), spin = new pc.Quat();
-  let destroyed = false;
+  const meshes = new Map();
 
-  function spawn(id, kind, key) {
+  function add(label, key, draw) {
     if (!meshes.has(key)) {
-      const shape = kind === 'ball' ? snowball() : snowman(key === 'snowman' ? null : key);
+      const shape = draw();
       const mesh = new pc.Mesh(app.graphicsDevice);
       mesh.setPositions(shape.positions);
       mesh.setNormals(shape.normals);
@@ -100,10 +117,34 @@ export function createSnowModels({ app, root = app.root }) {
       mesh.incRefCount(); // Retain across decorations, despawns and late joins.
       meshes.set(key, mesh);
     }
-    const entity = new pc.Entity('winter-' + kind + '-' + id, app);
+    const entity = new pc.Entity(label, app);
     entity.addComponent('render', { type: 'asset', castShadows: false, receiveShadows: true,
       meshInstances: [new pc.MeshInstance(meshes.get(key), material)] });
     group.addChild(entity);
+    return entity;
+  }
+
+  function destroy() {
+    group.destroy();
+    for (const mesh of meshes.values()) {
+      mesh.decRefCount();
+      mesh.destroy();
+    }
+    meshes.clear();
+    material.destroy();
+  }
+  return { add, destroy };
+}
+
+export function createSnowModels({ app, root = app.root }) {
+  const shapes = createWinterShapes(app, root, 'WinterSnowObjects', .09);
+  const models = new Map();
+  const axis = new pc.Vec3(), spin = new pc.Quat();
+  let destroyed = false;
+
+  function spawn(id, kind, key) {
+    const entity = shapes.add('winter-' + kind + '-' + id, key,
+      () => kind === 'ball' ? snowball() : snowman(key === 'snowman' ? null : key));
     const model = { entity, key };
     models.set(id, model);
     return model;
@@ -167,14 +208,8 @@ export function createSnowModels({ app, root = app.root }) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
-    group.destroy();
+    shapes.destroy();
     models.clear();
-    for (const mesh of meshes.values()) {
-      mesh.decRefCount();
-      mesh.destroy();
-    }
-    meshes.clear();
-    material.destroy();
   }
   return { update, destroy };
 }

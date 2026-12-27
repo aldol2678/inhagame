@@ -16,7 +16,7 @@ test("only winter joins receive sculptures, with server ids and placement on foo
   act(normal, n, "pack", { winter: true });
   assert.equal(n.of("winter").length + n.of("winter-deny").length, 0);
   const room = winter(), a = room.join("private-user");
-  assert.deepEqual(a.sent.map(m => m.t), ["welcome", "winter"]);
+  assert.deepEqual(a.sent.map(m => m.t), ["welcome", "winter", "festival", "album"]);
   act(room, a, "pack");
   assert.ok(a.of("winter-deny")[0].reason);
   move(room, a, 1, 2, 3, { anim: "fly", mount: "bike" });

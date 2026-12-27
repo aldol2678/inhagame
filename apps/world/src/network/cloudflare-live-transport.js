@@ -165,6 +165,11 @@ export class CloudflareLiveTransport {
     } else if (room.winter && message.t === "winter" && Array.isArray(message.objects)) {
       room.winter.scene = message;
       room.winter.received = this.now();
+    } else if (room.winter && message.t === "festival") {
+      room.winter.festival = message;
+      room.winter.festivalReceived = this.now();
+    } else if (room.winter && message.t === "album") {
+      room.winter.album = message;
     } else if (room.winter && message.t === "match") {
       room.winter.match = message;
       room.winter.matchReceived = this.now();

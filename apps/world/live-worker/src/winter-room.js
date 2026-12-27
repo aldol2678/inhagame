@@ -104,7 +104,16 @@ export class WinterRoom {
     this.#commit(now);
   }
 
-  command(member, { op, id, style }, now) {
+  consume(sid, now) {
+    this.sweep(now);
+    const index = this.objects.findIndex(o => o.holder === sid);
+    if (index < 0) return null;
+    const [ball] = this.objects.splice(index, 1);
+    this.#commit(now);
+    return ball;
+  }
+
+  command(member, { op, id, style }, now, aurora = false) {
     this.sweep(now);
     const { pose, userId, sid } = member;
     const held = this.objects.find(o => o.holder === sid);
@@ -142,7 +151,8 @@ export class WinterRoom {
       });
     } else if (op === "decorate") {
       if (target?.kind !== "snowman" || !nearby(pose, target)) return "꾸밀 눈사람 가까이 가 주세요.";
-      if (!STYLES.has(style)) return "장식을 다시 골라 주세요.";
+      if (style === "aurora" && !aurora) return "축제 도감에서 오로라 장식을 먼저 받아 주세요.";
+      if (!STYLES.has(style) && style !== "aurora") return "장식을 다시 골라 주세요.";
       if (target.style === style) return;
       target.style = style;
     } else {

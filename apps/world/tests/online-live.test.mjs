@@ -7,3 +7,4 @@ import "../live-worker/tests/world-online.test.mjs";
 import "../live-worker/tests/winter.test.mjs";
 import "../live-worker/tests/winter-match.test.mjs";
 import "../live-worker/tests/winter-sled.test.mjs";
+import "../live-worker/tests/winter-festival.test.mjs";

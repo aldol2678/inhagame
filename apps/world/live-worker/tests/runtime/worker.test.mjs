@@ -28,8 +28,8 @@ function open({ zone = ZONE, protocols = [LIVE_SUBPROTOCOL], origin = stack.orig
   ws.on("close", (code) => { client.code = code; wake(); });
   ws.on("unexpected-response", (_request, response) => { client.status = response.statusCode; response.resume(); ws.terminate(); wake(); });
   ws.on("error", () => {});
-  client.until = async (check, what = "message") => {
-    const end = Date.now() + 5000;
+  client.until = async (check, what = "message", timeout = 5000) => {
+    const end = Date.now() + timeout;
     while (!check(client)) {
       if (Date.now() > end) throw new Error(`no ${what}: ${JSON.stringify(client.inbox)} ${client.code} ${client.status}`);
       await new Promise((resolve) => { client.waiters.push(resolve); setTimeout(resolve, 200); });
@@ -296,4 +296,42 @@ test("sled racers advance without campus poses, observe the same gates and resum
   again.act("leave");
   b.act("leave");
   await spectator.until(c => c.game().phase === "idle");
+});
+
+test("festival changes waves on the server, keeps albums private and restores the zone reward", async t => {
+  const connect = async (session = login(), zone = "AREA_AGORA_6_9") => {
+    const c = open({ path: WINTER_LIVE_PATH + zone, protocols: sessionProtocols(session) });
+    t.after(() => c.ws.close());
+    c.album = () => c.of("album").at(-1);
+    c.scene = () => c.of("festival").at(-1);
+    c.act = (op, extra = {}) => c.send({ t: "winter", op, ...extra });
+    return c.until(x => x.album(), "album");
+  };
+  const session = login(), a = await connect(session), tab = await connect(session), b = await connect();
+  assert.equal(a.scene().giant, null);
+  a.send({ t: "pose", p: pose(1) });
+  a.act("pack");
+  a.act("donate");
+  await tab.until(c => c.album().donations === 1);
+  await b.until(c => c.scene().giant?.count === 1);
+  assert.equal(b.album().donations, 0);
+  const first = b.scene().crystals;
+  for (const { id } of first) a.act("collect", { id });
+  await tab.until(c => c.album().kinds.length === 3);
+  assert.deepEqual(b.album().kinds, []);
+  b.act("collect", { id: first[0].id });
+  await b.until(c => c.album().kinds.length === 1);
+  await a.until(c => c.scene().crystals[0].kind === 3, "second wave", 20_000);
+  for (const { id } of a.scene().crystals) tab.act("collect", { id });
+  tab.act("claim");
+  await a.until(c => c.album().claimed);
+  assert.deepEqual(a.album().kinds, [0, 1, 2, 3, 4, 5]);
+  assert.equal(b.album().claimed, false);
+  a.ws.close();
+  tab.ws.close();
+  const returning = await connect(session);
+  assert.equal(returning.album().claimed, true);
+  const elsewhere = await connect(session, "AREA_EAST_ANNEX");
+  assert.equal(elsewhere.album().claimed, false);
+  assert.equal(elsewhere.scene().giant, null);
 });

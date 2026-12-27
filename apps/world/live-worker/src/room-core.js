@@ -13,6 +13,7 @@ import { CloseCode } from "../../src/network/live-wire.js";
 import { MAX_BLOCKS } from "./identity.js";
 import { WinterRoom } from "./winter-room.js";
 import { isMatchCommand, WinterMatch } from "./winter-match.js";
+import { WinterFestival } from "./winter-festival.js";
 
 export const MAX_ROOM_SOCKETS = 80;
 export const MAX_USER_SOCKETS = 4;
@@ -75,10 +76,20 @@ export class ZoneRoomCore {
     };
     this.winter = new WinterRoom({ store: this.winterStore, randomId: this.randomId, broadcast });
     this.match = new WinterMatch({ now: this.now, schedule: this.schedule, randomId: this.randomId, broadcast });
+    this.festival = new WinterFestival({
+      store: this.winterStore, now: this.now, schedule: this.schedule, randomId: this.randomId, broadcast,
+      occupied: () => this.members.size > 0,
+      privateSend: (userId, message) => {
+        for (const [ws, member] of this.members) {
+          if (member.winter && member.userId === userId) this.#send(ws, message);
+        }
+      }
+    });
   }
 
   get alarmDelay() {
     if (this.winter && (this.members.size || this.winter.objects.length)) return 30_000;
+    if (this.festival?.giant) return Math.max(1, this.festival.giant.expiresAt - this.now());
     return this.members.size ? SWEEP_INTERVAL_MS : null;
   }
 
@@ -122,8 +133,13 @@ export class ZoneRoomCore {
       t: "welcome", self: this.#presence(member), members: others.map((other) => this.#presence(other)),
       poses: others.filter((other) => other.pose).map((other) => ({ sid: other.sid, p: poseForWire(other.pose) }))
     });
-    if (winter) this.#send(ws, this.winter.snapshot(now));
-    if (winter && this.match.phase !== "idle") this.#send(ws, this.match.snapshot(now));
+    if (winter) {
+      this.#send(ws, this.winter.snapshot(now));
+      this.festival.refresh(now);
+      this.#send(ws, this.festival.snapshot(now));
+      this.#send(ws, this.festival.album(userId));
+      if (this.match.phase !== "idle") this.#send(ws, this.match.snapshot(now));
+    }
     this.#broadcast(member, { t: "join", m: this.#presence(member) });
   }
 
@@ -132,13 +148,17 @@ export class ZoneRoomCore {
     if (!member) return;
     this.members.delete(ws);
     this.rates.delete(ws);
-    if (![...this.members.values()].some((other) => other.userId === member.userId)) this.chatRates.delete(member.userId);
+    if (![...this.members.values()].some((other) => other.userId === member.userId)) {
+      this.chatRates.delete(member.userId);
+      this.festival?.forget(member.userId);
+    }
     // A closing socket can still be listed when the room wakes up again.
     try { ws.serializeAttachment({ gone: true }); } catch { /* already gone */ }
     this.#broadcast(member, { t: "leave", sid: member.sid });
     if (member.winter) {
       this.winter.release(member.sid, this.now());
       this.match.disconnect(member.sid, this.now());
+      this.festival.refresh(this.now());
     }
   }
 
@@ -159,9 +179,10 @@ export class ZoneRoomCore {
     // An empty room waking for its alarm has no socket attachments left.
     if (alarm && !this.members.size && this.winterStore && !this.winter) {
       this.#loadWinter();
-      if (!this.winter.objects.length) this.winter = null;
+      if (!this.winter.objects.length && !this.festival.giant) this.winter = null;
     }
     this.winter?.sweep(now, new Set([...this.members.values()].map(m => m.sid)));
+    this.festival?.refresh(now);
     return this.members.size;
   }
 
@@ -217,7 +238,11 @@ export class ZoneRoomCore {
       return this.match.command(member, message, now);
     }
     if (this.match.playing(member.sid)) return "경기를 나간 뒤 눈을 뭉쳐 주세요.";
-    return this.winter.command(member, message, now);
+    if (message.op === "donate" || message.op === "collect" || message.op === "claim") {
+      return this.festival.command(member, message, now, this.winter);
+    }
+    const aurora = message.style === "aurora" && this.festival.album(member.userId).claimed;
+    return this.winter.command(member, message, now, aurora);
   }
 
   #pose(ws, member, packet, now, rates) {
