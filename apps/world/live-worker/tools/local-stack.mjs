@@ -66,8 +66,9 @@ export async function startLocalStack({ port = 0, site = false, liveEnabled = "1
   return {
     origin, accounts, calls, state,
     // Stops the runtime and starts it again on the same port: every connection drops.
-    async setLive(liveEnabled) {
+    async setLive(liveEnabled, rehearsal = "") {
       options.workers[1].bindings.LIVE_ENABLED = liveEnabled;
+      options.workers[1].bindings.WINTER_REHEARSAL = rehearsal;
       await mf.setOptions(convertV4MiniflareOptions({ ...options, port: Number(new URL(origin).port) }));
     },
     async stop() { await mf.dispose(); rmSync(scratch, { recursive: true, force: true }); }

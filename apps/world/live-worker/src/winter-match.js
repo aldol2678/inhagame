@@ -13,8 +13,8 @@ export const MATCH_LIMITS = Object.freeze({
 const round = x => Math.round(x * 1000) / 1000;
 
 export class WinterMatch {
-  constructor({ now, randomId, broadcast, schedule }) {
-    Object.assign(this, { now, randomId, broadcast, schedule });
+  constructor({ now, randomId, broadcast, schedule, rehearsal }) {
+    Object.assign(this, { now, randomId, broadcast, schedule, rehearsal });
     this.#reset();
   }
 
@@ -104,6 +104,9 @@ export class WinterMatch {
 
   #advance(now) {
     if (this.phase === "idle") return;
+    // A delayed timer or disconnect cannot finish an abandoned match.
+    if (this.rehearsal && (now >= this.rehearsal.end ||
+        (now >= this.rehearsal.cutoff && this.phase === "waiting"))) return this.#reset();
     if (this.phase === "countdown" && now >= this.until) this.#phase("playing", this.until);
     if (this.phase === "playing") {
       const won = this.rules.advance(this, this.at, Math.min(now, this.until));
@@ -132,6 +135,7 @@ export class WinterMatch {
     const p = this.players.find(p => p.sid === sid);
     if (!p || this.phase === "result") return;
     this.#advance(now);
+    if (this.phase === "idle") return this.#publish(now);
     if (p.finishMs != null || this.phase === "result") return;
     p.offlineUntil = now + MATCH_LIMITS.grace;
     if (this.mode === "sled") p.vx = p.vz = 0;
@@ -169,6 +173,10 @@ export class WinterMatch {
     const before = this.phase;
     this.#advance(now);
     if (this.phase !== before) this.#publish(now);
+    if (this.rehearsal && (now >= this.rehearsal.end ||
+        (now >= this.rehearsal.cutoff && (op === "join" || op === "start")))) {
+      return "겨울 놀이터 신규 참여가 마감됐어요.";
+    }
     const p = this.players.find(p => p.sid === member.sid);
     if (op === "leave") {
       if (!p) return;

@@ -133,6 +133,9 @@ export class CloudflareLiveTransport {
       const reason = REASONS[code] ?? "closed";
       if (FINAL.has(code)) this.denied = reason;
       this.#lost(reason);
+      if (code === CloseCode.WINTER_CLOSED && channel === "winter") {
+        this.windowTarget?.dispatchEvent?.(new Event("inhaworld-winter-closed"));
+      }
     };
   }
 
@@ -174,7 +177,7 @@ export class CloudflareLiveTransport {
       room.winter.match = message;
       room.winter.matchReceived = this.now();
     } else if (room.winter && message.t === "winter-deny") {
-      room.winter.denial = { text: message.reason, at: this.now() };
+      room.winter.denial = { text: message.reason, join: message.join, at: this.now() };
     } else if (message.t === "join") {
       room.others.add(message.m.sessionId);
       this.#emit("presence", { type: "join", placeZoneId, presences: [message.m] });

@@ -1,3 +1,4 @@
+import { winterAdmissionClosed, winterPlayEnded } from '../ui/world-channels.js';
 import { yawFromQuaternion } from '../online/pose-source.js';
 import { CRYSTALS, crystalGuide, drawAlbum, festivalMenu, festivalNow } from './festival.js';
 import { createFestivalModels } from './festival-models.js';
@@ -10,6 +11,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
   if (!online?.switchChannel) return;
   let view, models, festivalModels, session, open = false, menuKey = '';
   let soloMenu, tab = 'craft', matchView, practice, lastTick, joining = false;
+  let together = false, lastDenial;
   function leave() {
     if (joining || (matchView && !practice && !matchView.watching)) online.transport?.sendWinter?.(session, { op: 'leave' });
     matchView?.destroy();
@@ -26,7 +28,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
   function mount() {
     const css = doc.createElement('link');
     css.rel = 'stylesheet';
-    css.href = new URL('./play.css?v=5', import.meta.url).href;
+    css.href = new URL('./play.css?v=6', import.meta.url).href;
     doc.head.append(css);
     const hud = doc.createElement('section');
     hud.id = 'winter-play';
@@ -38,7 +40,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
     const tabs = doc.createElement('div');
     tabs.className = 'winter-tabs';
     for (const [key, label] of [['craft', '눈사람'], ['match', '눈싸움'], ['sled', '썰매'], ['festival', '축제']]) {
-      const b = button(label, () => { tab = key; soloMenu = null; });
+      const b = button(label, () => { tab = key; soloMenu = null; together = false; });
       b.dataset.tab = key;
       tabs.append(b);
     }
@@ -71,6 +73,8 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
   function clear() {
     leave();
     tab = 'craft';
+    together = false;
+    lastDenial = null;
     models?.destroy();
     models = null;
     festivalModels?.destroy();
@@ -82,7 +86,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
   }
 
   function update(dt) {
-    if (online.channel !== 'winter' || !outside()) {
+    if (online.channel !== 'winter' || !outside() || winterPlayEnded(doc)) {
       if (session || view && !view.hud.hidden) clear();
       return;
     }
@@ -106,6 +110,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
 
     view ??= mount();
     const denial = session?.denial;
+    if (joining && denial?.join && denial !== lastDenial) joining = false;
     const error = denial && now - denial.at < 2200 ? denial.text : '';
     const startView = (watching, solo) => {
       const target = session;
@@ -115,6 +120,12 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
       }
       view.hud.hidden = true;
       matchView = enterMatch({ app, doc, controller, inputFocus, mode: practice ? practice.tick(0).mode : session.match.mode, sid: session.sid, watching, exit: leave,
+        together() {
+          if (!practice || target !== online.transport?.winter) return;
+          leave();
+          tab = solo === 'ride' ? 'sled' : 'match';
+          together = open = true;
+        },
         send: practice?.send ?? (input => transport.sendWinter(target, input)) });
     };
     if (joining && session?.match?.players?.some(p => p.sid === session.sid)) {
@@ -160,17 +171,29 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
       !controller.grounded ? '땅에 내려오면 눈을 뭉칠 수 있어요.' : '';
     const held = objects.some(o => o.holder === session?.sid);
     let menu;
+    const closed = winterAdmissionClosed(doc);
     if (waiting) menu = { hint: waiting, actions: [] };
+    else if (joining) menu = { hint: '참여 요청 중…', actions: [['대기 취소', { op: 'leave' }]] };
     else if (book || tab === 'festival') menu = festivalMenu(festival, session.album, held, book, local, yaw);
     else if (tab === 'match' || tab === 'sled') {
       menu = matchMenu(session.match, held, tab);
-      if (!held && !joining) {
+      if (closed) {
+        menu.actions = menu.actions.filter(([, input]) => input.op === 'watch');
+        menu.hint = '신규 참여가 마감됐어요. 진행 중인 경기는 종료 시각까지 계속돼요.';
+      } else if (together) {
+        menu.actions.push(['축제 기부', { op: 'festival' }], ['돌아가기', { op: 'back' }]);
+      } else if (!held) {
         const solo = soloMenu ??= practiceMenu(tab, online.userId);
         menu.actions.unshift(...solo.actions);
         menu.hint = solo.hint + '\n' + menu.hint;
       }
     }
-    else menu = craftingMenu(objects, local, session.album?.claimed, session.album?.starlight);
+    else {
+      menu = craftingMenu(objects, local, session.album?.claimed, session.album?.starlight);
+      if (!closed && !held && menu.actions.length === 1) {
+        menu.actions.push(...practiceMenu('sled').actions, ...practiceMenu('match').actions);
+      }
+    }
     const { hint, actions } = menu;
     const text = error || hint;
     if (view.hint.textContent !== text) view.hint.textContent = text;
@@ -183,18 +206,29 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
         if (matchView || !open || !outside() || !available() || controller.mounted || !controller.grounded ||
             target !== online.transport?.winter || key !== menuKey) return;
         if (input.op === 'album' || input.op === 'festival') {
+          together = false;
           tab = input.op;
           return;
         }
+        if (input.op === 'back') {
+          together = false;
+          return;
+        }
+        if (input.op === 'leave') return leave();
+        if (joining || (winterAdmissionClosed(doc) && (input.op === 'join' || input.op === 'practice'))) return;
         if (input.op === 'practice') {
-          if (!joining) startView(false, input.mode);
+          tab = input.mode === 'ride' ? 'sled' : 'match';
+          startView(false, input.mode);
           return;
         }
         if (input.op === 'watch') {
-          if (joining) leave();
           return startView(true);
         }
-        if (input.op === 'join') joining = true;
+        if (input.op === 'join') {
+          lastDenial = target.denial;
+          joining = transport.sendWinter(target, input);
+          return;
+        }
         transport.sendWinter(target, input);
       });
       b.dataset.op = input.op;

@@ -18,7 +18,8 @@ async function client(nickname, mobile) {
   stack.accounts.set(id, { userId, nickname });
   const context = await browser.newContext({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
-    hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block'
+    hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block',
+    deviceScaleFactor: Number(process.env.WINTER_DEVICE_SCALE) || 1
   });
   await context.route(url => url.origin !== stack.origin, route => route.abort());
   const page = await context.newPage();
@@ -91,6 +92,8 @@ try {
   browser = await chromium.launch({ executablePath: process.env.WORLD_SMOKE_EXECUTABLE || undefined,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const a = await client('가온', false);
+  await a.page.waitForSelector('[data-mode=ride]');
+  assert.deepEqual(await a.page.locator('[data-op=practice]').allTextContents(), ['1인 자유 썰매', 'AI 눈싸움', '표적 연습']);
   await a.op('pack');
   await a.op('roll');
   await a.page.waitForTimeout(300);
@@ -130,6 +133,17 @@ try {
   for (let n = 0; n < 5; n++) await b.tap('[data-op=throw]:enabled');
   await b.page.waitForSelector('[data-op=start]:enabled');
   assert.match(await b.page.locator('.match-status').innerText(), /명중 5\/5/);
+  await shot(b.page, 'practice-result-landscape');
+  await b.op('together');
+  await b.page.waitForSelector('[data-mode=team]');
+  await shot(b.page, 'together-landscape');
+  assert.equal(await a.page.evaluate(() => window.fixture.online.transport.winter.match.players.length), 1);
+  await b.op('festival');
+  await b.page.waitForSelector('[data-op=pack]');
+  await b.tap('[data-tab=match]');
+  await b.tap('[data-mode=target]');
+  for (let n = 0; n < 5; n++) await b.tap('[data-op=throw]:enabled');
+  await b.page.waitForSelector('[data-op=start]:enabled');
   await b.op('start');
   await b.page.waitForSelector('[data-op=throw]:enabled');
   await b.op('leave');
@@ -138,6 +152,10 @@ try {
   await b.page.waitForSelector('body[data-winter-match=watch]');
   assert.equal(await b.page.locator('[data-op=throw]').isVisible(), false);
   await b.op('leave');
+  await b.tap('[data-mode=team]');
+  await a.page.waitForSelector('[data-op=start]:enabled');
+  await b.op('leave');
+  await a.page.waitForSelector('[data-op=start]:disabled');
   await b.tap('[data-mode=team]');
   await a.page.waitForSelector('[data-op=start]:enabled');
   await a.op('start');

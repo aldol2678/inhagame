@@ -102,3 +102,46 @@ test('snow fields start full, survive long stalls, do not transfer tracks or sno
   snow.destroy();
   app.destroy();
 });
+
+test('preview rehearsal follows relay time, survives offline restore, and returns to normal exactly once', async t => {
+  const { bindWorldChannels, winterAdmissionClosed } = await import('../src/ui/world-channels.js');
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000000 });
+  let banner;
+  const doc = Object.assign(new EventTarget(), {
+    documentElement: { dataset: {} },
+    createElement: () => ({ setAttribute() {} }),
+    body: { append(element) { banner = element; } }, head: { append() {} },
+    querySelector: () => null, querySelectorAll: () => []
+  });
+  let url, switches = 0, clears = 0, snow;
+  const win = Object.assign(new EventTarget(), {
+    setTimeout, clearTimeout,
+    location: { hostname: 'localhost', href: 'http://localhost/campus/?lobby=1&channel=winter' },
+    history: { replaceState(state, title, next) { url = String(next); } },
+    fetch: async () => Response.json({ now: 5000, schedule: '6000,7000,8000' })
+  });
+  const online = { channel: 'winter', switchChannel(next) { switches++; this.channel = next; return true; } };
+  bindWorldChannels({
+    doc, win, online, environmentWorldTime: { setWinterChannel() {} },
+    snowWeatherEffects: { setWinterChannel(on) { snow = on; } },
+    unavailable: () => 'outside', clearSocial: () => { clears++; }
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(banner.hidden, true);
+  t.mock.timers.tick(1000);
+  assert.match(banner.textContent, /KST/);
+  assert.equal(winterAdmissionClosed(doc), false);
+  win.dispatchEvent(new Event('offline'));
+  t.mock.timers.tick(1000);
+  assert.equal(winterAdmissionClosed(doc), true);
+  assert.equal(online.channel, 'winter');
+  assert.match(banner.textContent, /신규 입장 마감/);
+  t.mock.timers.setTime(1003100);
+  win.dispatchEvent(new Event('pageshow'));
+  win.dispatchEvent(new Event('pageshow'));
+  assert.equal(online.channel, 'normal');
+  assert.equal(url, 'http://localhost/campus/?lobby=1');
+  assert.equal(snow, false);
+  assert.equal(switches, 1);
+  assert.equal(clears, 1);
+});
