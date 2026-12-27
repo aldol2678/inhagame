@@ -376,7 +376,7 @@
     "campus/icons/icon-192.png": "2e72a2ab7e1711279f468a8accec9091f9fff5723ae56066237b7f8174891302",
     "campus/icons/icon-512.png": "d6dc5f7bf59e939d6d6060b30383a51024e05ab3d13f752e2d094d96b8ec2478",
     "campus/icons/icon-maskable-512.png": "c816ecce53f927559ccf59e1a198cce7d41ff1f2fe9d46da5b51c99f256707a6",
-    "campus/index.html": "fc2e797e1ccf26f59184fdc3407a6d1ae777c493292547aef398a69a2570b56d",
+    "campus/index.html": "a6aafc3e29d8b1d643b33c360e19b831fb72cc24ddd6b3c8b4e3e7c220b39b5a",
     "campus/induck-store-v0.2.1.html": "1f80d8a2d0c45460e1297d1c09bd85f7f9c52f9933155ffdc0a80cee6d4b6647",
     "campus/manifest.webmanifest": "3f550cbc90b8739bb2039f61e90ed3193309e8c3dcd1bca4b3d322fac5a7e1b6",
     "cinematic.css": "145f17a214eccf0348c374d4fd0b26de0147e4a0be5f7854d5217d22e2aa85e7",
@@ -1093,7 +1093,7 @@
     "src/main-hall-stairs.js": "1ba8ef957821c3052f5ed1b7441c115c21fbfef92b85dea8abc2a21c5977872c",
     "src/main-hall-walkway-geometry.js": "7c421df54f0d2b693fe9c6ddf421194979ce63171690bf453bf0bfe1f65be446",
     "src/main-hall-walkway-layout.js": "3008f9d0b60cfbca4eded68acb54902128f2fd66c6000a5d08ca0933e39b82ad",
-    "src/main.js": "63fd4429086fbfebd538daf50635c414cb9cd67941baaa4c1f46f64c9272effa",
+    "src/main.js": "cae810787a611ee8a74c12d3f2be54d42ca8b8cae7ff116d8ff35bf7079f2563",
     "src/market-interior-geometry.js": "a90ba7ac092a6dae5a859ad75e25cf8db885bd0e89455f767f025bbad805b775",
     "src/market-interior-layout.js": "6492165050d7b9e0a31babbd1e02680e7ecb72990792cbe9e592689bcf9d1efd",
     "src/market-interior-plan.js": "2bac52bb9211a528b588b3b4d29a30246552f0025f21ae9e73595fa92ba0e37e",
@@ -1173,7 +1173,7 @@
     "src/network/AOI_P0A.md": "bf36c9bf3e84aa6ad86fd92f9308d8242f23f19ea907960335e9a10cde2a75b7",
     "src/network/README.md": "d6af12782792442e17068d7ddcb77a82eea6dee17495accf7ab1c25bbd3d03de",
     "src/network/aoi-grid.js": "283c863f18e2e5a9406473e9271c76cce34eedcc295bf89deca1dc8a1cb6e7ce",
-    "src/network/cloudflare-live-transport.js": "3ecf7f7df142ae6b003c626eaf3cb35023091175b1d3b2015656f87f2af34931",
+    "src/network/cloudflare-live-transport.js": "7613ce0457e3630740d5d0aa65c096f4456bf98e6b485786a023b5556422ec31",
     "src/network/connection-state.js": "00487b73c353303bbd652f8e74835dab19cbba4d02a876201067e99cdbc98818",
     "src/network/fake-transport.js": "e3f8bb75e2a2a2aa70a90cd47c2bf88229a8173080f23b99815691549511b4af",
     "src/network/interpolation.js": "0f2fddf397621ef804b893621f9a10a0863d8b8c820422ce2ad5906381910ab5",
@@ -1436,6 +1436,10 @@
     "src/walk-ways.js": "8927e49a6191d6f26fac795236395b105228c130ad301da526eb625959ab1ae7",
     "src/wallet/wallet-client.js": "87abf67e99edd9dbdd84d6e0d921e68a60a122428c47101a99240421a79dd25e",
     "src/webgpu-device.js": "5e1d2f53c368fb6e6815a813ffab027d30c6bc0352d3f99ea102718d2f3dfe21",
+    "src/winter/crafting.js": "dbaee816cde232ae419fd642fba4dcb07c0b1d2a6790665e5c4a92d539176526",
+    "src/winter/play.css": "403247ba01ee8125f5b2902801705a0813bba4ad95dc7f6186bb4603fe77d6e9",
+    "src/winter/play.js": "abfe76ba5810fb5846ac3fd9e1ebdb61c2260188fe080d1677e8beb4fc6b5768",
+    "src/winter/snow-models.js": "58b007ab7eb29935e00ccc88dfd5ca8be884436f24aa96e27c7636209e7c7eb0",
     "src/world-collision.js": "d5886f2064ccf1be16f1a1d664bc893eb3cc7c6b85baa3e6a5a4f2bc673bd425",
     "src/world-exterior-bounds.js": "fc8f423d3c36ee193eed3c2f70f0ed84c86e7039deeadaf8f581c024b3718fee",
     "src/world-scale.js": "b4d4a1648805f321cc29e3e4b7ac1dbce8856fb226d58bbf3b95694411afb026",
@@ -1873,6 +1877,9 @@
     "src/environment/environment-world-time.js",
     "src/environment/snow-weather-effects.js",
     "src/hud/world-time-hud.js",
-    "src/ui/world-channels.js"
+    "src/ui/world-channels.js",
+    "src/winter/play.js",
+    "src/winter/crafting.js",
+    "src/winter/snow-models.js"
   ]
 }

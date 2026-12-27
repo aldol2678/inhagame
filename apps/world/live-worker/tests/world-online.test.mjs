@@ -113,6 +113,44 @@ test("a player alone sends no positions", async () => {
   assert.ok(a.online.transport.stats.posesSent > 0);
 });
 
+test("solo winter builds, late collaboration and no stale scene after switching", async () => {
+  const a = addPlayer(1, { search: "?channel=winter" });
+  await run(1200);
+  const transport = a.online.transport, original = transport.winter;
+  const send = async (client, op, args = {}) => {
+    const link = client.online.transport;
+    assert.ok(link.sendWinter(link.winter, { op, ...args }));
+    await run(250);
+  };
+  assert.ok(transport.stats.posesSent > 0);
+  await send(a, "pack");
+  const [ball] = original.scene.objects;
+  assert.equal(ball.holder, original.sid);
+  await send(a, "roll");
+  a.pos.x += 1;
+  await run(1100);
+  assert.ok(original.scene.objects[0].radius > ball.radius);
+  await send(a, "drop");
+  const b = addPlayer(2, { search: "?channel=winter" });
+  await run(1000);
+  const peer = b.online.transport.winter;
+  assert.deepEqual(peer.scene.objects, original.scene.objects);
+  await send(b, "pack");
+  await send(b, "stack", { id: ball.id });
+  await send(a, "decorate", { id: ball.id, style: "pine" });
+  assert.deepEqual(peer.scene.objects, original.scene.objects);
+  assert.equal(peer.scene.objects[0].style, "pine");
+  a.online.switchChannel("normal");
+  await run(1100);
+  assert.equal(transport.winter, null);
+  assert.equal(transport.sendWinter(original, { op: "pack" }), false);
+  a.online.switchChannel("winter");
+  await run(1100);
+  assert.notEqual(transport.winter.sid, original.sid);
+  assert.equal(transport.sendWinter(original, { op: "pack" }), false);
+  assert.deepEqual(transport.winter.scene.objects, peer.scene.objects);
+});
+
 test("changing zone swaps rooms and clears the feed", async () => {
   const a = addPlayer(1), b = addPlayer(2);
   await run(1000);

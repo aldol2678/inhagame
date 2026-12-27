@@ -1,3 +1,4 @@
+import { bindWinterPlay } from './winter/play.js';
 import { bindWorldChannels } from './ui/world-channels.js';
 import { loadWorldNpcRuntime } from "./runtime/world-npc-startup.js";
 import { updateWorldContextActions, updateWorldFrameReadbacks } from "./runtime/world-frame-readbacks.js";
@@ -3098,6 +3099,14 @@ bindWorldChannels({
     follow.stop(FollowStopReason.OFFLINE);
     lobbyPresenceSummary.update();
   }
+});
+
+bindWinterPlay({
+  app, root: campusRoot, online, player, controller, doc: document,
+  outside: () => !lobbyWorld.active && !lobbyTransition.active && !rooms.insideRoom &&
+    biryongRealm?.inCampus && !online.campusPaused,
+  available: () => inputFocus.can("WORLD_ACTION") && !combatRuntime.active && !cinematic.active &&
+    !seats.isSeated && !accompany.session && !follow.active && !playerAutoMove?.active
 });
 
 // World-wide population telemetry is independent from signed-in Realtime Presence so guests count too.

@@ -4,3 +4,4 @@ import "../live-worker/tests/identity.test.mjs";
 import "../live-worker/tests/room.test.mjs";
 import "../live-worker/tests/mount-compat.test.mjs";
 import "../live-worker/tests/world-online.test.mjs";
+import "../live-worker/tests/winter.test.mjs";

@@ -1,0 +1,61 @@
+#winter-play {
+  position: fixed;
+  z-index: 16;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  color: white;
+  font: 650 13px/1.4 system-ui,sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+html:not([data-world-channel=winter]) #winter-play,
+#winter-play[hidden], #winter-play [hidden] {display:none}
+#winter-play button, #winter-panel {
+  pointer-events: auto;
+  border-radius: 16px;
+  border: 1px solid #d2edff85;
+  box-shadow: 0 4px 12px #091e3540;
+  background: #102e46f2;
+  color: #fff;
+}
+#winter-play button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 5px 11px;
+  font: 750 14px/1.2 system-ui,sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#winter-play button:focus-visible { outline: 3px solid #ffdb70 }
+#winter-play > button { color: #073d61; background: #bceaff }
+#winter-play > button[aria-expanded=true]::after { content: ' ×' }
+#winter-panel {
+  box-sizing: border-box;
+  width: min(366px, 94vw);
+  padding: 10px;
+  word-break: keep-all;
+  max-height: 45dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.winter-actions { display:flex; flex-wrap:wrap; gap:5px; justify-content:center }
+.winter-actions:not(:empty) { margin-top: 8px }
+#winter-panel button { flex: 1 0 auto; padding-inline: 8px; background: #ffffff15; border-radius: 10px }
+#winter-panel button:first-child { color:#112e46; background:#ffdb70 }
+#winter-panel button[data-style]::before {
+  content: ''; display:inline-block; width:10px; height:10px; margin-right:4px;
+  border-radius:50%; background:#fa7586;
+}
+#winter-panel button[data-style=pine]::before { background:#73dfb7 }
+#winter-panel button[data-style=sky]::before { background:#83ccff }
+#winter-panel button[aria-pressed=true] { border:2px solid #ffdb70 }
+@media (max-width: 680px) and (orientation: portrait) {
+  #winter-panel { margin-bottom: 194px }
+}
+@media (pointer:fine) {
+  body:has(> #pointer-lock-hint:not([hidden])) #winter-play { bottom: 61px }
+}

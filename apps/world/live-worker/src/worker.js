@@ -4,7 +4,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { CloseCode, LIVE_PATH, WINTER_LIVE_PATH, LIVE_SUBPROTOCOL, PING, PONG, readSessionProtocol } from "../../src/network/live-wire.js";
 import { IdentityCache } from "./identity.js";
-import { SWEEP_INTERVAL_MS, ZoneRoomCore } from "./room-core.js";
+import { ZoneRoomCore } from "./room-core.js";
 import { isLiveZone } from "./zones.js";
 
 const identities = new IdentityCache();
@@ -48,18 +48,19 @@ export default {
     const roomId = winter ? "winter:" + zone : zone;
     const room = env.ROOMS.get(env.ROOMS.idFromName(roomId), { locationHint: "apac" });
     return room.fetch("https://room.internal/join", {
-      headers: { Upgrade: "websocket", "X-Live-Join": encodeURIComponent(JSON.stringify({ zone, ...verified.identity })) }
+      headers: { Upgrade: "websocket", "X-Live-Join": encodeURIComponent(JSON.stringify({ zone, winter, ...verified.identity })) }
     });
   }
 };
 
-// One room per channel and Place Zone. All state lives with the sockets, so an idle room can hibernate.
-// Storage holds nothing but the sweep alarm.
+// One room per channel and Place Zone. Only the winter sculptures and the sweep
+// alarm outlive the sockets. No chat or pose history is stored.
 export class ZoneRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.core = new ZoneRoomCore({
       sockets: () => ctx.getWebSockets(),
+      winterStore: ctx.storage.kv,
       lastPingAt: (ws) => ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
@@ -72,7 +73,9 @@ export class ZoneRoom extends DurableObject {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     this.core.join(server, join);
-    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + SWEEP_INTERVAL_MS);
+    if (await this.ctx.storage.getAlarm() === null && this.core.alarmDelay !== null) {
+      await this.ctx.storage.setAlarm(Date.now() + this.core.alarmDelay);
+    }
     return new Response(null, { status: 101, webSocket: client, headers: protocolHeader });
   }
 
@@ -86,6 +89,7 @@ export class ZoneRoom extends DurableObject {
   webSocketError(ws) { this.core.left(ws); }
 
   async alarm() {
-    if (this.core.sweep() > 0) await this.ctx.storage.setAlarm(Date.now() + SWEEP_INTERVAL_MS);
+    this.core.sweep({ alarm: true });
+    if (this.core.alarmDelay !== null) await this.ctx.storage.setAlarm(Date.now() + this.core.alarmDelay);
   }
 }
