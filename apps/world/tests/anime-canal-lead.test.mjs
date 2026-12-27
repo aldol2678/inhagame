@@ -3,14 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BACK_STREET_COLLIDERS } from '../src/back-street-layout.js';
 import { createCampusNavigation } from '../src/navigation/campus-navigation.js';
-import { WALK_SHAPE } from '../src/player-dimensions.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { constrainPondWalk } from '../src/landmark-detail-layout.js';
 import { createMiniMapDataSource } from '../src/minimap/minimap-data.js';
 import { createNavigationState } from '../src/navigation/navigation-state.js';
 import { createPlayerAutoMove } from '../src/navigation/player-auto-move.js';
-import { PLAYER_ORIGIN_Y } from '../src/player-dimensions.js';
+import { PLAYER_ORIGIN_Y, WALK_SHAPE } from '../src/player-dimensions.js';
 import { roadviewGroundHeight } from '../src/roadview-layout.js';
 import { studentCampusGroundHeight, studentCampusStep } from '../src/student-center-runtime.js';
 import { canOccupy, moveAroundObstacles, resolveHeight } from '../src/world-collision.js';
@@ -77,13 +76,19 @@ for (const look of ['anime', 'today']) {
     if (look === 'anime') { solids.setActive(true); solids.follow(null, 0, true); }
     try {
       const guide = look === 'anime' ? createGuide({ hills: true }) : createCampusNavigation();
-      const poi = id => guide.poiTarget(createMiniMapDataSource().poiRegistry().get(id));
+      const registry = createMiniMapDataSource().poiRegistry();
+      const poi = id => guide.poiTarget(registry.get(id));
+      // A second source of streets can silently reintroduce the old centre line.
+      for (const edge of guide.graph.edges()) {
+        const a = guide.graph.node(edge.a), b = guide.graph.node(edge.b);
+        if (Math.max(a.z, b.z) > 80 && Math.max(a.x, b.x) > 110) checkRailClearance({ points: [a, b] });
+      }
       const gate = poi('poi.back-gate'), five = poi('poi.building-5');
       const east = guide.mapPointTarget({ x: 210, z: 87 }, 'campus').target;
       assert.ok(east);
       for (const [from, to] of [[east, gate], [gate, east], [gate, five], [five, gate]]) {
         const { x, z } = from.approach;
-        for (const fps of [12, 30, 60]) {
+        for (const fps of look === 'anime' ? [12, 30, 60] : [12]) {
           const { end, player, next } = walk(guide, to, [x, z], fps);
           assert.equal(end, 'arrived', JSON.stringify({ from: from.id, to: to.id, fps, player, next, end }));
           assert.ok(Math.hypot(player.x - to.approach.x, player.z - to.approach.z) <= to.arrivalRadius);

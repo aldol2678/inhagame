@@ -8,6 +8,7 @@ import { P1A_EAST_ROUTES, isP1AEastQaEnabled } from '../pond-east-access-p1a.js'
 import { CAMPUS_ROADS } from "../campus-road-layout.js";
 import { SITE_FEATURES } from "../basic-campus.js";
 import { BACK_ROADS } from "../back-gate-layout.js";
+import { BACK_CROSSING_STATION, BACK_STREET_RAILS, BACK_STREET_SEGMENTS, streetPoint } from "../back-street-layout.js";
 import { BACK_APPROACH_ROADS, STUDENT_BACK_GATE_WALK, IIAC_HITECH_WALK } from "../back-approach-layout.js";
 import { INKYUNG_NORTH_SHORE } from "../inkyung-north-shore-layout.js";
 import { INTERIOR_PATHS } from "../market-interior-plan.js";
@@ -55,7 +56,24 @@ export function campusNavPolylines() {
     lines.push({id:path.id,kind:NAV_EDGE_KIND.PATH,source:'MAIN_HALL_APPROACH',points:path.points});
   }
   for (const road of BACK_ROADS) {
-    lines.push({ id: `back_gate_${road.osmWayId}`, kind: NAV_EDGE_KIND.ROAD, source: "BACK_ROADS", points: road.vertices });
+    const id = `back_gate_${road.osmWayId}`, meta = { kind: NAV_EDGE_KIND.ROAD, source: "BACK_ROADS" };
+    if (road !== BACK_STREET_SEGMENTS[0].road) {
+      lines.push({ id, ...meta, points: road.vertices });
+      continue;
+    }
+    // The road centre is a solid median. Both sides need their own walk line so
+    // a player alongside a rail snaps to the same side in either direction.
+    const stations = [0, BACK_CROSSING_STATION, ...BACK_STREET_SEGMENTS.map(s => s.end)].sort((a, b) => a - b);
+    const offset = road.width / 4;
+    for (const side of [-offset, offset]) {
+      lines.push({ id: side < 0 ? id : `${id}_shops`, ...meta, points: stations.map(s => streetPoint(s, side)) });
+    }
+    // Retain the original junctions and zebra crossing only where the rail
+    // leaves clearance for the turn, including the guide's waypoint lookahead.
+    for (const [i, s] of stations.entries()) {
+      if (BACK_STREET_RAILS.some(r => s > r.station - offset && s < r.station + r.w + offset)) continue;
+      lines.push({ id: `${id}_cross_${i}`, ...meta, points: [-offset, 0, offset].map(side => streetPoint(s, side)) });
+    }
   }
   for (const road of BACK_APPROACH_ROADS) {
     lines.push({ id: road.id, kind: NAV_EDGE_KIND.ROAD, source: "BACK_APPROACH_ROADS", points: road.vertices });
@@ -88,8 +106,12 @@ export function campusNavPolylines() {
   return lines;
 }
 
-// Solid footprints (buildings, walls, tall props). Low curbs/planters stay walkable for guidance.
-const SOLID_OBSTACLES = OBSTACLES.filter(o => Array.isArray(o.polygon) && o.polygon.length >= 3 && (o.maxY ?? 0) >= 1.2 && (o.minY ?? 0) <= 0.5);
+// The .65-high median stops walkers. Both the campus and the additional
+// atlas roads must respect it, while low curbs/planters stay walkable.
+export function isNavigationBarrier({ id, minY = 0, maxY = 0 }) {
+  return minY <= 0.5 && (maxY >= 1.2 || id?.startsWith("back_street_rail_") === true);
+}
+const SOLID_OBSTACLES = OBSTACLES.filter(o => Array.isArray(o.polygon) && o.polygon.length >= 3 && isNavigationBarrier(o));
 
 export function isCampusPointBlocked(point) {
   if (point.x < WORLD_BOUNDS.minX || point.x > WORLD_BOUNDS.maxX || point.z < WORLD_BOUNDS.minZ || point.z > WORLD_BOUNDS.maxZ) return true;
