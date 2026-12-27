@@ -31,7 +31,7 @@ export function bindWalkFocus({ doc, inputFocus, enabled, pause }) {
 }
 
 export function createCampusStops({ doc, navigation, inputFocus, enabled, account, space, position,
-  busy, primary, findTarget, guide, camera, warn, onLakeFinish, clock = () => performance.now() }) {
+  busy, primary, findTarget, guide, camera, warn, lakeWalk, onLakeFinish, clock = () => performance.now() }) {
   if (!navigation) return null;
   const make = (tag, cls, text) => {
     const el = doc.createElement(tag);
@@ -98,11 +98,16 @@ export function createCampusStops({ doc, navigation, inputFocus, enabled, accoun
     const now = clock();
     offer = { target: route.destination, account: account(), place, after: now + 1800, until: now + 20000 };
     thumb.src = place.image;
-    caption.replaceChildren(make('strong', '', place.name + ' 도착'), make('small', '', '엽서 보기 →'));
+    caption.replaceChildren(make('strong', '', place.name + ' 도착'), make('small', '', lakeWalk?.ready(route.destination) ? '공강 한 컷 →' : '엽서 보기 →'));
     sync();
   }
   function show() {
     if (!current() || modal || cue.hidden || !inputFocus.can('WORLD_ACTION')) return;
+    if (lakeWalk?.ready(offer.target)) {
+      clear();
+      lakeWalk.start();
+      return;
+    }
     const { place } = offer;
     const dialog = modal = make('dialog', 'walk-postcard');
     dialog.setAttribute('aria-labelledby', 'walk-place-name');
