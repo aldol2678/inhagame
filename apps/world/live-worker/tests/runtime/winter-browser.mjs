@@ -174,11 +174,14 @@ try {
       controller.touchVector = { x: Math.max(-1, Math.min(1, x)), y: -1 };
     }, 65);
   })));
-  for (const c of [a, b]) {
+  const results = await Promise.all([a, b].map(async c => {
     await phase(c, 'result');
-    assert.ok(await c.page.evaluate(() => window.fixture.online.transport.winter.match.players
-      .every(p => p.checkpoint === 3 && p.finishMs > 0 && p.rank > 0)));
-  }
+    return c.page.evaluate(() => window.fixture.online.transport.winter.match.players
+      .map(({ sid, checkpoint, finishMs, rank }) => ({ sid, checkpoint, finishMs, rank })));
+  }));
+  assert.equal(results[0].length, 2);
+  assert.ok(results[0].every(p => p.checkpoint === 3 && p.finishMs > 0 && p.rank > 0));
+  assert.deepEqual(results[0], results[1], 'both clients see the same finish times and places');
   await shot(a.page, 'sled-result');
   for (const c of [a, b]) await c.op('leave');
   console.log('ok - two sleds, ice, three checkpoints, finish times and ranks');
