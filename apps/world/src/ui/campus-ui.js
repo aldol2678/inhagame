@@ -14,6 +14,7 @@ const TABS = [
     ['open-life-skills', '생활 스킬', 'collection']
   ]],
   ['캠퍼스', [
+    ['ann-menu', '공지', 'notification'],
     ['maps', '지도', 'map'], ['attendance', '출석부', 'attendance'],
     ['daily-quiz', '오늘의 퀴즈', 'quiz'], ['learning', '인덕캠퍼스', 'profile'],
     ['induck-store', '인덕스토어', 'shop'], ['toggle-first-person', '시점 변경', 'camera'],

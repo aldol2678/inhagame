@@ -51,7 +51,7 @@
      </nav>
      <div class="world-lobby-frame">
        <div class="world-lobby-stage-slot" aria-hidden="true">
-@@ -621,12 +616,17 @@
+@@ -621,12 +616,19 @@
        if (side === 'right') document.body.classList.add('joystick-right');
      } catch { /* Use default controls when local storage is unavailable. */ }
    </script>
@@ -68,6 +68,8 @@
 +      globalThis.__INHA_WORLD_BOOT_RECOVERY__?.fail('BOOT_ENTRY_IMPORT_FAILED', error);
 +    });
 +  </script>
++  <link rel="stylesheet" href="/src/ui/campus-notices.css?v=7734acafcfd1">
++  <script type="module" src="/src/ui/campus-notices.js?v=f42beaa4e08e"></script>
  </body>
  </html>
  
