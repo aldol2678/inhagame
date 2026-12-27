@@ -118,10 +118,11 @@ export class CloudflareLiveTransport {
 
   joinPlaceZone(placeZoneId, presence) {
     this.#closeRoom();
-    const ws = new this.WebSocketImpl(liveUrl(placeZoneId, this.windowTarget.location, this.getChannel()), sessionProtocols(this.getSessionId()));
+    const channel = this.getChannel();
+    const ws = new this.WebSocketImpl(liveUrl(placeZoneId, this.windowTarget.location, channel), sessionProtocols(this.getSessionId()));
     this.stats.opened += 1;
     const room = this.room = {
-      ws, placeZoneId, userId: presence.userId, welcomed: false, others: new Set(),
+      ws, placeZoneId, channel, userId: presence.userId, welcomed: false, others: new Set(),
       equipment: presence.equipment ?? null, npcTalk: presence.npcTalk ?? null,
       joinTimer: setTimeout(() => { if (this.room === room) this.#lost("join_timeout"); }, this.config.joinTimeoutMs),
       pingTimer: null, pongTimer: null
@@ -151,6 +152,7 @@ export class CloudflareLiveTransport {
       if (message.self?.userId !== room.userId) { this.denied = "account_changed"; this.#lost(this.denied); return; }
       clearTimeout(room.joinTimer);
       room.welcomed = true;
+      if (room.channel === "winter") room.winter = { sid: message.self.sessionId };
       room.pingTimer = setInterval(() => this.#ping(room), this.config.pingMs);
       for (const member of message.members) room.others.add(member.sessionId);
       if (room.equipment || room.npcTalk) this.#send(room, { t: "pres", equipment: room.equipment, npcTalk: room.npcTalk });
@@ -160,6 +162,11 @@ export class CloudflareLiveTransport {
       }
       this.#emit("presence", { type: "sync", placeZoneId, presences: [message.self, ...message.members] });
       for (const { sid, p } of message.poses) this.#emit("pose", { placeZoneId, sessionId: sid, packet: p });
+    } else if (room.winter && message.t === "winter" && Array.isArray(message.objects)) {
+      room.winter.scene = message;
+      room.winter.received = this.now();
+    } else if (room.winter && message.t === "winter-deny") {
+      room.winter.denial = { text: message.reason, at: this.now() };
     } else if (message.t === "join") {
       room.others.add(message.m.sessionId);
       this.#emit("presence", { type: "join", placeZoneId, presences: [message.m] });
@@ -199,17 +206,25 @@ export class CloudflareLiveTransport {
     this.#send(room, { t: "pres", equipment, npcTalk });
   }
 
-  // Nobody else here: nothing to show, so nothing is sent and the room can sleep. NetworkManager
-  // forces a fresh pose when someone joins.
+  // References are scoped to one successful welcome. A stale click cannot
+  // address a new room, even if the player returns to the same zone.
+  get winter() { return this.room?.winter ?? null; }
+
+  sendWinter(session, input) {
+    if (!session || session !== this.winter || this.getChannel() !== "winter") return false;
+    return this.#send(this.room, { ...input, t: "winter" });
+  }
+
+  // In winter the server also follows solo builders. Normal rooms can sleep.
   publishPose(placeZoneId, packet) {
     const room = this.#roomFor(placeZoneId);
-    if (!room?.others.size) { this.stats.posesSkippedAlone += 1; return; }
+    if (!room?.others.size && !room?.winter) { this.stats.posesSkippedAlone += 1; return; }
     if (this.#send(room, { t: "pose", p: packet })) this.stats.posesSent += 1;
   }
 
   publishAction(placeZoneId, packet) {
     const room = this.#roomFor(placeZoneId);
-    if (room?.others.size) this.#send(room, { t: "act", p: packet });
+    if (room?.others.size || (room?.winter && packet.type === "teleport")) this.#send(room, { t: "act", p: packet });
   }
 
   // The local player blocked someone: stop their chat at the server now, not at the next join.

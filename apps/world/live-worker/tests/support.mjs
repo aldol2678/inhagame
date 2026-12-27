@@ -20,20 +20,27 @@ export class RoomSocket {
 }
 
 export class TestRoom {
-  constructor({ clock = { t: 1_000_000 }, zone = ZONE } = {}) {
-    Object.assign(this, { clock, zone, sockets: [], ids: 0 });
+  constructor({ clock = { t: 1_000_000 }, zone = ZONE, winter = false } = {}) {
+    const data = new Map();
+    const winterStore = {
+      get: key => structuredClone(data.get(key)),
+      put: (key, value) => data.set(key, structuredClone(value)),
+      delete: key => data.delete(key)
+    };
+    Object.assign(this, { clock, zone, winter, winterStore, sockets: [], ids: 0 });
     this.wake();
   }
   // A fresh object over the same sockets: what hibernation does.
   wake() {
     this.core = new ZoneRoomCore({
       sockets: () => this.sockets.filter((ws) => ws.closed === null), lastPingAt: (ws) => ws.pingAt,
+      winterStore: this.winterStore,
       now: () => this.clock.t, randomId: () => `sid-${++this.ids}`
     });
   }
   join(userId, { displayName = userId, blocks = [], ws = new RoomSocket(this.clock) } = {}) {
     this.sockets.push(ws);
-    this.core.join(ws, { zone: this.zone, userId, displayName, blocks });
+    this.core.join(ws, { zone: this.zone, winter: this.winter, userId, displayName, blocks });
     return ws;
   }
   // Everyone given sends a first position, as a real client does right after joining.
@@ -46,7 +53,7 @@ export function createFakeNetwork({ clock = { t: 1_000_000 }, login } = {}) {
   const rooms = new Map();
   const net = {
     clock, rooms, down: false, silent: false, opened: [],
-    room: (zone, key = zone) => rooms.get(key) ?? rooms.set(key, new TestRoom({ clock, zone })).get(key)
+    room: (zone, key = zone) => rooms.get(key) ?? rooms.set(key, new TestRoom({ clock, zone, winter: key.startsWith("winter:") })).get(key)
   };
   net.WebSocket = class {
     constructor(url, protocols) {

@@ -196,3 +196,40 @@ test("winter respects #529 while mounted, after dismount and on rejoin", async t
   const sid = rider.of("welcome")[0].self.sessionId;
   assert.deepEqual((await connect(viewerId)).of("welcome")[0].poses.find(x => x.sid === sid).p, pose(2));
 });
+
+test("winter sculptures are authoritative, shared, isolated, and released for a returning player", async t => {
+  const zone = "AREA_CENTRAL_LAWN";
+  const connect = async (session = login(), place = zone) => {
+    const c = open({ path: WINTER_LIVE_PATH + place, protocols: sessionProtocols(session) });
+    t.after(() => c.ws.close());
+    c.items = () => c.of("winter").at(-1)?.objects;
+    return c.until(x => x.items(), "winter snapshot");
+  };
+  const sa = login(), a = await connect(sa), b = await connect();
+  const n = await member(login(), zone);
+  t.after(() => n.ws.close());
+  for (const c of [n, a, b]) c.send({ t: "pose", p: pose(1, 26, -45) });
+  n.send({ t: "winter", op: "pack", winter: true });
+  a.send({ t: "winter", op: "pack", radius: 10, id: "fake", holder: "fake" });
+  for (const c of [a, b]) await c.until(x => x.items().length);
+  assert.deepEqual(a.items(), b.items());
+  const [{ id, radius, holder }] = b.items();
+  assert.notEqual(id, "fake");
+  assert.equal(radius, 0.13);
+  assert.equal(holder, a.of("welcome")[0].self.sessionId);
+  b.send({ t: "winter", op: "take", id });
+  await b.until(x => x.of("winter-deny").length);
+  a.ws.close();
+  await b.until(x => !x.items()[0].holder);
+  b.send({ t: "winter", op: "pack" });
+  b.send({ t: "winter", op: "stack", id });
+  await b.until(x => x.items()[0].kind === "snowman");
+  const back = await connect(sa);
+  assert.deepEqual(back.items(), b.items());
+  back.send({ t: "pose", p: pose(1, 26, -45) });
+  back.send({ t: "winter", op: "decorate", id, style: "pine" });
+  await b.until(x => x.items()[0].style === "pine");
+  assert.deepEqual((await connect()).items(), b.items());
+  assert.deepEqual((await connect(login(), "AREA_DORM_SOUTH")).items(), []);
+  assert.equal(n.of("winter").length + n.of("winter-deny").length, 0);
+});
