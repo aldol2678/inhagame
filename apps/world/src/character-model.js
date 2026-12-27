@@ -71,6 +71,8 @@ const BIKE_RIDER_FOOT_Y = 0.31;
 const BIKE_RIDER_Z = -0.07;
 const BIKE_RIDER_PITCH = 17;
 const BIKE_LEG_BEND = 62;
+// Induck's foot below its hip, in body units: the ankle, the sole, and the middle of the sole ahead of it.
+const FOOT = Object.freeze({ ankle: 0.2, sole: 0.305, middle: 0.12 });
 const HELICOPTER_RIDER_FOOT_Y = 0.4;
 const HELICOPTER_RIDER_Z = 0.18;
 
@@ -172,12 +174,57 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
   let duckBaseEuler = [0, 0, 0];
   let duckCanaryPrepared = null;
   let duckCanaryReceipt = null;
+  // How the arms and legs reach a mount, by mount id. Mounts bring it as `riderFit`; without one the
+  // plain pose stays. wings: arm angles. wingShift: shoulders inward, up, ahead (body units).
+  // feet(turn): where the left and right sole rest, in the frame of the mount. pedal(turn): turns its cranks.
+  const riderFits = new Map();
+  let pedalTurn = 0;
+  let fitted = false;
+  const limbBases = new WeakMap();
+  const limbBase = limb => {
+    if (!limbBases.has(limb)) { const { x, y, z } = limb.getLocalPosition(); limbBases.set(limb, [x, y, z]); }
+    return limbBases.get(limb);
+  };
+  /** Puts the limbs on grips and pedals after the pose of this frame; gives them back when nobody rides. */
+  function fitRider(fit, bodyEuler) {
+    if (!fit && !fitted) return;
+    if (!activeDuckLegs.length) return; // the plain stand-in has no limbs to place
+    fitted = Boolean(fit);
+    activeDuckWings.forEach((wing, index) => {
+      const [x, y, z] = limbBase(wing), [inward, up, ahead] = fit?.wingShift ?? [0, 0, 0];
+      wing.setLocalPosition(x + (index ? -inward : inward), y + up, z + ahead);
+      if (fit?.wings) wing.setLocalEulerAngles(...fit.wings[index]);
+    });
+    const feet = fit?.feet?.(pedalTurn), scale = duckVisual.getLocalScale().x, body = duckVisual.getLocalPosition();
+    const pitch = bodyEuler[0] * Math.PI / 180, cos = Math.cos(pitch), sin = Math.sin(pitch);
+    activeDuckLegs.forEach((leg, index) => {
+      const base = limbBase(leg), side = index ? "R" : "L";
+      const shin = leg.findByName?.(`thin_leg_${side}`), foot = leg.findByName?.(`little_orange_foot_${side}`);
+      if (!shin || !foot) return;
+      if (!feet) {
+        leg.setLocalPosition(...base); shin.setLocalScale(1, 1, 1);
+        foot.setLocalPosition(0, 0, 0); foot.setLocalEulerAngles(0, 0, 0);
+        return;
+      }
+      // The ankle stands above the sole and behind its middle. Seen from the side, in body units:
+      const [x, y, z] = feet[index];
+      const up = (y - PLAYER_ORIGIN_Y - body.y) / scale + FOOT.sole - FOOT.ankle, ahead = (z - body.z) / scale - FOOT.middle;
+      const down = base[1] - (up * cos + ahead * sin), front = ahead * cos - up * sin - base[2];
+      const angle = -Math.atan2(front, down) * 180 / Math.PI, long = Math.hypot(front, down);
+      leg.setLocalPosition((x - body.x) / scale, base[1], base[2]);
+      leg.setLocalEulerAngles(angle, 0, 0);
+      shin.setLocalScale(1, long / FOOT.ankle, 1);
+      const level = -(angle + bodyEuler[0]), turn = level * Math.PI / 180; // the sole stays flat
+      foot.setLocalEulerAngles(level, 0, 0);
+      foot.setLocalPosition(0, FOOT.ankle * Math.cos(turn) - long, FOOT.ankle * Math.sin(turn));
+    });
+  }
   function positionDuck(mounted, bob = 0, bodyEuler = duckBaseEuler) {
     const bike = mounted && ridingBike(player);
     const helicopter = mounted && ridingHelicopter(player);
     const offsets = {
-      [CAMPUS_KICKBOARD_ID]: [0, 0.17, 0],
-      [CAMPUS_KART_ID]: [-0.42, 0.4, 0.35],
+      [CAMPUS_KICKBOARD_ID]: riderFits.get(CAMPUS_KICKBOARD_ID)?.seat ?? [0, 0.17, 0],
+      [CAMPUS_KART_ID]: riderFits.get(CAMPUS_KART_ID)?.seat ?? [-0.42, 0.4, 0.35],
       [DUCK_BOAT_ID]: [-0.3, 0.3, -0.15],
       [CAMPUS_SHUTTLE_ID]: [0, 0.4, 0],
       [CAMPUS_BALLOON_ID]: [0, 0.65, 0]
@@ -222,6 +269,9 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
   const riderDuckBoat = createDuckBoat(player, { rider: true });
   const riderShuttle = createCampusShuttle(player, { rider: true });
   const riderBalloon = createCampusBalloon(player, { rider: true });
+  for (const [id, visual] of [[CAMPUS_BIKE_ID, riderBike], [CAMPUS_KICKBOARD_ID, riderKickboard], [CAMPUS_KART_ID, riderKart]]) {
+    if (visual.riderFit) riderFits.set(id, visual.riderFit);
+  }
 
   function showMountVisuals() {
     const bike = ridingBike(player);
@@ -551,6 +601,9 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
         wing.setLocalEulerAngles(0, side * wingSweep * flightBlend, side * (wingDihedral + flap * flightBlend));
       });
       activeDuckLegs.forEach((leg, index) => leg.setLocalEulerAngles(pose.legs[index], 0, 0));
+      const fit = mounted ? riderFits.get(player.mountKind) : null;
+      if (fit?.pedal && moving) { pedalTurn = (pedalTurn + Math.max(0, dt) * 420) % 360; fit.pedal(pedalTurn); }
+      fitRider(fit, pose.bodyEuler);
       if (dragonModelState === "glb" && fly) {
         dragonVisual.setLocalPosition(0, bob, 0);
         dragonVisual.setLocalEulerAngles(annyongiPitch, 0, 0);

@@ -2,8 +2,8 @@ import * as pc from 'playcanvas';
 import { EVERY_PART } from './campus-parts.js';
 import { mainGateProductionStructure } from './editor/main-gate-production.js';
 import { buildGateRoadview } from './roadview-details.js';
-import { FacilityMeshBatch } from './facility-mesh-batch.js';
-import { fillCampusBike, setCampusBikePropRoot } from './mounts/campus-bike-world.js';
+import { addParkedBike } from './mounts/campus-bike-rider.js';
+import { MAIN_GATE_CAMPUS_BIKE, setCampusBikePropRoot } from './mounts/campus-bike-world.js';
 import { buildMainGateDetail } from './main-gate-detail.js';
 
 /** The gate posts of the editor. */
@@ -20,9 +20,7 @@ export function buildGateBlockout(root,parts=EVERY_PART) {
   buildGateRoadview(root,parts);
   const holder = new pc.Entity('main_gate_campus_bike_root');
   root.addChild(holder);
-  const bike = new FacilityMeshBatch();
-  fillCampusBike(bike);
-  bike.finish(holder, 'main_gate_campus_bike');
+  addParkedBike(holder, MAIN_GATE_CAMPUS_BIKE);
   setCampusBikePropRoot(holder);
   buildGateWalls(root,parts);
   // Road, sidewalks and zebra crossings are owned by main-gate-road-geometry.js.

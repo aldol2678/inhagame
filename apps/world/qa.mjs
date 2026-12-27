@@ -43,7 +43,8 @@ assert.equal(dormRoomsQa.contextAction({ position: DORM_1_LOBBY_ENTRANCE.positio
 assert.equal(dormRoomsQa.contextAction({ position: DORM_1_LOBBY_ENTRANCE.position })?.label, "제1생활관 들어가기");
 assert.ok(Number.isFinite(DORM_1_LOBBY_MY_ROOM_RETURN.position.x));
 const campusBikeWorldSource = readFileSync(new URL("./src/mounts/campus-bike-world.js", import.meta.url), "utf8");
-const campusBikeRiderSource = readFileSync(new URL("./src/mounts/campus-bike-rider.js", import.meta.url), "utf8");
+// The rider module and the shape it draws.
+const campusBikeRiderSource = ["campus-bike-rider.js", "campus-bike-shape.js"].map(name => readFileSync(new URL(`./src/mounts/${name}`, import.meta.url), "utf8")).join("\n");
 const campusHelicopterWorldSource = readFileSync(new URL("./src/mounts/campus-helicopter-world.js", import.meta.url), "utf8");
 const campusHelicopterRiderSource = readFileSync(new URL("./src/mounts/campus-helicopter-rider.js", import.meta.url), "utf8");
 const mountKindsSource = readFileSync(new URL("./src/mounts/mount-kinds.js", import.meta.url), "utf8");
