@@ -29,6 +29,9 @@ export function createWinterStage({ app, name }) {
   material.diffuse.set(0, 0, 0);
   material.emissive.set(1, 1, 1);
   material.emissiveVertexColor = material.vertexColorGamma = true;
+  // The campus terrain transform also runs on private layers. Keep the court
+  // aligned with its server coordinates without changing the campus uniforms.
+  material.setDefine('AC_FLAT_STAGE', true);
   material.update();
   const meshes = new Map();
   let disposed = false;

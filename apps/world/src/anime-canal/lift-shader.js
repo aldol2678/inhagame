@@ -80,7 +80,7 @@ screenPos += uniform.matrix_viewProjection[1] * (uniform.uAcLift.x * clamp(posW.
 export function liftedTransform(source, language) {
   const { functions, line, lifted } = HOOKS[language];
   if (source?.split(line).length !== 2) return null;
-  const chosen = `\n#ifdef SHADOW_PASS\n${line}\n#else\n${lifted}\n#endif\n`;
+  const chosen = `\n#if defined(SHADOW_PASS) || defined(AC_FLAT_STAGE)\n${line}\n#else\n${lifted}\n#endif\n`;
   return `#ifndef SHADOW_PASS\n${functions}\n#endif\n${source.replace(line, () => chosen)}`;
 }
 
