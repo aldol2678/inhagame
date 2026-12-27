@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { walkAction, walkShortcut } from '../src/ui/campus-walk.js';
-import { campusWalkEnabled, updateCampusEntry } from '../src/ui/campus-mode.js';
+import { campusWalkEnabled, campusWalkSettings, updateCampusEntry } from '../src/ui/campus-mode.js';
 import { createQuestRuntime } from '../src/quest/quest-runtime.js';
 import { createAttendanceClient } from '../src/attendance/attendance-client.js';
 import { attendanceReadNotice } from '../src/attendance/attendance-panel.js';
@@ -166,4 +166,44 @@ test('Only public templates enable the walk by default and the hub pins the curr
   const { files } = JSON.parse(await read(release+'reference.json'));
   const name = 'src/ui/campus-mode.js';
   assert.equal(map.imports['/'+name],'/'+name+'?v='+files[name].slice(0,12));
+});
+
+test('UI 33 defaults follow the public walk setting and respect each fallback', () => {
+  const read = (query, setting) => campusWalkSettings(new URLSearchParams(query), setting);
+  const on = {walk:true, explore:true, find:true, journal:true};
+  const off = {walk:false, explore:false, find:false, journal:false};
+  assert.deepEqual(read('', '1'), on);
+  assert.deepEqual(read('campusFind=bad', '1'), on);
+  assert.deepEqual(read(''), off);
+  assert.deepEqual(read('campusWalk=1'), {...off, walk:true});
+  assert.deepEqual(read('campusWalk=1&campusFind=1'), {...off, walk:true, find:true});
+  assert.deepEqual(read('campusWalk=0&campusExplore=1&campusFind=1&campusJournal=1', '1'), off);
+  for (let mask = 0; mask < 8; mask++) {
+    const query = new URLSearchParams();
+    const expected = {...on};
+    for (const [i, name] of ['Explore','Find','Journal'].entries()) {
+      if (mask & (1 << i)) {
+        query.set('campus'+name,'0');
+        expected[name.toLowerCase()] = false;
+      }
+    }
+    assert.deepEqual(read(query, '1'), expected);
+  }
+});
+
+test('UI 24 and individual overrides survive a hub round trip without unrelated parameters', () => {
+  for (const [query, expected] of [
+    ['campusExplore=0&campusFind=0&campusJournal=0','campusExplore=0&campusFind=0&campusJournal=0'],
+    ['campusExplore=bad&campusFind=0&campusJournal=1','campusFind=0&campusJournal=1']
+  ]) {
+    const dataset = {campusDefault:'phone',campusWalkDefault:'1'};
+    const home = {}, play = {href:'https://example.org/campus/?lobby=1'};
+    const doc = {documentElement:{dataset},location:{search:'?'+query+'&other=1'},
+      getElementById:()=>({}),querySelectorAll:()=>[home]};
+    updateCampusEntry(doc,'phone');
+    assert.equal(home.href,'/?'+expected);
+    updateCampusEntry({...doc, location:new URL(home.href,'https://example.org'),
+      getElementById:()=>null,querySelectorAll:()=>[play]},'phone');
+    assert.equal(play.href,'/campus/?lobby=1&'+expected);
+  }
 });
