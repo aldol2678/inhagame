@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>%%TITLE%%</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#101310; color:#fff; font-family:sans-serif; }
+  #app { position:fixed; inset:0; } #app canvas { display:block; touch-action:none; }
+  #top { position:fixed; top:0; left:0; right:0; z-index:5; padding:10px 12px 22px; background:linear-gradient(rgba(0,0,0,.6), transparent); pointer-events:none; }
+  #top b { font-size:15px; } #place { display:block; margin-top:3px; font-size:13px; color:#ffd968; }
+  #btns { position:fixed; top:10px; right:10px; z-index:6; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; max-width:62vw; }
+  button { font:inherit; color:#fff; cursor:pointer; }
+  #btns button { min-height:40px; padding:0 13px; font-size:14px; border-radius:9px; border:1px solid rgba(255,255,255,.35); background:rgba(0,0,0,.58); }
+  #btns button.active { background:#2e7d5b; border-color:#7fd6a8; }
+  #mapWrap { position:fixed; right:10px; bottom:10px; z-index:6; display:none; padding:6px; border-radius:10px; background:rgba(10,14,12,.86); } #mapWrap.show { display:block; }
+  #map { display:block; width:min(340px, 44vw); height:auto; } #legend { font-size:11px; color:#cfd8d2; padding:5px 2px 0; }
+  #info { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); z-index:7; display:none; width:min(440px, calc(100vw - 24px)); padding:13px 44px 13px 15px; border-radius:12px; border:1px solid #2e7d5b; background:rgba(10,14,12,.94); }
+  #info.show { display:block; } #infoTitle { font-size:15px; font-weight:bold; } #infoBody { margin-top:5px; font-size:13px; line-height:1.55; color:#d8e8df; }
+  #infoGrade { display:inline-block; margin-top:8px; padding:3px 9px; border-radius:99px; font-size:12px; background:#2e7d5b; } #infoGrade[data-g=B] { background:#4a5f94; } #infoGrade[data-g=C] { background:#6d5a2a; }
+  #infoClose { position:absolute; top:4px; right:4px; width:40px; height:40px; border:0; background:none; font-size:18px; }
+  #toast { position:fixed; left:50%; top:72px; transform:translateX(-50%); z-index:8; display:none; max-width:88vw; padding:9px 15px; border-radius:9px; background:rgba(0,0,0,.8); font-size:14px; text-align:center; }
+  #joy { display:none; position:fixed; left:18px; bottom:18px; z-index:6; width:130px; height:130px; border-radius:50%; border:2px solid rgba(255,255,255,.35); background:rgba(255,255,255,.12); touch-action:none; }
+  #knob { position:absolute; left:37px; top:37px; width:52px; height:52px; border-radius:50%; background:rgba(255,255,255,.55); pointer-events:none; }
+  #start { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:safe center; gap:14px; padding:22px; overflow-y:auto; text-align:center; background:rgba(8,12,10,.8); }
+  #start h1 { font-size:21px; } #start p { max-width:470px; font-size:14px; line-height:1.7; color:#dbe8e0; word-break:keep-all; } #start > * { flex-shrink:0; }
+  #startBtn { position:sticky; bottom:0; min-height:48px; padding:0 34px; font-size:17px; font-weight:bold; border-radius:12px; border:1px solid #7fd6a8; background:#2e7d5b; }
+  @media (max-width:640px) { #top b { font-size:13px; } #btns { top:58px; max-width:none; } #btns button { padding:0 11px; font-size:13px; } #toast { top:112px; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="top"><b>%%TITLE%%</b><span id="place"></span></div>
+<div id="btns"><button id="btnView">다음 시점(V)</button><button id="btnNight">불 끄기(N)</button><button id="btnMap">지도(M)</button><button id="btnRun">달리기</button></div>
+<div id="mapWrap"><canvas id="map" width="680" height="420"></canvas><div id="legend">초록 사진 근거 · 파랑 도면 근거(모식) · 회색 미확인</div></div>
+<div id="toast"></div>
+<div id="info"><button id="infoClose" aria-label="닫기">✕</button><div id="infoTitle"></div><div id="infoBody"></div><span id="infoGrade"></span></div>
+<div id="joy"><div id="knob"></div></div>
+<div id="start"><h1>%%TITLE%%</h1><p>%%INTRO%%</p><p>PC: WASD 이동 · 마우스 드래그 · Shift 달리기 · E 조사<br>휴대폰: 왼쪽 조이스틱 이동 · 화면 드래그 · 물건 탭</p><button id="startBtn">들어가기</button></div>
+<script type="module">
+%%VENDOR%%
+%%GAME%%
+</script>
+</body>
+</html>
