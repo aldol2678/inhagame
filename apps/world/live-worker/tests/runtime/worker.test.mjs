@@ -169,3 +169,30 @@ test("a client changing channels gets a clean close frame from both rooms", asyn
     }
   }
 });
+
+test("winter respects #529 while mounted, after dismount and on rejoin", async t => {
+  const connect = async session => {
+    const c = open({ path: WINTER_LIVE_PATH + "AREA_MAIN_GATE", protocols: sessionProtocols(session) });
+    t.after(() => c.ws.close());
+    return c.until(x => x.of("welcome").length);
+  };
+  const rider = await connect(login()), viewerId = login();
+  const viewer = await connect(viewerId);
+  const ride = { ...pose(1), anim: "fly", mount: "kart", mountExact: "car" };
+  rider.send({ t: "pose", p: ride });
+  await viewer.until(x => x.of("pose").length);
+  assert.deepEqual(viewer.of("pose")[0].p, ride);
+  assert.deepEqual((await connect(login())).of("welcome")[0].poses[0].p, ride);
+  viewer.ws.close();
+  await rider.until(x => x.of("leave").length);
+  rider.send({ t: "pose", p: pose(2) });
+  rider.send({ t: "pose", p: ride });
+  // Wait for a subsequently relayed message before requesting the snapshot.
+  const witness = await connect(login());
+  witness.send({ t: "pose", p: pose(1) });
+  await rider.until(x => x.of("pose").length);
+  rider.send({ t: "act", p: chat(2, "산책") });
+  await witness.until(x => x.of("act").some(m => m.p.payload.text === "산책"));
+  const sid = rider.of("welcome")[0].self.sessionId;
+  assert.deepEqual((await connect(viewerId)).of("welcome")[0].poses.find(x => x.sid === sid).p, pose(2));
+});
