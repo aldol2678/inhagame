@@ -169,3 +169,19 @@ test('allocation-free sky snapshot carries snow intensity', () => {
   near(out.cloudCover, ENVIRONMENT_WEATHER_PRESETS.SNOW.cloudCover);
   near(out.sunLightScale, ENVIRONMENT_WEATHER_PRESETS.SNOW.sunLightScale);
 });
+
+test('scheduled snow strength survives fade and manual snow remains full', () => {
+  const { director } = fixture('CLOUDY', 4);
+  for (const strength of [0.35, 0.65, 1]) {
+    director.setWeather('SNOW', { snowIntensity: strength });
+    director.update(2);
+    near(director.snowIntensity(), strength / 2);
+    director.update(2);
+    near(director.snowIntensity(), strength);
+    director.setWeather('CLOUDY');
+    director.update(4);
+    near(director.snowIntensity(), 0);
+  }
+  director.setWeather('SNOW', { immediate: true });
+  near(director.snowIntensity(), 1);
+});

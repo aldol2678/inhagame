@@ -39,11 +39,15 @@ function createSnowMesh(device, tier) {
   const normals = [];
   const indices = [];
 
-  for (const flake of snowFlakeLayout(tier)) {
+  const uvs = [];
+  const flakes = snowFlakeLayout(tier);
+  for (const flake of flakes) {
     const { x, y, z, size, stretch, twist } = flake;
     const c = Math.cos(twist), s = Math.sin(twist);
-    const hx = size * stretch;
-    const hy = size;
+    // A shared feathered disc keeps close flakes from reading as square cards.
+    const hx = 0.7 * size * stretch;
+    const hy = 0.7 * size;
+    uvs.push(0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1);
     const ax = c * hx, az = s * hx;
     const bx = -s * hx, bz = c * hx;
 
@@ -65,12 +69,50 @@ function createSnowMesh(device, tier) {
     );
   }
 
-  return pc.createMesh(device, positions, { normals, indices });
+  // Wrap flakes individually below the player. Most frames only translate
+  // the root. Reuse the same buffer, mesh and single draw at all strengths.
+  const vertices = new Float32Array(positions);
+  const mesh = pc.createMesh(device, vertices, { normals, indices, uvs });
+  let previous = 0;
+  function move(phase, count) {
+    let dirty = false;
+    for (let i = 0; i < flakes.length; i++) {
+      const y = flakes[i].y;
+      if ((y < previous) === (y < phase)) continue;
+      const lift = y < phase ? SNOW_VOLUME_HEIGHT : 0;
+      for (let j = i * 24 + 1; j < (i + 1) * 24; j += 3) vertices[j] = positions[j] + lift;
+      dirty = true;
+    }
+    previous = phase;
+    if (dirty) {
+      mesh.setPositions(vertices);
+      mesh.update();
+    }
+    mesh.primitive[0].count = count * 12;
+  }
+  return { mesh, move };
 }
 
-function createSnowMaterial() {
+function createSnowMaterial(device) {
+  const size = 32;
+  const mask = new pc.Texture(device, {
+    name: 'snow-flake-mask', width: size, height: size, format: pc.PIXELFORMAT_RGBA8,
+    addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE
+  });
+  const pixels = mask.lock();
+  pixels.fill(255);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const radius = Math.hypot(2 * x + 1 - size, 2 * y + 1 - size) / size;
+      const edge = Math.min(1, Math.max(0, (1 - radius) / 0.55));
+      pixels[(y * size + x) * 4 + 3] = Math.round(255 * edge * edge * (3 - 2 * edge));
+    }
+  }
+  mask.unlock();
   const material = new pc.StandardMaterial();
   material.name = 'environment-snow-flakes';
+  material.opacityMap = mask;
+  material.opacityMapChannel = 'a';
   material.diffuse = new pc.Color(0.96, 0.98, 1.0);
   material.emissive = new pc.Color(0.86, 0.91, 0.98);
   material.emissiveIntensity = 0.5;
@@ -84,7 +126,7 @@ function createSnowMaterial() {
 }
 
 function createSnowTier(root, device, tier, material) {
-  const mesh = createSnowMesh(device, tier);
+  const { mesh, move } = createSnowMesh(device, tier);
   const entity = new pc.Entity(`environment_snow_${tier}`);
   entity.addComponent('render', {
     type: 'asset',
@@ -95,7 +137,7 @@ function createSnowTier(root, device, tier, material) {
   entity.enabled = false;
   root.addChild(entity);
   entity.on('destroy', () => mesh.destroy());
-  return entity;
+  return { entity, move };
 }
 
 function createGroundMaterial(name, diffuse, specular, gloss) {
@@ -291,7 +333,7 @@ export function createSnowWeatherEffects({
   root.addChild(snowRoot);
   root.addChild(groundRoot);
 
-  const material = createSnowMaterial();
+  const material = createSnowMaterial(device);
   const lawnMaterial = createGroundMaterial(
     'environment-snow-ground-lawns',
     [0.92, 0.95, 0.98],
@@ -421,7 +463,9 @@ export function createSnowWeatherEffects({
     const resolved = Object.hasOwn(SNOW_FLAKE_BUDGET, nextTier) ? nextTier : 'medium';
     if (resolved === tier) return;
     tier = resolved;
-    for (const [name, entity] of Object.entries(tiers))
+    material.opacity = Math.sqrt(Math.max(0, intensity)) * snowOpacity(tier);
+    material.update();
+    for (const [name, { entity }] of Object.entries(tiers))
       entity.enabled = intensity > 0.01 && name === tier;
     const budget = snowFootprintBudget(tier);
     if (footprints.length > budget) {
@@ -431,15 +475,20 @@ export function createSnowWeatherEffects({
     applyGround(true);
   }
 
+  function activeFlakes() {
+    if (intensity <= 0.01) return 0;
+    return Math.ceil(SNOW_FLAKE_BUDGET[tier] * (0.25 + 0.75 * intensity));
+  }
+
   function applyIntensity(next) {
     const safe = Math.min(1, Math.max(0, Number.isFinite(next) ? next : 0));
-    if (Math.abs(safe - intensity) < 0.005) return;
+    if (safe === intensity) return;
     intensity = safe;
-    material.opacity = safe * snowOpacity(tier ?? 'medium');
+    material.opacity = Math.sqrt(safe) * snowOpacity(tier ?? 'medium');
     material.update();
     snowRoot.enabled = safe > 0.01;
     if (snowRoot.enabled) {
-      for (const [name, entity] of Object.entries(tiers)) entity.enabled = name === (tier ?? 'medium');
+      for (const [name, { entity }] of Object.entries(tiers)) entity.enabled = name === (tier ?? 'medium');
     }
   }
 
@@ -458,13 +507,14 @@ export function createSnowWeatherEffects({
 
     if (intensity <= 0.01) return;
 
-    phase = (phase + safeDt * SNOW_FALL_SPEED) % SNOW_VOLUME_HEIGHT;
+    phase = (phase + safeDt * SNOW_FALL_SPEED * (0.6 + 0.4 * intensity)) % SNOW_VOLUME_HEIGHT;
+    tiers[tier].move(phase, activeFlakes());
     driftPhase = (driftPhase + safeDt * SNOW_DRIFT_SPEED) % (Math.PI * 2);
 
     if (p) {
       const driftX = Math.sin(driftPhase) * 0.9;
       const driftZ = Math.cos(driftPhase * 0.73) * 0.55;
-      snowRoot.setLocalPosition(p.x + driftX, p.y + 7 - phase, p.z + driftZ);
+      snowRoot.setLocalPosition(p.x + driftX, p.y - 2 - phase, p.z + driftZ);
     }
     snowRoot.setLocalEulerAngles(0, driftPhase * 8, 0);
   }
@@ -483,8 +533,9 @@ export function createSnowWeatherEffects({
       snowIntensity: Math.max(0, intensity),
       enabled: intensity > 0.01,
       flakeBudget,
-      flakeVertexCount: intensity > 0.01 ? flakeBudget * 8 : 0,
-      opacity: Math.max(0, intensity) * snowOpacity(currentTier),
+      activeFlakes: activeFlakes(),
+      flakeVertexCount: activeFlakes() * 8,
+      opacity: Math.sqrt(Math.max(0, intensity)) * snowOpacity(currentTier),
       drawMeshes: intensity > 0.01 ? 1 : 0,
       groundAccumulation: visibility.accumulation,
       groundEnabled: visibility.accumulation > 0.01,
@@ -517,6 +568,7 @@ export function createSnowWeatherEffects({
     destroyed = true;
     snowRoot.destroy();
     groundRoot.destroy();
+    material.opacityMap.destroy();
     material.destroy();
     lawnMaterial.destroy();
     roadMaterial.destroy();
