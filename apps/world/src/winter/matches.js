@@ -1,3 +1,4 @@
+import { winterAdmissionClosed } from '../ui/world-channels.js';
 import { INPUT_FOCUS_POLICY } from '../input/input-focus-manager.js';
 import { COURSE, onIce } from './course.js';
 import { createSledArena } from './sled-arena.js';
@@ -74,7 +75,7 @@ export function bindMatchExit(button, exit) {
 
 // The existing controller still reads WASD and the configured touch pad. Lock
 // its avatar in place only for the person who chose to enter the arena.
-export function enterMatch({ app, doc, controller, inputFocus, send, sid, watching, exit, mode }) {
+export function enterMatch({ app, doc, controller, inputFocus, send, sid, watching, exit, together, mode }) {
   const race = mode === 'sled';
   const arena = race ? createSledArena({ app }) : createArena({ app });
   controller.setGroundMovementLock(OWNER, true);
@@ -98,12 +99,19 @@ export function enterMatch({ app, doc, controller, inputFocus, send, sid, watchi
   let lastMove = -Infinity, moving = false;
   const bar = element('div', 'header', hud);
   const title = element('strong', 'title', bar);
-  bindMatchExit(element('button', 'leave', bar, '나가기'), exit);
+  const back = element('button', 'leave', bar, '나가기');
+  bindMatchExit(back, exit);
   const scores = element('div', 'scores', hud);
   const footer = element('div', 'footer', hud);
   const status = element('div', 'status', footer);
   status.setAttribute('role', 'status');
-  const start = element('button', 'start', footer, '경기 시작', () => send({ op: 'start' }));
+  const start = element('button', 'start', footer, '경기 시작', () => {
+    if (hud.isConnected && !winterAdmissionClosed(doc)) send({ op: 'start' });
+  });
+  const playTogether = element('button', 'together', footer, '함께 놀기', () => {
+    if (hud.isConnected && !playTogether.hidden && !winterAdmissionClosed(doc)) together();
+  });
+  playTogether.hidden = true;
   const fire = element('button', 'throw', hud, '던지기', () => send({ op: 'throw' }));
   start.hidden = fire.hidden = true;
   const keydown = event => {
@@ -146,9 +154,12 @@ export function enterMatch({ app, doc, controller, inputFocus, send, sid, watchi
       watching ? '관전 중' : race ? raceHint(me) : me?.hitUntil > now ? '피격 · 잠시 보호 중' : '이동 · 가까운 상대 자동 조준';
     write(status, denial || match.result || hint);
     const replay = match.practice && phase === 'result';
-    start.hidden = !replay && (watching || phase !== 'waiting');
+    const closed = winterAdmissionClosed(doc);
+    playTogether.hidden = !replay || closed;
+    write(back, replay ? '돌아가기' : phase === 'waiting' && !watching ? '대기 취소' : '나가기');
+    start.hidden = closed || (!replay && (watching || phase !== 'waiting'));
     start.disabled = !replay && (ready < 2 || ready !== players.length);
-    write(start, replay ? '한 번 더' : '경기 시작');
+    write(start, replay ? '다시 하기' : '경기 시작');
     fire.hidden = !active || race;
     fire.disabled = !active || me.throwAt > now;
     if (active && me.finishMs == null) {

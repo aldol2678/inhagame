@@ -5,6 +5,7 @@ import { DurableObject } from "cloudflare:workers";
 import { CloseCode, LIVE_PATH, WINTER_LIVE_PATH, LIVE_SUBPROTOCOL, PING, PONG, readSessionProtocol } from "../../src/network/live-wire.js";
 import { IdentityCache } from "./identity.js";
 import { ZoneRoomCore } from "./room-core.js";
+import { SCHEDULE_PATH, winterSchedule } from "../../src/winter/rehearsal.js";
 import { isLiveZone } from "./zones.js";
 
 const identities = new IdentityCache();
@@ -22,6 +23,11 @@ function refuse(code) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const schedule = winterSchedule(env.WINTER_REHEARSAL);
+    if (request.method === "GET" && url.pathname === SCHEDULE_PATH && !url.search) {
+      return Response.json({ now: Date.now(), schedule: schedule ? env.WINTER_REHEARSAL : null },
+        { headers: { "Cache-Control": "no-store" } });
+    }
     const winter = url.pathname.startsWith(WINTER_LIVE_PATH);
     const prefix = winter ? WINTER_LIVE_PATH : LIVE_PATH;
     const zone = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : null;
@@ -39,6 +45,7 @@ export default {
     if (env.LIVE_ENABLED !== "1") return refuse(CloseCode.DISABLED);
     if (!isLiveZone(zone)) return refuse(CloseCode.UNKNOWN_ZONE);
     if (!sessionId) return refuse(CloseCode.UNAUTHENTICATED);
+    if (winter && schedule && Date.now() >= schedule.cutoff) return refuse(CloseCode.WINTER_CLOSED);
     const verified = await identities.get(env, url.origin, sessionId);
     if (!verified.ok) return refuse(verified.code);
 
@@ -61,6 +68,7 @@ export class ZoneRoom extends DurableObject {
     this.core = new ZoneRoomCore({
       sockets: () => ctx.getWebSockets(),
       winterStore: ctx.storage.kv,
+      rehearsal: winterSchedule(env.WINTER_REHEARSAL),
       schedule(callback, delay) {
         const timer = setTimeout(callback, delay);
         return () => clearTimeout(timer);

@@ -20,21 +20,21 @@ export class RoomSocket {
 }
 
 export class TestRoom {
-  constructor({ clock = { t: 1_000_000 }, zone = ZONE, winter = false } = {}) {
+  constructor({ clock = { t: 1_000_000 }, zone = ZONE, winter = false, rehearsal } = {}) {
     const data = new Map();
     const winterStore = {
       get: key => structuredClone(data.get(key)),
       put: (key, value) => data.set(key, structuredClone(value)),
       delete: key => data.delete(key)
     };
-    Object.assign(this, { clock, zone, winter, winterStore, sockets: [], ids: 0 });
+    Object.assign(this, { clock, zone, winter, rehearsal, winterStore, sockets: [], ids: 0 });
     this.wake();
   }
   // A fresh object over the same sockets: what hibernation does.
   wake() {
     this.core = new ZoneRoomCore({
       sockets: () => this.sockets.filter((ws) => ws.closed === null), lastPingAt: (ws) => ws.pingAt,
-      winterStore: this.winterStore,
+      winterStore: this.winterStore, rehearsal: this.rehearsal,
       now: () => this.clock.t, randomId: () => `sid-${++this.ids}`
     });
   }

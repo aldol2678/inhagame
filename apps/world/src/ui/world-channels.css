@@ -51,3 +51,14 @@ html[data-world-channel=winter] .location-chip #zone::before {
   content: "❄ 겨울 · ";
   color: #bceaff;
 }
+.world-channels button:disabled { opacity:.65; cursor:not-allowed }
+#winter-notice {
+  position:fixed; top:max(8px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  z-index:103; width:max-content; max-width:86vw; text-align:center; pointer-events:none;
+  color:#fff; background:#12374cf2; border:1px solid #9cdaff; border-radius:14px;
+  padding:6px 10px; font:650 12px/1.4 system-ui,sans-serif; white-space:pre-line; word-break:keep-all;
+}
+body[data-winter-match] #winter-notice { top:calc(110px + env(safe-area-inset-top)) }
+@media (max-height:510px) {
+  body[data-winter-match] #winter-notice { top:65px; font-size:11px }
+}

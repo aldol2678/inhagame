@@ -33,6 +33,7 @@ export const CloseCode = Object.freeze({
   UNKNOWN_ZONE: 4404,
   TOO_MANY_TABS: 4409,
   FLOOD: 4429,
+  WINTER_CLOSED: 4410,
   DISABLED: 4503
 });
 const { UNAUTHENTICATED, NO_PROFILE, TOO_MANY_TABS, FLOOD, DISABLED } = CloseCode;

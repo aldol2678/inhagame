@@ -59,7 +59,7 @@ html:not([data-world-channel=winter]) #winter-play,
 .winter-tabs { display:flex; gap:4px; margin-bottom:7px }
 #winter-panel .winter-tabs button { background:transparent; border:none; color:#d0edff; box-shadow:none }
 #winter-panel .winter-tabs button[aria-pressed=true] { background:#cfedff; color:#153854 }
-body[data-winter-match] > :not(#application,#joystick,#winter-match),
+body[data-winter-match] > :not(#application,#joystick,#winter-match,#winter-notice),
 body[data-winter-match=watch] > #joystick { visibility:hidden!important }
 body[data-winter-match=play] #joystick { z-index:102; visibility:visible }
 #winter-match {
@@ -140,4 +140,7 @@ body[data-winter-match=play] #joystick { z-index:102; visibility:visible }
 #winter-play .winter-guide:disabled { opacity:1; color:white; background:#102e46ea; pointer-events:none }
 #winter-panel button[data-op=practice] { flex:1 0 46% }
 #winter-panel button[data-op=collect] { color:#112e46; background:var(--crystal-color); flex-basis:96% }
-#winter-match .match-start { white-space:nowrap }
+#winter-match :is(.match-start,.match-together) { white-space:nowrap }
+#winter-match .match-together { background:#bcf0ff }
+.match-footer:has(.match-together:not([hidden])) { flex-wrap:wrap; justify-content:center; gap:6px }
+.match-footer:has(.match-together:not([hidden])) .match-status { flex-basis:100% }

@@ -52,8 +52,8 @@ class RateWindow {
 }
 
 export class ZoneRoomCore {
-  constructor({ sockets, lastPingAt = () => 0, now = () => Date.now(), randomId = () => crypto.randomUUID(), winterStore, schedule }) {
-    Object.assign(this, { sockets, lastPingAt, now, randomId, winterStore, schedule });
+  constructor({ sockets, lastPingAt = () => 0, now = () => Date.now(), randomId = () => crypto.randomUUID(), winterStore, schedule, rehearsal }) {
+    Object.assign(this, { sockets, lastPingAt, now, randomId, winterStore, schedule, rehearsal });
     // Rebuilt from the attachments after hibernation. Rate windows may be lost then, which is fine:
     // a room only sleeps after 10 s of silence and no window that matters is longer.
     this.members = new Map();
@@ -64,7 +64,10 @@ export class ZoneRoomCore {
       const member = ws.deserializeAttachment?.();
       if (member && !member.gone) this.members.set(ws, member);
     }
-    if ([...this.members.values()].some(m => m.winter)) this.#loadWinter();
+    if ([...this.members.values()].some(m => m.winter)) {
+      this.#loadWinter();
+      this.#checkRehearsal(this.now());
+    }
   }
 
   #loadWinter() {
@@ -75,7 +78,7 @@ export class ZoneRoomCore {
       for (const [ws, member] of this.members) if (member.winter) this.#send(ws, text);
     };
     this.winter = new WinterRoom({ store: this.winterStore, randomId: this.randomId, broadcast });
-    this.match = new WinterMatch({ now: this.now, schedule: this.schedule, randomId: this.randomId, broadcast });
+    this.match = new WinterMatch({ now: this.now, rehearsal: this.rehearsal, schedule: this.schedule, randomId: this.randomId, broadcast });
     this.festival = new WinterFestival({
       store: this.winterStore, now: this.now, schedule: this.schedule, randomId: this.randomId, broadcast,
       occupied: () => this.members.size > 0,
@@ -87,7 +90,22 @@ export class ZoneRoomCore {
     });
   }
 
+  // Refuse at both the edge and here: an auth lookup can straddle cutoff.
+  // The existing room alarm wakes idle sockets. A late message is checked
+  // synchronously, before touching the match, sculpture or festival store.
+  #checkRehearsal(now) {
+    if (!this.winter || !this.rehearsal) return;
+    const { cutoff, end } = this.rehearsal;
+    if (now >= end) this.closeAll(CloseCode.WINTER_CLOSED);
+    else if (now >= cutoff && this.match.phase === "waiting") this.match.stop();
+  }
+
   get alarmDelay() {
+    if (this.winter && this.members.size && this.rehearsal) {
+      const { cutoff, end } = this.rehearsal;
+      const now = this.now();
+      return Math.max(1, Math.min(30_000, (now < cutoff ? cutoff : end) - now));
+    }
     if (this.winter && (this.members.size || this.winter.objects.length)) return 30_000;
     if (this.festival?.giant) return Math.max(1, this.festival.giant.expiresAt - this.now());
     return this.members.size ? SWEEP_INTERVAL_MS : null;
@@ -119,6 +137,10 @@ export class ZoneRoomCore {
 
   join(ws, { zone, userId, displayName, blocks, winter = false }) {
     const now = this.now();
+    if (winter && this.rehearsal && now >= this.rehearsal.cutoff) {
+      ws.close(CloseCode.WINTER_CLOSED, "");
+      return;
+    }
     if (winter) this.#loadWinter();
     this.sweep();
     const mine = [...this.members].filter(([, member]) => member.userId === userId).sort((a, b) => a[1].joinedAt - b[1].joinedAt);
@@ -170,6 +192,7 @@ export class ZoneRoomCore {
   // Closes connections that are too old or silent. Returns how many remain.
   sweep({ alarm = false } = {}) {
     const now = this.sweptAt = this.now();
+    this.#checkRehearsal(now);
     for (const [ws, member] of [...this.members]) {
       const heardAt = Math.max(member.joinedAt, this.lastPingAt(ws), this.rates.get(ws)?.heardAt ?? 0);
       if (now - heardAt > STALE_MS) this.#close(ws, CloseCode.STALE);
@@ -201,6 +224,10 @@ export class ZoneRoomCore {
     const member = this.members.get(ws);
     if (!member) return;
     const now = this.now();
+    if (member.winter && this.rehearsal) {
+      this.#checkRehearsal(now);
+      if (!this.members.has(ws)) return;
+    }
     const rates = this.#ratesOf(ws);
     rates.heardAt = now;
     if (!rates.all.take(now, LIMITS.all) || typeof raw !== "string" || raw.length > MAX_MESSAGE_CHARS) {
@@ -220,7 +247,7 @@ export class ZoneRoomCore {
       const key = message.op === "move" ? "move" : "winter";
       const allowed = message.op === "leave" || (rates[key] ??= new RateWindow()).take(now, LIMITS[key]);
       const reason = allowed ? this.#winterCommand(member, message, now) : "잠시 후 다시 시도해 주세요.";
-      if (reason) this.#send(ws, { t: "winter-deny", reason });
+      if (reason) this.#send(ws, { t: "winter-deny", reason, join: message.op === "join" });
     } else if (message?.t === "pres" && rates.presence.take(now, LIMITS.presence)) {
       this.#save(ws, { ...member, equipment: sanitizeEquipment(message.equipment), npcTalk: sanitizeNpcTalk(message.npcTalk) });
       this.#broadcast(member, { t: "join", m: this.#presence(this.members.get(ws)) });

@@ -343,3 +343,26 @@ test("festival changes waves on the server, keeps albums private and restores th
   assert.equal(elsewhere.album().claimed, false);
   assert.equal(elsewhere.scene().giant, null);
 });
+
+test("isolated rehearsal refuses new winter joins without blocking normal rooms, then reopens", async () => {
+  const api = stack.origin + "/api/world-live/winter-schedule";
+  const protocols = sessionProtocols(login());
+  const path = WINTER_LIVE_PATH + ZONE;
+  const now = Date.now();
+  const schedule = [now - 2000, now - 1000, now + 60000].join(",");
+  await stack.setLive("1", schedule);
+  try {
+    const response = await fetch(api);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal((await response.json()).schedule, schedule);
+    assert.equal((await refusal({ path, protocols })).code, CloseCode.WINTER_CLOSED);
+    (await member(login())).ws.close();
+    await stack.setLive("1", "1,2,3");
+    assert.equal((await refusal({ path, protocols })).code, CloseCode.WINTER_CLOSED);
+  } finally {
+    await stack.setLive("1");
+  }
+  assert.equal((await (await fetch(api)).json()).schedule, null);
+  const reopened = await open({ path, protocols }).until(x => x.of("winter").length);
+  reopened.ws.close();
+});
