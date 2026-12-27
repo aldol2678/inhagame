@@ -1,0 +1,128 @@
+/* Static camcorder viewfinder: preserve the original four-row touch envelope. */
+body.camcorder.fit #sideBtns #btnFlash,body.camcorder.fit #sideBtns #btnRun,body.camcorder.fit #sideBtns .half{
+ grid-column:span 1;flex-direction:column;font-size:12px;line-height:1.05;gap:2px;padding:0 2px}
+body.camcorder.fit #sideBtns #vLens{border-color:#d7ad76;color:#ffd898}
+#vCount{font:11px monospace;color:#a2e7c7}
+body.camcorder.fit #sideBtns #vLens.active{color:#aaffd4;background:#153f34;border-color:#8fdaba}
+#vFinder{position:fixed;inset:0;pointer-events:none;z-index:8;box-shadow:inset 0 0 12vmin #03281fc2;background:repeating-linear-gradient(#06291c19 0px,#06291c19 1px,transparent 1px,transparent 4px)}
+#vFinder[hidden]{display:none}
+.vScanning #app canvas{filter:saturate(.63) brightness(1.18) sepia(.28) hue-rotate(92deg)}
+#vAim{--size:clamp(70px,21vmin,164px);--tone:#fff7dc;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--size);height:var(--size);color:var(--tone);text-align:center;filter:drop-shadow(0 1px 2px #0d1313)}
+#vAim.locked{--tone:#87ffbf}
+#vAim b{width:17%;height:17%;border:solid currentColor;position:absolute}
+#vAim b:nth-child(1){top:0;left:0;border-width:2px 0 0 2px}
+#vAim b:nth-child(2){top:0;right:0;border-width:2px 2px 0 0}
+#vAim b:nth-child(3){bottom:0;left:0;border-width:0 0 2px 2px}
+#vAim b:nth-child(4){bottom:0;right:0;border-width:0 2px 2px 0}
+#vAim i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:currentColor}
+#vAim progress{display:block;position:absolute;top:calc(100% + 4px);width:100%;height:4px;accent-color:#8cfbba}
+#vRead{position:absolute;white-space:nowrap;font:600 12px/1.4 system-ui;top:calc(100% + 12px);left:50%;transform:translateX(-50%);padding:4px 9px;border-radius:3px;background:#0e1614dc}
+#vZoom{position:absolute;pointer-events:auto;left:14px;top:calc(50% - 21px);width:48px;height:44px;color:#d9f5e2;border-radius:6px;border:1px solid #94b6a0;background:#0b1b19de;font:14px monospace}
+body.vScanning #routeHint,body.vScanning #gameObjective{visibility:hidden}
+body.camcorder.fit.vScanning #gameMessage:not(.note){top:calc(98px + var(--safe-t));bottom:auto;max-height:66px;overflow:auto}
+body.camcorder.fit.vScanning #sideBtns ~ #signals{top:calc(145px + var(--safe-t));bottom:auto}
+@media(max-width:640px) and (min-height:501px){
+ body.camcorder.fit.vScanning #gameMessage:not(.note){top:calc(122px + var(--safe-t))}
+ body.camcorder.fit.vScanning #sideBtns ~ #signals{top:calc(189px + var(--safe-t))}
+}
+@media(max-height:500px){
+ body.camcorder.fit #sideBtns{grid-template-columns:repeat(3,minmax(0,1fr));width:clamp(186px,31vw,252px)}
+ body.camcorder.fit #sideBtns #btnInteract{grid-column:span 3}
+ body.camcorder.fit.vScanning #gameMessage:not(.note){top:calc(68px + var(--safe-t));font-size:12px;padding:4px 9px;max-width:90vw}
+ body.camcorder.fit.vScanning #sideBtns ~ #signals{top:auto;bottom:12px;max-width:min(36vw,256px);left:43%;right:auto;transform:translateX(-50%)}
+}
+@media(max-height:420px) and (min-width:640px){#vZoom{top:34%;left:12px}}
+@media(max-height:640px){#vAim{--size:66px}#vRead{font-size:11px}}
+/* Opening slate and darkroom */
+body.camcorder.fit:not(.vRunning) :is(#sideBtns,#topBar,#guidanceHud,#statusHud,#touchUI,#gameMessage,#signals){visibility:hidden}
+body.camcorder.fit #startOverlay{
+ background:linear-gradient(90deg,#070e0ef5 5%,#0b1212df 36%,#14181226 90%),linear-gradient(0deg,#060909c7,transparent 40%,#04100e55);
+ align-items:flex-start;text-align:left;gap:clamp(4px,1.45vh,15px);padding:26px max(6vw,24px);touch-action:pan-y}
+body.camcorder.fit #startOverlay>*{max-width:min(475px,90vw)}
+body.camcorder.fit #startOverlay .archive{display:block;border:0;padding:0;font:600 12px monospace;letter-spacing:.17em;color:#9bd8bf}
+.archive i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#d73027;vertical-align:1px;margin-right:4px}
+body.camcorder.fit #startOverlay h1{font-size:clamp(37px,min(7vw,8.4vh),82px);line-height:1.06;letter-spacing:-.085em;margin:3px 0;color:#f3f1e4}
+#startOverlay h1 span{font-weight:300;display:block}
+#startOverlay .vTag{font-size:16px;letter-spacing:.25em;color:#f3c886;border-left:2px solid;padding-left:12px;margin:4px 0 8px}
+body.camcorder.fit #startOverlay p{margin:0;font-size:14px;line-height:1.63;color:#e1e0d2}
+body.camcorder.fit #startOverlay .vHelp{color:#aecabe}
+body.camcorder.fit #startOverlay .vKeys{font-size:12px;color:#c6c6bb}
+body.camcorder.fit #startOverlay .note{font-size:11px;color:#919d96;line-height:1.4}
+body.camcorder.fit #startOverlay #startBtn{position:static;margin:6px 0 0;padding:13px 28px;background:#eec78d;color:#1c170e;font-size:16px;letter-spacing:.05em;width:min(265px,88vw);border-radius:4px}
+body.camcorder.fit #startOverlay .calm{font-size:13px}
+@media(max-width:690px){
+ body.camcorder.fit #startOverlay{background:linear-gradient(#06100fb5,#081010ed 51%,#070909f5);padding:20px 6vw}
+ body.camcorder.fit #startOverlay h1{font-size:clamp(32px,13vw,62px)}
+ body.camcorder.fit #startOverlay p{font-size:13px}
+ body.camcorder.fit #startOverlay #startBtn{width:100%}
+}
+@media(max-height:680px){
+ body.camcorder.fit #startOverlay{gap:6px;padding:12px 5vw}
+ body.camcorder.fit #startOverlay h1{font-size:34px}
+ body.camcorder.fit #startOverlay h1 span{display:inline;margin-left:.3em}
+ body.camcorder.fit #startOverlay p{line-height:1.4;font-size:12px}
+ body.camcorder.fit #startOverlay .vTag{margin:2px 0;font-size:13px}
+}
+@media(max-height:500px){
+ body.camcorder.fit #startOverlay{gap:4px;padding:6px 4vw;background:#080e0eeb}
+ body.camcorder.fit #startOverlay >*{max-width:90vw}
+ body.camcorder.fit #startOverlay .archive{display:none}
+ body.camcorder.fit #startOverlay h1{font-size:24px}
+ body.camcorder.fit #startOverlay p{font-size:11.5px}
+ body.camcorder.fit #startOverlay .vText br{display:none}
+ body.camcorder.fit #startOverlay #startBtn{padding:7px 18px;width:210px}
+}
+#vJournal,#vJournal *{box-sizing:border-box;touch-action:manipulation}
+#vJournal{position:fixed;inset:0;padding:0;margin:auto;width:min(920px,96vw);height:min(810px,94dvh);max-width:none;max-height:none;overflow:hidden;background:#111918;color:#f6f0e0;border:1px solid #546b62;border-radius:9px;text-align:left;font:14px/1.52 system-ui,sans-serif;user-select:none;word-break:keep-all}
+#vJournal[open]{display:flex;flex-direction:column}
+#vJournal::backdrop{background:#030909dd}
+#vJournal button,#vEndBook{background:#1c2825;border:1px solid #43554c;color:#efece2;padding:8px 13px;border-radius:5px;font-weight:600;cursor:pointer;min-height:42px}
+#vJournal button:focus-visible{outline:2px solid #e8c189}
+#vJournal button:hover{border-color:#b5d9be}
+#vJournal .vHead{padding:17px 21px 10px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#vJournal h2{font-size:23px;margin:0;letter-spacing:-.04em}
+#vTotal,.vHead small,.vMeta,.vClock{color:#9bddc1;font-family:monospace}
+.vHead small{font-size:10px;letter-spacing:.22em}
+#vTotal{font-size:15px;letter-spacing:0;margin-left:4px}
+#vTabs{display:flex;gap:6px;flex-wrap:wrap;padding:6px 20px 12px;border-bottom:1px solid #35423f}
+#vTabs button[aria-pressed=true]{background:#c7e1ce;color:#0f241c}
+#vScroll{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#vBody{padding:12px 20px 18px}
+.vGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:11px}
+#vJournal .vCard{background:#182321;display:flex;gap:3px;flex-direction:column;text-align:left;padding:6px;min-width:0;color:#b0bdb7}
+.vThumb{aspect-ratio:1.6;position:relative;width:100%;overflow:hidden;background:repeating-linear-gradient(0deg,#12211f 0 2px,#101917 2px 4px);display:grid;place-items:center}
+.vThumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(.68)}
+.vThumb small{position:absolute;left:5px;top:4px;background:#111c1acc;padding:2px 4px;font:11px monospace;color:#b6d1c5}
+.vGhost{font-size:36px;color:#59766d;font-weight:300}
+.vCard>b{font-size:14px;padding-left:3px}
+.vCard>span{font-size:12px;padding:0 3px 4px;font-weight:400}
+#vJournal .vHave{border-color:#9bc9ad;color:#f6cf8f}
+.vSub,.vFoot{font-size:13px;color:#b6c5bd}
+.vSub{margin:0 0 12px}
+.vFoot{padding:11px 21px;border-top:1px solid #35423f;font-size:12px}
+.vDetail{max-width:510px;margin:0 auto}
+.vDetail img{margin:12px 0 0;width:100%;max-height:36vh;object-fit:contain;background:#0a100f}
+.vDetail h3{font-size:23px;margin:14px 0 6px}
+.vDetail p{margin:5px 0}
+.vMeta{margin-left:12px}
+.vGold{color:#f1c580}
+.vTrace{display:block;width:100%;max-width:700px;margin:0 auto;max-height:38vh;object-fit:contain}
+.vRange{display:block;width:100%;min-height:40px;accent-color:#b3dbbe;touch-action:none!important}
+.vClock{margin:0 8px 8px 0;display:inline-block}
+.vCues{display:flex;flex-wrap:wrap;gap:5px}
+#vBody>.vSub{margin:6px 0 11px}
+@media(max-width:600px){
+ #vJournal .vHead{padding:12px}
+ #vJournal h2{font-size:17px}#vTotal{font-size:12px}
+ #vJournal button{font-size:12px;padding:6px 8px}
+ #vTabs{padding:4px 9px 8px;gap:3px;display:grid;grid-template-columns:repeat(5,1fr)}
+ #vTabs button{padding:4px 0;font-size:12px}
+ #vBody{padding:7px 10px}.vFoot{padding:8px 12px;font-size:11px}
+ .vGrid{grid-template-columns:1fr 1fr;gap:7px}
+ .vCard>b{font-size:12px}.vCard>span{font-size:11px}
+}
+@media(max-height:500px){
+ #vJournal .vHead{padding:4px 12px}#vJournal h2{font-size:17px}.vHead small{display:none}
+ #vJournal #vTabs{padding:0 12px 4px}#vJournal #vTabs button{min-height:35px;padding:3px 10px}
+ .vFoot{padding:4px 12px}#vBody{padding:4px 12px}
+}
