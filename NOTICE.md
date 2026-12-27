@@ -143,3 +143,9 @@ Creative Commons Zero (CC0 1.0, https://ambientcg.com/info/license/).
 The asset is not subject to the project's All Rights Reserved terms.
 Source and derived SHA-256 values are documented in
 `apps/world/assets/rooms/personal-v2/README.md`.
+
+### Loading screen pictures
+
+The campus and the walking Induck on the loading screen are pictures of the INHA WORLD game itself, taken with
+`apps/world/scripts/capture-loading-scene.mjs`. They are not a survey, official university artwork or a university
+endorsement. The files are recorded in ASSET_PROVENANCE.json.

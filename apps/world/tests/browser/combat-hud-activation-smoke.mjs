@@ -141,6 +141,8 @@ try {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
       assert.deepEqual((await snapshot()).calls, ['basic'], 'Touch action is immediate on press');
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      // Chromium answers a cancel before the page has it, so what follows is asked once it has arrived.
+      await wait(() => window.combatInputAcceptance.snapshot().events.some(e => e.type === 'pointercancel' && e.trusted));
       let state = await snapshot();
       assert.deepEqual(state.calls, ['basic'], 'Cancel cannot dispatch another action');
       assert.ok(state.events.some(e => e.type === 'pointercancel' && e.trusted));

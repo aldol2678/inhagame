@@ -1,3 +1,6 @@
+import { readFileSync as readNpcStartupFile } from "node:fs";
+const npcStartupSource = readNpcStartupFile(new URL("../src/runtime/world-npc-startup.ts", import.meta.url), "utf8");
+const npcStartupBody = npcStartupSource.slice(npcStartupSource.indexOf("export async function loadWorldNpcRuntime")).replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "").replace("worldClock: worldClock,", "worldClock,");
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,8 +15,8 @@ const mcmRuntime = read("../src/events/zombie-university-2026/event-runtime.js")
 
 test("main owns active NPC dialogue input; archived MCM does not claim focus", () => {
   assert.match(inputOwners, /ownerId: "npc-dialogue".*policy: INPUT_FOCUS_POLICY\.BLOCKING_UI/s);
-  assert.match(main, /onConversationOpen:\s*\(\)\s*=>\s*\{\s*npcDialogueInput\.acquire\(\)/s);
-  assert.match(main, /onConversationClose:\s*\(\)\s*=>\s*\{ npcDialogueInput\.release\(\); \}/);
+  assert.match(npcStartupBody, /onConversationOpen:\s*\(\)\s*=>\s*\{\s*npcDialogueInput\.acquire\(\)/s);
+  assert.match(npcStartupBody, /onConversationClose:\s*\(\)\s*=>\s*\{ npcDialogueInput\.release\(\); \}/);
   assert.match(main, /mcmEventRuntime = Object\.freeze\(\{[\s\S]*?isDialogueOpen: \(\) => false,[\s\S]*?retired: true/);
   assert.doesNotMatch(main, /mcmDialogueInput\.acquire\(/);
 });
