@@ -307,7 +307,7 @@ test("D. old payloads and odd mounts are accepted and fall back safely", () => {
   assert.equal(remoteAfter([walking]).mount, null);
   assert.equal(encodePose(1, { x: 0, y: 1, z: 0, yaw: 0, anim: Anim.WALK, mount: Mount.BIKE }).mount, undefined);
 
-  assert.deepEqual([...POSE_OPTIONAL_FIELDS], ["mount"]);
+  assert.deepEqual([...POSE_OPTIONAL_FIELDS], ["mount", "mountExact"]);
   assert.equal(mountOf(Anim.IDLE, Mount.BIKE), null);
   assert.equal(mountOf(Anim.FLY, Mount.BIKE), Mount.BIKE);
 });
