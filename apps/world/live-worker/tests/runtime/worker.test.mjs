@@ -154,3 +154,18 @@ test("the switch turns everyone away, and back on", async () => {
   await stack.setLive("1");
   (await member(login())).ws.close();
 });
+
+test("a client changing channels gets a clean close frame from both rooms", async () => {
+  const protocols = sessionProtocols(login());
+  for (const prefix of [LIVE_PATH, WINTER_LIVE_PATH]) {
+    const client = open({ protocols, path: prefix + "AREA_SPORTS" });
+    try {
+      await client.until((c) => c.of("welcome").length, "welcome");
+      client.ws.close(1000, "");
+      await client.until((c) => c.code !== null, "close acknowledgement");
+      assert.equal(client.code, 1000);
+    } finally {
+      client.ws.terminate();
+    }
+  }
+});

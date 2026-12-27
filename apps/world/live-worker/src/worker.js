@@ -77,7 +77,12 @@ export class ZoneRoom extends DurableObject {
   }
 
   webSocketMessage(ws, message) { this.core.message(ws, message); }
-  webSocketClose(ws) { this.core.left(ws); }
+  webSocketClose(ws) {
+    this.core.left(ws);
+    // Hibernatable sockets may still owe a close frame when a player changes
+    // channel or zone. Do not echo a client-supplied reason or a reserved code.
+    try { ws.close(1000, ""); } catch { /* runtime already closed it */ }
+  }
   webSocketError(ws) { this.core.left(ws); }
 
   async alarm() {
