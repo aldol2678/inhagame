@@ -175,7 +175,7 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
   let duckCanaryPrepared = null;
   let duckCanaryReceipt = null;
   // How the arms and legs reach a mount, by mount id. Mounts bring it as `riderFit`; without one the
-  // plain pose stays. wings: arm angles. wingShift: shoulders inward, up, ahead (body units).
+  // plain pose stays. leans: the rider turns with the mount. wings: arm angles. wingShift: shoulders inward, up, ahead (body units).
   // feet(turn): where the left and right sole rest, in the frame of the mount. pedal(turn): turns its cranks.
   const riderFits = new Map();
   let pedalTurn = 0;
@@ -225,9 +225,9 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
     const offsets = {
       [CAMPUS_KICKBOARD_ID]: riderFits.get(CAMPUS_KICKBOARD_ID)?.seat ?? [0, 0.17, 0],
       [CAMPUS_KART_ID]: riderFits.get(CAMPUS_KART_ID)?.seat ?? [-0.42, 0.4, 0.35],
-      [DUCK_BOAT_ID]: [-0.3, 0.3, -0.15],
+      [DUCK_BOAT_ID]: riderFits.get(DUCK_BOAT_ID)?.seat ?? [-0.3, 0.3, -0.15],
       [CAMPUS_SHUTTLE_ID]: [0, 0.4, 0],
-      [CAMPUS_BALLOON_ID]: [0, 0.65, 0]
+      [CAMPUS_BALLOON_ID]: riderFits.get(CAMPUS_BALLOON_ID)?.seat ?? [0, 0.65, 0]
     };
     const seat = mounted ? offsets[player.mountKind] : null;
     const pose = duckPose(modelState, seat ? false : mounted, bike, helicopter, bob);
@@ -269,7 +269,8 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
   const riderDuckBoat = createDuckBoat(player, { rider: true });
   const riderShuttle = createCampusShuttle(player, { rider: true });
   const riderBalloon = createCampusBalloon(player, { rider: true });
-  for (const [id, visual] of [[CAMPUS_BIKE_ID, riderBike], [CAMPUS_KICKBOARD_ID, riderKickboard], [CAMPUS_KART_ID, riderKart]]) {
+  for (const [id, visual] of [[CAMPUS_BIKE_ID, riderBike], [CAMPUS_KICKBOARD_ID, riderKickboard], [CAMPUS_KART_ID, riderKart],
+    [DUCK_BOAT_ID, riderDuckBoat], [CAMPUS_BALLOON_ID, riderBalloon], [CAMPUS_HELICOPTER_ID, riderHelicopter.root]]) {
     if (visual.riderFit) riderFits.set(id, visual.riderFit);
   }
 
@@ -555,12 +556,14 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
         : !mounted && moving && grounded ? Math.sin(elapsed * 10) * .017 : 0;
       const legSwing = moving && grounded && !mounted ? Math.sin(elapsed * 11) * 22 : 0;
       const pedal = bike && moving ? Math.sin(elapsed * 8) * 18 : 0;
+      const fit = mounted ? riderFits.get(player.mountKind) : null;
+      const lean = fit?.leans ? 1 : .35; // a rider who holds the stick leans as far as the helicopter
       const base = {
         bodyY: bob,
         bodyEuler: bike
           ? [duckBaseEuler[0] + BIKE_RIDER_PITCH, duckBaseEuler[1], duckBaseEuler[2]]
           : helicopter
-            ? [duckBaseEuler[0] + attitude.pitch * .35, duckBaseEuler[1], duckBaseEuler[2] - attitude.roll * .35]
+            ? [duckBaseEuler[0] + attitude.pitch * lean, duckBaseEuler[1], duckBaseEuler[2] - attitude.roll * lean]
             : fly && flightWings
               ? [duckBaseEuler[0] + annyongiPitch * .30, duckBaseEuler[1], duckBaseEuler[2]]
               : duckBaseEuler,
@@ -601,9 +604,9 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
         wing.setLocalEulerAngles(0, side * wingSweep * flightBlend, side * (wingDihedral + flap * flightBlend));
       });
       activeDuckLegs.forEach((leg, index) => leg.setLocalEulerAngles(pose.legs[index], 0, 0));
-      const fit = mounted ? riderFits.get(player.mountKind) : null;
-      if (fit?.pedal && moving) { pedalTurn = (pedalTurn + Math.max(0, dt) * 420) % 360; fit.pedal(pedalTurn); }
-      fitRider(fit, pose.bodyEuler);
+      if (fit?.pedal && (moving || (validStep && travel > .002))) { // the boat does not report that it moves
+        pedalTurn = (pedalTurn + Math.max(0, dt) * 420) % 360; fit.pedal(pedalTurn); }
+      fitRider(fit, fit?.leans ? duckBaseEuler : pose.bodyEuler); // the feet are measured in the frame of the mount
       if (dragonModelState === "glb" && fly) {
         dragonVisual.setLocalPosition(0, bob, 0);
         dragonVisual.setLocalEulerAngles(annyongiPitch, 0, 0);

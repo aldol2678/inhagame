@@ -1,7 +1,7 @@
 // Pictures and numbers of the campus mounts: parked, ridden, and ridden on a phone held upright.
 //
 //   node apps/world/tests/browser/mount-model-capture.mjs --out <folder>
-//     [--world <apps/world of another checkout>] [--mounts kickboard,bike,kart] [--parts still,phone] [--look today]
+//     [--world <apps/world of another checkout>] [--mounts kickboard,bike,kart,boat,balloon,helicopter] [--parts still,phone] [--look today]
 //
 // Needs `npm ci` in this folder. Run it once with --world on the old checkout and once without:
 // every picture then uses the same place, light and camera. Induck is the one of the public build.
@@ -18,14 +18,17 @@ const { startSmoke } = await import('./harness.mjs');
 const MOUNTS = {
   kickboard: { module: 'campus-kickboard-world.js', id: 'CAMPUS_KICKBOARD_ID', park: 'parkCampusKickboardAt', parked: 'Parked_CampusKickboard', rider: 'Rider_CampusKickboard', reach: 1.75, aim: .42 },
   bike: { module: 'campus-bike-world.js', id: 'CAMPUS_BIKE_ID', park: null, parked: 'main_gate_campus_bike_root', rider: 'Rider_CampusBike', reach: 2.0, aim: .42 },
-  kart: { module: 'campus-kart-world.js', id: 'CAMPUS_KART_ID', park: 'parkCampusKartAt', parked: 'Parked_CampusKart', rider: 'Rider_CampusKart', reach: 4.1, aim: .85 }
+  kart: { module: 'campus-kart-world.js', id: 'CAMPUS_KART_ID', park: 'parkCampusKartAt', parked: 'Parked_CampusKart', rider: 'Rider_CampusKart', reach: 4.1, aim: .85 },
+  boat: { module: 'duck-boat-world.js', id: 'DUCK_BOAT_ID', park: 'parkDuckBoatAt', prop: 'setDuckBoatPropVisible', water: true, parked: 'Parked_DuckBoat', rider: 'Rider_DuckBoat', reach: 3.4, aim: .55, near: { reach: 1.9, aim: .5 } },
+  balloon: { module: 'campus-balloon-world.js', id: 'CAMPUS_BALLOON_ID', park: 'parkCampusBalloonAt', parked: 'Parked_CampusBalloon', rider: 'Rider_CampusBalloon', reach: 14, aim: 5, near: { reach: 3.4, aim: 1.15 } },
+  helicopter: { module: 'campus-helicopter-world.js', id: 'CAMPUS_HELICOPTER_ID', park: 'parkCampusHelicopterAt', parked: 'stadium_campus_helicopter_root', rider: 'Rider_CampusHelicopter', reach: 6.2, aim: .8, near: { reach: 3.2, aim: .85 } }
 };
 // Around the vehicle: degrees from its nose, and how high the camera looks from.
 const ANGLES = { front: [38, .42], side: [90, .16], back: [205, .5] };
 const PLACE = { x: 8.6, z: -87.4, yaw: 29 };
 
 function install() {
-  const { app, player, controller, streaming, registry } = window.__INHAGAME_P0__, environment = window.__INHAGAME_ENVIRONMENT__;
+  const { app, player, controller, orbit, streaming, registry } = window.__INHAGAME_P0__, environment = window.__INHAGAME_ENVIRONMENT__;
   const camera = app.root.findByName('Camera');
   const moves = ['setPosition', 'setLocalPosition', 'setRotation', 'setLocalRotation', 'setEulerAngles', 'setLocalEulerAngles', 'lookAt', 'translate', 'translateLocal', 'rotate', 'rotateLocal'];
   const frame = () => new Promise(done => { app.once('postrender', done); app.renderNextFrame = true; });
@@ -41,11 +44,14 @@ function install() {
       const world = await import(`/src/mounts/${mount.module}`);
       controller.mounted = false; controller.mountId = null; player.mountKind = null;
       await frames(3);
+      if (mount.water) place = { ...(await import('/src/mounts/duck-boat-motion.js')).INKYUNG_DOCK.spawn };
+      // On the phone the camera of the game follows from behind: let that be over the pond, not in the trees.
+      if (mount.water && mount.anywhere) { orbit.yaw = (180 - place.yaw) * Math.PI / 180; place.yaw += 180; }
       const at = mount.park || mount.anywhere ? place : { ...world.MAIN_GATE_CAMPUS_BIKE };
       go(ride ? at : { ...at, x: at.x + 6 });
       for (let i = 0; i < registry.chunks.length + 24; i++) streaming.update(.3, { x: at.x, y: 0, z: at.z });
-      if (ride) { player.mountKind = controller.mountId = world[mount.id]; controller.mounted = true; controller.groundMotion = { speed: 0, yaw: at.yaw, vx: 0, vz: 0 }; world[mount.park?.replace(/^park(.*)At$/, 'set$1PropVisible') ?? 'setCampusBikePropVisible'](false); }
-      else if (mount.park) world[mount.park]({ ...at, y: 0 }); else world.setCampusBikePropVisible(true);
+      if (ride) { player.mountKind = controller.mountId = world[mount.id]; controller.mounted = true; controller.groundMotion = { speed: 0, yaw: at.yaw, vx: 0, vz: 0 }; world[mount.prop ?? mount.park?.replace(/^park(.*)At$/, 'set$1PropVisible') ?? 'setCampusBikePropVisible'](false); }
+      else if (mount.park) { world[mount.park]({ y: 0, ...at }); world[mount.prop ?? mount.park.replace(/^park(.*)At$/, 'set$1PropVisible')](true); } else world.setCampusBikePropVisible(true);
       await frames(6);
       return at;
     },
@@ -96,6 +102,8 @@ if (parts.includes('still')) {
       for (const [angle, turn] of Object.entries(ANGLES)) {
         const png = await page.evaluate(([m, a, t]) => window.__mountQa.picture(m, a, t), [mount, at, turn]);
         await writeFile(join(out, `${name}-${ride ? 'ride' : 'park'}-${angle}.png`), Buffer.from(png, 'base64'));
+        // Large ones are also seen from near by, where the hands and feet are.
+        if (ride && mount.near) await writeFile(join(out, `${name}-near-${angle}.png`), Buffer.from(await page.evaluate(([m, a, t]) => window.__mountQa.picture(m, a, t), [{ ...mount, ...mount.near }, at, turn]), 'base64'));
       }
     }
     report.numbers[name] = await page.evaluate(m => ({ parked: window.__mountQa.numbers(m.parked), ridden: window.__mountQa.numbers(m.rider) }), mount);

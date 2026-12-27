@@ -67,16 +67,9 @@ export function kartShape() {
   // Dash, steering column and wheel, two pedals.
   shape.block([0, .635, .655], [1.1, .12, .09], PAINT.cream, .03);
   shape.block([.05, .65, .606], [.2, .07, .012], PAINT.screen, .004);
-  const { x, y, z, radius, pitch } = KART_STEERING;
+  const { x, y, z } = KART_STEERING;
   shape.tube([[x, .6, .67], [x, y, z]], .017, PAINT.iron, 6);
-  shape.inside({ at: [x, y, z], pitch }, () => {
-    // The ring stands across z: its own axis is x, so it is laid by hand.
-    const around = Array.from({ length: 16 }, (_, k) => { const a = k / 16 * Math.PI * 2; return [Math.cos(a), Math.sin(a)]; });
-    shape.weave(around.map(([c, s]) => Array.from({ length: 6 }, (_, k) => { const b = k / 6 * Math.PI * 2, r = radius + Math.cos(b) * .013; return [[c * r, s * r, Math.sin(b) * .013], [c * Math.cos(b), s * Math.cos(b), Math.sin(b)]]; })), PAINT.tyre, { loop: true });
-    both(side => shape.block([side * radius / 2, 0, 0], [radius, .02, .01], PAINT.iron, .003));
-    shape.block([0, -radius / 2, 0], [.02, radius, .01], PAINT.iron, .003);
-    shape.block([0, 0, -.004], [.06, .05, .024], PAINT.cream, .01);
-  });
+  shape.steering(KART_STEERING);
 
   seatRow(shape, .35); seatRow(shape, -.45);
 
