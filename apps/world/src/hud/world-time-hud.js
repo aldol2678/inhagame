@@ -1,5 +1,6 @@
 const LIVE_CLOCK_STATES = new Set(['SYNCED', 'HOLDOVER']);
 const PERIOD_SECONDS = 900;
+const SNOW_LABELS = Object.freeze({ light: '약설', normal: '보통눈', heavy: '폭설' });
 
 // Display-only clock ranges. The authoritative schedule still owns five equal
 // server periods; this mapping gives those periods familiar campus-day clock
@@ -59,14 +60,15 @@ export function worldTimeHudPresentation(status = null) {
     ariaLabel: 'INHA WORLD 시간 동기화 중'
   });
 
+  const snow = status.snowEvent?.active ? SNOW_LABELS[status.snowEvent.level] : null;
   return Object.freeze({
     visible: true,
     period,
-    icon: phase.icon,
+    icon: snow ? '❄️' : phase.icon,
     label: phase.label,
     clock,
-    text: `${phase.icon} ${clock}`,
-    ariaLabel: `INHA WORLD 시간 · ${phase.label} · ${clock}`
+    text: snow ? `❄️ ${snow} ${clock}` : `${phase.icon} ${clock}`,
+    ariaLabel: `INHA WORLD 시간 · ${phase.label} · ${clock}${snow ? ` · ${snow}` : ''}`
   });
 }
 

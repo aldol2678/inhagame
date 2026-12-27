@@ -220,11 +220,17 @@ export function createEnvironmentDirector({
     return true;
   }
 
-  function setWeather(value, { immediate = false } = {}) {
+  function setWeather(value, { immediate = false, snowIntensity = 1 } = {}) {
     targetWeather = resolveEnvironmentWeather(value);
     const next = environmentWeatherPreset(targetWeather);
     copyFogFrame(fogFrom, fogCurrent);
     copyFogFrame(fogTarget, next);
+    if (targetWeather === 'SNOW' && Number.isFinite(snowIntensity)) {
+      const strength = clamp01(snowIntensity);
+      fogTarget.snowIntensity = strength;
+      fogTarget.fogEnd += 160 * (1 - strength);
+      fogTarget.fogColorMix *= 0.5 + 0.5 * strength;
+    }
     fogElapsed = 0;
 
     // Enable the linear shader path before fading fog inward. When clearing,
