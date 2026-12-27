@@ -7,7 +7,7 @@
 // The World is offline as in every smoke (harness.mjs) and shows its new graphics (?look=anime). Nobody is put
 // anywhere: every way is walked. The test only turns the camera, as a hand on the mouse would: towards the next
 // goal, or on the long ways between the yard and the dorm only to where the arrow of the chip points.
-// LIFE_LOOP_UI=phone or hud does the same round in the new campus UI, which the public build shows (?campusUi=).
+// LIFE_LOOP_UI=phone or hud does the same round in the new campus UI, which the public build shows (?campusUi=, ?campusWalk=1).
 // Pictures and result.json go to test-results/life-loop/<name>/. LIFE_LOOP_SCALE=2 takes them at double density.
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -140,7 +140,7 @@ try {
     await page.setViewportSize(viewport); await page.waitForTimeout(700);
   }
   const HUD = ["#joystick", "#run", "#jump", "#transport-action", "#minimap", ".location-chip", "#phone-toggle", "#hud-menu-toggle", ".social-cluster",
-    "#nav-guidance", "#auto-move-hud", "#campus-exit", "#campus-cycle"];
+    "#nav-guidance", "#auto-move-hud", "#campus-exit", "#campus-cycle", "#campus-arrival", "#jeongseok-gate"];
 
   // Where a piece is put in the room. It lies ahead of whoever carries it, and before the door it may not lie. So
   // these walks end well before their goal: whoever passes it turns round and looks anywhere.
@@ -153,6 +153,11 @@ try {
     await page.evaluate(() => window.__INHAGAME_P0__.navigation.setDestination({ x: 0, z: 0 }));
     await until("the way is shown", () => !document.getElementById("nav-guidance").hidden);
     await screens("guided", ["#life-loop-chip"], HUD);
+    if (ui) { // the library's card fills the rest of the slot: the goal waits until it is gone
+      const card = shown => page.evaluate(shown => { document.getElementById("jeongseok-gate").hidden = !shown; return document.getElementById("life-loop-chip").getClientRects().length > 0; }, shown);
+      assert.equal(await card(true), false, "the goal makes room for the library's card"); await photo("library");
+      assert.equal(await card(false), true, "the goal is back");
+    }
     await page.evaluate(() => window.__INHAGAME_P0__.navigation.clearDestination());
     await until("the way is gone", () => document.getElementById("nav-guidance").hidden);
     await walkTo(30.6, -81.3, .3); await gather(1, "gather");
@@ -344,7 +349,7 @@ try {
     assert.deepEqual(Object.keys(busy).filter(call => !(call in before) && !/^fetch \/assets\/audio\//.test(call)), [], "and for nothing it had not asked for before");
   }
 
-  await open(() => page.goto(`${smoke.origin}/campus/?life=loop&look=anime&envTime=day&envWeather=clear${ui && `&campusUi=${ui}`}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT_MS }));
+  await open(() => page.goto(`${smoke.origin}/campus/?life=loop&look=anime&envTime=day&envWeather=clear${ui && `&campusUi=${ui}&campusWalk=1`}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT_MS }));
   if (!mobile) await page.mouse.click(viewport.width / 2, viewport.height * .42);
   const opened = requests.length;
   await (signedIn ? account() : round());

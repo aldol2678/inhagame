@@ -209,7 +209,7 @@ body[data-campus-ui] #campus-exit {
   pointer-events:none;
 }
 body:not([data-campus-ui]) #campus-exit,
-body:has(> :is(#nav-guidance,#auto-move-hud,#jeongseok-gate):not([hidden])) #campus-exit,
+html:not([data-campus-walk]) body:has(> :is(#nav-guidance,#auto-move-hud,#jeongseok-gate):not([hidden])) #campus-exit,
 body[data-hud-overlay]:not([data-hud-overlay=NONE]) #campus-exit,
 body:has(> #campus-exit:not([hidden]))[data-campus-ui] .world-time-chip { display:none; }
 body[data-campus-ui] #jeongseok-gate {

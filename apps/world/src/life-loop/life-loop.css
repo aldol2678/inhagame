@@ -175,8 +175,18 @@ body[data-lobby-transition="true"] > :is(.life-chip, .life-marks, .life-place-ba
 /* The new campus UI (src/ui/campus-ui.css) puts the guidance of a route, or the way out of the library, on the left
    where the goal stands: the goal moves below it. Only a phone held sideways has the guidance elsewhere. */
 @media not all and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  body[data-campus-ui]:has(> :is(#nav-guidance, #auto-move-hud, #campus-exit):not([hidden])) > .life-chip { top: calc(var(--world-right-rail-top) + 54px); }
-  body[data-campus-ui]:has(> #nav-guidance:not([hidden])):has(> #auto-move-hud:not([hidden])) > .life-chip { top: calc(var(--world-right-rail-top) + 106px); }
+  body[data-campus-ui]:has(> :is(#nav-guidance, #auto-move-hud, #campus-exit, #campus-arrival):not([hidden])) > .life-chip { top: calc(var(--world-right-rail-top) + 54px); }
+  body[data-campus-ui]:has(> #nav-guidance:not([hidden])):has(> #auto-move-hud:not([hidden], [data-walk-joined])) > .life-chip { top: calc(var(--world-right-rail-top) + 106px); }
+  /* The library's card right below it is as high as its words: no room is left for the goal until one of the two goes. */
+  html[data-campus-walk] body[data-campus-ui]:has(> #jeongseok-gate:not([hidden])):has(> :is(#nav-guidance, #auto-move-hud, #campus-exit, #campus-arrival):not([hidden])) > .life-chip { display: none; }
+}
+
+/* Its walking controls (src/ui/campus-comfort.css) also stand the F button higher: so does the bar for placing. */
+@media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (min-height: 501px) {
+  html[data-campus-walk] .life-place-bar { bottom: max(286px, calc(env(safe-area-inset-bottom) + 276px)); }
+}
+@media (pointer: fine) and (min-width: 700px) {
+  html[data-campus-walk] .life-place-bar { bottom: max(98px, calc(env(safe-area-inset-bottom) + 88px)); }
 }
 
 /* Noninteractive, persistent notice when another tab owns the local rehearsal. */

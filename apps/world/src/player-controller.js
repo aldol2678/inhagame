@@ -275,24 +275,28 @@ export class PlayerController {
     pad.addEventListener("pointerup", resetPad);
     pad.addEventListener("pointercancel", resetPad);
     pad.addEventListener("lostpointercapture", resetPad);
-    jump.addEventListener("pointerdown", (event) => {
-      if (!this.inputEnabled || this.onSurfaceMount) return;
-      this.jumpQueued = true;
-      this.ascendHeld = true;
-      jump.setPointerCapture(event.pointerId);
-    });
-    const stopAscending = () => { this.ascendHeld = false; };
-    jump.addEventListener("pointerup", stopAscending);
-    jump.addEventListener("pointercancel", stopAscending);
-    jump.addEventListener("lostpointercapture", stopAscending);
-    document.getElementById("descend")?.addEventListener("pointerdown", (event) => {
-      if (!this.inputEnabled) return;
-      this.descendHeld = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
-    });
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      document.getElementById("descend")?.addEventListener(type, () => { this.descendHeld = false; });
-    }
+    // A cancelled contact can deliver capture loss after the next finger has landed.
+    const hold = (button, field) => {
+      let owner = null;
+      button?.addEventListener("pointerdown", (event) => {
+        if (!this.inputEnabled || (button === jump && this.onSurfaceMount)) return;
+        if (owner !== null && this[field]) return;
+        try { button.setPointerCapture(event.pointerId); } catch { return; }
+        owner = event.pointerId;
+        if (button === jump) this.jumpQueued = true;
+        this[field] = true;
+      });
+      const end = (event) => {
+        if (event.pointerId !== owner) return;
+        owner = null;
+        this[field] = false;
+      };
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        button?.addEventListener(type, end);
+      }
+    };
+    hold(jump, "ascendHeld");
+    hold(document.getElementById("descend"), "descendHeld");
 
     const setRun = (enabled) => {
       this.touchSprint = enabled;
