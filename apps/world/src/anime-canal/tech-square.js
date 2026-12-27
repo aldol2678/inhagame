@@ -3,23 +3,21 @@ import { wallFrom } from './building-shapes.js';
 import { between, facetted, mix } from './library-frame.js';
 import { within } from './real-map.js';
 
-// The square of 하이테크센터 and the court below it, read from an aerial photograph of
-// 2026 whose camera was solved, and compared with a second one. Large slabs lie level
-// with the doors of the tower. A drive comes in from the west; in the south a wall
-// with a pale parapet carries the edge, and under it a lower floor opens to a path.
-// At its foot lies a court that is marked like the runway of an airport, with roofs
-// over its benches. Between the two a bank with trees falls to the west.
+// The square of 하이테크센터 and the court below it, read from two aerial photographs of 2026.
+// Large slabs lie level with the doors of the tower. A drive comes in from the west; in the
+// south a wall with a pale parapet carries the edge. A lower floor at its foot opens to a path
+// and to a court marked like the runway of an airport, with roofs over its benches; between
+// the two a bank with trees falls to the west.
 //
-// `u` runs to the right of one who looks at the wall from the court, `v` out towards
-// that one, south by west; the south-western corner of the tower is the origin. Heights
-// count from the lawns beside the canal. One unit is about two metres.
+// `u` runs to the right of one who looks at the wall from the court, `v` out towards that
+// one, south by west, from the south-western corner of the tower. Heights count from the
+// lawns beside the canal.
 //
-// The tower of the game stands up to three units beside the real one and is turned by five
-// degrees; everything keeps its distance from it. The wing of 학생회관 reaches three units
-// farther north in the game than it does, so the last strip of the court is narrower, and
-// one roof stands two units farther east, because the walk of the game passes there. This
-// module gives the hills (techLift, baked by scripts/bake-anime-lift.mjs) and how high
-// people walk above them.
+// The tower of the game stands up to three units beside the real one, turned by five degrees;
+// everything keeps its distance from it. The wing of 학생회관 reaches three units farther north
+// in the game, so the last strip of the court is narrower, and one roof stands two units
+// farther east, clear of the walk of the game. This gives the hills (techLift, see
+// bake-anime-lift.mjs) and how high people walk above them.
 
 const [OX, OZ] = [178.9, 52.9];
 /** The frame in the form of a wall that is seen from the court. */

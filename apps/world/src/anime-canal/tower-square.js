@@ -3,24 +3,21 @@ import { wallFrom } from './building-shapes.js';
 import { between, ease, facetted, mix } from './library-frame.js';
 import { within } from './real-map.js';
 
-// The square of 비룡탑 as it really lies, read from three aerial photographs and two
-// that were taken on its steps. A landing of small stones lies level with the road
-// along 인경호. Five low steps lead down from it, all across the square, each with a
-// blunt nose in the middle, to a floor of large slabs. The pillar with the dragon
-// stands above the noses; four lower blocks around it grow in turn, and seven small
-// stone cubes stand about. To both sides a chain of white planters closes the square.
+// The square of 비룡탑, read from three aerial photographs and two taken on its steps. A
+// landing of small stones lies level with the road along 인경호; five low steps, each with a
+// blunt nose in the middle, lead down all across it to a floor of large slabs. The pillar
+// with the dragon stands above the noses among four lower blocks and seven stone cubes; a
+// chain of white planters closes each side.
 //
 // `u` runs to the right of one who looks at the tower from the lower floor, `v` out
 // towards that one, south by west. Heights count from the lawns beside the canal.
-// One unit is about two metres.
 //
-// The game has a round platform here, four units farther south and level with the
-// lawn, and its ring of 울림돌 where trees hide the real ground. The ring, the walk
-// that leads to it and the one who waits there keep their places: the lower floor is
-// drawn two units longer than it is, and its two lowest steps are drawn in by as
-// much. The road under the plane trees lies one unit nearer than it does, because
-// the houses beyond it do so in the game. This module gives the hills under the square (towerLift, baked by
-// scripts/bake-anime-lift.mjs) and how high people walk above them (towerWalk).
+// The game has a round platform here, four units farther south, and its ring of 울림돌 where
+// trees hide the real ground. The ring, its walk and the one who waits there keep their
+// places: the lower floor is drawn two units longer than it is, its two lowest steps as much
+// shorter, and the road under the plane trees one unit nearer, as the houses beyond it are.
+// This gives the hills (towerLift, see bake-anime-lift.mjs) and how high people walk above
+// them (towerWalk).
 
 const [OX, OZ] = [107.7, -12.4];
 /** The frame in the form of a wall that is seen from the lower floor. */

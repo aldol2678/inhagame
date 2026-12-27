@@ -4,21 +4,20 @@ import { between, ease, facetted, mix } from './library-frame.js';
 import { within } from './real-map.js';
 import { courtsOf, inCourts, inStadium, stadiumOf } from './sports-ground.js';
 
-// The north-eastern corner of the stadium, read from an aerial photograph of April
-// 2026 whose camera was solved, and compared with one of November. Seventeen rows of
-// weathered stone lead from the basketball courts up to the avenue, farther to the east
-// than the stand of today's game, and hedges part them in three. West of them a slope
-// of the same stone goes on to a line of dark bollards. In the east no wall parts the
-// courts from the caged pitches: one pavement goes on to them, with three low steps in
-// the south and a gentle rise in the north, and between the two pitches it climbs to the
-// road. Heights of the pitches are good to about one unit, places to one and a half.
+// The north-eastern corner of the stadium, read from an aerial photograph of April 2026 and
+// compared with one of November. Seventeen rows of weathered stone, parted in three by hedges,
+// lead from the basketball courts up to the avenue, farther to the east than in the game. West
+// of them a slope of the same stone goes on to a line of dark bollards. In the east one
+// pavement goes on to the caged pitches, with three low steps in the south and a gentle rise
+// in the north, and climbs between them to the road. Heights of the pitches are good to about
+// one unit, places to one and a half.
 //
-// `a` runs along the foot of the stand from the west, `out` up the steps to the avenue;
-// `u` and `v` are those of the stadium (sports-ground.js). Heights count from the floor
-// of the courts, which is as high as the lawns beside the canal. The floor of the stadium
-// lies .9 under the ground plan of the game, so the hills are .9 high there. This module
-// gives the hills (standLift, baked by scripts/bake-anime-lift.mjs), the surface that is
-// drawn above them where it is steeper than they can be, and how high people walk.
+// `a` runs along the foot of the stand from the west, `out` up the steps to the avenue; `u`
+// and `v` are those of the stadium (sports-ground.js). Heights count from the floor of the
+// courts, as high as the lawns beside the canal. The stadium lies .9 under the plan of the
+// game, so the hills are .9 high there. This gives the hills (standLift, see
+// bake-anime-lift.mjs), what is drawn above them where they cannot be as steep, and how high
+// people walk.
 
 export const standAt = (a, out) => inCourts(a, -out);
 const clamp = t => Math.min(1, Math.max(0, t));

@@ -8,15 +8,13 @@ import { northAt } from './north-gate.js';
 import { fromCanal } from './pool-frame.js';
 import { hallAt } from './student-hall.js';
 
-// The people of the campus cross its open ground on straight ways, and some of these
-// run into what the look puts there. While it is shown they go round, as anybody
-// would: over the footpath beside 우남호, along the road beside the garden of 정석,
-// between the houses of the college next door, on the footpath beside the lane east of the gate, past the cars before 5호관,
-// round the hedge and the shelters on its other side,
-// down the lane behind 2호관 instead of over the steps of its entrance, and round the planter at its end beside the back gate,
-// round the ends of the canal, on the way along the shore of 인경호 instead of up and down its bank, and round the foot of
-// the broad stair under the wing of 학생회관 instead of over its parapet. Where they come from,
-// where they go and when stays as it is (walk-ways.js).
+// The people of the campus cross its open ground on straight ways, and some of these run into
+// what the look puts there. While it is shown they go round: over the footpath beside 우남호,
+// along the road beside the garden of 정석, between the houses of the college next door, beside
+// the lane east of the gate, past the cars before 5호관 and its hedge and shelters, down the
+// lane behind 2호관 and round the planter at its end, round the ends of the canal, along the
+// shore of 인경호, and round the foot of the broad stair under the wing of 학생회관. Where they
+// come from, where they go and when stays as it is (walk-ways.js).
 
 const at = (x, z) => Object.freeze({ x, z }), five = (u, v) => at(...fiveAt(u, v)), east = (u, v) => at(...eastAt(u, v)), north = (u, v) => at(...northAt(u, v)), detour = entry => Object.freeze({ ...entry, via: Object.freeze(entry.via) });
 const canal = (a, b) => Object.freeze(fromCanal(a, b)), shore = (from, to) => SHORE_WALK.slice(from, to + 1).map(([x, z]) => at(x, z)), two = (u, out) => at(...twoAt(u, out)), hall = (x, z) => Object.freeze(hallAt(x, z));

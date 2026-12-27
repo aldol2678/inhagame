@@ -5,12 +5,11 @@ import {
 } from './gate-front.js';
 import { engravedStrokes } from './lettering.js';
 
-// What stands at the main gate and in the yards across 소성로: the two low walls with
-// the name of the university, the guard's booth, planters and posts; the roof and the
-// houses of the petrol station and of the closed one beside it. Shapes and colours
-// follow three aerial photographs and two that were taken at the gate. No firm is named
-// here. The shield on both walls stays plain: its emblem is not ours to draw. What the
-// eastern wall says cannot be read from the air: it bears the name the game has there.
+// What stands at the main gate and in the yards across 소성로: the two low walls with the name
+// of the university, the guard's booth, planters and posts; the roof and the houses of the
+// petrol station and of the closed one beside it. Shapes and colours follow five photographs.
+// No firm is named. The shield on both walls stays plain: its emblem is not ours to draw. The
+// eastern wall bears the name the game has there; what it really says no photograph shows.
 // Heights count from the ground under each corner.
 
 const at = ([x, z]) => ({ x, z }), ring = points => points.map(at), wall = (p, q) => wallFrom(at(p), at(q)), UP = [0, 1, 0];

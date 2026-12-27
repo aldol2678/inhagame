@@ -3,19 +3,18 @@ import { between, facetted, mix, thick } from './library-frame.js';
 import { RIM } from './north-stand.js';
 import { cageRing, CAGE_HIGH, fenceSolids, FLOOR, inStadium, side, stadiumOf } from './sports-ground.js';
 
-// The western side of the stadium, which today's game closes with a wall, read from an
-// aerial photograph of November 2026 with the lines of the football pitch for a ruler
-// (sports-ground.js): good to about one unit, two at the far end of the car park. From
-// the south there are a caged pitch as low as the stadium, with cars right behind it and
-// above; six low steps of stone up to a beige pavement; the covered stand on a podium
-// with stairs to both sides in its middle; and more steps as far as the slope of
-// north-stand.js. Beyond the pavement lies 비룡주차장, whose asphalt is as high as the rim.
+// The western side of the stadium, which the game closes with a wall, read from an aerial
+// photograph of November 2026 with the lines of the football pitch for a ruler: good to about
+// one unit, two at the far end of the car park. From the south: a caged pitch as low as the
+// stadium, with cars behind and above it; six low steps of stone up to a beige pavement; the
+// covered stand on a podium with stairs to both sides in its middle; and more steps as far as
+// the slope of north-stand.js. Beyond the pavement lies 비룡주차장, as high as the rim.
 //
-// `u` and `v` are those of the stadium, heights count from its floor, which is as high as
-// the lawns beside the canal. It lies .9 under the ground plan of the game, so the hills
-// are .9 high under all of this. This module gives the hills (westLift, baked by
-// scripts/bake-anime-lift.mjs), what is drawn above or below them, how high people walk,
-// and what stops them. No photograph shows the gate of the pitch nor the rear of the stand.
+// `u` and `v` are those of the stadium (sports-ground.js), heights count from its floor, as
+// high as the lawns beside the canal. It lies .9 under the plan of the game, so the hills are
+// .9 high under all of this. This gives the hills (westLift, see bake-anime-lift.mjs), what is
+// drawn above or below them, how high people walk, and what stops them. No photograph shows
+// the gate of the pitch nor the rear of the stand.
 
 const freeze = rows => Object.freeze(rows.map(Object.freeze)), clamp = t => Math.min(1, Math.max(0, t));
 

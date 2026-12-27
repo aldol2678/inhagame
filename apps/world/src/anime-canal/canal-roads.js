@@ -1,11 +1,9 @@
 import { CANAL_FRAME } from './pool-frame.js';
 
-// The ways around the canal and its four lawns as they really run, read off the
-// newest official aerial photograph after it was laid flat on the plan; road marks
-// that three other photographs show as well tie it down to about half a metre. The
-// game has the same ways, but the two beside the canal are half as wide again and a
-// little aslant there, the lanes across the lawns are wider too, and the road from
-// the fork to the gate is narrower.
+// The ways around the canal and its four lawns, read off the newest official aerial photograph;
+// road marks that three others show as well tie it down to about half a metre. The game has the
+// same ways, but the two beside the canal are half as wide again and a little aslant there, the
+// lanes across the lawns are wider too, and the road from the fork to the gate is narrower.
 // Pure data: the ground, the plants and the guide read it.
 
 const { center, along } = CANAL_FRAME;

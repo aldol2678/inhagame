@@ -2,16 +2,16 @@ import { between, mix, thick } from './library-frame.js';
 import { GALLERY, hallAt, RISE, slantAt } from './student-hall.js';
 
 // The yard before the wing of 학생회관, read from a photograph taken from straight above and
-// checked with four others. A broad stair of nineteen low steps climbs from the asphalt under
-// the wing, below the flight of its gallery, to a covered floor before the glazed rooms. A
-// turquoise wall with openings screens that floor from 인경호; the ground before it rises
-// towards 하이테크센터. Beside the stair stands a rack for bicycles, along the wall four cars.
+// checked with four others. Under the wing a broad stair of nineteen low steps climbs from the
+// asphalt to a covered floor before the glazed rooms. A turquoise wall with openings screens
+// that floor from 인경호; the ground before it rises towards 하이테크센터. Beside the stair
+// stands a rack for bicycles, along the wall four cars.
 //
-// Places are metres in the frame of the building (student-hall.js), heights campus units
-// above the floor of its rooms. The stair is as long as the real one and half a metre wider;
-// the wall is two metres shorter, as the wing of the game is, with everything on it in the
-// same proportion, and the ground before it rises by .8 units instead of 1.15, to meet the lane.
-// What lies on the covered floor cannot be seen on any photograph: it is left plain.
+// Places are metres in the frame of the building (student-hall.js), heights campus units above
+// the floor of its rooms. The stair is half a metre wider than the real one; the wall is two
+// metres shorter, as the wing of the game is, and the ground before it rises by .8 units
+// instead of 1.15, to meet the lane. No photograph shows what lies on the covered floor: it is
+// left plain.
 
 const freeze = rows => Object.freeze(rows.map(Object.freeze)), rect = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 /** How the ground rises along the front of the wing, and its height at a place there. */

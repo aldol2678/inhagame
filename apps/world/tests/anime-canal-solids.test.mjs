@@ -2,16 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { OBSTACLES, WORLD_BOUNDS } from '../src/campus-layout.js';
+import { overPondWater } from '../src/landmark-detail-layout.js';
 import { WALK_SHAPE } from '../src/player-dimensions.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
 import { triangulatePolygon } from '../src/reality-adapter.js';
+import { studentCampusGroundHeight } from '../src/student-center-runtime.js';
 import { hallAt } from '../src/anime-canal/student-hall.js';
 import { STAIR_WAY, WALK_PART } from '../src/anime-canal/student-yard.js';
 import { campusObstacles, cameraObstaclesNear, cameraSafeFraction, canOccupy, moveAroundObstacles, resolveHeight } from '../src/world-collision.js';
 
 // What nobody walks through while the look is shown, and that nothing of it is left afterwards.
 await nullApp();
-const [{ addedSolids, createSolids, keptSolids }, { campusNavPolylines }, { CAGES, FENCES, inStadium, side, STAND }, spawn, transit, { createMiniMapDataSource }, { rightWay }, { fiveWay }, { createWorldResumeStore }, { ownGroundHeight, roadviewGroundHeight }] = await Promise.all([
+const [{ addedSolids, createSolids, keptSolids }, { campusNavPolylines }, { CAGES, FENCES, inStadium, side, STAND }, spawn, transit, { createMiniMapDataSource }, { rightWay }, { fiveWay }, { createWorldResumeStore, validateResumeRecord }, { ownGroundHeight, roadviewGroundHeight }] = await Promise.all([
   import('../src/anime-canal/solids.js'), import('../src/navigation/campus-navigation.js'), import('../src/anime-canal/sports-ground.js'),
   import('../src/campus-spawn.js'), import('../src/mobility/transit-runtime.js'), import('../src/minimap/minimap-data.js'), import('../src/anime-canal/hall-back.js'), import('../src/anime-canal/five-front.js'),
   import('../src/lobby/world-resume.js'), import('../src/roadview-layout.js')
@@ -159,6 +161,61 @@ test('whoever stands in a house when the look begins walks out of it first', () 
   assert.ok(campusObstacles(player).includes(house), 'which closes behind them');
   solids.destroy();
   assert.equal(campusObstacles(player), OBSTACLES);
+});
+
+test('whoever goes on at a place kept long ago begins beside what stands there today, on the ground as it is now', () => {
+  const man = { x: 0, y, z: -98 }, lobby = { ...man }, down = createSolids({ solids: all, getPlayerPosition: () => man, setPlayerPosition: (x, y, z) => Object.assign(man, { x, y, z }) });
+  /** The lobby lets somebody go on at a place; gives back where the first picture shows them. */
+  const goOn = (x, z, at = y + ownGroundHeight(x, z), onCampus = true) => { Object.assign(man, { x: 0, y, z: 200 }); down.follow(null, 0, false); Object.assign(man, { x, y: at, z }); down.follow(null, 0, onCampus); return { ...man, off: Math.hypot(man.x - x, man.z - z) }; };
+  const stands = p => canOccupy(p) && Math.abs(p.y - y - (studentCampusGroundHeight(p.x, p.z, p.y - y) ?? roadviewGroundHeight(p.x, p.z))) < 1e-9;
+  const untouched = ({ off, y: now }, at = y) => off === 0 && now === at;
+  /** How far the camera gets from somebody before a wall holds it, in the worst of twelve directions, or in the best. */
+  const camera = (p, pick = Math.min) => pick(...Array.from({ length: 12 }, (_, k) => { const a = k / 6 * Math.PI, eye = [p.x, p.y - .35, p.z], to = [p.x + Math.sin(a) * 3, eye[1] + 1.2, p.z + Math.cos(a) * 3]; return cameraSafeFraction(eye, to) * Math.hypot(3, 1.2); }));
+  // Before the look stands there nobody is moved, and neither is whoever waits in the lobby.
+  assert.ok(untouched(goOn(134.37, 10.23)));
+  Object.assign(man, lobby); down.setActive(true); down.follow(null, 0, true);
+  assert.deepEqual(man, lobby);
+  // In the low wall of the ramp before 학생회관, as it was found.
+  assert.equal(validateResumeRecord({ version: 1, x: 134.37, y: 1.15, z: 10.23, yawDeg: 0, cameraYaw: 0, savedAt: 1 }).state, 'VALID');
+  assert.ok(!canOccupy({ x: 134.37, y: y + roadviewGroundHeight(134.37, 10.23), z: 10.23 }));
+  const ramp = goOn(134.37, 10.23, 1.15);
+  assert.ok(stands(ramp) && ramp.off > 0 && ramp.off < 3, JSON.stringify(ramp));
+  assert.ok(camera(ramp) > .6, 'and sees themselves, whichever way the camera looks');
+  // In a light well behind 본관, where there is room but no way out; and where all is solid under the terrace of 학생회관.
+  const well = goOn(36.9, 22.4), deck = goOn(140.9, -3.6);
+  assert.ok(canOccupy({ x: 36.9, y: y + roadviewGroundHeight(36.9, 22.4), z: 22.4 }) && stands(well) && well.off > 0 && well.off < 4, JSON.stringify(well));
+  assert.ok(stands(deck) && deck.off === 0 && deck.y > y + 1.5, JSON.stringify(deck));
+  // Right beside the new wall there is room, but the camera would be pushed into whoever stands there: half a step is enough.
+  const beside = { x: 133.7, y: y + roadviewGroundHeight(133.7, 9.6), z: 9.6 }, back = goOn(133.7, 9.6);
+  assert.ok(canOccupy(beside) && camera(beside, Math.max) < .6 && stands(back) && camera(back, Math.max) > 2 && back.off < .5, JSON.stringify(back));
+  // Wherever else a visit may have ended: nobody overlaps anything, floats or sinks.
+  let places = 0, moved = 0;
+  for (let x = WORLD_BOUNDS.minX + 5; x < WORLD_BOUNDS.maxX; x += 13) for (let z = WORLD_BOUNDS.minZ + 5; z < WORLD_BOUNDS.maxZ; z += 13) {
+    if (overPondWater(x, z) || !canOccupy({ x, y: y + ownGroundHeight(x, z), z }, WALK_SHAPE, OBSTACLES)) continue;
+    const p = goOn(x, z); places++; if (p.off) moved++;
+    assert.ok(stands(p) && p.off < 24, `${x} ${z}: ${JSON.stringify(p)}`);
+  }
+  assert.ok(places > 700 && moved > places * .05 && moved < places * .25, `${moved} of ${places}`);
+  // The rooms of 학생회관 are the game's, a boat is no place to be moved from, and other spaces have places of their own.
+  const room = [], water = [];
+  for (let x = 100; x < 175; x += 1.7) for (let z = -40; z < 60; z += 1.7) { if (studentCampusGroundHeight(x, z, 0) !== null) room.push([x, z]); if (overPondWater(x, z)) water.push([x, z]); }
+  assert.ok(room.length > 50 && water.length > 50);
+  for (const [x, z] of [...room, ...water].filter((_, i) => i % 9 === 0)) assert.ok(untouched(goOn(x, z, y), y), `${x} ${z}`);
+  assert.ok(untouched(goOn(134.37, 10.23, 1.15, false), 1.15));
+  // The rule sees who is set down more than six units off. The lobby stands before the gate: nothing around it is new.
+  Object.assign(man, lobby); down.follow(null, 0, true);
+  for (let r = .5; r <= 6; r += .5) for (let k = 0; k < 40; k++) {
+    const x = r * Math.cos(k / 20 * Math.PI), z = -98 + r * Math.sin(k / 20 * Math.PI);
+    if (canOccupy({ x, y: y + ownGroundHeight(x, z), z }, WALK_SHAPE, OBSTACLES)) assert.ok(canOccupy({ x, y, z }) && roadviewGroundHeight(x, z) === ownGroundHeight(x, z), `${x} ${z}`);
+  }
+  // The look comes late: whoever stands there steps aside with it, whoever flies or sits does not.
+  for (const [at, moves] of [[1.15, true], [6, false], [1.02, false]]) {
+    down.setActive(false); Object.assign(man, { x: 134.37, y: at, z: 10.23 }); down.setActive(true); down.follow(null, 0, true);
+    assert.equal(man.x !== 134.37, moves, `at ${at}`);
+  }
+  down.setActive(false);
+  assert.ok(untouched(goOn(134.37, 10.23)));
+  assert.equal(campusObstacles(man), OBSTACLES);
 });
 
 test('a long fence holds the camera where it stands, not in the empty ground in line with it', () => {

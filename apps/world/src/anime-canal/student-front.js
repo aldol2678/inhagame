@@ -5,20 +5,18 @@ import { within } from './real-map.js';
 import { ANNEXE, COLUMNS, CORNER, DOOR_PILLARS, EAST, END, FIFTH, FOURTH, LANDINGS, PIERS, PILLARS, PINK, SHAFT, THIRD, TIER, TOP, WALLS, WEST, WING, endRing, hallAt, hallOf, landingRing, shaftEnd, spiralAt, spiralOf } from './student-hall.js';
 import { gallerySolids, YARD_FLOORS, yardHigh } from './student-yard.js';
 
-// Before 학생회관, read from the same photographs as the house. A pale curved band at the
-// edge of the square leads down seven low steps to the shops, whose dark glass stands half
-// a storey deep behind beige piers and under the edge of the terrace; beside the steps a
-// ramp winds down between low walls. The broad stair climbs from the square over a landing
-// to the terrace, and that landing goes on around the tip of the pink wall as a court in
-// front of the wing, with its own low steps towards the pond and a fan of steps up to the
-// terrace. A narrow stair in the south-west leads up beside the tall end. The yard before the
-// wing, beyond the passage, is planned in student-yard.js.
+// Before 학생회관, read from the same photographs as the house. A pale curved band at the edge
+// of the square leads down seven low steps to the shops, whose dark glass stands half a storey
+// deep behind beige piers under the terrace; beside the steps a ramp winds down between low
+// walls. The broad stair climbs over a landing to the terrace, and that landing goes on around
+// the tip of the pink wall as a court before the wing, with low steps towards the pond and a
+// fan of steps up to the terrace. A narrow stair leads up beside the tall end. The yard before
+// the wing is planned in student-yard.js.
 //
-// Places are metres in the frame of the building (student-hall.js). Heights count here from
-// the lawns beside the canal. The square of the look lies as high as it always did; the
-// rooms of the game lie half a unit lower than that, which is as deep as the shops can lie
-// without new floors: really it is a third deeper. How high people walk is given as slopes
-// over the middle of the treads.
+// Places are metres in the frame of the building (student-hall.js), heights count from the
+// lawns beside the canal. The rooms of the game lie half a unit lower than the square, which
+// is as deep as the shops can lie without new floors: really it is a third deeper. How high
+// people walk is given as slopes over the middle of the treads.
 
 const P = spiralAt, clamp = t => Math.min(1, Math.max(0, t)), freeze = rows => Object.freeze(rows.map(Object.freeze));
 /** The floor of the rooms, the square, the court at the stair and the terrace. */

@@ -4,12 +4,11 @@ import { DREAM_TERRACE, DREAM_YARD, dreamAt } from './house-annexes.js';
 import { LEVEL, PAINT, along, beside, curve, rounded } from './road-tools.js';
 import { hallAt } from './student-hall.js';
 
-// The square before the student hall, the road at its southern end, the lane behind
-// the house and the little wood across the road, read off two aerial photographs of
-// November that were laid flat on the plan; the two agree within a metre. There the
-// road lies one to two metres south of where the open map has it. The guide follows
-// the map, so everything on the road is laid half way between the two. What stands
-// at a house follows the house of the game.
+// The square before the student hall, the road at its southern end, the lane behind the house and
+// the little wood across the road, read off two aerial photographs of November, which agree within
+// a metre. There the road lies one to two metres south of where the open map has it. The guide
+// follows the map, so everything on the road is laid half way between the two. What stands at a
+// house follows the house of the game.
 
 /** The planted island between the yard beside 드림센터1 and the road. */
 const YARD_ISLAND = [[144, -23.7], [151, -27.1], [149.4, -30.7], [143.3, -30]];

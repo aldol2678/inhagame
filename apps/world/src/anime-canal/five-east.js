@@ -1,19 +1,16 @@
 import { wallFrom } from './building-shapes.js';
 import { between, facetted, mix } from './library-frame.js';
 
-// The strip between the eastern wing of 5호관 and 60주년기념관, read from an aerial
-// photograph whose camera was solved, a second one of 2025 and two pictures of the
-// campus guide. In the southern corner a paved yard lies level with the doors of 5호관,
-// with stairs down to the cars. North of it a narrow lawn runs along the foot of the wing,
-// half a storey below the way: a hedge stands on the edge between them, and a side door
-// is reached over a landing. Beside the way there are five shelters of dark steel and
-// brown slats. The way itself is as high as the foot of 60주년기념관 and climbs with it.
+// The strip between the eastern wing of 5호관 and 60주년기념관, read from two aerial photographs
+// and two pictures of the campus guide. In the southern corner a paved yard lies level with the
+// doors of 5호관, with stairs down to the cars. North of it a narrow lawn runs along the foot of
+// the wing, half a storey below the way, with a hedge on the edge between them and a landing to
+// a side door. Beside the way stand five shelters of dark steel and brown slats. The way is as
+// high as the foot of 60주년기념관 and climbs with it.
 //
 // `u` runs north along the wing from its southern corner, `v` out towards 60주년기념관.
-// Heights count from the lawns beside the canal. One unit is about two metres.
-//
-// The southern half was measured. How far the shelters, trees and lamps of the northern half
-// lie from the wing is known to about two units, the heights to about half of one.
+// Heights count from the lawns beside the canal. The southern half was measured; in the
+// northern one places are known to about two units, heights to about half of one.
 
 const X = 16.6, Z = 65;
 /** The wing as a wall that is seen from the way. */

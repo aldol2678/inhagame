@@ -17,13 +17,12 @@ import { finish } from './steps.js';
 import { hallAt } from './student-hall.js';
 import { STAIR_WAY, WALK_PART } from './student-yard.js';
 
-// Where the guide of the map may lead while the look is on: every path it knows
-// today, joined with the real streets around the campus. The game's own network is
-// taken as it is, but for two roads behind 본관: one runs a few metres farther from
-// the house here, the other is a path through a grove; for the lane from the gate to
-// 6·9호관, which lies south of the lawn here instead of crossing it; for the walk
-// along the northern shore of 인경호, which lies nearer to the water; and for the beginning of
-// the walk to the back gate, where the stair under the wing of 학생회관 stands.
+// Where the guide of the map may lead while the look is on: every path it knows today, joined with
+// the real streets around the campus. The game's own network is taken as it is, but for two roads
+// behind 본관, one a few metres farther from the house, the other a path through a grove; the lane
+// from the gate to 6·9호관, which lies south of the lawn instead of crossing it; the walk along the
+// northern shore of 인경호, nearer to the water; and the beginning of the walk to the back gate, where
+// the stair under the wing of 학생회관 stands.
 
 const CELL = 16, MEET = .6;            // squares of the ground, and how near two lines lie that are meant to touch
 const RIM = 1, CLEAR = .3;             // how far a street keeps from the edge of the world, and a walker from a wall

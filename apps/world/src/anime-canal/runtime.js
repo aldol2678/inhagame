@@ -73,7 +73,7 @@ function putBack(work) { try { work(); } catch (error) { console.warn('Anime can
 
 /** Makes everything, showing nothing. Whatever was made is destroyed again when a step fails or the job is closed. */
 function* lookSteps(world) {
-  const { app, pictures, chunkRenderer: { base, parent }, camera, lightEntity, environment, getSnowAccumulation = () => 0, getPlayerPosition, getGraphicsTier } = world;
+  const { app, pictures, chunkRenderer: { base, parent }, camera, lightEntity, environment, getSnowAccumulation = () => 0, getPlayerPosition, setPlayerPosition, getGraphicsTier } = world;
   const { scope } = app.graphicsDevice, made = [], keep = thing => { made.push(thing); return thing; };
   const undo = () => { for (const thing of made.reverse()) putBack(() => thing.destroy()); };
   let whole = false;
@@ -114,7 +114,7 @@ function* lookSteps(world) {
     const facades = keep(yield* animeFacadeSteps({ base, streamed: parent, covered: ground.covers, isDrawnAnew }));
 
     const station=keep(createStationModel({app,plan:stationPlan}));
-    const solids = keep(createSolids({ hills: !!lift, getPlayerPosition, solids:[...addedSolids({hills:!!lift}),...stationSolids(stationPlan)] }));
+    const solids = keep(createSolids({ hills: !!lift, getPlayerPosition, setPlayerPosition, solids:[...addedSolids({hills:!!lift}),...stationSolids(stationPlan)] }));
     yield;
     const mapView = world.screenMaps ? [keep(yield* mapViewSteps({...world,extraGuideSolids:stationSolids(stationPlan)}))] : [];      // both maps on the screen
     yield;
@@ -231,7 +231,7 @@ function runLook({
     lift?.setGain(raised ? weight : 0);
     lift?.follow(dt);
     const view = viewOf(camera, device.width / Math.max(1, device.height), lift?.raise);
-    for (const part of parts) part.follow?.(view, dt);
+    for (const part of parts) part.follow?.(view, dt, stage.enabled);
     takeOverLayers();
     lift?.fit();
     const { right, up } = view;

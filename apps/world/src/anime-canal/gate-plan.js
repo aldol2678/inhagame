@@ -7,12 +7,10 @@ import { groundPaint } from './ground-kinds.js';
 import { EVENING_EDGE } from './house-annexes.js';
 import { LEVEL, PAINT, along, rounded } from './road-tools.js';
 
-// The ground at the main gate: 소성로 between its real kerbs with its two crossings,
-// the mouth of the gate with its islands, the red half-moon for people on foot, the
-// lane to 6·9호관, and the yards across the street. Read off aerial photographs that
-// were laid flat on the plan (gate-front.js). Words that cannot be read there are
-// left out: one before the crossing in the lane out, one in the bay of the street and
-// one in the yard of the petrol station.
+// The ground at the main gate: 소성로 between its real kerbs with its two crossings, the mouth of
+// the gate with its islands, the red half-moon for people on foot, the lane to 6·9호관, and the
+// yards across the street. Read off aerial photographs (gate-front.js). Three words on the road
+// that cannot be read there are left out.
 
 const at = streetAt, WHITE = PAINT.white, END = STREET_END + .7;
 /** A line of points with a second one beside it. */

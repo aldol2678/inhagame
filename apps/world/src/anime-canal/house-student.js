@@ -5,12 +5,11 @@ import { ANNEXE, BACK, BANDS, BEHIND, COLUMNS, DOOR_PILLARS, EAST, END, FIFTH, F
 import { PORCH } from './student-yard.js';
 import { CREAM, DARK, INSIDE, PAINTED, PINK_WALL, ROOF, ROOFED, SOFFIT, STEP, STONE, WHITE, cream, hallKit, stone, white } from './student-kit.js';
 
-// 학생회관. People walk through its two lower floors, so every wall, stair, bench and counter
-// in there stays where it is and only gets the colours of the photographs. Nobody reaches
-// what lies higher: the galleries that step back one above the other, the walls of glass
-// behind them, the tall end, the stair around the pink wall and the wing stand where
-// student-hall.js puts them. What lies before the house is drawn in house-student-front.js.
-// Places are metres in the frame of the building, heights campus units above its floor.
+// 학생회관. People walk through its two lower floors, so every wall, stair, bench and counter in
+// there stays where it is and only gets the colours of the photographs. Nobody reaches what lies
+// higher: it stands where student-hall.js puts it. What lies before the house is drawn in
+// house-student-front.js. Places are metres in the frame of the building, heights campus units
+// above its floor.
 
 const COLOR = Object.freeze({
   concrete: STONE, warm: CREAM, wall: CREAM, oldWall: CREAM, culture: CREAM, service: CREAM, dark: DARK, terrace: ROOFED, floor: '#d2c4a6', shop: '#c2b58f',

@@ -1,22 +1,20 @@
 import { MAIN_HALL_APPROACH, hallPoint } from '../main-hall-approach.js';
 import { between, ease, facetted, mix, thick } from './library-frame.js';
 
-// The ground behind 본관 as it really lies, read from aerial photographs. A road
-// runs along the foot of a bank, with cars on both sides. Between it and the house
-// lie two paved terraces half a floor above the road; between these the great hall
-// stands out to the rear. A bridge leads from the square before 2호관 into the upper
-// floor of that hall, and below the bridge people walk through. On the western side
-// a lane with parked cars goes down beside the house, on the eastern one a path,
-// which climbs back to the road over a stair beside the lawn of 우남호 (aircraft.js).
-// The house is a little deeper in the open map than in the photographs, so the
-// terraces begin further back here and are not quite as wide.
+// The ground behind 본관, read from aerial photographs. A road with cars on both sides runs
+// along the foot of a bank; between it and the house lie two paved terraces half a floor
+// higher, parted by the great hall that stands out to the rear. A bridge leads from the square
+// before 2호관 into the upper floor of that hall, and people walk through below it. West of
+// the house a lane with parked cars goes down, east of it a path, which climbs back to the
+// road over a stair beside the lawn of 우남호 (aircraft.js). The house is a little deeper in
+// the open map, so the terraces begin further back here and are not quite as wide.
 //
-// `u` runs along the front of the house from its middle, `b` backwards from it.
-// Heights count from the lawns beside the canal. One unit is about two metres.
+// `u` runs along the front of the house from its middle, `b` backwards from it. Heights
+// count from the lawns beside the canal.
 //
-// In the flat game all of this is one plane. This module gives the hills (backLift,
-// baked by scripts/bake-anime-lift.mjs) and how high people walk above them
-// (backWalk) while the look is shown; the two together are the terraces.
+// In the flat game all of this is one plane. This gives the hills (backLift, see
+// bake-anime-lift.mjs) and how high people walk above them (backWalk) while the look is
+// shown; the two together are the terraces.
 
 const { frame } = MAIN_HALL_APPROACH;
 export const backAt = (u, b) => hallPoint(u, -b);

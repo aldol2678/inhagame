@@ -2,16 +2,13 @@ import { FACILITIES } from '../campus-facilities.js';
 import { wallFrom } from './building-shapes.js';
 import { KIND } from './ground-kinds.js';
 
-// The stadium and the courts around it, measured in seven aerial photographs of
-// 2025 and 2026 with the depth of the floor taken into account; they agree to
-// about three metres. What lies inside the stadium and west of it was read once more
-// in one of November 2026 with the lines of the football pitch for a ruler, whose
-// penalty and goal areas have the sizes of the rules: to about one unit there. The
-// game draws its running track smaller than it is and about ten metres further west,
-// and lacks the caged pitches. Here all of them stand at their real places; paint,
-// posts and the maps on the screen read them from this file. The outlines of the
-// grounds are the game's own, which are those of the open map. Places are [x, z]
-// pairs in campus units.
+// The stadium and the courts around it, measured in seven aerial photographs of 2025 and 2026,
+// which agree to about three metres. What lies inside the stadium and west of it was read once
+// more in one of November 2026 with the lines of the football pitch for a ruler: to about one
+// unit there. The game draws its running track smaller and about ten metres further west, and
+// lacks the caged pitches. Here all of them stand at their real places; paint, posts and the
+// maps on the screen read them from this file. The outlines of the grounds are the game's own,
+// which are those of the open map. Places are [x, z] pairs in campus units.
 
 const pairs = id => FACILITIES.find(f => f.id === id).rings[0].map(({ x, z }) => [x, z]);
 export const STADIUM_RING = pairs('fac_stadium'), BASKET_RING = pairs('fac_basketball'), TENNIS_RING = pairs('fac_tennis'), SOUTH_RING = pairs('fac_south_court');

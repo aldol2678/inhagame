@@ -1,19 +1,16 @@
 import { moved, wallFrom } from './building-shapes.js';
 import { LANE_MOUTH } from './canal-roads.js';
 
-// The main gate and both sides of 소성로 before it as they really lie: kerbs,
-// islands, the guard's booth, the two low walls with the name of the university, and
-// the yards across the street. Read off three aerial photographs laid flat on the
-// plan, good to about half a metre; heights are good to about one metre.
+// The main gate and both sides of 소성로 before it: kerbs, islands, the guard's booth, the two
+// low walls with the name of the university, and the yards across the street. Read off three
+// aerial photographs, places to about half a metre, heights to about one.
 //
-// 소성로 has a frame of its own: `s` runs east along the middle line of the game's
-// road from where that begins, `n` north of it. The game has the street straight and
-// ten units wide. Really its middle lies up to two units farther south, and so do the
-// crossings, which stand where people wait for the light. At both ends the kerbs come
-// back to those of the game.
+// 소성로 has a frame of its own: `s` runs east along the middle line of the game's road from
+// where that begins, `n` north of it. The game has the street straight and ten units wide.
+// Really its middle lies up to two units farther south, and so do the crossings, which stand
+// where people wait for the light. At both ends the kerbs come back to those of the game.
 //
-// This module holds places only: the ground is laid by gate-plan.js, what stands on
-// it is drawn by house-gate.js.
+// This holds places only: gate-plan.js lays the ground, house-gate.js draws what stands on it.
 
 const STREET = wallFrom({ x: -37.38, z: -85.11 }, { x: -37.38 + .8725, z: -85.11 - .4887 });
 /** A place of the street as [x, z]. */

@@ -1,14 +1,13 @@
 import { airframe, mix } from './air-kit.js';
 import { BACK_LINE, backAt } from './hall-back.js';
 
-// 우남호, the old transport aircraft on the lawn beside 본관. Two aerial photographs
-// show it some seven metres west of where the game has it, with its nose straight
-// towards the canal and its tail to the ground. Its shape follows the type (a
-// DC-3 of 29 by 20 metres), its colours the photographs. While the look is shown
-// it stands here, on flat ground as well as on the hills.
+// 우남호, the old transport aircraft on the lawn beside 본관. Two aerial photographs show it some
+// seven metres west of where the game has it, its nose straight towards the canal, its tail to
+// the ground. Its shape follows the type (a DC-3 of 29 by 20 metres), its colours the
+// photographs. While the look is shown it stands here, on flat ground as well as on the hills.
 //
-// `u` and `b` as in hall-back.js: the aircraft points against `b`. Heights count
-// from the ground under its wheels; one unit is about two metres.
+// `u` and `b` as in hall-back.js: the aircraft points against `b`. Heights count from the ground
+// under its wheels.
 
 const MIDDLE = 35.5, SIDES = [1, -1];
 /** Where it stands, how wide a place it needs, and where people stop to look at it. */

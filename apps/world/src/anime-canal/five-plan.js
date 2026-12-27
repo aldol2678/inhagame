@@ -1,12 +1,11 @@
 import { FIVE_BEDS, FIVE_RINGS, fiveAt as at, LANE_KERB } from './five-front.js';
 import { LEVEL, PAINT, rounded } from './road-tools.js';
 
-// The ground before 5호관: the one-way lane with its slanting bays, the beds below the
-// walls, the tiled entrance with a crossing and stairs down to the avenue, the raised
-// crossing at the mouth of the link road; and the court. Places are [u, v] along the
-// street front and behind it (five-front.js), read off an aerial photograph that was
-// laid flat on the plan. There the house, its lane and the café lie some two units
-// farther back than in the game; everything here is measured from the wall.
+// The ground before 5호관: the one-way lane with its slanting bays, the beds below the walls,
+// the tiled entrance with a crossing and stairs down to the avenue, the raised crossing at the
+// mouth of the link road; and the court. Places are [u, v] along the street front and behind it
+// (five-front.js), read off an aerial photograph. There the house, its lane and the café lie
+// some two units farther back than in the game; everything here is measured from the wall.
 
 const ring = places => places.map(([u, v]) => at(u, v)), box = (u0, u1, v0, v1) => ring([[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
 /** Grass or soil where the game has asphalt. */
