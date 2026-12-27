@@ -1,6 +1,6 @@
 import { shownTower } from '../biryong/biryong-layout.js';
 import { OBSTACLES, WORLD_BOUNDS } from '../campus-layout.js';
-import { campusNavGraphData, createCampusNavigation, isNavigationBarrier } from '../navigation/campus-navigation.js';
+import { playerNavGraphData, createCampusNavigation, isNavigationBarrier } from '../navigation/campus-navigation.js';
 import { NAV_EDGE_KIND, createNavGraph, largestNavComponent } from '../navigation/nav-graph.js';
 import { ROUTE_MODE, createRouteSolver, polylineLength } from '../navigation/route-solver.js';
 import { overPondWater } from '../landmark-detail-layout.js';
@@ -117,7 +117,7 @@ function inside(points) {
 
 /** The joined network in the form of nav-graph.js. */
 export function* guideGraphSteps({extraSolids=[], hills=true}={}) {
-  const today = campusNavGraphData(), solid = yield* solidPlaces(extraSolids, hills);
+  const today = playerNavGraphData(), solid = yield* solidPlaces(extraSolids, hills);
   yield;
   const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares(), nodeOf = p => nodes.find(node => away(node, p) < MEET), todays = place => nodeOf(backAt(...place));
   const gaps = [...NO_WAYS.map(line => line.map(todays)), NO_LANE.map(place => nodeOf(spot(place))), WALK_PART.map(place => nodeOf(hallAt(...place)))];

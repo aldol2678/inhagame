@@ -56,24 +56,7 @@ export function campusNavPolylines() {
     lines.push({id:path.id,kind:NAV_EDGE_KIND.PATH,source:'MAIN_HALL_APPROACH',points:path.points});
   }
   for (const road of BACK_ROADS) {
-    const id = `back_gate_${road.osmWayId}`, meta = { kind: NAV_EDGE_KIND.ROAD, source: "BACK_ROADS" };
-    if (road !== BACK_STREET_SEGMENTS[0].road) {
-      lines.push({ id, ...meta, points: road.vertices });
-      continue;
-    }
-    // The road centre is a solid median. Both sides need their own walk line so
-    // a player alongside a rail snaps to the same side in either direction.
-    const stations = [0, BACK_CROSSING_STATION, ...BACK_STREET_SEGMENTS.map(s => s.end)].sort((a, b) => a - b);
-    const offset = road.width / 4;
-    for (const side of [-offset, offset]) {
-      lines.push({ id: side < 0 ? id : `${id}_shops`, ...meta, points: stations.map(s => streetPoint(s, side)) });
-    }
-    // Retain the original junctions and zebra crossing only where the rail
-    // leaves clearance for the turn, including the guide's waypoint lookahead.
-    for (const [i, s] of stations.entries()) {
-      if (BACK_STREET_RAILS.some(r => s > r.station - offset && s < r.station + r.w + offset)) continue;
-      lines.push({ id: `${id}_cross_${i}`, ...meta, points: [-offset, 0, offset].map(side => streetPoint(s, side)) });
-    }
+    lines.push({ id: `back_gate_${road.osmWayId}`, kind: NAV_EDGE_KIND.ROAD, source: "BACK_ROADS", points: road.vertices });
   }
   for (const road of BACK_APPROACH_ROADS) {
     lines.push({ id: road.id, kind: NAV_EDGE_KIND.ROAD, source: "BACK_APPROACH_ROADS", points: road.vertices });
@@ -155,21 +138,54 @@ export function canConnectCampusJunction(a, b, context = {}) {
   return true;
 }
 
-let cachedData = null;
-let cachedGraph = null;
-// Serialized campus graph (the World Editor-facing form), pruned to the routable component.
-export function campusNavGraphData() {
-  cachedData ??= largestNavComponent(buildNavGraph({
-    polylines: campusNavPolylines(),
+function buildCampusData(polylines) {
+  return largestNavComponent(buildNavGraph({
+    polylines,
     mergeTolerance: CAMPUS_NAV_TOLERANCE.merge,
     junctionTolerance: CAMPUS_NAV_TOLERANCE.junction,
     canConnect: canConnectCampusJunction
   }));
-  return cachedData;
+}
+
+let cachedData, cachedGraph;
+// The editor, plant placement and NPC schedules use authored road centrelines.
+export function campusNavGraphData() {
+  return cachedData ??= buildCampusData(campusNavPolylines());
 }
 export function campusNavGraph() {
-  cachedGraph ??= createNavGraph(campusNavGraphData());
-  return cachedGraph;
+  return cachedGraph ??= createNavGraph(campusNavGraphData());
+}
+
+// Only player guidance follows the lanes of the divided road. Replacing its
+// centreline before building preserves joins to the existing gate approaches.
+let playerData, playerGraph;
+export function playerNavGraphData() {
+  if (playerData) return playerData;
+  const road = BACK_STREET_SEGMENTS[0].road;
+  const id = `back_gate_${road.osmWayId}`;
+  const lines = campusNavPolylines();
+  const index = lines.findIndex(line => line.id === id);
+  const { kind, source } = lines[index];
+  const lanes = [];
+  // The road centre is a solid median. Both sides need their own walk line so
+  // a player alongside a rail snaps to the same side in either direction.
+  const stations = [0, BACK_CROSSING_STATION, ...BACK_STREET_SEGMENTS.map(s => s.end)].sort((a, b) => a - b);
+  const offset = road.width / 4;
+  for (const side of [-offset, offset]) {
+    lanes.push({ id: side < 0 ? id : `${id}_shops`, kind, source, points: stations.map(s => streetPoint(s, side)) });
+  }
+  // Retain the original junctions and zebra crossing only where the rail
+  // leaves clearance for the turn, including the guide's waypoint lookahead.
+  for (const [i, s] of stations.entries()) {
+    if (BACK_STREET_RAILS.some(r => s > r.station - offset && s < r.station + r.w + offset)) continue;
+    lanes.push({ id: `${id}_cross_${i}`, kind, source, points: [-offset, 0, offset].map(side => streetPoint(s, side)) });
+  }
+
+  lines.splice(index, 1, ...lanes);
+  return playerData = buildCampusData(lines);
+}
+function playerNavGraph() {
+  return playerGraph ??= createNavGraph(playerNavGraphData());
 }
 
 // Building POIs are footprint centres; guidance ends at the doorway/forecourt players use.
@@ -189,7 +205,7 @@ const POI_APPROACH = Object.freeze({
   ...(libraryFront ? { "poi.jungseok": Object.freeze({ x: libraryFront.x, z: libraryFront.z, arrivalRadius: 6 }) } : {})
 });
 
-export function createCampusNavigation({ graph = campusNavGraph(), solverOptions = {} } = {}) {
+export function createCampusNavigation({ graph = playerNavGraph(), solverOptions = {} } = {}) {
   const solver = createRouteSolver(graph, solverOptions);
 
   // Default approach: the walkway point nearest the POI, arriving within the footprint reach.
