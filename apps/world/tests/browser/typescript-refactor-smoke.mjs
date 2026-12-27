@@ -1,7 +1,7 @@
 import { enableBiryongEntryForQa } from './biryong-entry-qa-fixture.mjs';
 // Offline actual campus boot, movement and navigation. No live backend.
 import assert from 'node:assert/strict';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {startSmoke,TIMEOUT_MS} from './harness.mjs';
 const output=process.env.REFACTOR_QA_OUTPUT||'test-results/typescript-refactor';
 await mkdir(output,{recursive:true});
@@ -11,7 +11,7 @@ const only=process.env.REFACTOR_VIEWPORT;
 for(const [name,viewport,mobile] of [['desktop',{width:1280,height:720},false],['portrait',{width:390,height:844},true]]){
  if(only&&name!==only)continue;
  const result={name,viewport,mobile,status:'RUNNING',steps:[]};report.push(result);
- const smoke=await startSmoke({worldRoot,viewport,contextOptions:{deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile}});
+ const smoke=await startSmoke({worldRoot,viewport,contextOptions:{deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,acceptDownloads:true}});
       await enableBiryongEntryForQa(smoke);
  try{
   const page=await smoke.context.newPage(),fatal=smoke.watch(page);
@@ -69,6 +69,40 @@ for(const [name,viewport,mobile] of [['desktop',{width:1280,height:720},false],[
     const debug=await page.evaluate(()=>{const d=window.__INHAGAME_P0__,s=d.getStatus();return {renderer:s.renderer,space:s.space,focus:s.inputFocus,maps:["minimap","fullMap"].every(k=>Object.hasOwn(s,k)),separate:!!window.__INHA_WORLD_RUNTIME_DIAGNOSTICS__?.status};});
     assert.equal(debug.renderer,"WebGL2");assert.equal(debug.space,"campus");assert.equal(debug.focus.movement,true);assert.equal(debug.maps,true);assert.equal(debug.separate,true);
     result.steps.push("debug-status-readback");console.log(name,"commerce/social/debug cycles");
+  }
+
+  if(process.env.REFACTOR_ENV_PHOTO_CHECK==="1"){
+    // Actual preview-only environment API: synthetic local weather, no real-world writes.
+    const setWeather=async value=>{
+      await page.evaluate(w=>window.__INHAGAME_ENVIRONMENT__.setWeather(w,{immediate:true}),value);
+      await page.waitForFunction(w=>window.__INHAGAME_ENVIRONMENT__.status().targetWeather.toUpperCase()===w,value.toUpperCase(),{timeout:TIMEOUT_MS});
+    };
+    await setWeather('rain');result.steps.push('environment-rain');
+    await setWeather('snow');result.steps.push('environment-snow');
+    await setWeather('clear');result.steps.push('environment-clear');
+    assert.ok(await page.evaluate(()=>window.__INHAGAME_SKY__?.status()&&window.__INHAGAME_WORLD_TIME_HUD__?.status()));
+    const phone=page.locator('#phone-toggle');await (mobile?phone.tap():phone.click());
+    await expectFocus('smartphone',false);
+    const cameraApp=page.locator('.smartphone-app[data-app-id="camera"]');
+    await (mobile?cameraApp.tap():cameraApp.click());
+    await page.waitForFunction(()=>window.__INHAGAME_P0__.photoMode.active,null,{timeout:TIMEOUT_MS});
+    await expectFocus('photo-mode',false);result.steps.push('phone-camera-handoff');
+    const shape=await page.locator('#application').evaluate(c=>({width:c.width,height:c.height}));
+    const shutter=page.locator('[data-photo-control="capture"]');
+    const [download]=await Promise.all([page.waitForEvent('download',{timeout:TIMEOUT_MS}),mobile?shutter.tap():shutter.click()]);
+    const path=output+'/'+name+'-photo.png';await download.saveAs(path);
+    assert.equal(await download.failure(),null);
+    const png=await readFile(path);
+    assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
+    assert.equal(png.readUInt32BE(16),shape.width);assert.equal(png.readUInt32BE(20),shape.height);
+    await page.waitForFunction(()=>!window.__INHAGAME_P0__.getStatus().photoMode.panel.busy,null,{timeout:TIMEOUT_MS});
+    result.steps.push('guest-photo-png');
+    const photoClose=page.locator('[data-photo-control="close"]');await (mobile?photoClose.tap():photoClose.click());
+    await page.waitForFunction(()=>!window.__INHAGAME_P0__.photoMode.active && window.__INHAGAME_P0__.smartphone.shell.state==='HOME',null,{timeout:TIMEOUT_MS});
+    await expectFocus('smartphone',false);result.steps.push('photo-return-to-phone');
+    const phoneClose=page.getByRole('button',{name:'스마트폰 닫기',exact:true});await (mobile?phoneClose.tap():phoneClose.click());
+    await expectFocus(null,true);result.steps.push('phone-focus-release');
+    console.log(name,'environment and photo/phone cycle');
   }
 
   // Real World guest panels, same shared client, no login or server mutations.

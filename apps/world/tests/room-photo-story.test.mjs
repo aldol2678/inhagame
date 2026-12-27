@@ -121,8 +121,13 @@ test('integration preserves local-only metadata and exact image-loaded album com
   const phone = await readFile(new URL('../src/phone/smartphone.js', import.meta.url), 'utf8');
   const story = await readFile(new URL('../src/rooms/room-photo-story.js', import.meta.url), 'utf8');
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
-  assert.match(main, /roomStoryTicket: roomPhotoStory\?\.ticket\(\)/);
-  assert.match(main, /onAlbumViewed: record => roomPhotoStory\?\.albumViewed\(record\)/);
+  const bindings = await readFile(new URL("../src/photo/world-photo-bindings.js", import.meta.url), "utf8");
+  assert.match(main, /getCaptureContext: photoBindings\.getCaptureContext/);
+  assert.match(main, /onCaptured: photoBindings\.onCaptured/);
+  assert.match(bindings, /roomStoryTicket: d\.roomPhotoStory\(\)\?\.ticket\(\)/);
+  assert.match(bindings, /d\.roomPhotoStory\(\)\?\.captured\(stored, context\.roomStoryTicket\)/);
+  assert.match(main, /onAlbumViewed: phoneBindings\.albumViewed/);
+  assert.match(bindings, /albumViewed: \(record\) => d\.roomPhotoStory\(\)\?\.albumViewed\(record\)/);
   assert.match(phone, /at===uiEpoch&&!destroyed&&image.naturalWidth>0\)onAlbumViewed\(record\)/);
   assert.doesNotMatch(story, /fetch\(|\.rpc\(|localStorage|indexedDB|sendBeacon|save\(/);
   assert.match(css, /room-photo-story-card[^}]*max-height: calc\(100dvh - 32px\)[^}]*overflow-y: auto/s);

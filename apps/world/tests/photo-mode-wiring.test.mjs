@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 const html = await readFile(new URL('../campus/index.html', import.meta.url), 'utf8');
+const photoBindings = await readFile(new URL('../src/photo/world-photo-bindings.js', import.meta.url), 'utf8');
 const frame = await readFile(new URL('../src/runtime/world-frame-stages.js', import.meta.url), 'utf8');
 const readbacks = (await readFile(new URL('../src/runtime/world-frame-readbacks.ts', import.meta.url), 'utf8')).replace(/\bd\./g, '');
 const updateStart = main.indexOf('app.on("update", (dt) => {\n  if (worldFrameStages.handleGuardedFrame(dt)) return;');
@@ -48,13 +49,17 @@ test('lifecycle validates before transition early returns and never persists the
 });
 
 test('the rig reuses the gameplay camera collision authority and the existing expression/account teardown', () => {
-  assert.match(main, /obstacles: \(\) => orbit\.indoor \? orbit\.indoor\.obstacles : orbit\.outdoorObstacles/);
-  assert.match(main, /floorHeight: \(x, z\) => \{[\s\S]*controller\.space\?\.groundHeight\?\.\(x, z\)/);
-  assert.match(main, /requestPose: \(\) => seats\.isSeated \? "seated" : requestEmote\("photo_pose"\)/);
-  assert.match(main, /region: biryongRealm\?\.inBiryong === true \? "biryong" : "campus"/);
-  assert.match(main, /getMouseLook: \(\) => \(\{ sensitivity: orbit\.mouseSensitivity, invertY: orbit\.invertMouseY \}\)/);
+  for (const key of ['obstacles','floorHeight','requestPose','getState','getMouseLook'])
+    assert.match(main, new RegExp(key + ': photoBindings\\.' + key));
+  assert.match(photoBindings, /obstacles: \(\) => d\.orbit\.indoor \? d\.orbit\.indoor\.obstacles : d\.orbit\.outdoorObstacles/);
+  assert.match(photoBindings, /floorHeight\(x, z\) \{[\s\S]*d\.controller\.space\?\.groundHeight\?\.\(x, z\)/);
+  assert.match(photoBindings, /requestPose: \(\) => d\.seats\.isSeated \? "seated" : d\.requestEmote\("photo_pose"\)/);
+  assert.match(photoBindings, /region: d\.biryongRealm\(\)\?\.inBiryong === true \? "biryong" : "campus"/);
+  assert.match(photoBindings, /getMouseLook: \(\) => \(\{ sensitivity: d\.orbit\.mouseSensitivity, invertY: d\.orbit\.invertMouseY \}\)/);
   assert.match(main, /online\.onIdentity\(\(identity\) => \{\s*photoMode\.close\("lifecycle"\)/);
-  assert.match(main, /photoModePanel\.destroy\(\); photoInput\.destroy\(\); photoMode\.destroy\(\);/);
+  assert.match(main, /photoBindings\.pageHide\(event, photoMode, photoModePanel, photoInput\)/);
+  assert.match(photoBindings, /mode\.close\("lifecycle"\);[\s\S]*panel\.destroy\(\);\s*input\.destroy\(\);\s*mode\.destroy\(\);/);
+
 });
 
 test('photo export uses the existing app canvas and the panel owns its capture lifecycle', async () => {

@@ -34,9 +34,11 @@ test('main has no Student Center HUD/entrance/vendor entry and still closes inva
   const { readFileSync } = await import('node:fs');
   const { createWorldFrameStages } = await import('../src/runtime/world-frame-stages.js');
   const source = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /shopButton|shopEntry|createShopEntryCompatibility|createStudentVendorInteraction|guideStudentCenterShops/);
-  assert.match(source, /studentCenterVendors: false/);
-  assert.doesNotMatch(source, /getShopRoutes:/);
+  const startup = readFileSync(new URL('../src/runtime/world-npc-startup.js', import.meta.url), 'utf8');
+  assert.match(source, /return loadWorldNpcRuntime\(\{/);
+  assert.doesNotMatch(source + startup, /shopButton|shopEntry|createShopEntryCompatibility|createStudentVendorInteraction|guideStudentCenterShops/);
+  assert.match(startup, /studentCenterVendors: false/);
+  assert.doesNotMatch(source + startup, /getShopRoutes:/);
   assert.match(source, /if \(worldFrameStages\.handleGuardedFrame\(dt\)\) return;/);
   for (const cause of ['access', 'room', 'realm', 'lobby', 'transition', 'mount', 'combat', 'valid']) {
     let closes = 0, statusReads = 0;
