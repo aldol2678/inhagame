@@ -1,12 +1,14 @@
 import { HALL_LANE, HALL_ROAD, YARD_BED } from './campus-ways.js';
+import { KIND } from './ground-kinds.js';
+import { DREAM_TERRACE, DREAM_YARD, dreamAt } from './house-annexes.js';
 import { LEVEL, PAINT, along, beside, curve, rounded } from './road-tools.js';
+import { hallAt } from './student-hall.js';
 
-// The square before the student hall, the road at its southern end, the lane behind
-// the house and the little wood across the road, read off two aerial photographs of
-// November that were laid flat on the plan; the two agree within a metre. There the
-// road lies one to two metres south of where the open map has it. The guide follows
-// the map, so everything on the road is laid half way between the two. What stands
-// at a house follows the house of the game.
+// The square before the student hall, the road at its southern end, the lane behind the house and
+// the little wood across the road, read off two aerial photographs of November, which agree within
+// a metre. There the road lies one to two metres south of where the open map has it. The guide
+// follows the map, so everything on the road is laid half way between the two. What stands at a
+// house follows the house of the game.
 
 /** The planted island between the yard beside 드림센터1 and the road. */
 const YARD_ISLAND = [[144, -23.7], [151, -27.1], [149.4, -30.7], [143.3, -30]];
@@ -19,13 +21,23 @@ const steps = '소/방/차/전/용';                  // one letter behind the o
 /** Under all of it there is no lawn, neither on the flat nor on the low hump of the game's ground here. */
 const OLD_LAWN = [[131.6, -35.2], [131.9, -33], [136.4, -23.9], [138.9, -21.2], [144, -20.6], [153.4, -26.6], [156.1, -28.6], [158.2, -29.6], [158.4, -40.4], [152, -46.4], [140, -46], [133, -40.4]];
 
+/** A place in metres in the frame of the house, on the campus. */
+const at = (x, z) => { const place = hallAt(x, z); return [place.x, place.z]; }, field = ring => ring.map(place => at(...place));
+/** Between the asphalt of the square and the plane trees runs a strip of brick: both of its edges. The game has a promenade twice as wide there, which gives way. */
+const STRIP = [[[-40, 30.2], [-34.9, 30.3], [-21.5, 31.1], [-8.6, 32.6], [5.3, 33.2], [18.7, 33.5], [31.6, 33.6], [36.1, 33.5]], [[-40, 32.4], [-34.9, 32.8], [-21.5, 33.6], [-8.6, 34.9], [5.3, 35.6], [18.7, 35.9], [31.6, 36.4], [36.3, 36.5]]];
+const PROMENADE = [{ kind: KIND.brick, paint: '#cd957c' }, { kind: KIND.plaza, paint: '#d9ccb0' }];
+
 function square(s) {
-  const [start, ...rest] = HALL_ROAD, north = beside(HALL_ROAD, -HALF + .1);
-  s.area(PAINT.lane, [north[0], [124.7, -8.4], [133.7, 10.4], [137, 14], [142, 6], [143, -10.6], [145.4, -13.6], [143.9, -17.2], ...north.slice(1, 4).reverse()], LEVEL.road);
+  const [start, ...rest] = HALL_ROAD, north = beside(HALL_ROAD, -HALF + .1), [inner, outer] = STRIP;
+  s.clear(field([[-40, 25.5], [-8.6, 28], [19, 28], [31.6, 29.4], [38.6, 28.6], [39.6, 37], [18.7, 37], [-8.6, 36], [-40, 33.4]]), PROMENADE);
+  s.area(PAINT.lane, [north[0], [124.7, -8.4], ...field([...inner, outer.at(-1), [36.3, 37.4], [37.4, 39.3], [37.4, 29.6], [38.3, 28.9], [38.3, 27.2], [28.4, 26.5], [20.8, 26.5], [6, 15], [-14, 13], [-35.5, 1.5]]), [143, -10.6], [145.4, -13.6], [143.9, -17.2], ...north.slice(1, 4).reverse()], LEVEL.road);
+  s.area(PAINT.brick, field([...inner, ...[...outer].reverse()]), LEVEL.road);
   s.strip(PAINT.road, [along(start, rest[0]).at(6), ...rest.slice(0, 4), [153.4, -25.1]], -HALF, HALF, LEVEL.lot);
   // Up to the terrace, the entrance and the bed of 드림센터.
   s.area(PAINT.road, [[125.9, -11.3], [128.6, -12.4], [134, -15.4], [141.5, -19.4], [144, -20.6], [138.9, -21.2], [133.7, -17.7], [127.2, -14.5], [126, -13]], LEVEL.lot);
-  s.line([[121.6, -6.9], [129.5, -10.9], [133.5, -3.6]], { ...YELLOW, width: .13 });
+  // A yellow line leads from the stair beside the tall end around two bays for disabled people and on to the road.
+  s.line([at(-39.5, 4.4), at(-39.4, 12.7), at(-55.3, 12.6), at(-55.2, 33.6)], { ...YELLOW, width: .13 });
+  s.bays(at(-39, 6.1), at(-45.8, 6.1), { deep: 2.2, pitch: 1.7, blue: [0, 1], share: 0 });
   for (const out of [0, .2]) s.line(beside([[129, -15.1], [133.6, -17.5]], out), { ...YELLOW, width: .07 });
   s.word('차량진입금지', [125.4, -11.75], [124.9, -12.62], { size: .5, high: 1.3, gap: .26, paint: PAINT.yellow });
   // The place for the fire brigade; the white words inside it could not be read on any photograph.
@@ -77,10 +89,13 @@ function yard(s) {
   s.area(PAINT.yard, [[138.9, -21.2], [144, -20.6], [153.4, -26.6], [151.7, -27.9], [150.2, -33.7], [147.6, -35.5], [136, -36.7], [131.6, -35.2], [131.9, -33], [135.5, -23.7], [136.2, -22.3], [137.7, -21]], LEVEL.road);
   s.area(PAINT.leaves, [[151.7, -27.9], [153.4, -26.6], [156.1, -28.6], [163.9, -32.8], [163.1, -34.8], [158.4, -40.4], [159, -42.8], [152, -46.4], [140, -46], [133, -40.4], [131.6, -35.2], [136, -36.7], [147.6, -35.5], [150.2, -33.7]], .03);
   s.bed(rounded(YARD_ISLAND, .6), PAINT.leaves, .14); s.bed(curve([x, z], radius, 0, 337.5, 15), PAINT.leaves, .18);
-  // Before the entrance grey slabs, at the corner dark shrubs, along the wall a strip of soil; two cars stand beside it.
-  s.area(PAINT.cobble, [[127.2, -14.5], [128, -16.6], [133.3, -19.45], [133.7, -17.7]], LEVEL.paving);
+  // Before both doors grey slabs, at the corner and along the wall shrubs in beds; two cars stand beside them.
+  const { us: [from], set, end } = DREAM_TERRACE, back = (u, out) => { const place = DREAM_YARD.at(u, out); return [place.x, place.z]; };
+  s.area(PAINT.cobble, [[127.2, -14.5], dreamAt(from, end[1][1]), dreamAt(from, set), dreamAt(.95, -4.6), [133.3, -19.45], [133.7, -17.7]], LEVEL.paving);
   s.bed(rounded([[134.1, -18], [138.5, -20.6], [138.6, -21.6], [136.5, -23.3], [135.7, -20.8], [133.8, -19.7]], .35), PAINT.leaves, .14);
-  s.area(PAINT.leaves, [[135.6, -20.7], [136.4, -23.7], [131.9, -33], [129.9, -35.2], [128.2, -35.7]], LEVEL.paving);
+  s.bed([back(0, 0), back(1.2, 1.3), back(4.1, 2.1), back(9.8, 2.1), back(9.8, 0)], PAINT.leaves, .1);
+  s.area(PAINT.cobble, [back(9.9, 2.1), back(14, 2.1), back(14, 0), back(13.7, 0), back(13.7, -.9), back(10.1, -.9), back(10.1, 0), back(9.9, 0)], LEVEL.paving);
+  s.area(PAINT.leaves, [back(14, 0), back(14, 2.1), [136.4, -23.7], [135.6, -20.7]], LEVEL.paving);
   for (const u of [5.4, 8.2]) s.park([wall.at(u, -.15), wall.at(u, -1.15), wall.at(u + 2.4, -1.15), wall.at(u + 2.4, -.15)]);
   const kerb = along(YARD_ISLAND[0], YARD_ISLAND[1]);
   for (const u of [1.6, 4.9]) s.park([kerb.at(u, -.35), kerb.at(u, -1.35), kerb.at(u + 2.4, -1.35), kerb.at(u + 2.4, -.35)]);

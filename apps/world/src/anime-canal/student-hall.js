@@ -1,83 +1,103 @@
 import { studentConnectedFrame } from '../student-center-frame.js';
 
-// 학생회관 above and beside the two floors people walk through, read from four
-// aerial photographs: decks that step back towards the square of 비룡탑, a long
-// flat top, a tall end with a round corner, the pink stair and the low wing on
-// pillars. Places are metres in the frame of the building (x along its front, z
-// towards the pond), heights campus units above its floor. The open map draws the
-// house eight metres longer than the photographs, and the walls people know follow
-// the map: the places in between are stretched to it. The lower decks reach less
-// far out than the real ones, so that stairs and terrace keep the sky over them.
+// 학생회관 above the two floors people walk through, read from nine photographs of 2025 and 2026: five storeys of decks that
+// step back towards the square of 비룡탑, the tall end with its half round front, the open stair around a pink wall, and the
+// wing. What lies before the house is planned in student-front.js.
+//
+// Places are metres in the frame of the building (x along its front, z towards the pond), heights campus units above its
+// floor. The house of the game is eight metres longer than the real one and six to eight metres nearer to the pond: places
+// in between are stretched along the front, the stair is pushed together by up to three metres.
 
-/** Where a deck begins, the floor on it, the top of its parapet. */
+/** Where a deck begins, the floor on it, the top of its parapet. The terrace is that of the game. */
 export const TIER = Object.freeze({
-  terrace: [1.3, 2.02, 2.5], third: [4.42, 5.14, 5.5], fourth: [6.7, 7.4, 7.8], top: [8.85, 11.7, 12.1], wing: [4.42, 6.9, 7.3]
+  terrace: [1.5, 2.0225, 2.55], third: [4.42, 4.76, 5.3], fourth: [6.45, 6.8, 7.4], fifth: [8.15, 8.95, 9.5], top: [10.4, 12.75, 13.15], wing: [5.73, 8.6, 9]
 });
-/** The tall end: its roof over the round corner, and where the slanted glass behind it ends. */
-export const END = Object.freeze({ low: 12.5, high: 14.3, slope: [-3.9, -8.8], back: -14.2, west: -45.7, east: -40.5, center: [-42.8, -3.3], radius: 2.8 });
+const frame = studentConnectedFrame();
+/** A place of the building on the campus, and a place of the campus in the building. */
+export const hallAt = (x, z) => { const [a, , b] = frame.toWorld([x, 0, z]); return { x: a, z: b }; };
+export const hallOf = (x, z) => { const [a, , b] = frame.toLocal([x, 0, z]); return [a, b]; };
 
-export const TOP = [[33.7, 6.8], [15.2, 6.2], [4.9, -4.7], [-10.8, -4.3], [-40.5, -.4], [-40.5, -10], [-32.3, -10.3], [-32.2, -13.4], [-28.1, -17], [-.4, -16.9], [13.8, -18.4], [34.6, 1.6]];
-export const FOURTH = [[15.2, 9.5], [3.7, 9.5], [-9.9, -4.6], [-40.5, -.45], [-40.5, -14.2], [-44.5, -14.2], [-44.5, -17.3], [-38.9, -16.6], [-37.8, -18.1], [2.6, -20], [13.8, -18.4], [34.6, 1.6], [33.7, 6.8], [15.2, 6.2]];
-export const THIRD = [[15.6, 11.3], [-4, 11.3], [-13.2, 1.2], [-40.5, -.4], [-40.5, -14.2], [-44.5, -14.2], [-44.5, -18.6], [-29.6, -18.6], [-29.6, -20.6], [-19.9, -20.6], [-19.9, -29], [22.9, -29], [22.9, -26.8], [25.3, -26.8], [25.3, -20.3], [30.3, -20.3], [30.3, -4.5], [41.6, -4.5], [41.6, 6], [15.6, 6]];
+// ------------------------------------------------------------- the open stair --
+
+const TIP = [7.15, 25.6], OUT = [-.6965, .7176];
+/** The frame of the stair: `s` metres out along the pink wall, from the middle of the upper landing; `t` metres to its south-western side. */
+export const spiralAt = (s, t) => [TIP[0] + OUT[0] * s - OUT[1] * t, TIP[1] + OUT[1] * s + OUT[0] * t];
+export const spiralOf = (x, z) => [OUT[0] * (x - TIP[0]) + OUT[1] * (z - TIP[1]), -OUT[1] * (x - TIP[0]) + OUT[0] * (z - TIP[1])];
+/** The pink wall: half as thick, where it ends in the house, its top; and its outer end between two heights, farther out the lower it stands. */
+export const PINK = Object.freeze({ half: .4, inner: -14.7, high: 10.7, tips: Object.freeze([[-.6, 3.42, 6], [3.42, 5.42, 5.2], [5.42, 7.65, 2.6], [7.65, 10.7, 0]].map(Object.freeze)) });
+/** Flights run between these two distances from the wall, on both of its sides; the landings are half round. */
+export const FLIGHT = Object.freeze([.4, 3]), ROUND = 3.1;
+/** The landings from below: the middle of the round, underside, floor and top of the parapet; and the flights that lead on into the house as [from, to, the floor they reach]: up on the south-western side, down on the other. */
+export const LANDINGS = Object.freeze([
+  { at: 5.2, under: 3.42, floor: 3.81, top: 4.4, up: [2.6, -1.6, 4.76], down: [2.6, -4, 2.0225] },
+  { at: 2.6, under: 5.42, floor: 5.85, top: 6.4, up: [1.4, -2.8, 6.8], down: [1.4, -3.2, 4.76] },
+  { at: 0, under: 7.65, floor: 8, top: 8.6, up: [0, -4.2, 8.95], down: [0, -4.8, 6.8] }
+].map(Object.freeze));
+/** The outline of a landing from its north-eastern corner around its front to the south-western one, `by` metres inside its edge. */
+export const landingRing = ({ at, up: [from] }, by = 0, steps = 12) => {
+  const r = ROUND - by, arc = Array.from({ length: steps + 1 }, (_, k) => { const a = (k / steps - .5) * Math.PI; return spiralAt(at + Math.cos(a) * r, Math.sin(a) * r); });
+  return from === at ? arc : [spiralAt(from, -r), ...arc, spiralAt(from, r)];
+};
+
+// ----------------------------------------------------------------- the decks --
+
+const P = (s, t) => spiralAt(s, t), MOUTH = [...FLIGHT].reverse();
+/** Where a flight of the stair arrives: the two corners of its last step, seen from the deck on its left and its right. */
+const arrival = (s, side) => (side > 0 ? FLIGHT : MOUTH).map(t => P(s, t * side));
+/** The back of the house from the tall end to the passage: the edge of the third floor, whose walls stand on the ground but where people walk out of the rooms. */
+export const BACK = [[-38.4, -14.4], [-44.5, -14.4], [-44.5, -18.6], [-29.6, -18.6], [-29.6, -20.6], [-19.9, -20.6], [-19.9, -29], [22.9, -29], [22.9, -26.8], [25.3, -26.8], [25.3, -20.3], [30.3, -20.3], [30.3, -4.5], [41.6, -4.5], [41.6, 6]];
+/** Rings of the decks, from the wing along the front to the tall end; `open`: the edges where a flight arrives, `inner`: those inside the house. */
+export const THIRD = Object.freeze({
+  ring: [[17, 23.7], ...arrival(-3.2, -1), P(-4, 0), ...arrival(-1.6, 1), [4.8, 20.4], [-7.2, 19.9], [-16.1, 4.1], [-25, -1], [-38.4, -1.4], ...BACK, [16.2, 6]], open: [1, 4], inner: [2, 3, 10, 11, 24, 25, 26]
+});
+export const FOURTH = Object.freeze({
+  ring: [[17, 23.7], ...arrival(-4.8, -1), P(-4.8, .4), ...arrival(-2.8, 1), [6.1, 20.4], [2.5, 20.3], [-18.9, -.2], [-20.3, -1.5], [-38.4, -1.9], [-38.4, -14.2], [-44.5, -14.2], [-44.5, -17.3], [-38.9, -16.6], [-37.8, -18.1], [2.6, -20], [13.8, -18.4], [34.6, 1.6], [33.7, 6.8], [15.9, 6.2]], open: [1, 4], inner: [2, 3, 11, 12, 17, 18, 19, 20]
+});
+/** The fifth lies before the wall of the top floor; behind their south-western halves both walls are one. */
+export const FIFTH = Object.freeze({ ring: [...arrival(-4.2, 1), [11, 17.3], [-12.5, -5.6], [-10.8, -4.3], [4.9, -4.7], [15.2, 6.2], [17.1, 14.8]], open: [0], inner: [3, 4, 5, 6, 7] });
+export const TOP = [[33.7, 6.8], [15.2, 6.2], [4.9, -4.7], [-10.8, -4.3], [-12.5, -5.6], [-38.4, -5.6], [-38.4, -10], [-32.3, -10.3], [-32.2, -13.4], [-28.1, -17], [-.4, -16.9], [13.8, -18.4], [34.6, 1.6]];
+/** The walls behind the decks, from the stair to the tall end: on the terrace, on the third and on the fourth floor. */
+export const WALLS = Object.freeze({
+  terrace: [[-14.5, 3.4], [-20.4, .5], [-22.3, -1.5], [-29.6, -1.5], [-29.6, -3.9], [-35.4, -3.9]],
+  third: [[16.2, 16.1], [6.4, 16.1], [-.5, 14.4], [-18.3, -3.4], [-38.4, -3.6]], fourth: [[17.4, 11], [7.1, 10.9], [-11, -7.5], [-38.4, -8.4]]
+});
+/** Bands of darker slabs across the decks: a place on each, its direction, and the two lines it runs between. On the third they lead out from the pillars, on the fourth they follow the pillars both ways. */
+const OUTWARD = [-1, 1], [, , T0, T1] = WALLS.third, [, G0, G1, G2] = WALLS.fourth, edge = ({ ring }, i) => [ring[i], ring[i + 1]];
+export const BANDS = Object.freeze({
+  third: [[[-3.95, 10.95], OUTWARD, [T0, T1], edge(THIRD, 7)], [[-11.44, 3.46], OUTWARD, [T0, T1], edge(THIRD, 7)], [[-18.5, -3.6], OUTWARD, [T0, T1], edge(THIRD, 8)]],
+  fourth: [
+    [[4.9, 0], [0, 1], [G0, G1], edge(FOURTH, 6)], [[-3.3, 0], [0, 1], [G0, G1], edge(FOURTH, 7)], [[-11.1, 0], [0, 1], [G1, G2], edge(FOURTH, 7)], [[-18.8, 0], [0, 1], [G1, G2], edge(FOURTH, 7)], [[-25.9, 0], [0, 1], [G1, G2], edge(FOURTH, 9)],
+    [[0, 10.3], [1, 0], [G0, G1], edge(FOURTH, 7)], [[0, 3.4], [1, 0], [G0, G1], edge(FOURTH, 7)]
+  ]
+});
+/** Behind the top floor a gallery at the level of the fifth one lies over that of the fourth; both end at the stair tower. */
+export const BEHIND = Object.freeze({ ring: [[-38.4, -10], [-38.4, -14.2], [-44.5, -14.2], [-44.5, -17.3], [-38.9, -16.6], [-37.8, -18.1], [5.6, -20.1], [1.4, -16.9], [-28.1, -17], [-32.2, -13.4], [-32.3, -10.3]], inner: [0, 1, 6, 7, 8, 9, 10], heights: [8.15, 8.75, 9.65] });
+/** The room at the head of the stairs, and the piers beside it: between them the terrace goes on to the doors of the cafeteria. */
+export const CORNER = [[-4, 13.4], [-4, 17.8], [3.3, 18.7], [4.9, 17.2], [4.9, 13.4]], PIERS = [[-8.1, 11], [-11.7, 7.2]];
+
+// ------------------------------------------------------- the wing and the ends --
+
 export const WING = [[15.6, 12.4], [15.9, 22.6], [20.6, 27.3], [37.8, 27.1], [48.1, 37.6], [67.2, 37.6], [66.9, 26.1], [72.9, 26.1], [72.6, 19.3], [66.2, 19.3], [66.2, -1.9], [41.6, -1.7], [41.6, 8], [33.6, 7.4], [33.7, 6.8], [15.2, 6.2]];
-/** Closed down to the ground: beside the terrace at the tall end, between the pink stair and the passage, and beyond the passage. */
-export const WEST = [[-31, -.7], [-40.5, -.7], [-40.5, -14.2], [-44.5, -14.2], [-44.5, -18.6], [-31, -18.6]];
-export const MIDDLE = [[16, 11.45], [16.2, 22.4], [20.8, 26.9], [28.6, 26.8], [28.6, 11.45]];
-/** The same block above the terrace, where the railing stands before it. */
-export const MIDDLE_ABOVE = [[16, 12.4], ...MIDDLE.slice(1, 4), [28.6, 12.4]];
+/** Closed down to the ground: behind the terrace at the tall end, between the pink stair and the passage with a shop set back under the wing, and beyond the passage. */
+export const WEST = [[-29.6, -3.9], [-38.4, -3.9], [-38.4, -14.4], [-44.5, -14.4], [-44.5, -18.6], [-29.6, -18.6]];
+export const MIDDLE = [[16, 11.45], [16.2, 22.4], [20.8, 26.9], [23.7, 26.85], [23.7, 24], [28.6, 24], [28.6, 11.45]];
+export const EAST = [[38.2, 1.2], [41.6, 1.2], [41.6, -1.7], [66.2, -1.9], [66.2, 19.3], [72.6, 19.3], [72.9, 26.1], [64.8, 26.1], [48.4, 24.2], [38.2, 12.2]];
 /** A small annexe behind the tall end, and the lower part beside it. */
 export const ANNEXE = Object.freeze({ tall: [[-44.5, -18.6], [-40.3, -18.6], [-40.3, -21.3], [-44.5, -21.3]], low: [[-40.3, -18.6], [-38.2, -18.6], [-38.2, -20.9], [-40.3, -20.9]], heights: [5.2, 2.6] });
-export const EAST = [[38.2, 1.2], [41.6, 1.2], [41.6, -1.7], [66.2, -1.9], [66.2, 19.3], [72.6, 19.3], [72.9, 26.1], [64.8, 26.1], [48.4, 24.2], [38.2, 12.2]];
-/** Columns under the deck over the terrace, and pillars under the wing. */
-export const COLUMNS = [[9.6, 10.4], [-7.2, 5.7], [-12.7, 1.3], [-19.7, .7], [-25, .5], [-30.7, .3]];
-export const PILLARS = [[39.6, 18], [45, 24.15], [51, 30.6], [57, 31.05], [63.7, 31.18], [49.6, 35.8], [58, 36.4], [66, 36.4]];
-
+/** Under the slanted front of the wing: `t` metres along it from the passage, `by` metres behind it. */
+export const slantAt = (t, by) => [37.8 + .7003 * t + .7139 * by, 27.1 + .7139 * t - .7003 * by];
+/** An open gallery between the wing and the ground, beyond the passage: its ring, underside, floor and top of its parapet. */
+export const GALLERY = Object.freeze({ ring: [slantAt(6.8, 1), [37.82, 25.7], [38.2, 12.2], [48.4, 24.2], slantAt(6.8, 3.1)], open: [4], inner: [2], heights: [2.33, 2.85, 3.42] }), LINTEL = 5.05;
+/** From it a flight climbs on along the slanted front, `by` metres behind it, to a landing at the corner that reaches to `end`; heights of the landing. The broad stair of student-yard.js leads through below. */
+export const RISE = Object.freeze({ by: Object.freeze([1, 3.1]), from: 6.8, to: 10.4, end: 14.25, many: 10, heights: Object.freeze([3.1, 3.58, 4.17]) });
+/** Pillars under the wing: square ones beyond the passage, the last four in its front, and three round ones before the shop. */
+export const PILLARS = [[39.6, 18], [45, 24.15], [51, 30.6], [57, 31.05], [63.7, 31.18], [43.2, 31.1], [48.5, 36.5], [58, 35.9], [66, 35.9]], COLUMNS = [[33.5, 26.6], [30.1, 26.5], [26.8, 26.4]];
+/** Pillars behind the house where one walks out of the rooms under the floor above. */
+export const DOOR_PILLARS = [[-26.4, -20.3], [-23.1, -20.3], [-20.2, -20.9], [25, -26.5], [25, -21]];
+/** The tall end: half round towards the pond, with a low roof there and a slanted white one that climbs to the high back. */
+export const END = Object.freeze({ low: 13.85, high: 15.25, slope: [-4.2, -8.8], back: -14.4, west: -45, east: -38.4, center: [-41.7, -2], radius: 3.3 });
+export const endRing = (steps = 10) => [...Array.from({ length: steps + 1 }, (_, k) => { const a = k / steps * Math.PI; return [END.center[0] + Math.cos(a) * END.radius, END.center[1] + Math.sin(a) * END.radius]; }), [END.west, END.back], [END.east, END.back]];
 /** The stair tower at the back: a long body across the top, with a round end that stands on the ground. */
-export const SHAFT = Object.freeze({ body: [[13.35, -25.3], [11.9, -20.2], [13.6, -18.9], [3.3, -9.1], [-2.35, -14.2]], center: [11.25, -27.9], radius: 2.1, roof: 14, high: 14.4 });
+export const SHAFT = Object.freeze({ body: [[13.35, -25.3], [11.9, -20.2], [13.6, -18.9], [3.3, -9.1], [-2.35, -14.2]], center: [11.25, -27.9], radius: 2.1, roof: 15.5, high: 15.9 });
 /** Points of its round end between two angles in degrees, from its north-eastern side to its south-western one. */
 export const shaftEnd = (from = 0, to = 180, steps = 8) => Array.from({ length: steps + 1 }, (_, k) => { const a = (from + (to - from) * k / steps) * Math.PI / 180; return [SHAFT.center[0] + Math.cos(a) * SHAFT.radius, SHAFT.center[1] - Math.sin(a) * SHAFT.radius]; });
-
-const [tip, inner] = [[11.4, 26.2], [15.4, 12.6]], long = Math.hypot(inner[0] - tip[0], inner[1] - tip[1]), way = [(inner[0] - tip[0]) / long, (inner[1] - tip[1]) / long];
-/** The pink wall the open stair winds around: `s` metres from its tip towards the house, `t` metres to its south-western side. */
-export const PINK = Object.freeze({ long, half: .55, high: 9.3, reach: 3.2, turn: .6, landings: [1, 3.55, 6.25], flights: [13.2, 14.9, 16.6], from: 6.5 });
-export const pinkAt = (s, t) => [tip[0] + way[0] * s + way[1] * t, tip[1] + way[1] * s - way[0] * t];
-/** The outer edge of a landing, from the side of the wing around the tip of the wall to the side of the terrace. */
-export const landingEdge = (reach = PINK.reach, steps = 10) => [
-  pinkAt(4.6, -reach), ...Array.from({ length: steps + 1 }, (_, k) => { const a = (k / steps - .5) * Math.PI; return pinkAt(PINK.turn - Math.cos(a) * reach, Math.sin(a) * reach); }), pinkAt(PINK.from, reach)
-];
-/** The outline of the tall end, its round corner in `steps` pieces. */
-export const endRing = (steps = 5) => [
-  [END.east, -.4], ...Array.from({ length: steps + 1 }, (_, k) => { const a = k / steps * Math.PI / 2; return [END.center[0] - Math.sin(a) * END.radius, END.center[1] + Math.cos(a) * END.radius]; }), [END.west, END.back], [END.east, END.back]
-];
-
-const { toWorld } = studentConnectedFrame();
-/** A place of the building on the campus. */
-export const hallAt = (x, z) => { const [a, , b] = toWorld([x, 0, z]); return { x: a, z: b }; };
-
-const square = ([x, z], half = .3) => [[x - half, z - half], [x + half, z - half], [x + half, z + half], [x - half, z + half]];
-const rect = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-/** Its outline on the maps: every floor and the terrace people walk on, without the stairs before it. */
-const OUTLINE = [[-31, .2], [-31, 13], [-6, 13], [-6, 11.5], [11.9, 13], [8.5, 24.7], [10.7, 28.7], [13.8, 27.9], [15.8, 22.5], [20.6, 27.3], [37.8, 27.1], [48.1, 37.6], [67.2, 37.6], [66.9, 26.1], [72.9, 26.1], [72.6, 19.3], [66.2, 19.3],
-  [66.2, -1.9], [41.6, -1.7], [41.6, -4.5], [30.3, -4.5], [30.3, -20.3], [25.3, -20.3], [25.3, -26.8], [22.9, -26.8], [22.9, -29], [-19.9, -29], [-19.9, -20.6], [-29.6, -20.6], [-29.6, -18.6], [-38.2, -18.6], [-38.2, -20.9], [-44.5, -21.3], [-45.1, -1.7]];
-export const studentOutline = () => OUTLINE.map(([x, z]) => hallAt(x, z));
-
-/** What stands in the way, as the obstacles the game knows. */
-export function studentSolids() {
-  const solids = [], put = (id, ring, minY, maxY) => solids.push({ id: `student_hall_${id}`, polygon: ring.map(place => hallAt(...place)), minY, maxY });
-  const { terrace, third, fourth, top, wing } = TIER;
-  put('west', WEST, 0, third[0]); put('end', endRing(), 0, END.low); put('east', EAST, 0, wing[0]);
-  // Under the terrace the middle block stands against the glass of the lobby, above it behind the railing.
-  put('middle', MIDDLE, 0, 1.75); put('middle_above', MIDDLE_ABOVE, 1.75, wing[0]);
-  put('third', THIRD, third[0], third[1]); put('fourth', FOURTH, third[1], fourth[1]); put('top', TOP, fourth[1], top[1]); put('wing', WING, wing[0], wing[1]);
-  put('stair', [...landingEdge(PINK.reach, 6), pinkAt(PINK.flights[0], PINK.reach), pinkAt(PINK.flights[0], -PINK.half)], 0, PINK.landings[2] + .85);
-  put('pink', [pinkAt(0, PINK.half), pinkAt(0, -PINK.half), pinkAt(PINK.long, -PINK.half), pinkAt(PINK.long, PINK.half)], 0, PINK.high);
-  put('shaft', [...SHAFT.body, ...shaftEnd(0, 180, 4).reverse()], third[1], SHAFT.high); put('shaft_foot', shaftEnd(30, 150, 4), 0, third[1]);
-  put('core', rect(23, 30, -13.5, -6.5), 0, third[0]);
-  put('annexe', ANNEXE.tall, 0, ANNEXE.heights[0]); put('annexe_low', ANNEXE.low, 0, ANNEXE.heights[1]);
-  put('terrace_west', rect(-31.1, -30.75, .9, 13.1), terrace[0], terrace[2]); put('terrace_east', rect(30.75, 31.1, 1, 12.3), terrace[0], terrace[2]);
-  COLUMNS.forEach((place, k) => put(`column_${k}`, square(place, .28), terrace[1] - .1, third[0]));
-  PILLARS.slice(5).forEach((place, k) => put(`pillar_${k}`, square(place), 0, wing[0]));
-  return solids;
-}
-/** Today's upper floors and today's wing, which stand elsewhere here. */
-export const isOldStudent = ({ id, minY }) => /^student:(exterior:\d+:(SC[3-6]_|Terrace[3-5]Lip|ShadowLine|Rail_[34]F)|PondLeftWing(Upper|Lower)|RoofService|Candidate(RedCore|CoreB))/.test(id) || minY > 3 && /^student:exterior:\d+:(SC2_MainMass|RoundedCoreTower):/.test(id);

@@ -9,14 +9,12 @@ import { neighbourHouses } from './neighbours.js';
 import { PLACED } from './placed-houses.js';
 import { realMap, sosungWestTransition, stretch } from './real-map.js';
 import { finish } from './steps.js';
-import { studentOutline } from './student-hall.js';
+import { studentOutline } from './student-front.js';
 import { BRICK_WALK, BRICK_WIDTH, PLANE_ROAD, PLANE_ROAD_WIDTH, towerRing } from './tower-square.js';
 
-// The campus as the maps on the screen show it while the look is on: the same
-// streets, houses, courts and trees people walk among. Both maps draw closed
-// rings filled with a colour. A street is a ring that runs along its middle line
-// and back; it holds nothing, but its stroke has the width of the street, turns
-// without gaps and joins the next one.
+// The campus as the maps on the screen show it while the look is on: the same streets, houses, courts and trees people walk
+// among. Both maps draw closed rings filled with a colour. A street is a ring along its middle line and back: it holds
+// nothing, but its stroke has the width of the street, turns without gaps and joins the next one.
 
 const pairs = ring => ring.map(({ x, z }) => [x, z]);
 /** There along the line, and back again. The maps want three points at least. */
@@ -89,7 +87,7 @@ let whole = null;
 /** The whole campus with the quarter around it. */
 export const atlasGeometry = () => whole ??= Object.freeze(records(atlasLayers()));
 
-const SMALL = 5, SLACK = .45;          // what the small map leaves out: areas under this size, corners nearer than this to a straight line
+const SMALL = 5, SLACK = .5;           // what the small map leaves out: areas under this size, corners nearer than this to a straight line
 let coarse = null;
 /** The same for the small map, which turns with every step: coarser, each ring with the box it lies in. */
 function* coarseSteps() {

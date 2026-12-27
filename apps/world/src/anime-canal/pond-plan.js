@@ -27,9 +27,11 @@ export function pondBed(s) { s.area(PAINT.mud, pairs(POND_RING), 0); }
 export function pondBank(s) {
   for (const piece of band(BRINK, BED)) s.hole(piece);
   s.clear(ring(-.4), [PAINT.wild, PAINT.lawn]);          // gentle humps of the lawns reach into the water
+  // Along one side every row has as many parts, so that a row meets the next one at the same places.
+  const many = ring(BRINK).map(([x, z], i, all) => { const [u, v] = all[(i + 1) % COUNT]; return Math.ceil(Math.hypot(u - x, v - z) / .9); });
   s.shaped(bankHeight, () => {
-    for (let row = 1; row < DROWNED; row++) for (const [a, b, c, d] of band(BANK_ROWS[row - 1], BANK_ROWS[row])) {
-      const parts = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .9);
+    for (let row = 1; row < DROWNED; row++) for (const [i, [a, b, c, d]] of band(BANK_ROWS[row - 1], BANK_ROWS[row]).entries()) {
+      const parts = many[i];
       for (let k = 0; k < parts; k++) { const [p, q, r, t] = [mix(a, b, k / parts), mix(a, b, (k + 1) / parts), mix(d, c, (k + 1) / parts), mix(d, c, k / parts)]; s.lay(BANK_ROWS[row] > -.1 ? PAINT.leaves : PAINT.mud, 0, [p, q, r, p, r, t]); }
     }
   });
