@@ -236,16 +236,34 @@ export function* guideSteps({extraSolids=[], hills=true}={}) {
         for (let c = cell; c; c = came.get(c.join(' '))) path.unshift(at(c));
         for (let here = from, k = 0; k < path.length - 1;) {
           let m = path.length - 1; while (m > k + 1 && !open(here, path[m])) m--;
-          k = m;
-          // A walker heads for the place after this one from 1.2 away: so it lies that much farther on, where there is room.
-          const turn = path[m], on = mix(here, turn, 1 + 1.15 / away(here, turn));
-          steps.push(turn !== end && open(turn, on) ? on : turn); here = turn;
+          steps.push(here = path[k = m]);
         }
         return steps;
       }
       for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const next = [cell[0] + u, cell[1] + v], key = next.join(' '); if (!came.has(key) && room(at(next))) { came.set(key, cell); todo.push(next); } }
     }
     return [];
+  };
+  /**
+   * From 1.2 before a corner a walker goes straight for the next place farther off than that. Where something stands in between, the
+   * corner moves out, and so it does where the way folds back round an end: too near the corner before, both would be left out.
+   */
+  const wide = way => {
+    const points = [...way.points];
+    for (let i = 1; i < points.length - 1; i++) {
+      const [a, b, c] = points.slice(i - 1), far = away(a, b) || 1, after = points.slice(i + 1), o = points[i - 2] ?? a, folds = far < 1.8 && (a.x - o.x) * (c.x - b.x) + (a.z - o.z) * (c.z - b.z) < 0;
+      const jams = on => [1.2, .6].some(left => { const here = mix(on, a, Math.min(1, left / (away(on, a) || 1))); return !open(here, after.find(p => away(here, p) > 1.2) ?? after.at(-1)); });
+      let to = null;
+      for (const more of [0, .4, .8, 1.2, 1.6]) {
+        const on = mix(a, b, 1 + more / far);
+        if (!open(b, on)) break;
+        if (folds && far + more < 1.8) continue;
+        if (!jams(on)) { to = on; break; }
+        if (folds && more > 1) to ??= on;
+      }
+      if (to) points[i] = Object.freeze(to);
+    }
+    return Object.freeze({ ...way, points: Object.freeze(points), distance: polylineLength(points) });
   };
   /** Where the streets would lead far around, the game's guide goes straight over open ground. Not through a wall, though. */
   const route = (from, to, strict = between) => {
@@ -259,17 +277,17 @@ export function* guideSteps({extraSolids=[], hills=true}={}) {
   const solver = Object.freeze({
     ...guide.solver,
     solve(from, to) {
-      let way = route(from, to), steps;
-      if (!way.ok || open(...way.points)) return way;
-      if (way.mode === ROUTE_MODE.DIRECT) {
-        steps = lead(from, to);
-        if (steps.length) return join([from, ...steps], way.mode);
-        way = route(from, to, () => true);
-        if (open(...way.points)) return way;
+      let way = route(from, to), steps = [];
+      if (way.ok && !open(...way.points)) {
+        if (way.mode === ROUTE_MODE.DIRECT) {
+          steps = lead(from, to);
+          way = steps.length ? join([from, ...steps], way.mode) : route(from, to, () => true);
+        }
+        if (!open(...way.points)) steps = lead(from);
+        const rest = steps.length && !open(...way.points) && route(steps.at(-1), to, (a, b) => !open(a, b));
+        if (rest?.ok) way = join([from, ...steps.slice(0, -1), ...rest.points], rest.mode);
       }
-      steps = lead(from);
-      const rest = steps.length ? route(steps.at(-1), to, (a, b) => !open(a, b)) : way;
-      return rest === way || !rest.ok ? way : join([from, ...steps.slice(0, -1), ...rest.points], rest.mode);
+      return way.ok ? wide(way) : way;
     }
   });
   return Object.freeze({

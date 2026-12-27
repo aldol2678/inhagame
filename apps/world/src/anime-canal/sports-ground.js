@@ -40,7 +40,7 @@ export const FLOOR = -.9;
 /** The straights end at `from` and `to`, the western one runs on to `sprint`. The bends are flatter than half circles: `deep` from there to the inner edge of their middle. */
 export const TRACK = Object.freeze({ from: 20.4, to: 54.3, middle: 20.9, inner: 17, deep: 17.05, lanes: 4, lane: .67, sprint: 84 });
 export const TRACK_WIDTH = TRACK.lanes * TRACK.lane;
-/** A line around the track, not closed, from the middle of its eastern side on: `radius` from the middle line on the straights, which is `radius - inner` beyond the inner edge everywhere. */
+/** A line around the track, not closed, from the middle of its eastern side on: `radius` from the middle line on the straights. */
 export function oval(radius, steps = 16) {
   const { from, to, middle, inner, deep } = TRACK, BENT = 2.5, beyond = radius - inner;
   const bend = (end, way) => Array.from({ length: steps + 1 }, (_, k) => {
@@ -61,7 +61,7 @@ export const SMALL = Object.freeze([{ us: [4.9, 11.8], vs: [14.65, 27.9] }, { us
 export const BLUE = Object.freeze([[26.25, 34.3], [34.3, 42.4], [53.15, 60.25], [61.4, 69.2], [73.45, 80]]), BLUE_ACROSS = Object.freeze([41.3, 44.7]);
 /** Two white arcs around a place before the caged pitch in the west. */
 export const ARCS = Object.freeze({ at: Object.freeze([21.7, 46]), radii: Object.freeze([3.8, 5.2]) });
-/** Where no hills are drawn, the west side is that of today's walls: terraces, and a covered stand in the niche: [from, to], across. With hills it is that of stadium-west.js. */
+/** Without hills the west side is that of today's walls: terraces, and a covered stand in the niche: [from, to], across. With hills: stadium-west.js. */
 export const TERRACES = Object.freeze([[54.8, 71.9], [72.6, 81.8]]), TERRACE_ACROSS = Object.freeze([44.5, 46.55]), STAND = Object.freeze([[40.7, 53.1], [47.2, 50.1]]);
 
 /** Four basketball courts side by side: their middles along the stand, their end lines across; the last one is lime green in a red border. */
@@ -83,7 +83,7 @@ export const TENNIS_LEVEL = Object.freeze([inStadium(33.6, -TENNIS_BANK), inStad
 /** Middles of the tennis courts and their end lines. On the lawn four, along the stadium; the two southern ones follow from the spacing. On the hard court five, across. */
 export const LAWN_COURTS = Object.freeze({ middles: Object.freeze([30.4, 22.9, 15.4, 7.9]), from: -16.5, to: -4.7 }), HARD_COURTS = Object.freeze({ middles: Object.freeze([-28.8, -21.3, -13.8, -6.3, 1.2]), from: -20.9, to: -9.1 });
 export const TENNIS_HALF = 2.75;
-/** Between the tennis lawn and the hard courts: a strip of grass with four trees under the fence of the lawn, a kerb, slanted bays along it, and the lane. All as `u`; the ends as `v`. */
+/** Between the tennis lawn and the hard courts: grass with four trees, a kerb, slanted bays along it, and the lane. All as `u`; the ends as `v`. */
 export const COURT_LANE = Object.freeze({ fence: 4.25, trees: 3.2, kerb: 2.1, south: -4.75, bays: Object.freeze([-.9, -17.4]), deep: 2.3, lean: 1.9 });
 
 // Fences as walls between two corners, seen with the court on the left: how high, what they are made of, and the openings along

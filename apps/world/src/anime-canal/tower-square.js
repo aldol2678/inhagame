@@ -37,7 +37,7 @@ export const RIMS = Object.freeze([
 ].map(rim => Object.freeze(rim.map(Object.freeze))));
 /** Where the landing ends in the north, slightly aslant. */
 export const north = u => -6.55 - (u + 4.35) * .0745;
-/** All of the square: under the planters to the right, along the road, under those along the lane, and around the lower floor, whose open edge lets the walk of the game in. */
+/** All of the square: under the planters, along the road and the lane, and around the lower floor, whose open edge lets the walk of the game in. */
 export const RIGHT_EDGE = Object.freeze([[5.72, 2.75], [5.66, .9], [5.57, -.9], [5.44, -2.8], [5.27, -4.6], [5.12, -5.4]].map(Object.freeze)), LEFT_EDGE = Object.freeze([[-5.95, -5.4], [-5.98, -4], [-5.8, -1]].map(Object.freeze));
 export const OPEN_EDGE = Object.freeze([[-5.6, 7.5], [-5, 8.4], [-4.35, 9.6], [-4.1, 11.2], [-3.4, 12], [2.2, 12], [2.9, 11.3], [3.2, 9.8], [4, 8.1], [4.9, 6.4], [5.5, 5.5], [5.72, 4.9]].map(Object.freeze));
 /** Red brick between pale edges fills the strip to the road. */
@@ -58,7 +58,7 @@ export const PLANE_ROAD = Object.freeze([...[-9.6, 20].map(v => [walkAt(v) + (PL
 export const SOUTH_PATH = Object.freeze([[.65, 11.9], [.65, 17.4]].map(Object.freeze));
 export const RING_WALK = Object.freeze([[[8.06, 2.01], [5.55, 5.06]], [[-2.4, 11.3], [-3.31, 12.65], [-5.95, 12.86]]].map(Object.freeze));
 
-/** Planters with white walls, each about four metres long. Those along the lane go down with the steps, those along the walk of brick stand a little farther out one after the other. */
+/** Planters with white walls, each about four metres long. Those along the lane go down with the steps, those along the walk stand farther out. */
 const LANE_SIDE = [[-4, -6.3, -5.8], [-2.4, -6.25, -5.66], [-.8, -6.15, -5.55], [1.5, -6.03, -5.48], [7.4, -5.95, -5.48]], WALK_SIDE = [[-4.6, 5.07, 5.73], [-1.1, 5.4, 6.06], [.75, 5.5, 6.16], [2.6, 5.65, 6.31]];
 const planter = (id, side, v0, v1, top, deep) => {
   const edge = (v, k) => [between(side.map(place => [place[0], place[k]]), v), v];

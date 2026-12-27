@@ -22,9 +22,8 @@ import { pavilion, pavilionBridge } from './pond-pavilion.js';
 import { techAt } from './tech-square.js';
 import { WALKWAY_PROPS, WALKWAY_WALL_PROPS } from '../north-walkway-layout.js';
 
-// Small things beside the roads that belong to no house. Heights count from the
-// ground under each of them; people walk past them and, where they stand in the
-// way of a route, through them.
+// Small things beside the roads that belong to no house. Heights count from the ground under each. People walk past them, and
+// through those in the way of a route.
 
 const point = ([x, z]) => ({ x, z });
 const WHITE = '#e8ecec', STEEL = '#cfd6d8', PANEL = '#4a76b8', GLASS = '#4c9dbb', BOWL = '#d6ccb6', RED = ['#7a3b35', '#8a463a', '#6b3431'];
@@ -60,7 +59,7 @@ function board(s, at, from, { wide = .7, low = .62, high = 1.12, color = '#2f6fa
   s.shape(wall, [[.04, low + .04], [wide - .04, low + .04], [wide - .04, high - .04], [.04, high - .04]], { color, out: .024 });
 }
 
-/** On the lawns of the canal: a great round bowl of dark red shrubs where the western lane begins, and the low stone between the pool and the main gate, with a dark plate let into it. */
+/** On the lawns of the canal: a great bowl of dark red shrubs where the western lane begins, and the low stone between pool and main gate, with a dark plate. */
 function lawnThings(s) {
   const { x, z, radius, high } = LAWN_PLANTER, turn = (r, many, shift = .5) => Array.from({ length: many }, (_, k) => { const a = (k + shift) / many * 2 * Math.PI; return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }; });
   const [outside, inside] = [turn(radius, 16), turn(radius - .17, 16)];

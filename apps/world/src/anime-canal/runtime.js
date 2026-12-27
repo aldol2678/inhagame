@@ -40,7 +40,7 @@ import { createStationModel } from './station-model.js';
 import { addedSolids } from './solids.js';
 
 const HERO_WINDOW = 1.7, CHEST = .65;   // radius of the opening in the leaves, and its middle below the player's own origin
-/** Parts of today's campus that have to be cut along the hills: the streamed chunks, and the one flat board that the game lays on the campus itself, at the landing of the boats. */
+/** Parts of today's campus that are cut along the hills: the streamed chunks, and the flat board at the landing of the boats. */
 const liesOnTheGround = ({ name }) => name === 'INKYUNG_DOCK' || Boolean(name?.startsWith('RC_'));
 
 /**

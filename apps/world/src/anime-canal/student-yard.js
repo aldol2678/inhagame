@@ -31,7 +31,7 @@ export const SCREEN_END = Object.freeze({ from: 33.1, windows: freeze([[34.3, 35
 
 /** The rack for bicycles with the field around it, and a motorcycle in the corner between the stair and the gallery. */
 export const RACK = Object.freeze({ xs: Object.freeze([39, 45.4]), zs: Object.freeze([37.15, 38]), many: 21 }), FIELD = freeze([[46.5, 37.05], [46.5, 38.45], [39, 38.3]]), MOTORCYCLE = Object.freeze({ xs: Object.freeze([40.4, 42.1]), z: 31.35 });
-/** Four cars stand in line before the turquoise wall, so far from it that one can go to its openings behind them: where each place begins, how long it is, and its two sides. */
+/** Four cars stand before the turquoise wall, so far from it that one gets to its openings: where each place begins, its length, its two sides. */
 export const LINE_OF_CARS = Object.freeze({ from: Object.freeze([53.1, 58.2, 63.3, 68.4]), long: 4.8, zs: Object.freeze([38.85, 40.95]) });
 
 /** The game's walk to the back gate begins under the stair. For the guide: the two ends of that part, and the way round the foot of the stair and the rack instead. */

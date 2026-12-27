@@ -113,7 +113,7 @@ function crown(s, { ringOf, F, U, V, box }) {
   box(-18.8, -10.8, -9.8, -9.2, roof, roof + .12, { color: '#b98d6c', lid: { color: '#c79a76' } }); box(-27, -19, -7.8, -7.3, roof, roof + .12, { color: '#b98d6c', lid: { color: '#c79a76' } });
 }
 
-/** The tall end: half round towards the pond with a slit and three bays, a pale board and a column of windows on the side of the road, a white roof that climbs to its back. */
+/** The tall end: half round towards the pond with a slit and three bays, a column of windows beside the road, a white roof that climbs to its back. */
 function tallEnd(s, { ringOf, line, bent, longOf }) {
   const { low, high, slope: [z0, z1], back, west, east, center: [cx, cz], radius } = END, at = (degrees, by = 0) => { const a = degrees * Math.PI / 180; return [cx + Math.cos(a) * (radius + by), cz + Math.sin(a) * (radius + by)]; };
   const steps = Array.from({ length: 11 }, (_, k) => k * 18), bend = ringOf(steps.map(a => at(a))), proud = ringOf(steps.map(a => at(a, .25))), round = longOf(bend), out = longOf(proud), u = a => round * a / 180;
@@ -187,7 +187,7 @@ function rear(s, { ringOf, line, linesOf, box, bent, longOf, F, U, V }) {
   s.roof([ringOf(shaft)], SHAFT.roof, { color: ROOF, cap: WHITE, rim: SHAFT.high - SHAFT.roof, shade: .5 });
 }
 
-/** The wing: one storey with a ribbon of green glass, over a closed block beside the stair, the passage, and glazed rooms behind an open gallery and a covered floor (house-student-yard.js). */
+/** The wing: one storey with a ribbon of green glass, over a closed block, the passage, and glazed rooms behind an open gallery (house-student-yard.js). */
 function wing(s, { ringOf, line, box, F, U, V }) {
   const [low, roof, edge] = TIER.wing, { terrace, third } = TIER, ring = ringOf(WING), glazed = [[7.05, {}], [8.05, { ...ribbon, floors: 1 }], [edge, {}]], single = { ...one, floors: 1 };
   const louvres = [[4.5, {}], [4.8, white], [5.9, {}], [6.2, white], [edge, {}]], pair = [[2.6, {}], [3.3, single], [5.3, {}], [6, single], [edge, {}]];

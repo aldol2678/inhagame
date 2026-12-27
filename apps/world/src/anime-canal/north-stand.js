@@ -79,7 +79,7 @@ export const CLIMB_RING = freeze([[77.9, -12.4], [80.2, -12.4], [80.2, CLIMB.to]
 const climb = v => clamp((CLIMB.from - v) / (CLIMB.from - CLIMB.to));
 export const climbHeight = (u, v) => mix(CAGE, roadHeight(courtsOf(...inStadium(u, v))[1]), climb(v));
 
-/** The bank with shrubs that parts the short pitch and the end of the stand from the road: the side of the pitch and of the stand, and where it begins to climb, as `a` at every `out`. */
+/** The bank with shrubs between the short pitch, the end of the stand and the road: both sides, and where it begins to climb, as `a` at every `out`. */
 export const bankSide = out => out > 0 ? STAND.to : between([[-12.94, 62.22], [-3.35, 62.67]], out);
 export const bankFoot = out => between([[-12.94, 62.22], [-3.35, 62.67], [-.4, STAND.to]], out);
 export const BANK = Object.freeze({ from: -12.94, to: STAND.kerb });

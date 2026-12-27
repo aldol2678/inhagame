@@ -16,7 +16,7 @@ import { bicycle } from './street-things.js';
 const SEAT = '#4a86cf', TEAL = '#55b5ad', HOOP = '#e2703f';
 const at3 = ([x, z], y) => [x, y, z];
 
-/** Everything that stands on the sunken floor. Heights count from there. With `hills` the two masts before the northern stand belong to it, and the western side is house-stand.js. */
+/** Everything on the sunken floor; heights count from there. With `hills` the two masts before the northern stand belong to it, and the west is house-stand.js. */
 function stadium(s, hills) {
   const { from, to, middle, goal: half } = PITCH;
   goal(s, side(inStadium(from, middle - half), inStadium(from, middle + half)), 1.24, 1, .05, .37);

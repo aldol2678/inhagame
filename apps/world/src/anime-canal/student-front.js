@@ -159,7 +159,7 @@ export const FLOORS = floors({
 const ALL_FLOORS = Object.values(FLOORS);
 /** Nobody climbs more than this with one step. */
 const STEP = .35;
-/** How high people walk here above the flat ground plan of the game, or null: on the highest floor they can step on, else on the lowest one. `feet()` tells how high they stand. */
+/** How high people walk here above the flat plan of the game, or null: on the highest floor they can step on, else the lowest. `feet()`: how high they stand. */
 export function hallWalk(x, z, feet = () => -Infinity) {
   if (farOff(x, z)) return null;
   const [u, v] = hallOf(x, z);

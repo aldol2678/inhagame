@@ -49,7 +49,7 @@ function borders(s, terrain = [-181, -180, 308, 229.53]) {
   for (const [a, b, c, d] of [[minX, minZ, x0, maxZ], [x1, minZ, maxX, maxZ], [x0, minZ, x1, z0], [x0, z1, x1, maxZ]]) s.area(PAINT.wild, [[a, b], [c, b], [c, d], [a, d]], 0);
 }
 
-/** Straight pieces of a lane leave a wedge open where it turns; a round sheet below them fills it. Where the lawns get a kerb of their own (lawnEdge, canalRoads) it is only the wedge. */
+/** Straight pieces of a lane leave a wedge open where it turns; a round sheet below fills it. Where the lawns have a kerb it is only the wedge. */
 function bends(s) {
   const lanes = [...SITE_FEATURES.filter(({ kind }) => kind === 'path').map(({ id, vertices }) => ({ width: CAMPUS_PATH_WIDTHS[id], vertices })), ...CAMPUS_ROADS], degrees = (dx, dz) => Math.atan2(dz, dx) * 180 / Math.PI;
   const KERBED = [...LIBRARY.slice(3, 5), CROSS_LANES.west.line[1], CROSS_LANES.east.line[0]];

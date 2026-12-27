@@ -35,7 +35,7 @@ export const COVER = box([-.45, 1.95], [-21.6, -19], { high: 1.32 });
 export const STREET_PITS = freeze([[-41.2, 2.2], [-34.9, 2.25], [-30.7, 2.3], [-27, 2.3], [-19.8, 2.3], [-58.2, 11.2], [-50.6, 11.3], [-44.3, 11.3], [-35.4, 11.5], [-27.7, 11.6], [-20.2, 11.6], [-12.4, 11.6], [-8.6, 11.6], [-4.9, 11.5]].map(place => range(...place)));
 
 const middleOf = ({ frame }) => { const { x, z } = frame.at(0, 0); return northOf(x, z); };
-/** The rail in the middle of the road: the game's, without those that would stand on the crossing. Where the game has its own crossing only the painted line goes on, as people walk there. */
+/** The rail in the middle of the road: the game's, without what would stand on the crossing. At the game's own crossing only the line goes on. */
 const crossed = rail => { const [u] = middleOf(rail); return u > -2.45 && u < 7.3; };
 export const RAILS = freeze(BACK_STREET_RAILS.filter(rail => !crossed(rail)).map(({ frame, w }) => freeze([-w / 2, w / 2].map(u => { const { x, z } = frame.at(u, 0); return range(x, z); }))));
 
@@ -46,10 +46,7 @@ export const LIGHTS = freeze(BACK_SIGNAL_CROSSINGS.flatMap(({ id, frame }) => [-
 const ring = ({ us: [a, b], vs: [c, d] }) => [[a, c], [b, c], [b, d], [a, d]].map(place => northAt(...place)), plain = places => places.map(([x, z]) => ({ x, z }));
 const square = (frame, u, v, r) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => frame.at(u + a, v + b));
 const slim = ({ us: [a, b], vs }, by) => ({ us: [a + by, b - by], vs });
-/**
- * What of it nobody walks through. The posts leave a hand's breadth more room than they
- * show and the beam lies a little higher, so that the kart of the campus still gets through.
- */
+/** What of it nobody walks through. The posts leave a little more room than they show, so that the kart of the campus still gets through. */
 export const northSolids = () => [
   ...POSTS.map((post, k) => ({ id: `north_gate_post_${k}`, polygon: plain(ring(slim(post, k ? .13 : .1))), minY: 0, maxY: BEAM.low })),
   { id: 'north_gate_beam', polygon: plain(ring(BEAM)), minY: 2.5, maxY: BEAM.high }, { id: 'north_gate_crown', polygon: plain(ring(CROWN)), minY: 2.5, maxY: CROWN.high },

@@ -1,5 +1,6 @@
 import { moved, wallFrom } from './building-shapes.js';
 import { LANE_MOUTH } from './canal-roads.js';
+import { MAIN_GATE_GUESTBOOK_COLLIDER as STAND } from '../guestbook/guestbook-world.js';
 
 // The main gate and both sides of 소성로 before it: kerbs, islands, the guard's booth, the two low walls with the name of the
 // university, and the yards across the street. Read off three aerial photographs, places to half a metre, heights to one.
@@ -60,7 +61,7 @@ export const EAST_LAWN = Object.freeze([[15.7, -83.5], [14.8, -84.8], [14.35, -8
 
 /** The lane from the gate to the wood before 6·9호관. In the game it runs up to four units farther north, across the lawn. Its middle line, for the maps and the guide. */
 export const EAST_LANE = Object.freeze([[14.6, -89.25], [51.2, -89.4], [55.3, -87.9], [58.1, -85.2], [59.8, -81.8]].map(Object.freeze));
-/** Where the game has that lane: the straight line across the lawn, and its three points with the places they have here; at last the mouth of the lane across the western lawns. */
+/** Where the game has that lane: the line across the lawn, its three points with their places here, and the mouth of the lane across the western lawns. */
 export const NO_LANE = Object.freeze([[14.6, -87.61], [57.44, -85.62]].map(Object.freeze));
 export const LANE_MOVES = Object.freeze([[NO_LANE[0], EAST_LANE[0]], [NO_LANE[1], EAST_LANE[2]], [Object.freeze([59.8, -83.95]), EAST_LANE[4]], LANE_MOUTH].map(Object.freeze));
 /** A road of the open map as it really runs east of the gate; every other line is left as it is. */
@@ -163,8 +164,10 @@ export const NEIGHBOUR = Object.freeze({ ring: Object.freeze([[-53, -89.8], [-53
 
 // ------------------------------------------------------ what nobody walks through --
 
-/** What the game has at the gate and draws elsewhere here: its booth and its two walls. */
-export const isOldGate = ({ id }) => /^gate_(security_booth|wall_-?1)$/.test(id);
+/** What stands elsewhere here: the game's booth, its two walls and the guestbook. */
+export const isOldGate = ({ id }) => /^(gate_(security_booth|wall_-?1)|main_gate_guestbook_stand)$/.test(id);
+/** How far the guestbook moves: from the road to the far edge of the red walk, on the axis of the canal. Its reader looks along the water. */
+export const BOOK_MOVE = Object.freeze([11.57, 4.98]);
 const box = (id, ring, maxY, minY = -.3) => ({ id, polygon: spots(ring), minY, maxY });
 /** A wall along a line, one outline for each straight piece. */
 function band(id, points, half, maxY) {
@@ -183,7 +186,7 @@ export const tiledRing = () => streetRing([[TILED.s[0], TILED.n[0]], [TILED.wing
 /** The walls at the gate and the houses of the yards as the obstacles the game knows. Posts, planters and hedges are left out: people brush past them. */
 export const gateSolids = () => [
   ...SIGN_WALLS.flatMap(({ id, foot }) => band(id, foot, SIGN_THICK / 2 + .04, SIGN_HIGH)),
-  { id: 'gate_booth', polygon: boothRing(), minY: -.3, maxY: BOOTH.high },
+  { id: 'gate_booth', polygon: boothRing(), minY: -.3, maxY: BOOTH.high }, box('gate_book', STAND.polygon.map(({ x, z }) => [x + BOOK_MOVE[0], z + BOOK_MOVE[1]]), STAND.maxY),
   ...[...postsBelow(CANOPY.ring), ...postsBelow(FRAME.ring, .1)].map((p, k) => box(`gate_yard_post_${k}`, around(p, POST), 3.4)),
   box('gate_yard_vault', streetRing([[VAULT.s[0], VAULT.n[0]], [VAULT.s[1], VAULT.n[0]], [VAULT.s[1], VAULT.n[1]], [VAULT.s[0], VAULT.n[1]]]), VAULT.top),
   box('gate_yard_shop', SHOP.ring, SHOP.top), box('gate_yard_annex', ANNEX, 1.9), box('gate_yard_wash', WASH.ring, WASH.top), box('gate_yard_tank', around(TANK.at, TANK.radius * .86), TANK.top),

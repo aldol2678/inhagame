@@ -13,7 +13,7 @@ export const POND_WALK_WIDTH = 2.6;
 /**
  * The way round the western and northern shore of 인경호, from the corner of the road in the south to the walk behind 학생회관: slabs
  * beside the road, trodden earth under the trees, brown stone between low hedges around the northern end, where the last part
- * follows the game's own promenade: people stop there. `SHORE_PARTS` are the first and the last point of each part.
+ * follows the game's own promenade. `SHORE_PARTS` are the first and the last point of each part.
  */
 export const SHORE_WALK = Object.freeze([
   [100.9, 4.9], [101.6, 7.5], [101.9, 9.8], [102.4, 12.1], [104.3, 14], [107.6, 15.7], [112.7, 17.9], [115.6, 20.8], [118.2, 23.6], [119.9, 25.8], [121.2, 28.2], [122.4, 31.8],

@@ -10,9 +10,9 @@ import { fromCanal } from './pool-frame.js';
 import { hallAt } from './student-hall.js';
 
 // The people of the campus cross its open ground on straight ways, and some of these run into what the look puts there. While it is
-// shown they go round: 우남호, the garden, the stairs and the lawn before 정석, the houses of the college next door, the lane east of
-// the gate, the cars, hedge and shelters before 5호관, the lane behind 2호관, the ends of the canal, the shore of 인경호, and the broad
-// stair under the wing of 학생회관. Where they come from, where they go and when stays as it is (walk-ways.js).
+// shown they go round: 우남호, the garden, the stairs and the lawn before 정석, the college next door, the lane east of the gate, the
+// cars, hedge and shelters before 5호관, the lane behind 2호관, the ends of the canal, the shore of 인경호, and the broad stair under
+// the wing of 학생회관. Where they come from, where they go and when stays as it is (walk-ways.js).
 
 const at = (x, z) => Object.freeze({ x, z }), five = (u, v) => at(...fiveAt(u, v)), east = (u, v) => at(...eastAt(u, v)), north = (u, v) => at(...northAt(u, v)), detour = entry => Object.freeze({ ...entry, via: Object.freeze(entry.via) });
 const canal = (a, b) => Object.freeze(fromCanal(a, b)), shore = (from, to) => SHORE_WALK.slice(from, to + 1).map(([x, z]) => at(x, z)), two = (u, out) => at(...twoAt(u, out)), hall = (x, z) => Object.freeze(hallAt(x, z));

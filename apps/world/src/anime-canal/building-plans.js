@@ -29,7 +29,7 @@ const PLANS = Object.freeze({
   bldg_seoho: westHall, bldg_nabille: nabille, bldg_lawschool: lawSchool, bldg_rotc: rotc, bldg_continuing: continuing, bldg_dorm1: dorm1
 });
 export const PLANNED = Object.freeze(Object.keys(PLANS));
-/** Stairs, terraces and the square of 비룡탑, drawn for the hills and only with them: on flat ground 본관, 정석, 학생회관 and the tower stand before what they have today. */
+/** Stairs, terraces and the square of 비룡탑, drawn only with the hills: on flat ground the houses stand before what they have today. */
 export const ON_HILLS = Object.freeze(['bldg_01_front', 'bldg_01_back', 'bldg_07_front', 'bldg_jungseok_front', 'bldg_jungseok_garden', 'bldg_jungseok_fountain', 'bldg_biryong', 'bldg_hitech_front']);
 /** What stands on flat ground instead of such a part. */
 const FLAT = Object.freeze({ bldg_07_flat: studentFlatFront });

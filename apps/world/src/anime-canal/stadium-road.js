@@ -30,7 +30,7 @@ export const CROSSING = Object.freeze({ from: Object.freeze([57.1, -3.3]), to: O
 /** Ginkgos on the edge of the lawn south of it. */
 export const LAWN_TREES = freeze([[64.4, -3.4], [71.3, -3.6]]);
 
-/** The long bays for coaches: from, how long each, how many. The coach of the pictures stands in the first one; here people walk through that one to the covered way, so it is the second. */
+/** The long bays for coaches: from, how long each, how many. The coach stands in the second one; people walk through the first to the covered way. */
 export const LONG_BAYS = Object.freeze({ from: 6.4, pitch: 7.65, many: 6, coach: 1 });
 /** Cars stand across the others, and south of the hatched place. */
 export const CAR_SPOTS = Object.freeze([36.2, 39.4, 44.6, 49.3, 50.9, 61.5, 62.8, 64.1, 66.4]);

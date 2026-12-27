@@ -71,7 +71,7 @@ export function landingWalk(x, z) {
 
 // ------------------------------------------------------ what nobody walks through --
 
-/** The white wall between the yard and the lawn, that of the landing on either side, and the walls beside the stairs: [from, to], half as thick as `half`, with the height of their top. */
+/** The white wall between yard and lawn, those of the landings and beside the stairs: [from, to], half as thick as `half`, with the height of their top. */
 export const WALLS = freeze([
   { line: [[8.88, -.1], [8.88, 5]], half: .13, top: 4.15 }, { line: [[33.95, 0], [33.95, 2.25]], half: .09, top: 4.55 }, { line: [[30.65, 0], [30.65, 1.6], [30.2, 2.25], [29.3, 2.7]], half: .09, top: 4.55 },
   { line: [[-4.95, 5.45], [-1, 5.45]], half: .1, top: 3.72 }, { line: [[-4.95, -3.3], [-4.95, 2.1]], half: .1, top: 3.55 }, { line: [[57.35, 0], [57.35, 2.2]], half: .1, top: 4.1 }

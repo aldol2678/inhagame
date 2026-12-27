@@ -46,7 +46,7 @@ const P = (s, t) => spiralAt(s, t), MOUTH = [...FLIGHT].reverse();
 const arrival = (s, side) => (side > 0 ? FLIGHT : MOUTH).map(t => P(s, t * side));
 /** The back of the house from the tall end to the passage: the edge of the third floor, whose walls stand on the ground but where people walk out of the rooms. */
 export const BACK = [[-38.4, -14.4], [-44.5, -14.4], [-44.5, -18.6], [-29.6, -18.6], [-29.6, -20.6], [-19.9, -20.6], [-19.9, -29], [22.9, -29], [22.9, -26.8], [25.3, -26.8], [25.3, -20.3], [30.3, -20.3], [30.3, -4.5], [41.6, -4.5], [41.6, 6]];
-/** Rings of the decks. They begin at the wing and follow the front to the tall end; `open` numbers the edges where a flight arrives, `inner` those that lie in other parts of the house. */
+/** Rings of the decks, from the wing along the front to the tall end; `open`: the edges where a flight arrives, `inner`: those inside the house. */
 export const THIRD = Object.freeze({
   ring: [[17, 23.7], ...arrival(-3.2, -1), P(-4, 0), ...arrival(-1.6, 1), [4.8, 20.4], [-7.2, 19.9], [-16.1, 4.1], [-25, -1], [-38.4, -1.4], ...BACK, [16.2, 6]], open: [1, 4], inner: [2, 3, 10, 11, 24, 25, 26]
 });
@@ -86,7 +86,7 @@ export const EAST = [[38.2, 1.2], [41.6, 1.2], [41.6, -1.7], [66.2, -1.9], [66.2
 export const ANNEXE = Object.freeze({ tall: [[-44.5, -18.6], [-40.3, -18.6], [-40.3, -21.3], [-44.5, -21.3]], low: [[-40.3, -18.6], [-38.2, -18.6], [-38.2, -20.9], [-40.3, -20.9]], heights: [5.2, 2.6] });
 /** Under the slanted front of the wing: `t` metres along it from the passage, `by` metres behind it. */
 export const slantAt = (t, by) => [37.8 + .7003 * t + .7139 * by, 27.1 + .7139 * t - .7003 * by];
-/** An open gallery between the wing and the ground, beyond the passage: its ring, underside, floor and top of its parapet. Before the shop the wing's wall ends lower than the wing. */
+/** An open gallery between the wing and the ground, beyond the passage: its ring, underside, floor and top of its parapet. */
 export const GALLERY = Object.freeze({ ring: [slantAt(6.8, 1), [37.82, 25.7], [38.2, 12.2], [48.4, 24.2], slantAt(6.8, 3.1)], open: [4], inner: [2], heights: [2.33, 2.85, 3.42] }), LINTEL = 5.05;
 /** From it a flight climbs on along the slanted front, `by` metres behind it, to a landing at the corner that reaches to `end`; heights of the landing. The broad stair of student-yard.js leads through below. */
 export const RISE = Object.freeze({ by: Object.freeze([1, 3.1]), from: 6.8, to: 10.4, end: 14.25, many: 10, heights: Object.freeze([3.1, 3.58, 4.17]) });

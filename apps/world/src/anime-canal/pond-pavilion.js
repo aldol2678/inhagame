@@ -19,7 +19,7 @@ const FLOOR_RING = ringOf(LEDGE);
 /** The height of the tiles: `t` from the knob to the eaves, `s` from one ridge (-1) to the next (1). Steep above, flat below, the corners turned up. */
 const tilesAt = (t, s) => EAVE + (TOP - EAVE) * (.35 * (1 - t) + .65 * (1 - t) ** 1.9) + .2 * t ** 3 * Math.abs(s) ** 2.4;
 
-/** Where the game's eight small lights under the roof hang while the look is shown: together in one square lantern, two layers of four, because its posts and its roof are elsewhere. */
+/** Where the game's eight small lights under the roof hang while the look is shown: in one square lantern, two layers of four. */
 export const LANTERN = Object.freeze({ y: 2.02, half: .06, layer: .026 });
 export const lanternPlace = k => ({ x: X + (k & 1 ? 1 : -1) * LANTERN.half, y: LANTERN.y + (k & 4 ? 1 : -1) * LANTERN.layer, z: Z + (k & 2 ? 1 : -1) * LANTERN.half });
 

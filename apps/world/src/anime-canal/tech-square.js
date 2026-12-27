@@ -61,7 +61,7 @@ const foot = u => between([[-10.5, 5.6], [-7.5, 5.2], [0, 4.95], [4.4, LOWER]], 
 const BROW = [[-10.5, 3, 5.6], [-11.6, .5, 6.6], [-12.4, -1.4, 7], [-18.3, -2.8, 7.08], [-19, -5.8, 7.06], [-24, -8.7, 7.02], [-27.8, -8.8, 7]];
 /** How high the lane lies, and its near side. */
 const lane = v => between([[-10.5, 7], [7.4, 4.75], [15, 4.15], [21.7, 3.6]], v), LANE_SIDE = -26.1;
-/** The bank: between its brow, the court and the lane, each counting the more the nearer it is, so that it is round above and below. On the side of the slabs it is as high as its brow. */
+/** The bank: between its brow, the court and the lane, each counting the more the nearer it is, so that it is round above and below. */
 function bank(u, v) {
   let far = Infinity, high = 0;
   for (let i = 1; i < BROW.length; i++) {

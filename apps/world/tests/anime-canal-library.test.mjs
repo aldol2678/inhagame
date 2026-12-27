@@ -40,7 +40,7 @@ test('without the look nothing of the terrace is there', () => {
   assert.ok(above.some((y, i) => Math.abs(y - today[i]) > 1));
   assert.deepEqual(places.map(({ x, z }) => roadviewGroundHeight(x, z)), today);
   setRaisedGround(() => 3); assert.equal(roadviewGroundHeight(0, 0), 3); setRaisedGround(); assert.notEqual(roadviewGroundHeight(0, 0), 3);
-  // Only today's own guards and beds before the house make room for it, the house itself, 로스쿨관 and 우남호, which move, the walls of 5호관, whose court is wider, the upper floors and the front of 학생회관, the pillars and benches of 비룡탑, the booth and the two walls at the main gate, the round pavilion in 인경호, the walls of the stadium where it is open now, and the old back gate with its booth, its two signals and the three rails of the street across its new opening.
+  // Only today's own guards and beds before the house make room for it, the house itself, 로스쿨관 and 우남호, which move, the walls of 5호관, whose court is wider, the upper floors and the front of 학생회관, the pillars and benches of 비룡탑, the booth, the two walls and the guestbook at the main gate, the round pavilion in 인경호, the walls of the stadium where it is open now, and the old back gate with its booth, its two signals and the three rails of the street across its new opening.
   const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft), upper = OBSTACLES.filter(solid => isOldStudent(solid, { hills: false })), facade = OBSTACLES.filter(solid => isOldStudent(solid) && !upper.includes(solid)), north = OBSTACLES.filter(isOldNorthGate), tower = OBSTACLES.filter(isOldTower), gate = OBSTACLES.filter(isOldGate), pavilion = OBSTACLES.filter(isOldPavilion), lowered = OBSTACLES.filter(isLowered), open = OBSTACLES.filter(solid => isOldStand(solid) || isOldWest(solid));
   assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_') || id === 'bldg_jungseok') && moved.length > 0 && moved.every(({ id }) => /^bldg_(lawschool|05)_/.test(id)) && keptSolids(OBSTACLES).some(({ id }) => id === 'bldg_05_clock_core'));
   // 정석 stands as far to the north-east as the photographs show it, with its roofs and the steps of its rear door, as tall and as wide as ever; on flat ground it stays.
@@ -58,7 +58,7 @@ test('without the look nothing of the terrace is there', () => {
   // C호관 is far lower than its obstacle: a body as high as its railing takes the place of the old one.
   assert.deepEqual(lowered.map(({ id }) => id), ['bldg_c_0']); assert.ok(addedSolids().some(({ id, maxY }) => id === 'annex_bldg_c_0' && maxY < 1.5 && lowered[0].maxY > 9));
   assert.ok(pavilion.length > 5 && pavilion.every(({ id }) => id.startsWith('gazebo_')) && pavilion.length === OBSTACLES.filter(({ id }) => id?.startsWith('gazebo')).length);
-  assert.deepEqual(gate.map(({ id }) => id).sort(), ['gate_security_booth', 'gate_wall_-1', 'gate_wall_1']);
+  assert.deepEqual(gate.map(({ id }) => id).sort(), ['gate_security_booth', 'gate_wall_-1', 'gate_wall_1', 'main_gate_guestbook_stand']);
   // The 18 stones of 울림돌 stay where they are; on flat ground the old tower does too.
   assert.deepEqual(tower.map(({ id }) => id.replace(/_\d$/, '')).sort(), ['biryong_bench', 'biryong_bench', 'biryong_lower_pillar', 'biryong_lower_pillar', 'biryong_lower_pillar', 'biryong_lower_pillar', 'biryong_main_pillar']);
   assert.equal(keptSolids(OBSTACLES).filter(({ id }) => id.startsWith('echo_stone_')).length, 18); assert.ok(tower.every(solid => keptSolids(OBSTACLES, { hills: false }).includes(solid)));

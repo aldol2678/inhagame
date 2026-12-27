@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nullApp } from './helpers/anime-canal-app.mjs';
+import { peoplesWays } from '../scripts/anime-peoples-ways.mjs';
 import { OBSTACLES } from '../src/campus-layout.js';
+import { createGuestbookInteraction } from '../src/guestbook/guestbook-interaction.js';
+import { MAIN_GATE_GUESTBOOK } from '../src/guestbook/guestbook-world.js';
 import { WALK_SHAPE } from '../src/player-dimensions.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
 import { TRAFFIC_SIGNAL_INTERSECTION } from '../src/traffic-signal-layout.js';
@@ -10,8 +13,8 @@ import { canOccupy } from '../src/world-collision.js';
 // The main gate in the look: walls, booth, lanes and crossings lie where the photographs show them, the masts of the lights stand beside those crossings, and everybody still gets through.
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
-const [{ BOOTH, boothRing, EAST_LANE, FOOTPATH, GRASS_ISLAND, HALF_MOON, isOldGate, MASTS, NO_LANE, PLANTERS, REFUGE, SIGN_WALLS, STATION, STREET_END, streetAt, WHITE_POSTS, YELLOW_POSTS, gateSolids }, { builtSolids, keptSolids }, { KIND, collectGround }, { layRoads }, { createAnimeSignals }, { atlasWays }, { createGuide }, { leadAround }, { within }, { CampusChunkRenderer }, { RenderChunkRegistry }, { createTrafficSignals }] =
-  await Promise.all([load('gate-front'), load('solids'), load('ground-tiles'), load('road-plan'), load('signals'), load('atlas'), load('guide'), load('people-ways'), load('real-map'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js'), import('../src/traffic-signal-renderer.js')]);
+const [{ BOOK_MOVE, BOOTH, boothRing, EAST_LANE, FOOTPATH, GRASS_ISLAND, HALF_MOON, isOldGate, MASTS, NO_LANE, PLANTERS, REFUGE, SIGN_WALLS, STATION, STREET_END, streetAt, WHITE_POSTS, YELLOW_POSTS, gateSolids }, { builtSolids, keptSolids }, { KIND, collectGround }, { layRoads }, { createAnimeSignals }, { atlasWays }, { createGuide }, { leadAround }, { within }, { CampusChunkRenderer }, { RenderChunkRegistry }, { createTrafficSignals }, { CANAL_FRAME }, { createMainGateGuestbookObject }] =
+  await Promise.all([load('gate-front'), load('solids'), load('ground-tiles'), load('road-plan'), load('signals'), load('atlas'), load('guide'), load('people-ways'), load('real-map'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js'), import('../src/traffic-signal-renderer.js'), load('pool-frame'), import('../src/guestbook/guestbook-renderer.js')]);
 const campus = new pc.Entity('CampusCoordinateFrame');
 campus.setLocalScale(1, 1, -1);
 app.root.addChild(campus);
@@ -36,14 +39,14 @@ function topAt([x, z]) {
 test('the booth and both walls stand anew, and nobody is kept from going through the gate', () => {
   const own = gateSolids(), ids = own.map(({ id }) => id);
   assert.equal(new Set(ids).size, ids.length); assert.ok(own.every(({ polygon, minY, maxY }) => polygon.length > 2 && maxY > minY));
-  assert.equal(OBSTACLES.filter(isOldGate).length, 3); assert.ok(!look.some(isOldGate));
+  assert.equal(OBSTACLES.filter(isOldGate).length, 4); assert.ok(!look.some(isOldGate));
   const middle = ring => [ring.reduce((sum, { x }) => sum + x, 0) / ring.length, ring.reduce((sum, { z }) => sum + z, 0) / ring.length];
   assert.ok(!free(middle(boothRing()))); assert.ok(BOOTH.roof.every(([x, z]) => !polygonOverlap(x, z, boothRing(), 0)));
   for (const { foot: ring } of SIGN_WALLS) assert.ok(line(ring).every(p => !free(p)));
-  // Out of the gate and into it, along the crossings, over the half-moon, past the booth, and where a player begins.
+  // Out of the gate and into it, along the crossings, over the half-moon on both sides of the guestbook, past the booth, where a player begins, and where the guestbook used to stand.
   for (const way of [
     [[-1.2, -99.5], [-1.4, -92], [-1.8, -83], [-6.6, -76]], [[1.2, -100], [2.6, -92], [6.2, -88.4], [16, -89.4], [50, -89.4]], [[-20.5, -100.6], [-16.4, -92.2]], [[-2.6, -111.2], [5.8, -103.8]],
-    [[.4, -75.7], [14.6, -84.1]], FOOTPATH, [[0, -98], [0, -98.1]], [[-4.09, -86], [-4, -86]]
+    [[-4.9, -73.5], [16.9, -85.7]], [[.9, -74.8], [15.1, -83.2]], FOOTPATH, [[0, -98], [0, -98.1]], [[-4.09, -86], [-4.09, -83]]
   ]) for (const p of line(way)) assert.ok(free(p), `${p.map(v => v.toFixed(1))}`);
 });
 
@@ -63,6 +66,37 @@ test('the lights stand beside the crossings while the look is shown, and go on c
   own.setActive(false); assert.deepEqual(places(), before); assert.equal(own.count, 0);
   own.setActive(true); own.destroy(); assert.deepEqual(places(), before);
   root.destroy(); assert.doesNotThrow(() => createAnimeSignals({ app }).setActive(true));
+});
+
+test('the guestbook stands where the canal begins while the look is shown, in nobody\'s way, and opens there from every side', async () => {
+  let opened = 0; const root = new pc.Entity('furniture-of-the-game'); app.root.addChild(root);
+  const { entities } = createMainGateGuestbookObject(root), own = createAnimeSignals({ app }), radius = MAIN_GATE_GUESTBOOK.interactionRadius;
+  const button = createGuestbookInteraction({ anchor: MAIN_GATE_GUESTBOOK, radius, getAvailable: () => true, openPanel: () => { opened++; } });
+  own.setActive(false);
+  const spots = () => entities.map(node => { const { x, y, z } = node.getLocalPosition(); return [x, y, z]; }), middle = () => [MAIN_GATE_GUESTBOOK.x, MAIN_GATE_GUESTBOOK.z];
+  const [before, today] = [spots(), middle()], offered = ([x, z]) => button.observe({ x, z });
+  const stand = OBSTACLES.find(({ id }) => id === 'main_gate_guestbook_stand'), solid = gateSolids().find(({ id }) => id === 'gate_book');
+  own.setActive(true); own.setActive(true);
+  // Every part of it, what nobody walks through and the place where the button shows go the same way.
+  const after = spots(), here = middle(), gone = (a, b, i) => Math.hypot(b[0] - a[0] - BOOK_MOVE[0], b.at(-1) - a.at(-1) - BOOK_MOVE[1]) < 1e-4 || assert.fail(`part ${i ?? 'the anchor'}`);
+  before.forEach((spot, i) => { gone(spot, after[i], i); assert.equal(after[i][1], spot[1]); }); gone(today, here);
+  assert.equal(solid.polygon.length, 4); solid.polygon.forEach(({ x, z }, i) => gone([stand.polygon[i].x, stand.polygon[i].z], [x, z], i)); assert.equal(solid.maxY, stand.maxY);
+  // On the axis of the canal, a few steps before its water, on the brick of the walk with its whole foot; it stood on the road before.
+  const { center, along } = CANAL_FRAME, off = [here[0] - center.x, here[1] - center.z];
+  assert.ok(Math.abs(off[0] * along.z - off[1] * along.x) < .1, 'beside the axis'); assert.equal(topAt(today), KIND.asphalt);
+  for (const { x, z } of solid.polygon) assert.equal(topAt([x, z]), topAt(here)); assert.ok(![KIND.asphalt, KIND.marking, KIND.grass].includes(topAt(here)), `${topAt(here)}`);
+  // All round it there is room, and the button.
+  assert.ok(!free(here) && free(today) && !offered(today));
+  for (let k = 0; k < 24; k++) { const p = [here[0] + .95 * Math.cos(k * Math.PI / 12), here[1] + .95 * Math.sin(k * Math.PI / 12)]; assert.ok(free(p), `${p}`); assert.equal(offered(p)?.id, 'guestbook'); }
+  offered([here[0], here[1] - .9]).trigger(); assert.equal(opened, 1);
+  // The people of the campus and those who are led somewhere pass well away from it.
+  assert.equal((await peoplesWays())(...here).filter(({ x, z }) => Math.hypot(x - here[0], z - here[1]) < 2.5).length, 0);
+  for (const [x, z] of [[0, -98], [-40, -100], [40, -88]]) for (const goal of [[97, 25], [-19.9, .6], [62, -84]]) {
+    const { points } = createGuide().solver.solve({ x, z }, { x: goal[0], z: goal[1] });
+    assert.ok(line(points.map(p => [p.x, p.z])).every(p => Math.hypot(p[0] - here[0], p[1] - here[1]) > 2), `${[x, z]} to ${goal}`);
+  }
+  own.setActive(false); assert.deepEqual(spots(), before); assert.deepEqual(middle(), today); assert.equal(offered(today).id, 'guestbook');
+  own.setActive(true); own.destroy(); assert.deepEqual(spots(), before); assert.deepEqual(middle(), today); root.destroy();
 });
 
 test('the ground of the gate: asphalt under the cars, red brick for those on foot, nothing standing in the lanes', () => {

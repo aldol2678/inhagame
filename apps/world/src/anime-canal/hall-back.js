@@ -42,7 +42,7 @@ export const PITS = Object.freeze([
   [[14.76, 11.66], [EAST.side - .08, 11.66], [EAST.side - .08, EAST.pit - .08], [14.76, EAST.pit - .08]], [[REAR.sides[1] - .1, 9.69], [14.8, 9.69], [14.8, EAST.recess - .08], [REAR.sides[1] - .1, EAST.recess - .08]]
 ].map(Object.freeze));
 
-/** The bridge: its sides, the height of its floor, its underside and its walls; where it leaves the house, comes to rest, ends and meets the square; the sunken ramp between its last steps. */
+/** The bridge: sides, height of the floor, underside, walls; where it leaves the house, comes to rest, ends and meets the square; the sunken ramp. */
 export const BRIDGE = Object.freeze({ sides: Object.freeze([-4, 1.46]), deck: 4.85, under: 4.5, top: 5.22, house: 21, pier: 28.6, end: 32, head: 33.1, steps: 6, ramp: Object.freeze([-1.7, -.1]), out: 36.3 });
 /** Four pillars carry the roof over its doors. */
 export const PILLARS = Object.freeze({ at: Object.freeze([-7.44, -3.55, .35, 4.24]), b: 22.49, half: .36 });

@@ -154,10 +154,7 @@ function orangeHall(s, h) {
   bump(s, front, [14.9, 20.3], 1.9, [1.55, 1.85], { color: '#ddd3c0' }); s.wall(partOf(front, 16, 19.2, .58), 0, 1.5, { color: '#54666a', style: 'shop', bay: 1.6 });
 }
 
-/**
- * How each of them is drawn, how high a floor is and what comes on top of the last
- * one, and the colour it has from afar. The open map calls most of them by number.
- */
+/** How each of them is drawn, how high a floor is, what comes on top of the last one, and its colour from afar. */
 export const COLLEGE = Object.freeze({
   college_main: { draw: mainHall, tall: [1.95, .5], wall: WHITE }, college_1: { draw: firstHall, tall: [1.95, .5], wall: WHITE }, college_2: { draw: brickRow, tall: [1.9, .4], wall: '#7f3c34' },
   college_3: { draw: brickHall, tall: [2.1, .6], wall: '#96463b' }, college_4: { draw: bigHall, tall: [2, .5], wall: PANEL }, college_5: { draw: roundTower, tall: [1.95, .5], wall: WHITE },

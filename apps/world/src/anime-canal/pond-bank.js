@@ -9,7 +9,7 @@ const EDGES = POND_RING.map((_, i) => edgeFrame(POND_RING, i));
 
 /** How far outside the outline of the game's pond the bank breaks off; the game lets nobody come nearer to the water. */
 export const BRINK = .3;
-/** The rows of the bank from its brink into the water, by their distance from that outline; behind the last one the hills are level. The ground is left out between BRINK and BED. */
+/** The rows of the bank from its brink into the water, by their distance from that outline; behind the last one the hills are level. */
 export const BANK_ROWS = Object.freeze([BRINK + .12, BRINK, .12, -.02, -.16, -.5, -2]), BED = -1.9;
 /** The first row that ends under water after it began there. */
 export const DROWNED = 5;

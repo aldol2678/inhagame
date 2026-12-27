@@ -1,8 +1,8 @@
 import { CAMPUS_NIGHT_LAMPS } from '../environment/night-campus-lamp-layout.js';
 
 // The lamps of the campus as the look sets them up. They stand where the game has them, but some roads are wider here and a few squares lie
-// elsewhere: lamps that would stand on the asphalt step aside, onto the grass or the pavement. Two more stand on the island in the fork
-// before 로스쿨관, and the banks of the canal have their real twelve. The lights the game switches on at night stay its own.
+// elsewhere: lamps that would stand on the asphalt step aside. Two more stand on the island in the fork before 로스쿨관, and the banks of
+// the canal have their real twelve. The lights the game switches on at night stay its own.
 
 /** Where such a pole stands instead, [x, z]. */
 const ASIDE = Object.freeze({

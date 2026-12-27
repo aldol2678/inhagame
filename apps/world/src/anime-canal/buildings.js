@@ -77,9 +77,8 @@ export function* animeBuildingSteps({ app, hills = true, heightAt = null }) {
   // Today's shells: bodies, roofs, towers and the window boxes that stream in. The permanent small parts of a house are steps
   // and paths, except for the tower windows of 하이테크센터, whose lettering goes with its tower. 5호관 and 60주년기념관 have steps
   // of their own here. 본관, 정석 and 학생회관 have names of their own in today's code; the lettering of the third stays, the stairs
-  // of the first two lie on the hills. Today's lit windows hang before today's walls. The gardens beside 정석 have plinths, walls
-  // and benches of their own; of today's park only the stone with its name stays. The stand north of the stadium is higher here
-  // and longer, and in the east its floor has no wall.
+  // of the first two lie on the hills. Today's lit windows hang before today's walls. Of today's park beside 정석 only the stone
+  // with its name stays. The stand north of the stadium is higher here and longer, and in the east its floor has no wall.
   const stairs = hills ? /^hall_(stone_foundation$|grand_stair_)|^library_(canonical_approaches|gate_route|garden_base|garden_detail)_|^lmk_hawaii_park_details_(?!8c8b83|666d69)|^lmk_biryong_tower_|^stadium_stands|^campus_terrain_sports_sides$/ : /^$/;
   const own = /^bldg_(01|jungseok)(_roof|_windows_.*)?$|^hall_(candidate_.*|facade_[0-9a-f]{6})$|^library_(upper_pavilion|(photo|west)_.*)$|^student_connected_|^environment_night_windows_/;
   const parts = PLANNED.map(id => ({ shell: new RegExp(`^${id}_(body|roof)_|^${id}_(tower|clock_core)$`), boxes: `${id}_details_`, permanent: ['bldg_hitech', 'bldg_05', 'bldg_60th'].includes(id) ? null : id }));

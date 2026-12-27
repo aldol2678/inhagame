@@ -10,8 +10,8 @@ import { hillGround } from './raised-ground.js';
 // The terraces before 정석 and behind 본관 are floors of their own above the hills. Their sheets give their height above the
 // lawns of the canal; the hills under them are taken off again, and the picture adds them back.
 //
-// The bank of 인경호 is steeper than the hills can draw, which know one height for every campus unit. A function of its own
-// shapes its sheets, asked wherever they cross a fold of the hills.
+// The bank of 인경호 is steeper than the hills can draw, which know one height for every campus unit: a function of its own
+// shapes its sheets.
 
 /** Added to the height of a sheet that counts from the lawns of the canal. */
 export const ABOVE_LAWNS = 64;

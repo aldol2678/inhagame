@@ -321,12 +321,12 @@ function together(parts) {
   return faces;
 }
 
-/** The faces in their order, cut along some convex rings one after the other: what lies inside is left out, or gets the paint `will` where it had `was`; null takes just that paint away. */
+/** The faces in their order, cut along convex rings: what lies inside is left out, or gets the paint `will` where it had `was`; null takes that paint away. */
 function* cutOut(faces, holes) {
   if (!holes.length) return faces;
   const boxes = new Float64Array(holes.length * 4), { corners: from } = faces;
   holes.forEach(({ ring }, k) => { const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z); boxes.set([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], k * 4); });
-  /** The rings, in their order, whose boxes touch a square of the campus. The squares overlap by half: a small face lies whole in a small one, a large face asks a large one. */
+  /** The rings, in their order, whose boxes touch a square of the campus. The squares overlap by half: a small face lies whole in one. */
   const HALF = [8, 32], squares = new Map(), every = holes.map((_, k) => k);
   const ringsNear = (x0, x1, z0, z1, n = 0) => {
     const half = HALF[n], i = Math.floor(x0 / half), j = Math.floor(z0 / half), key = (i * 4096 + j) * 2 + n, west = i * half, south = j * half, east = west + half * 2, north = south + half * 2;
