@@ -23,7 +23,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
   function mount() {
     const css = doc.createElement('link');
     css.rel = 'stylesheet';
-    css.href = new URL('./play.css?v=2', import.meta.url).href;
+    css.href = new URL('./play.css?v=3', import.meta.url).href;
     doc.head.append(css);
     const hud = doc.createElement('section');
     hud.id = 'winter-play';
@@ -34,7 +34,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
     panel.id = 'winter-panel';
     const tabs = doc.createElement('div');
     tabs.className = 'winter-tabs';
-    for (const [key, label] of [['craft', '눈사람'], ['match', '눈싸움']]) {
+    for (const [key, label] of [['craft', '눈사람'], ['match', '눈싸움'], ['sled', '썰매']]) {
       const b = button(label, () => { tab = key; });
       b.dataset.tab = key;
       tabs.append(b);
@@ -88,7 +88,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
     const startView = watching => {
       const target = session;
       view.hud.hidden = true;
-      matchView = enterMatch({ app, doc, controller, inputFocus, sid: session.sid, watching, exit: leave,
+      matchView = enterMatch({ app, doc, controller, inputFocus, mode: session.match.mode, sid: session.sid, watching, exit: leave,
         send: input => transport.sendWinter(target, input) });
     };
     if (joining && session?.match?.players?.some(p => p.sid === session.sid)) {
@@ -111,7 +111,8 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
       !scene ? '겨울 채널 연결을 기다리고 있어요.' :
       !controller.grounded ? '땅에 내려오면 눈을 뭉칠 수 있어요.' : '';
     const { hint, actions } = waiting ? { hint: waiting, actions: [] } :
-      tab === 'match' ? matchMenu(session.match, objects.some(o => o.holder === session.sid)) :
+      tab === 'match' || tab === 'sled'
+        ? matchMenu(session.match, objects.some(o => o.holder === session.sid), tab) :
       craftingMenu(objects, local);
     const text = error || hint;
     if (view.hint.textContent !== text) view.hint.textContent = text;

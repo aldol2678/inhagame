@@ -1,8 +1,11 @@
 // A match lives only while its timer is active. Closing the Worker aborts it.
 // The queue, reconnect grace, consent and clock are shared by all arena modes.
 import { advanceFight, arrangeFight, fightResult, throwSnowball } from "./snowball-fight.js";
+import { advanceRace, arrangeRace, raceResult } from "./sled-race.js";
 
 const OPS = new Set(["join", "leave", "start", "move", "throw"]);
+const FIGHT = { arrange: arrangeFight, advance: advanceFight, result: fightResult };
+const RACE = { arrange: arrangeRace, advance: advanceRace, result: raceResult };
 export const isMatchCommand = op => OPS.has(op);
 export const MATCH_LIMITS = Object.freeze({
   players: 8, waiting: 90_000, countdown: 3000, playing: 60_000, result: 10_000, grace: 8000
@@ -31,8 +34,14 @@ export class WinterMatch {
     return {
       t: "match", mode: this.mode, phase: this.phase, now, until: this.until,
       result: this.result, teamScores: { ...this.teamScores },
-      players: this.players.map(({ sid, name, team, x, z, score, hitUntil, offlineUntil, throwAt }) =>
-        ({ sid, name, team, x: round(x), z: round(z), score, hitUntil, offlineUntil, throwAt })),
+      players: this.players.map(p => {
+        const { sid, name, team, x, z, score, hitUntil, offlineUntil, throwAt } = p;
+        const visible = { sid, name, team, x: round(x), z: round(z), score, hitUntil, offlineUntil, throwAt };
+        if (this.mode === "sled") Object.assign(visible, {
+          vx: round(p.vx), vz: round(p.vz), checkpoint: p.checkpoint, finishMs: p.finishMs, rank: p.rank
+        });
+        return visible;
+      }),
       shots: this.shots.map(({ id, x, y, z }) => ({ id, x: round(x), y: round(y), z: round(z) }))
     };
   }
@@ -58,26 +67,37 @@ export class WinterMatch {
   #phase(phase, now) {
     this.phase = phase;
     this.at = now;
+    if (phase === "playing") this.startedAt = now;
     this.until = now + MATCH_LIMITS[phase];
   }
 
   #finish(now) {
     this.#phase("result", now);
-    this.result = fightResult(this);
+    this.result = this.rules.result(this);
     this.shots = [];
     for (const p of this.players) p.input = null;
   }
 
   #remove(player, now) {
+    // Leaving after crossing the finish does not erase the recorded placing.
+    if (player.finishMs != null) {
+      player.left = true;
+      player.offlineUntil = 0;
+      return;
+    }
     this.players = this.players.filter(p => p !== player);
     this.shots = this.shots.filter(b => b.owner !== player.sid);
     if (!this.players.length) return this.#reset();
-    if (this.phase === "waiting") return arrangeFight(this);
+    if (this.phase === "waiting") return this.rules.arrange(this);
     if (this.phase === "result") return;
+    if (this.phase === "playing" && this.mode === "sled") {
+      if (this.players.every(p => p.finishMs !== null)) this.#finish(now);
+      return;
+    }
     if (this.players.length < 2 || (this.mode === "team" && this.players.every(p => p.team === this.players[0].team))) {
       if (this.phase === "countdown") {
         this.#phase("waiting", now);
-        arrangeFight(this);
+        this.rules.arrange(this);
       } else this.#finish(now);
     }
   }
@@ -86,7 +106,7 @@ export class WinterMatch {
     if (this.phase === "idle") return;
     if (this.phase === "countdown" && now >= this.until) this.#phase("playing", this.until);
     if (this.phase === "playing") {
-      const won = advanceFight(this, this.at, Math.min(now, this.until));
+      const won = this.rules.advance(this, this.at, Math.min(now, this.until));
       this.at = now;
       if (won || now >= this.until) this.#finish(now);
     }
@@ -112,18 +132,20 @@ export class WinterMatch {
     const p = this.players.find(p => p.sid === sid);
     if (!p || this.phase === "result") return;
     this.#advance(now);
+    if (p.finishMs != null || this.phase === "result") return;
     p.offlineUntil = now + MATCH_LIMITS.grace;
+    if (this.mode === "sled") p.vx = p.vz = 0;
     p.input = null;
     this.shots = this.shots.filter(b => b.owner !== sid);
     this.#publish(now);
   }
 
   playing(sid) {
-    return this.phase !== "result" && this.players.some(p => p.sid === sid && !p.offlineUntil);
+    return this.phase !== "result" && this.players.some(p => p.sid === sid && !p.offlineUntil && !p.left);
   }
 
   #join({ sid, userId, displayName }, mode, now) {
-    if (mode !== "solo" && mode !== "team") return "경기 방식을 골라 주세요.";
+    if (mode !== "solo" && mode !== "team" && mode !== "sled") return "경기 방식을 골라 주세요.";
     if (this.mode && mode !== this.mode) return "현재 모집 중인 경기 방식을 선택해 주세요.";
     const existing = this.players.find(p => p.userId === userId);
     if (existing && this.phase !== "result") {
@@ -134,12 +156,13 @@ export class WinterMatch {
     }
     if (this.phase === "idle") {
       this.mode = mode;
+      this.rules = mode === "sled" ? RACE : FIGHT;
       this.#phase("waiting", now);
     }
     if (this.phase !== "waiting") return "경기가 끝나면 다음 경기에 참여할 수 있어요.";
     if (this.players.length >= MATCH_LIMITS.players) return "경기장이 가득 찼어요.";
     this.players.push({ sid, userId, name: displayName, team: null, score: 0, hitUntil: 0, throwAt: 0, offlineUntil: 0 });
-    arrangeFight(this);
+    this.rules.arrange(this);
   }
 
   command(member, { op, mode, x, z }, now) {
@@ -163,11 +186,13 @@ export class WinterMatch {
     } else if (this.phase !== "playing") {
       return "경기가 진행 중일 때만 조작할 수 있어요.";
     } else if (op === "move") {
+      if (p.finishMs != null) return;
       if (![x, z].every(v => Number.isFinite(v) && Math.abs(v) <= 1)) return "이동 방향을 다시 입력해 주세요.";
       const length = Math.max(1, Math.hypot(x, z));
       p.input = { x: x / length, z: z / length, until: now + 400 };
       return; // batched on the next tick
     } else if (op === "throw") {
+      if (this.mode === "sled") return "눈싸움 경기에서만 던질 수 있어요.";
       const reason = throwSnowball(this, p, now);
       if (reason) return reason;
     }

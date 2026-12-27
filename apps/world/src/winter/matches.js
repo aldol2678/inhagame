@@ -1,17 +1,26 @@
 import { INPUT_FOCUS_POLICY } from '../input/input-focus-manager.js';
+import { COURSE, onIce } from './course.js';
+import { createSledArena } from './sled-arena.js';
 import { createArena } from './arena.js';
 
 const OWNER = 'winter-match';
-const modes = { solo: '개인전', team: '팀전' };
+const modes = { solo: '개인전', team: '팀전', sled: '썰매 경주' };
 const padPolicy = { ...INPUT_FOCUS_POLICY.BLOCKING_UI, movement: true, priority: 55 };
 const live = match => match && match.phase !== 'idle';
 
-export function matchMenu(match, holding) {
+export function matchMenu(match, holding, tab = 'match') {
   if (holding) return { hint: '눈덩이를 내려놓은 뒤 경기에 참여하세요.', actions: [] };
   const invite = mode => [modes[mode] + ' 참가 동의', { op: 'join', mode }];
+  if (!live(match) && tab === 'sled') return {
+    hint: '2인 이상 · 좌우로 깃발 사이를 지나세요. 앞은 가속, 뒤는 제동이에요.',
+    actions: [invite('sled')]
+  };
   if (!live(match)) return {
     hint: '눈싸움 · 2인 이상, 60초 동안 먼저 5점! 경기장 안에서만 맞아요.',
-    actions: Object.keys(modes).map(invite)
+    actions: ['solo', 'team'].map(invite)
+  };
+  if ((match.mode === 'sled') !== (tab === 'sled')) return {
+    hint: modes[match.mode] + ' 진행 중 · 다른 경기가 끝나면 참여할 수 있어요.', actions: []
   };
   const actions = [['관전', { op: 'watch' }]];
   if (match.phase === 'waiting') actions.unshift(invite(match.mode));
@@ -28,6 +37,17 @@ export function readDirection({ keys, touchVector }) {
   const z = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - touchVector.y;
   const norm = Math.max(1, Math.hypot(x, z));
   return { x: x / norm, z: z / norm };
+}
+
+export function raceHint(player) {
+  if (!player) return '';
+  if (player.finishMs != null) return player.rank + '위 · ' + (player.finishMs / 1000).toFixed(2) + '초';
+  const next = COURSE.gates[player.checkpoint];
+  const dx = next ? next.x - player.x : 0;
+  const surface = onIce(player.z) ? '빙판 · 미리 꺾어요' : '눈길';
+  const direction = !next ? '결승까지 직진' : Math.abs(dx) <= COURSE.gateRadius ? '↑ 직진' :
+    dx < 0 ? '← 왼쪽 깃발로' : '오른쪽 깃발로 →';
+  return surface + ' · ' + direction;
 }
 
 // A quick tap just after dragging the joystick can deliver touchend without
@@ -54,8 +74,9 @@ export function bindMatchExit(button, exit) {
 
 // The existing controller still reads WASD and the configured touch pad. Lock
 // its avatar in place only for the person who chose to enter the arena.
-export function enterMatch({ app, doc, controller, inputFocus, send, sid, watching, exit }) {
-  const arena = createArena({ app });
+export function enterMatch({ app, doc, controller, inputFocus, send, sid, watching, exit, mode }) {
+  const race = mode === 'sled';
+  const arena = race ? createSledArena({ app }) : createArena({ app });
   controller.setGroundMovementLock(OWNER, true);
   controller.setTransportLock(OWNER, true);
   const token = inputFocus.claim(OWNER, padPolicy);
@@ -99,7 +120,7 @@ export function enterMatch({ app, doc, controller, inputFocus, send, sid, watchi
   const write = (node, value) => { if (node.textContent !== value) node.textContent = value; };
 
   function update(match, dt, denial, elapsed) {
-    if (!live(match)) return exit();
+    if (!live(match) || (match.mode === 'sled') !== race) return exit();
     const { phase, mode, players, now, until } = match;
     const me = players.find(p => p.sid === sid);
     if (!watching && !me && phase !== 'result') return exit();
@@ -109,17 +130,21 @@ export function enterMatch({ app, doc, controller, inputFocus, send, sid, watchi
     const step = { waiting: '대기실', countdown: '곧 시작', playing: '남은 시간', result: '경기 결과' }[phase];
     const teams = mode === 'team' ? ' · 빨강 ' + match.teamScores.red + ' / 파랑 ' + match.teamScores.blue : '';
     write(title, modes[mode] + ' · ' + step + ' ' + remaining + '초' + teams);
-    write(scores, players.map(p => (p.sid === sid ? '★ ' : '') +
+    if (race) {
+      write(scores, players.map(p => (p.sid === sid ? '★ ' : '') + p.name + ' ' +
+        (p.finishMs != null ? p.rank + '위 ' + (p.finishMs / 1000).toFixed(2) + '초' :
+          p.checkpoint + '/' + COURSE.gates.length + ' 관문')).join('   ·   '));
+    } else write(scores, players.map(p => (p.sid === sid ? '★ ' : '') +
       (p.team === 'red' ? '🔴 ' : p.team === 'blue' ? '🔵 ' : '') + p.name + ' ' + p.score).join('   ·   '));
     const hint = phase === 'waiting' ? '2명부터 시작 · 현재 ' + ready + '명' :
       phase === 'countdown' ? '준비! ' + remaining :
-      watching ? '관전 중' : me?.hitUntil > now ? '피격 · 잠시 보호 중' : '이동 · 가까운 상대 자동 조준';
+      watching ? '관전 중' : race ? raceHint(me) : me?.hitUntil > now ? '피격 · 잠시 보호 중' : '이동 · 가까운 상대 자동 조준';
     write(status, denial || match.result || hint);
     start.hidden = watching || phase !== 'waiting';
     start.disabled = ready < 2 || ready !== players.length;
-    fire.hidden = !active;
+    fire.hidden = !active || race;
     fire.disabled = !active || me.throwAt > now;
-    if (active) {
+    if (active && me.finishMs == null) {
       const t = win.performance.now();
       const dir = readDirection(controller);
       const steering = Math.hypot(dir.x, dir.z) > .03;

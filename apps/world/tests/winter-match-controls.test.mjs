@@ -44,3 +44,14 @@ test('joystick, arrow keys and WASD resolve to bounded axes without editing the 
   assert.deepEqual(readDirection(controller), { x: 0, z: 1 });
   assert.equal(controller.keys.size, 3);
 });
+
+test('sled enrollment is explicit and a missed flag tells the player which way to steer', async () => {
+  const { raceHint } = await import('../src/winter/matches.js');
+  assert.deepEqual(matchMenu(null, false, 'sled').actions[0][1], { op: 'join', mode: 'sled' });
+  assert.equal(matchMenu({ mode: 'solo', phase: 'waiting' }, false, 'sled').actions.length, 0);
+  assert.match(raceHint({ x: 0, z: 15, checkpoint: 0 }), /왼쪽/);
+  assert.match(raceHint({ x: -1, z: 20, checkpoint: 1 }), /빙판.*오른쪽/);
+  assert.match(raceHint({ x: 1, z: 34, checkpoint: 1 }), /직진/);
+  assert.match(raceHint({ x: 0, z: 60, checkpoint: 3 }), /결승/);
+  assert.match(raceHint({ rank: 2, finishMs: 12345 }), /2위.*12.35/);
+});
