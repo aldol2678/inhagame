@@ -75,7 +75,13 @@ test('practice targets never retaliate, observe launch cooldown and expire after
 
 test('crystal guide rotates with camera facing and points towards the target', () => {
   const p = { x: 0, z: 0 };
-  assert.equal(bearing(p, { x: 1, z: 0 }, { x: 0, z: -1 }), '→');
-  assert.equal(bearing(p, { x: 1, z: 0 }, { x: 0, z: 1 }), '←');
-  assert.equal(bearing(p, { x: 1, z: 0 }, { x: 1, z: 0 }), '↑');
+  assert.equal(bearing(p, { x: 0, z: 5 }, 0), '↑');
+  assert.equal(bearing(p, { x: 0, z: -5 }, 0), '↓');
+  assert.equal(bearing(p, { x: 1, z: 0 }, 0), '→');
+  assert.equal(bearing(p, { x: 1, z: 0 }, Math.PI), '←');
+  assert.equal(bearing(p, { x: 1, z: 0 }, -Math.PI / 2), '↑');
+  for (const yaw of [-25, -Math.PI / 3, .4, 1, Math.PI, 17.9]) {
+    assert.equal(bearing(p, { x: -Math.sin(yaw), z: Math.cos(yaw) }, yaw), '↑');
+    assert.equal(bearing(p, { x: Math.cos(yaw), z: Math.sin(yaw) }, yaw), '→');
+  }
 });

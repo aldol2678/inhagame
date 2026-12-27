@@ -3103,6 +3103,7 @@ bindWorldChannels({
 
 bindWinterPlay({
   app, root: campusRoot, online, player, controller, inputFocus, doc: document,
+  getCameraYaw: () => orbit.yaw,
   outside: () => !lobbyWorld.active && !lobbyTransition.active && !rooms.insideRoom &&
     biryongRealm?.inCampus && !online.campusPaused,
   available: () => inputFocus.can("WORLD_ACTION") && !combatRuntime.active && !cinematic.active &&

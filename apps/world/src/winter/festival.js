@@ -18,7 +18,7 @@ export function festivalNow(session, now) {
   return { giant, crystals, time, waveEnd: state?.crystals[0]?.expiresAt };
 }
 
-export function crystalGuide({ crystals, time, waveEnd }, album, local, forward) {
+export function crystalGuide({ crystals, time, waveEnd }, album, local, yaw) {
   const missing = crystals.filter(c => !album.kinds.includes(c.kind))
     .map(c => ({ c, distance: distanceTo(local, c) })).sort((a, b) => a.distance - b.distance);
   const seconds = Math.ceil((waveEnd - time) / 1000);
@@ -27,13 +27,13 @@ export function crystalGuide({ crystals, time, waveEnd }, album, local, forward)
     clock ? '다음 결정까지 ' + clock : '다음 눈결정을 기다려 주세요.' };
   const { c, distance } = missing[0];
   const close = distance <= REACH;
-  const direction = close ? '❄' : bearing(local, c, forward);
+  const direction = close ? '❄' : bearing(local, c, yaw);
   const name = CRYSTALS[c.kind].name;
   const label = close ? '줍기' : Math.ceil(worldToMeters(distance)) + 'm';
   return { hint: [direction, name, label, clock && '· ' + clock].filter(Boolean).join(' '), c, close };
 }
 
-export function festivalMenu(festival, album, held, book, local, forward) {
+export function festivalMenu(festival, album, held, book, local, yaw) {
   const { giant } = festival;
   if (!album) return { hint: '구역 도감을 불러오고 있어요.', actions: [] };
   const count = album.kinds.length;
@@ -53,7 +53,7 @@ export function festivalMenu(festival, album, held, book, local, forward) {
   if (!full) actions.push(held ? ['눈 기부', { op: 'donate' }] : ['눈 뭉치기', { op: 'pack' }]);
   actions.push(['도감 ' + count + '/6', { op: 'album' }]);
   if (giant) {
-    const { hint: guide, c, close } = crystalGuide(festival, album, local, forward);
+    const { hint: guide, c, close } = crystalGuide(festival, album, local, yaw);
     hint += '\n' + (full && album.starlight ? '★ 별빛 모자 획득 · ' : '') + guide;
     if (close) actions.unshift([CRYSTALS[c.kind].name + ' 줍기', { op: 'collect', id: c.id }, false, c.kind]);
   } else hint += '\n눈을 뭉쳐 기부하면 결정이 나타나요.';

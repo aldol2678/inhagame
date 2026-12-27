@@ -6,9 +6,11 @@ export const REACH = 1.65;
 export const distanceTo = (p, c) => p
   ? Math.hypot(p.x - c.x, p.y - PLAYER_ORIGIN_Y - c.y, p.z - c.z) : Infinity;
 
-export function bearing(p, c, forward) {
-  if (!forward || !p) return '❄';
-  const x = c.x - p.x, z = c.z - p.z;
-  const angle = Math.atan2(-forward.z * x + forward.x * z, forward.x * x + forward.z * z);
-  return '↑↗→↘↓↙←↖'[(Math.round(angle * 4 / Math.PI) + 8) % 8];
+// Movement and network poses use campus-local +Z for forward. The renderer
+// mirrors that axis, so project against the controller yaw in local space.
+export function bearing(p, c, yaw = 0) {
+  if (!p) return '❄';
+  const angle = Math.atan2(c.x - p.x, c.z - p.z) + yaw;
+  const sector = Math.round(angle * 4 / Math.PI);
+  return '↑↗→↘↓↙←↖'[((sector % 8) + 8) % 8];
 }

@@ -6,7 +6,7 @@ import { enterMatch, matchMenu } from './matches.js';
 import { craftingMenu } from './crafting.js';
 import { createSnowModels } from './snow-models.js';
 
-export function bindWinterPlay({ app, root, online, player, controller, inputFocus, doc, outside, available }) {
+export function bindWinterPlay({ app, root, online, player, controller, inputFocus, doc, outside, available, getCameraYaw = () => 0 }) {
   if (!online?.switchChannel) return;
   let view, models, festivalModels, session, open = false, menuKey = '';
   let soloMenu, tab = 'craft', matchView, practice, lastTick, joining = false;
@@ -138,11 +138,11 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
     view.panel.hidden = !open;
     view.toggle.setAttribute('aria-expanded', String(open));
     const exploring = tab === 'festival' && festival.giant && session?.album && session.album.kinds.length < 6;
-    const forward = exploring && app.systems.camera?.cameras?.find(c => c.enabled)?.entity.forward;
+    const yaw = exploring ? getCameraYaw() : 0;
     view.guide.parentElement.hidden = view.guide.hidden = open || !exploring;
     if (!open) {
       if (exploring) {
-        const { hint, c, close } = crystalGuide(festival, session.album, local, forward);
+        const { hint, c, close } = crystalGuide(festival, session.album, local, yaw);
         const label = error || hint;
         if (view.guide.textContent !== label) view.guide.textContent = label;
         view.guide.disabled = !close || !controller.grounded;
@@ -161,7 +161,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
     const held = objects.some(o => o.holder === session?.sid);
     let menu;
     if (waiting) menu = { hint: waiting, actions: [] };
-    else if (book || tab === 'festival') menu = festivalMenu(festival, session.album, held, book, local, forward);
+    else if (book || tab === 'festival') menu = festivalMenu(festival, session.album, held, book, local, yaw);
     else if (tab === 'match' || tab === 'sled') {
       menu = matchMenu(session.match, held, tab);
       if (!held && !joining) {

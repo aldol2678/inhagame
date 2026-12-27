@@ -133,7 +133,9 @@ export function enterMatch({ app, doc, controller, inputFocus, send, sid, watchi
       match.practice && race && active ? ((now - match.startedAt) / 1000).toFixed(1) + '초' :
         step + ' ' + remaining + '초';
     write(title, (match.practice || modes[mode]) + ' · ' + clock + teams);
-    if (race) {
+    if (race && match.practice && me.finishMs != null) {
+      write(scores, '★ 관문 ' + me.checkpoint + '/' + COURSE.gates.length + ' 통과');
+    } else if (race) {
       write(scores, players.map(p => (p.sid === sid ? '★ ' : '') + p.name + ' ' +
         (p.finishMs != null ? p.rank + '위 ' + (p.finishMs / 1000).toFixed(2) + '초' :
           p.checkpoint + '/' + COURSE.gates.length + ' 관문')).join('   ·   '));
