@@ -179,3 +179,44 @@ test('only non-main preview and local hosts enable the in-memory counters',()=>{
   h.walk.start();h.press('later');
   assert.equal(h.counts(),null);
 });
+
+test('retries and new topics keep the dialog claim until gameplay resumes',async()=>{
+  const {createLakeView}=await import('../src/ui/campus-lake-view.js');
+  const {createInputFocusManager}=await import('../src/input/input-focus-manager.js');
+  const {createFakeDocument}=await import('./support/fake-dom.mjs');
+  const doc=createFakeDocument(), inputFocus=createInputFocusManager(), changes=[];
+  doc.body=doc.createElement('body');
+  const canvas=doc.createElement('canvas');
+  const make=doc.createElement;
+  doc.createElement=tag=>{
+    const el=make(tag);
+    const replace=el.replaceChildren.bind(el);
+    el.replaceChildren=(...nodes)=>{ for(const child of el.children) child.parent=null; replace(...nodes); };
+    el.showModal=()=>{el.open=true;};
+    el.close=()=>{el.open=false;};
+    el.remove=()=>{el.parent.children=el.parent.children.filter(x=>x!==el);};
+    el.classList.toggle=(name,on)=>on?el.classList.add(name):el.classList.remove(name);
+    Object.defineProperty(el,'firstChild',{get:()=>el.children[0]});
+    Object.defineProperty(el,'isConnected',{get:()=>doc.body.contains(el)});
+    return el;
+  };
+  const view=createLakeView({doc,inputFocus,canvas});
+  inputFocus.subscribe(s=>changes.push(s.worldAction));
+  let clicked=0;
+  const card={title:'제목',text:'본문',blob:image.blob,actions:[['retry','다시',()=>clicked++]]};
+  view.show(card);
+  const dialog=doc.body.children[0];
+  const original=dialog.children[1].children.at(-1).firstChild;
+  original.click();
+  view.show({...card,status:'저장 중'});
+  original.click();
+  view.show({...card,blob:null});
+  assert.equal(clicked,1);
+  assert.equal(doc.body.children.length,1);
+  assert.equal(doc.body.children[0],dialog);
+  assert.ok(view.valid());
+  assert.deepEqual(changes,[false]);
+  view.close();
+  assert.deepEqual(changes,[false,true]);
+  assert.equal(doc.activeElement,canvas);
+});
