@@ -11,6 +11,7 @@ import { tempPart } from './src/temp-zones-v01.edits.mjs';
 import { gatePart } from './src/horror-gates-v05.4.edits.mjs';
 import { fixPart } from './src/horror-fixes-v05.5.edits.mjs';
 import { camcorderPart } from './src/horror-camcorder-v05.6.edits.mjs';
+import { expandH45 } from './src/h45.edits.mjs';
 import { expandH123 } from './src/h123.edits.mjs';
 import { hudPart } from './src/horror-hud-v05.7.edits.mjs';
 
@@ -157,11 +158,13 @@ const targets = [
   },
 ];
 const h123 = { ...targets.at(-1), name: '5ho-gwan-horror-v05.8', title: '5호관: 없는 복도 v05.8 — 야간 순찰', h123: true };
-for (const t of process.argv.includes('--h123') ? [h123] : [...targets, h123]) {
+const h45 = { ...h123, name: '5ho-gwan-horror-v05.9', title: '5호관: 없는 복도 v05.9 — 먼저 도착한 나', h45: true };
+for (const t of process.argv.includes('--h45') ? [h45] : process.argv.includes('--h123') ? [h123] : [...targets, h123, h45]) {
+  const expand = t.h45 ? expandH45 : expandH123;
   const read = (f) => t.whole ? t.part(f, src(f)) : src(f); // whole: 본체와 셸에도 바꿔 끼우는 줄이 있다
   const raw = read(t.main).replace('%%MODULES%%', () => t.modules.map((f) => t.part ? t.part(f, src(f)) : src(f)).join('\n\n'));
-  const game = (t.h123 ? expandH123('game', raw) : fill(raw)) + '\n';
-  const page = (t.h123 ? expandH123('shell', read(t.shell)) : read(t.shell)).replaceAll('%%TITLE%%', t.title || '').replace('%%INTRO%%', t.intro || '').replace('%%VENDOR%%', () => vendor).replace('%%GAME%%', () => game) + '\n';
+  const game = (t.h123 ? expand('game', raw) : fill(raw)) + '\n';
+  const page = (t.h123 ? expand('shell', read(t.shell)) : read(t.shell)).replaceAll('%%TITLE%%', t.title || '').replace('%%INTRO%%', t.intro || '').replace('%%VENDOR%%', () => vendor).replace('%%GAME%%', () => game) + '\n';
   if (/%%(TITLE|INTRO|VENDOR|GAME|MODULES)%%/.test(page)) throw new Error('채우지 않은 자리표시자가 남았습니다');
   if (/%%\w+/.test(page.slice(page.indexOf(game)))) throw new Error('채우지 않은 자리표시자가 남았습니다');
   writeFileSync(join(out, `${t.name}.game.js`), game);
