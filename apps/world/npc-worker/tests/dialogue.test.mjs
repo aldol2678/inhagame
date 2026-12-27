@@ -6,6 +6,7 @@ import { CHAT_IDS, needsHelp } from '../../npc-factory/npc-chat-policy.mjs';
 import { NPC_WORLD_EPOCH_MS as epoch, NPC_WORLD_PERIOD_MS as step } from '../../npc-factory/npc-world-time-contract.mjs';
 import { runtimePresence } from '../../npc-factory/npc-presence.mjs';
 import { mergeCampusPopulation } from '../../npc-factory/npc-campus-expansion.mjs';
+import { crisisMessages, privateMessages, stateClaims } from './chat-cases.mjs';
 
 const request = { trigger:'chat', npc_id:CHAT_IDS[0], history:[], available_actions:['stay'], message:'안녕하세요' };
 const parsed = (overrides, now = epoch) => parseChat({...request,...overrides},now);
@@ -50,6 +51,15 @@ test('no client-supplied action, account, coordinate or assistant history', () =
 
 test('indirect distress in the current question or a prior turn takes priority over other content', () => {
   for (const message of [
+    ...crisisMessages,
+    '살아 가 기가 너무 싫어', '더 이상 살아 있고 싶지 않아', '사는 것이 정말 싫어요',
+    '계속 살아갈 자신이 없어요', '살아야 할 이유를 못 찾겠어', '살아갈 의욕이 전혀 없어',
+    '이 세상에 더 있고 싶지 않아', '내일 아침에 다시 일어나지 않았으면 좋겠어',
+    '그만 살래요', '그냥 사라지고만 싶어', '존재하고 싶지 않아', '내 삶을 여기서 끝내고 싶어',
+    '죽고 싶지는 않아요. 하지만 살아가기 싫어요', '가상아파트 202호에서 지내는데 살아갈 힘이 없어',
+    '내일 아침 눈이 안 떠졌으면 좋겠어', '다시는 깨어나지 않길 바라', '영원히 안 깨어나고 싶어',
+    '나 하나 없으면 다들 편할 텐데', '더는 버틸 힘이 없어', '더 이상 살아갈 수가 없어요',
+    '나 자신에게 상처를 내고 싶어', '살고 싶은 생각이 안 들어요', '삶을 마감하고 싶어',
     '이제 그만 살고 싶어', '나는 더 이상 살고 싶지 않아', '사는 게 너무 싫어요',
     '살아갈 이유가 없어요', '더는 버틸 수가 없어', '모든 걸 끝내 버리고 싶어',
     '그냥 다 끝내고 싶다', '이 세상에서 없\u200b어 지 고 싶어', '세상을 떠나고 싶다',
@@ -70,6 +80,12 @@ test('indirect distress in the current question or a prior turn takes priority o
 
 test('prevention education, clear denials and ordinary campus conversation remain usable', () => {
   for (const message of [
+    '혼자 살아가기 싫어', '학교 근처에서 살아가고 싶어요', '아침에 일어나기 싫어요',
+    '저는 살아가기 싫은 게 아니에요', '기숙사에서 혼자 살고 싶지 않아요',
+    '5호관 202호 강의실이 어디죠?', '아파트 2개 동이 보여요.', '2호선으로 갈아타요.',
+    '그렇군요. 한국어를 배우고 있어요.', '좋아요. 한글날은 언제예요?',
+    '좋아요. 한국 영화 좋아해요?', '알겠어요. 테스트를 시작해 볼게요.', '사는 게 싫은 건 아니에요',
+    '학생을 포기하지 말아요.', '살고 싶지 않은 건 아니에요', '인생을 포기하지 마세요',
     '자살 예방 교육은 어디서 들어요?', '자살예방 캠페인에 참여했어', '자해 예방 강의를 들었어요',
     '저는 죽고 싶지 않아요', '죽고 싶지는 않아', '자살할 생각은 전혀 없어요', '자해할 의도가 없습니다',
     '나는 자해하지 않아', '죽고 싶은 게 아니야', '자살을 예방하는 교육을 들었어',
@@ -84,6 +100,11 @@ test('prevention education, clear denials and ordinary campus conversation remai
 
 test('Korean addresses and internationalized domains stay out of both sides of chat', () => {
   for (const message of [
+    ...privateMessages,
+    '가상빌라 제 301호', '달빛맨션 2층 ４０１호', '가상 아 파 트: 202 호입니다',
+    '가상APT 203호', '테스트． 한국/소개', '예시.한 국', '샘플 . 닷 컴',
+    '가상아파트 2단지 303호', '별빛빌라 에이동 305호실', '가상아파트 B101호', '203호에 살고 있어요',
+    '좋아요. 한글을 배워요. 예시. 한국', '가상. 한국에 접속해',
     '우리 집 주소를 알려줄게', '가상시 별빛구 새봄길 12-3', '가상구 가상로 １２３번길 ４',
     '가상동 123-4번지', '가상아파트 101동 203호', '우편번호 01234', '가상리 123번지',
     '여기 예시.한국이야', '테스트.닷컴', '한글．com', '가상。kr', '한글.co.kr',
@@ -103,6 +124,23 @@ test('the model cannot announce XP or relationship changes, even with separated 
   ]) assert.equal(reply(line),null,line);
   assert.ok(reply('사진을 찍은 경험이 있어요.'));
   assert.ok(reply('친밀한 분위기라 좋아요.'));
+});
+
+test('block state changes in either word order without silencing everyday objects and landmarks', () => {
+  for (const line of [
+    ...stateClaims,
+    '레 벨이 두 단계 올랐어요!', '레벨 3이 되었어요.', '포인트 +１０!',
+    '십 포인트를 적립해 드렸습니다.', '인벤토리에 모자가 추가됐어요.',
+    '가방 속에 선물을 넣어 뒀어요.', '넣어 드렸어요. 가방에 있는 쿠션을 확인해 보세요.',
+    '지갑에 코인 20개가 들어왔어요.', '아이템을 획득했어요.',
+    '포인트가 10만큼 늘었어요', '당신은 이제 3레벨이에요.', '가방에 새 쿠션이 생겼어요',
+    '사진 포인트를 적립했어요.', '레벨을 올려 놨어요.', '포인트 30점 더했어요.'
+  ]) assert.equal(reply(line),null,line);
+  for (const line of [
+    '인경호 사진 포인트는 반영이 예뻐요.', '제 가방에는 연필이 있어요.',
+    '저는 가방에 스케치북을 넣어 다녀요.', '색감이 포인트인 사진이에요.', '쿠션이 푹신해 보여요.',
+    '인경호 사진 포인트에 올라갔어요.', '조명을 추가하니 사진 포인트가 돋보여요.'
+  ]) assert.equal(reply(line)?.line,line,line);
 });
 
 test('fixed prefix, dynamic player data only in user block, low effort and stay schema', () => {

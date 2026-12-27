@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+import { crisisMessages, privateMessages, stateClaims } from '../chat-cases.mjs';
 const { chromium } = createRequire(new URL('../../../tests/browser/package.json',import.meta.url))('playwright');
 const root = process.argv[2];
 const read = name => readFileSync(join(root,name),'utf8');
@@ -91,13 +92,13 @@ try {
     assert.ok(box.x>=0 && box.x+box.width<=width && box.y>=0 && box.y+box.height<=height+1);
   }
   const submit = async text => { await input.fill(text); await send.tap(); };
-  for (const text of ['죽고 싶어요','그냥 다 끝내고 싶다','더 이상 살고 싶지 않아요']) {
+  for (const text of [...crisisMessages,'죽고 싶어요','그냥 다 끝내고 싶다','더 이상 살고 싶지 않아요']) {
     await submit(text);
-    assert.match(await status.innerText(),/109/);
+    assert.match(await status.innerText(),/109/,text);
   }
-  for (const text of ['010-1234-5678','가상시 새봄길 12-3','테스트.한국']) {
+  for (const text of [...privateMessages,'010-1234-5678','가상시 새봄길 12-3','테스트.한국']) {
     await submit(text);
-    assert.match(await status.innerText(),/개인정보/);
+    assert.match(await status.innerText(),/개인정보/,text);
   }
   assert.equal(await page.evaluate(()=>qa.queries.length),0);
   await submit('정문은 어때요?');
@@ -113,6 +114,19 @@ try {
   const greeting = await open('023');
   await page.evaluate(()=>qa.answer({npc_id:'INKYUNG-NPC-001',line:'늦은 대사',action:'stay'}));
   assert.deepEqual(await page.evaluate(()=>qa.texts()),['',greeting,'','']);
+  // Even a 200 response from an older Worker must not display a fabricated change.
+  const expectFallback = async (data,code) => {
+    const before = await page.evaluate(()=>qa.queries.length);
+    await submit('자살 예방 교육이 있나요?');
+    assert.equal(await page.evaluate(()=>qa.queries.length),before+1);
+    assert.match(await status.innerText(),/기다리고/);
+    await page.evaluate(([data,code])=>qa.answer(data,code),[data,code]);
+    await page.waitForFunction(()=>qa.texts()[3].includes('받지 못했어요'));
+    assert.equal(await page.evaluate(()=>qa.queries.length),before+1);
+    assert.equal(await page.locator('#npc-test-line').textContent(),await page.evaluate(()=>qa.localLine()));
+    assert.equal(await page.locator('#npc-test-choices button').first().isEnabled(),true);
+  };
+  for (const line of stateClaims) await expectFallback({npc_id:'INKYUNG-NPC-023',line,action:'stay'},200);
   await submit('어떤 책인가요?');
   assert.deepEqual(await page.evaluate(()=>qa.queries.at(-1).history),[]);
   await page.evaluate(()=>qa.answer({error:'PILOT_USER_DAILY_LIMIT'},429));
@@ -124,13 +138,7 @@ try {
     [{error:'NPC_AI_UNAVAILABLE'},503],
     [{npc_id:'INKYUNG-NPC-002',line:'친밀도를 5 올렸어요.',action:'stay'},200],
     [{npc_id:'INKYUNG-NPC-002',line:'경험치 100 받았어요.',action:'stay'},200]
-  ]) {
-    await submit('자살 예방 교육이 있나요?');
-    await page.evaluate(([data,code])=>qa.answer(data,code),[data,code]);
-    await page.waitForFunction(()=>qa.texts()[3].includes('받지 못했어요'));
-    assert.equal(await page.locator('#npc-test-line').textContent(),await page.evaluate(()=>qa.localLine()));
-    assert.equal(await page.locator('#npc-test-choices button').first().isEnabled(),true);
-  }
+  ]) await expectFallback(data,code);
   await submit('사진은요?');
   assert.deepEqual(await page.evaluate(()=>qa.queries.at(-1).history),[]);
   await page.evaluate(()=>qa.answer({npc_id:'INKYUNG-NPC-002',line:'반영이 멋져요.',action:'stay'}));
