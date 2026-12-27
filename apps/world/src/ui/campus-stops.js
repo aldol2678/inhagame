@@ -31,7 +31,7 @@ export function bindWalkFocus({ doc, inputFocus, enabled, pause }) {
 }
 
 export function createCampusStops({ doc, navigation, inputFocus, enabled, account, space, position,
-  busy, primary, findTarget, guide, camera, warn, clock = () => performance.now() }) {
+  busy, primary, findTarget, guide, camera, warn, onLakeFinish, clock = () => performance.now() }) {
   if (!navigation) return null;
   const make = (tag, cls, text) => {
     const el = doc.createElement(tag);
@@ -136,8 +136,11 @@ export function createCampusStops({ doc, navigation, inputFocus, enabled, accoun
       } else if (action === 'next' && place.next) {
         const target = findTarget(place.next);
         if (!target || !guide(target)) warn('인경호 길을 찾지 못했어요. 지도에서 다시 확인해 주세요.');
-      } else if (action === 'next' && navigation.destination === pending.target) {
-        navigation.clearDestination('walk-finish');
+      } else if (action === 'next' && pending.target.poiId === LAKE) {
+        // The four-second navigation banner may already have expired while the
+        // player was reading. Only the explicit Finish button unlocks the list.
+        if (navigation.destination === pending.target) navigation.clearDestination('walk-finish');
+        if (!navigation.destination && account() === pending.account) onLakeFinish?.();
       }
     };
     dialog.addEventListener('cancel', e => { e.preventDefault(); finish(); });

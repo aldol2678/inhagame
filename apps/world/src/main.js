@@ -81,9 +81,11 @@ import { createSeatInteraction } from "./seat-interaction.js";
 import { personalRoomSeatAnchors, personalRoomSeatZone, resolveRoomSeatStandPoint } from "./rooms/personal-room-seats.js";
 import { campusSpawn, MAIN_GATE_SPAWN } from './campus-spawn.js';
 import { createExitCue } from "./ui/campus-exit.js";
-import { campusWalkEnabled } from "./ui/campus-mode.js";
+import { campusWalkSettings } from "./ui/campus-mode.js";
 import { createCampusComfort } from "./ui/campus-comfort.js";
 import { bindWalkFocus, createCampusStops, returnGuard } from "./ui/campus-stops.js";
+import { createWalkJournal } from "./ui/campus-journal.js";
+import { createCampusExplore } from "./ui/campus-explore.js";
 import { createWalkHud, walkShortcut } from "./ui/campus-walk.js";
 import { createContextActionController } from "./context-action.js";
 import { createRoomPhotoStory } from "./rooms/room-photo-story.js";
@@ -2382,7 +2384,8 @@ const { renderNavigationHud: renderGuidance, setNavigationTarget } = createWorld
   isHudVisible: () => !lobbyWorld.active && !lobbyTransition.active && fullMap?.openState !== true
 });
 // Install once for both HUD and phone. Classic suspends the controls until the mode changes.
-const walkInstalled = campusWalkEnabled(startupParams.get('campusWalk'), document.documentElement.dataset.campusWalkDefault);
+const walkSettings = campusWalkSettings(startupParams, document.documentElement.dataset.campusWalkDefault);
+const walkInstalled = walkSettings.walk;
 const walkHud = walkInstalled ? createWalkHud({
   doc: document, navigation, autoMove: playerAutoMove, canMove: canUseAutoMove,
   canAct: () => inputFocus.can("WORLD_ACTION") && navigationSpaceId() === CAMPUS_NAV_SPACE,
@@ -2698,7 +2701,24 @@ const pauseWalk = () => {
   if (playerAutoMove?.active) playerAutoMove.pause(AUTO_MOVE_CANCEL_REASON.INTERACTION);
 };
 if (walkInstalled) bindWalkFocus({ doc: document, inputFocus, enabled: walkEnabled, pause: pauseWalk });
+const explore = walkInstalled && navigation && walkSettings.explore
+  ? createCampusExplore({
+    ...walkContext, position: () => player.getLocalPosition(),
+    source: () => campusMapDataSource, guide: () => campusNavigation,
+    quests: questRuntime, signedIn: () => Boolean(online?.identity),
+    shortcut: currentWalkShortcut,
+    nextPending: () => document.getElementById('next-discovery')?.hidden === false,
+    busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active)
+  }) : null;
+if (explore) window.addEventListener('pagehide', explore.clear);
+const journal = walkInstalled && navigation && walkSettings.journal
+  ? createWalkJournal({
+    ...walkContext, position: () => player.getLocalPosition(),
+    source: () => campusMapDataSource, guide: () => campusNavigation
+  }) : null;
+if (journal) window.addEventListener('pagehide', journal.clear);
 const stops = walkInstalled ? createCampusStops({
+  onLakeFinish: explore?.finish,
   ...walkContext, doc: document, inputFocus, position: () => player.getLocalPosition(),
   busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active),
   primary: () => Boolean(contextActions.active),
@@ -2709,6 +2729,12 @@ const stops = walkInstalled ? createCampusStops({
   guide: setNavigationTarget, camera: () => photoMode.open({ origin: 'POSTCARD' }), warn: showWorldStatus
 }) : null;
 const campusWalk = walkInstalled ? {
+  explore, journal,
+  find: walkSettings.find ? {
+    ...walkContext, position: () => player.getLocalPosition(),
+    source: () => campusMapDataSource, guide: () => campusNavigation,
+    busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active)
+  } : null,
   comfort: createCampusComfort({ doc: document, win: window, inputFocus, controller, orbit, navigation, pause: pauseWalk }),
   guardCamera: () => walkEnabled() ? returnGuard(walkContext) : null,
   read: currentWalkShortcut,
@@ -3260,6 +3286,8 @@ try {
     const roomFunctionIdentityChanged = nextRoomFunctionAccountId !== roomFunctionAccountId;
     roomFunctionAccountId = nextRoomFunctionAccountId;
     if (roomFunctionIdentityChanged) {
+      explore?.clear();
+      journal?.clear();
       personalRoomInteraction?.cancelOpen?.();
       rooms?.cancelPending?.();
       inkyungWaterPath.close("ACCOUNT_CHANGE");
