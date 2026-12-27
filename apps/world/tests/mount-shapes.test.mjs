@@ -78,3 +78,12 @@ test('the soles follow the pedals all the way round', () => {
     assert.ok(py > .1, 'pedals clear the road');
   });
 });
+
+test('the roof posts of the kart stand in its body', () => {
+  // The flank is .53 wide. The lowest ring of every post has to lie inside it, below the top of the cowl and the boot.
+  const kart = corners(shapes.kart[0]);
+  for (const [z, y] of [[.73, .52], [-.8, .44]]) for (const side of [-1, 1]) {
+    const foot = kart.filter(p => Math.hypot(p[0] - side * .49, p[1] - y, p[2] - z) < .03 && Math.abs(p[0]) < .52);
+    assert.ok(foot.length >= 7, `${foot.length} corners of a post at ${side * .49}, ${y}, ${z}`);
+  }
+});
