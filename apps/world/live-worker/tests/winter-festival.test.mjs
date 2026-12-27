@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FESTIVAL_LIMITS as limits } from "../src/winter-festival.js";
-import { TestRoom } from "./support.mjs";
+import { TestRoom, pose } from "./support.mjs";
 
 const act = (room, ws, op, extra = {}) => room.say(ws, { t: "winter", op, ...extra });
 const festival = ws => ws.of("festival").at(-1);
@@ -11,8 +11,15 @@ const donate = (room, ws) => {
   act(room, ws, "pack");
   act(room, ws, "donate");
 };
+const approach = (room, ws, crystal) => {
+  const seq = (ws.attachment.pose?.seq ?? 0) + 1;
+  room.say(ws, { t: "pose", p: pose(seq, crystal.x, crystal.z) });
+};
 const collect = (room, ws) => {
-  for (const { id } of festival(ws).crystals) act(room, ws, "collect", { id, kind: 12 });
+  for (const crystal of festival(ws).crystals) {
+    approach(room, ws, crystal);
+    act(room, ws, "collect", { id: crystal.id, kind: 12 });
+  }
 };
 
 test("only a winter carrier can donate a live ball, contributors are private and two accounts complete the giant", () => {
@@ -66,6 +73,7 @@ test("server-issued waves are time-limited, non-exclusive, one collection per ac
   assert.deepEqual(album(b).kinds, []);
   act(room, late, "collect", { id: first[0].id });
   assert.match(late.of("winter-deny").at(-1).reason, /이미/);
+  approach(room, b, first[0]);
   act(room, b, "collect", { id: first[0].id, userId: "a" });
   assert.deepEqual(album(b).kinds, [0]);
   room.clock.t = first[0].expiresAt;
@@ -171,4 +179,55 @@ test("the album cap never evicts earned progress or consumes a new donor's ball"
   assert.equal(album(b).donations, 0);
   collect(room, a);
   assert.equal(album(a).kinds.length, 3);
+});
+
+test("distant picks and forged command coordinates fail, later waves relocate", () => {
+  const room = new TestRoom({ winter: true }), a = room.join("a"), b = room.join("b");
+  room.place(a);
+  donate(room, a);
+  const original = festival(b).crystals[0];
+  for (const ws of [a, b]) {
+    act(room, ws, "collect", { ...original });
+    assert.deepEqual(album(ws).kinds, []);
+    assert.match(ws.of("winter-deny").at(-1).reason, /가까이/);
+  }
+  approach(room, b, original);
+  act(room, b, "collect", { id: original.id });
+  assert.deepEqual(album(b).kinds, [0]);
+  room.clock.t += 2 * limits.wave;
+  room.core.sweep();
+  assert.notEqual(original.x, festival(b).crystals[0].x);
+  act(room, a, "collect", { id: original.id });
+  assert.match(a.of("winter-deny").at(-1).reason, /새로/);
+});
+
+test("completion honours offline donors once and rejects an unearned hat after wake", () => {
+  const room = new TestRoom({ winter: true });
+  const a = room.join("a"), b = room.join("b"), c = room.join("c");
+  room.place(a, b, c);
+  donate(room, a);
+  collect(room, a);
+  assert.equal(album(a).starlight, false);
+  room.core.left(a);
+  for (let n = 0; n < 5; n++) donate(room, b);
+  assert.equal(album(b).starlight, true);
+  assert.equal(album(b).donations, 5);
+  assert.equal(album(c).starlight, false);
+  assert.equal(room.core.festival.albums.has("a"), false);
+  room.wake();
+  const back = room.join("a");
+  room.place(back);
+  assert.equal(album(back).starlight, true);
+  assert.equal(album(back).donations, 1);
+  assert.deepEqual(album(back).kinds, [0, 1, 2]);
+  assert.equal(room.winterStore.get("winter:album-count:v1"), 2);
+  act(room, c, "pack");
+  const [{ id }] = objects(c);
+  act(room, c, "drop");
+  act(room, c, "pack");
+  act(room, c, "stack", { id });
+  act(room, c, "decorate", { id, style: "starlight", starlight: true });
+  assert.equal(objects(c)[0].style, null);
+  act(room, back, "decorate", { id, style: "starlight" });
+  assert.equal(objects(c)[0].style, "starlight");
 });

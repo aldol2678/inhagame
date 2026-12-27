@@ -241,8 +241,8 @@ export class ZoneRoomCore {
     if (message.op === "donate" || message.op === "collect" || message.op === "claim") {
       return this.festival.command(member, message, now, this.winter);
     }
-    const aurora = message.style === "aurora" && this.festival.album(member.userId).claimed;
-    return this.winter.command(member, message, now, aurora);
+    const album = message.op === "decorate" ? this.festival.album(member.userId) : null;
+    return this.winter.command(member, message, now, album?.claimed, album?.starlight);
   }
 
   #pose(ws, member, packet, now, rates) {

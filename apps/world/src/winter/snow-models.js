@@ -3,7 +3,7 @@ import { VehicleShape, both } from '../mounts/vehicle-shape.js';
 import { HUMAN_HEIGHT, PLAYER_ORIGIN_Y } from '../player-dimensions.js';
 
 const SNOW = '#f6fcff', COAL = '#283449', TWIG = '#854f35', CREAM = '#fff3d6';
-const WOOL = { berry: '#d63356', pine: '#158365', sky: '#338cd5', aurora: '#6f5bdf' };
+const WOOL = { berry: '#d63356', pine: '#158365', sky: '#338cd5', aurora: '#6f5bdf', starlight: '#242b72' };
 const SMALL = { sides: 7, rows: 4 };
 const ROUND = { sides: 20, rows: 12 };
 
@@ -43,6 +43,21 @@ function dress(shape, style) {
       shape.ball(tip, [.074, .074, .074], '#ffe584', SMALL);
       shape.ball(point(a, 2.91, .643), [.083, .112, .083], i % 2 ? mint : wool, SMALL);
     }
+  } else if (style === 'starlight') {
+    const gold = '#ffbb3c';
+    band(2.68, .1, .81, wool);
+    shape.tube([[0, 2.75, 0], [0, 3.07, 0], [.17, 3.65, 0]], [.62, .49, .015], wool, 16);
+    band(2.79, .11, .612, gold);
+    band(1.68, .05, .84, gold);
+    // Five-point star brooch and a dangling pompom.
+    const point = i => {
+      const a = Math.PI * i / 5, r = i % 2 ? .118 : .25;
+      return [r * Math.sin(a), 3.08 + r * Math.cos(a), .565];
+    };
+    for (let i = 0; i < 10; i++) {
+      shape.flat([[0, 3.08, .67], point(i + 1), point(i)], [0, 0, 1], i % 2 ? gold : '#ffea83');
+    }
+    shape.ball([.18, 3.65, 0], [.119, .119, .119], gold, SMALL);
   } else if (style === 'berry') {
     shape.ball([0, 2.76, 0], [.69, .58, .69], wool, ROUND);
     band(2.62, .16, .72, '#9d244e');

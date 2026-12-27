@@ -113,7 +113,7 @@ export class WinterRoom {
     return ball;
   }
 
-  command(member, { op, id, style }, now, aurora = false) {
+  command(member, { op, id, style }, now, aurora = false, starlight = false) {
     this.sweep(now);
     const { pose, userId, sid } = member;
     const held = this.objects.find(o => o.holder === sid);
@@ -152,7 +152,8 @@ export class WinterRoom {
     } else if (op === "decorate") {
       if (target?.kind !== "snowman" || !nearby(pose, target)) return "꾸밀 눈사람 가까이 가 주세요.";
       if (style === "aurora" && !aurora) return "축제 도감에서 오로라 장식을 먼저 받아 주세요.";
-      if (!STYLES.has(style) && style !== "aurora") return "장식을 다시 골라 주세요.";
+      if (style === "starlight" && !starlight) return "대형 눈사람을 함께 완성하면 받을 수 있어요.";
+      if (!STYLES.has(style) && style !== "aurora" && style !== "starlight") return "장식을 다시 골라 주세요.";
       if (target.style === style) return;
       target.style = style;
     } else {

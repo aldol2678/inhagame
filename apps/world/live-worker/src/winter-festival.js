@@ -1,10 +1,12 @@
 // SQLite KV is already isolated by channel and Place Zone. Only the room writes
 // these event keys. No campus account inventory, currency, pose or clock input.
+import { distanceTo, REACH } from "../../src/winter/exploration.js";
+
 const GIANT = "winter:festival:v1";
 const ALBUM = "winter:album:v1:";
 const TOTAL = "winter:album-count:v1";
 export const FESTIVAL_LIMITS = Object.freeze({
-  wave: 15_000, construction: 60 * 60_000, display: 30 * 60_000, albums: 100_000
+  wave: 30_000, construction: 60 * 60_000, display: 30 * 60_000, albums: 100_000
 });
 
 export class WinterFestival {
@@ -27,10 +29,13 @@ export class WinterFestival {
     const end = Math.min(expiresAt, createdAt + (this.wave + 1) * FESTIVAL_LIMITS.wave);
     return [0, 1, 2].map(i => {
       const kind = 3 * (this.wave % 2) + i;
-      const angle = (2 * i + this.wave % 2) * Math.PI / 3;
+      // Rotate around the build site on every wave. A blocked landmark
+      // will not make one kind permanently unreachable.
+      const angle = 2 * i * Math.PI / 3 + this.wave * 2.39996323;
+      const radius = 5 + (i + this.wave) % 3;
       return {
         id: id + "-" + this.wave + "-" + i, kind, expiresAt: end,
-        x: x + 2.6 * Math.sin(angle), y, z: z + 2.6 * Math.cos(angle)
+        x: x + radius * Math.sin(angle), y, z: z + radius * Math.cos(angle)
       };
     });
   }
@@ -50,7 +55,8 @@ export class WinterFestival {
     const ids = this.#crystals().map(c => c.id);
     return {
       t: "album", kinds: stored?.kinds.slice() ?? [], donations: stored?.donations ?? 0,
-      collected: stored?.collected.filter(id => ids.includes(id)) ?? [], claimed: stored?.claimed ?? false
+      collected: stored?.collected.filter(id => ids.includes(id)) ?? [], claimed: stored?.claimed ?? false,
+      starlight: stored?.starlight ?? false
     };
   }
 
@@ -84,7 +90,24 @@ export class WinterFestival {
     }, Math.max(1, next - now));
   }
 
-  command({ userId, sid }, { op, id }, now, snow) {
+  // One permanent zone cosmetic per contributor, even if they left before
+  // completion. Do not cache offline accounts or disclose the donor list.
+  #celebrate(userId, album) {
+    album.starlight = true;
+    for (const donor of new Set(this.giant.donors)) {
+      if (donor === userId) continue;
+      const prior = this.albums.get(donor) ?? this.store?.get(ALBUM + donor);
+      if (!prior || prior.starlight) continue;
+      const updated = { ...prior, starlight: true };
+      this.store?.put(ALBUM + donor, updated);
+      if (this.albums.has(donor)) {
+        this.albums.set(donor, updated);
+        this.privateSend(donor, this.album(donor));
+      }
+    }
+  }
+
+  command({ userId, sid, pose }, { op, id }, now, snow) {
     this.refresh(now);
     const { t, ...album } = this.album(userId);
     const fresh = !this.albums.get(userId);
@@ -105,11 +128,15 @@ export class WinterFestival {
       this.giant.expiresAt = now + (this.giant.donors.length === 6 ? FESTIVAL_LIMITS.display : FESTIVAL_LIMITS.construction);
       this.store?.put(GIANT, this.giant);
       album.donations++;
+      if (this.giant.donors.length === 6) this.#celebrate(userId, album);
       this.refresh(now, true);
     } else if (op === "collect") {
       const crystal = this.#crystals().find(c => c.id === id);
       if (!crystal) return "새로 나타난 눈결정을 골라 주세요.";
       if (album.collected.includes(id)) return "이미 주운 눈결정이에요.";
+      if (!pose || !["idle", "walk", "run"].includes(pose.anim) || !(distanceTo(pose, crystal) <= REACH)) {
+        return "눈결정 가까이 걸어가서 주워 주세요.";
+      }
       album.collected.push(id);
       if (!album.kinds.includes(crystal.kind)) album.kinds.push(crystal.kind);
       album.kinds.sort((a, b) => a - b);

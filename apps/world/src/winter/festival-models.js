@@ -59,7 +59,7 @@ export function createFestivalModels({ app, root = app.root }) {
   const snow = createSnowModels({ app, root });
   const shapes = createWinterShapes(app, root, 'WinterFestival', .43);
   const floating = new Map();
-  let time = 0, halo, destroyed = false;
+  let time = 0, halo, burst, completedAt, destroyed = false;
 
   function update(giant, crystals, dt) {
     if (destroyed) return;
@@ -70,6 +70,18 @@ export function createFestivalModels({ app, root = app.root }) {
       const style = complete ? 'aurora' : giant.count >= 3 ? 'sky' : null;
       snow.update([{ ...giant, id: 'festival', kind: 'snowman', radius, style }], dt);
       if (complete) {
+        if (!halo) {
+          completedAt = time;
+          burst = shapes.add('FestivalStarburst', 'burst', celebration);
+        }
+        if (burst) {
+          const u = Math.min(1, (time - completedAt) / 2.4);
+          const spread = 1 + 2.3 * u;
+          burst.setLocalPosition(giant.x, giant.y + 1.6 * Math.sin(u * Math.PI) - 3.3 * u, giant.z);
+          burst.setLocalScale(spread, 1 - u, spread);
+          burst.setLocalEulerAngles(0, -120 * u, 0);
+          if (u >= 1) { burst.destroy(); burst = null; }
+        }
         halo ??= shapes.add('FestivalCelebration', 'halo', celebration);
         halo.setLocalPosition(giant.x, giant.y + .045 * Math.sin(3 * time), giant.z);
         halo.setLocalScale(radius, radius, radius);
@@ -77,6 +89,8 @@ export function createFestivalModels({ app, root = app.root }) {
       }
     } else snow.update([], dt);
     if (halo && !(giant?.count >= 6)) {
+      burst?.destroy();
+      burst = null;
       halo.destroy();
       halo = null;
     }

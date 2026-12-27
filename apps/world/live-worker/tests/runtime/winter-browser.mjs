@@ -55,13 +55,13 @@ async function client(nickname, mobile) {
     const zone = 'AREA_MAIN_GATE';
     const transport = new CloudflareLiveTransport({ getSessionId: () => id, getChannel: () => 'winter' });
     let seq = 0;
-    window.move = x => {
-      player.setLocalPosition(x, 1.15, 0);
-      transport.publishPose(zone, encodePose(++seq, { x, y: 1.15, z: 0, yaw: 0, anim: 'idle' }));
+    window.move = (x, z = 0) => {
+      player.setLocalPosition(x, 1.15, z);
+      transport.publishPose(zone, encodePose(++seq, { x, y: 1.15, z, yaw: 0, anim: 'idle' }));
     };
     transport.subscribePresence(m => { if (m.type === 'sync') window.move(0); });
     transport.joinPlaceZone(zone, { userId });
-    const online = { transport, channel: 'winter', switchChannel() {} };
+    const online = { userId, transport, channel: 'winter', switchChannel() {} };
     const inputFocus = createInputFocusManager();
     const controller = {
       grounded: true, keys: new Set(), touchVector: { x: 0, y: 0 },
@@ -118,6 +118,22 @@ try {
   await a.tap('[data-mode=team]');
   await a.page.waitForSelector('[data-op=start]:disabled');
   assert.equal(await b.page.locator('#winter-match').count(), 0);
+  // A solo player can practise without being enrolled in A's public lobby.
+  await b.tap('[data-mode=bot]');
+  await b.page.waitForSelector('[data-op=throw]:enabled');
+  await b.op('throw');
+  await shot(b.page, 'bot-landscape');
+  await b.page.waitForFunction(() => document.querySelector('.match-scores').innerText.includes('눈송이 AI 1'));
+  assert.equal(await a.page.evaluate(() => window.fixture.online.transport.winter.match.players.length), 1);
+  await b.op('leave');
+  await b.tap('[data-mode=target]');
+  for (let n = 0; n < 5; n++) await b.tap('[data-op=throw]:enabled');
+  await b.page.waitForSelector('[data-op=start]:enabled');
+  assert.match(await b.page.locator('.match-status').innerText(), /명중 5\/5/);
+  await b.op('start');
+  await b.page.waitForSelector('[data-op=throw]:enabled');
+  await b.op('leave');
+  console.log('ok - solo AI, five hits, replay and independent team lobby');
   await b.tap('[data-op=watch]');
   await b.page.waitForSelector('body[data-winter-match=watch]');
   assert.equal(await b.page.locator('[data-op=throw]').isVisible(), false);
@@ -203,7 +219,14 @@ try {
   await b.page.waitForFunction(() => window.fixture.app.root.findByName('FestivalCelebration'));
   await shot(b.page, 'festival-portrait');
   await shot(a.page, 'festival');
+  for (const c of [a,b]) await c.page.waitForFunction(() => window.fixture.online.transport.winter.album.starlight);
+  assert.equal(await a.page.locator('[data-op=collect]').count(), 0);
   for (let i = 0; i < 6; i++) {
+    const crystal = await a.page.waitForFunction(() => {
+      const { festival, album } = window.fixture.online.transport.winter;
+      return festival.crystals.find(c => !album.kinds.includes(c.kind));
+    }, null, { timeout: 40000 });
+    await a.page.evaluate(c => window.move(c.x, c.z), crystal);
     await a.page.locator('[data-op=collect]').first().click();
     await a.page.waitForFunction(n => window.fixture.online.transport.winter.album.kinds.length >= n, i + 1);
   }
@@ -213,6 +236,9 @@ try {
   await shot(a.page, 'collection');
   await a.page.evaluate(() => window.move(0));
   await a.tap('[data-tab=craft]');
+  await a.tap('[data-style=starlight]');
+  await b.page.waitForFunction(() => window.fixture.online.transport.winter.scene.objects[0].style === 'starlight');
+  await shot(a.page, 'starlight');
   await a.tap('[data-style=aurora]');
   await b.page.waitForFunction(() => window.fixture.online.transport.winter.scene.objects[0].style === 'aurora');
   assert.equal(await b.page.evaluate(() => window.fixture.online.transport.winter.album.claimed), false);

@@ -45,6 +45,9 @@ test('each contribution grows the shared snowman, and late arrivals see the fina
   assert.equal(get('FestivalCelebration'), null);
   update(giant, [], .016);
   assert.equal(meshOf(get('winter-snowman-festival')), final);
+  assert.ok(get('FestivalStarburst'));
+  update(giant, [], 2.5);
+  assert.equal(get('FestivalStarburst'), null);
   assert.equal(root.findByName('WinterFestival').children.length, 1);
 });
 

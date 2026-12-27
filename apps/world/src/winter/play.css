@@ -134,3 +134,10 @@ body[data-winter-match=play] #joystick { z-index:102; visibility:visible }
   #winter-panel { max-height:64dvh; width:min(365px,calc(100vw - 270px)) }
   #winter-panel .winter-tabs button { padding-inline:4px }
 }
+
+#winter-panel button[data-style=starlight]::before { background:#ffcf53; box-shadow:0 0 0 2px #35408b }
+#winter-play .winter-guide { color:#113550; background:#ffdf82 }
+#winter-play .winter-guide:disabled { opacity:1; color:white; background:#102e46ea; pointer-events:none }
+#winter-panel button[data-op=practice] { flex:1 0 46% }
+#winter-panel button[data-op=collect] { color:#112e46; background:var(--crystal-color); flex-basis:96% }
+#winter-match .match-start { white-space:nowrap }

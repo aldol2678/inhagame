@@ -1,7 +1,7 @@
 import { PLAYER_ORIGIN_Y } from '../player-dimensions.js';
 
 // The HUD selects a nearby target. Only the room can allocate, move or consume it.
-export function craftingMenu(objects, local, unlocked = false) {
+export function craftingMenu(objects, local, unlocked = false, starlight = false) {
   const held = objects.find(o => o.holder === local.sid);
   const distance = o => Math.hypot(o.x - local.x, o.y + PLAYER_ORIGIN_Y - local.y, o.z - local.z);
   const near = objects.filter(o => !o.holder && distance(o) <= 2.5)
@@ -26,6 +26,7 @@ export function craftingMenu(objects, local, unlocked = false) {
       hint = '가까운 눈사람에 모자와 목도리를 골라 주세요.';
       const styles = [['berry', '열매'], ['pine', '솔잎'], ['sky', '하늘']];
       if (unlocked) styles.push(['aurora', '오로라']);
+      if (starlight) styles.push(['starlight', '별빛 모자']);
       for (const [style, label] of styles) {
         actions.push([label, { op: 'decorate', style, id: snowman.id }, snowman.style === style]);
       }

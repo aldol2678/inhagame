@@ -129,7 +129,10 @@ export function enterMatch({ app, doc, controller, inputFocus, send, sid, watchi
     const ready = players.filter(p => !p.offlineUntil).length;
     const step = { waiting: '대기실', countdown: '곧 시작', playing: '남은 시간', result: '경기 결과' }[phase];
     const teams = mode === 'team' ? ' · 빨강 ' + match.teamScores.red + ' / 파랑 ' + match.teamScores.blue : '';
-    write(title, modes[mode] + ' · ' + step + ' ' + remaining + '초' + teams);
+    const clock = match.practice && phase === 'result' ? '결과' :
+      match.practice && race && active ? ((now - match.startedAt) / 1000).toFixed(1) + '초' :
+        step + ' ' + remaining + '초';
+    write(title, (match.practice || modes[mode]) + ' · ' + clock + teams);
     if (race) {
       write(scores, players.map(p => (p.sid === sid ? '★ ' : '') + p.name + ' ' +
         (p.finishMs != null ? p.rank + '위 ' + (p.finishMs / 1000).toFixed(2) + '초' :
@@ -140,15 +143,17 @@ export function enterMatch({ app, doc, controller, inputFocus, send, sid, watchi
       phase === 'countdown' ? '준비! ' + remaining :
       watching ? '관전 중' : race ? raceHint(me) : me?.hitUntil > now ? '피격 · 잠시 보호 중' : '이동 · 가까운 상대 자동 조준';
     write(status, denial || match.result || hint);
-    start.hidden = watching || phase !== 'waiting';
-    start.disabled = ready < 2 || ready !== players.length;
+    const replay = match.practice && phase === 'result';
+    start.hidden = !replay && (watching || phase !== 'waiting');
+    start.disabled = !replay && (ready < 2 || ready !== players.length);
+    write(start, replay ? '한 번 더' : '경기 시작');
     fire.hidden = !active || race;
     fire.disabled = !active || me.throwAt > now;
     if (active && me.finishMs == null) {
       const t = win.performance.now();
       const dir = readDirection(controller);
       const steering = Math.hypot(dir.x, dir.z) > .03;
-      if (t - lastMove >= 170 && (steering || moving)) {
+      if ((match.practice || t - lastMove >= 170) && (steering || moving)) {
         send({ op: 'move', ...dir });
         lastMove = t;
         moving = steering;

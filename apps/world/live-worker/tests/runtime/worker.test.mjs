@@ -316,13 +316,21 @@ test("festival changes waves on the server, keeps albums private and restores th
   await b.until(c => c.scene().giant?.count === 1);
   assert.equal(b.album().donations, 0);
   const first = b.scene().crystals;
-  for (const { id } of first) a.act("collect", { id });
+  let seq = 1;
+  function pickup(client, { id, x, z }) {
+    client.send({ t: "pose", p: pose(++seq, x, z) });
+    client.act("collect", { id });
+  }
+  a.act("collect", first[0]);
+  await a.until(c => c.of("winter-deny").length > 0);
+  assert.deepEqual(a.album().kinds, []);
+  for (const c of first) pickup(a, c);
   await tab.until(c => c.album().kinds.length === 3);
   assert.deepEqual(b.album().kinds, []);
-  b.act("collect", { id: first[0].id });
+  pickup(b, first[0]);
   await b.until(c => c.album().kinds.length === 1);
-  await a.until(c => c.scene().crystals[0].kind === 3, "second wave", 20_000);
-  for (const { id } of a.scene().crystals) tab.act("collect", { id });
+  await a.until(c => c.scene().crystals[0].kind === 3, "second wave", 35_000);
+  for (const c of a.scene().crystals) pickup(tab, c);
   tab.act("claim");
   await a.until(c => c.album().claimed);
   assert.deepEqual(a.album().kinds, [0, 1, 2, 3, 4, 5]);
