@@ -32,7 +32,9 @@ test('board, actors and shots use a private layer with no campus collision or ca
     assert.deepEqual(entity.render.layers, camera.layers);
     assert.ok(!entity.collision && !entity.rigidbody);
     assert.equal(entity.render.meshInstances.length, 1);
-    meshes.add(entity.render.meshInstances[0].mesh);
+    const instance = entity.render.meshInstances[0];
+    assert.equal(instance.material.getDefine('AC_FLAT_STAGE'), true);
+    meshes.add(instance.mesh);
   }
   assert.equal(meshes.size, 4, 'one mesh each for board, red, blue and projectile');
   assert.ok(root.findByName('WinterCourt').render.meshInstances[0].mesh.primitive[0].count < 30000);
