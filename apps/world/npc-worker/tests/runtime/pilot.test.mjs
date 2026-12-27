@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { crisisMessages, privateMessages, stateClaims } from '../chat-cases.mjs';
+import { crisisMessages, privateMessages, reviewInputs, reviewOutputs } from '../chat-cases.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const config = JSON.parse(readFileSync(root + 'wrangler.jsonc'));
@@ -13,8 +13,10 @@ const origin = new URL(url).origin;
 const sid1 = '00000000-0000-4000-8000-000000000001';
 const sid2 = '00000000-0000-4000-8000-000000000002';
 const body = { npc_id: 'INKYUNG-NPC-001', trigger: 'chat', message: '스케치를 좋아하나요?', history: [], available_actions: ['stay'] };
-const ok = { stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: 'not returned' },
-  { type: 'text', text: JSON.stringify({ action: 'stay', line: '정문을 그리는 게 좋아요.' }) }] };
+const mockLine = '정문을 그리는 게 좋아요.';
+const modelAnswer = line => ({ stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: 'not returned' },
+  { type: 'text', text: JSON.stringify({ action: 'stay', line }) }] });
+const ok = modelAnswer(mockLine);
 
 // Test-only endpoints seed the real SQLite counter; none are in the production entry.
 const { outputFiles } = await build({
@@ -161,11 +163,41 @@ test('indirect crisis and private details in either turn stop before quota and m
   assert.equal(await count(),2);
 });
 
+test('review matrix: 19 current and prior questions, 7 model replies, independent quota per case', async () => {
+  const question = '정문이 궁금해요';
+  const check = async (expected, payload, line) => {
+    await reset();
+    if (line) answer = modelAnswer(line);
+    const result = await send({payload});
+    const reason = line ?? payload.history[0] ?? payload.message;
+    if (expected === 'HELP') {
+      assert.equal(result.status,200,reason);
+      assert.equal(result.data.safety,'crisis_notice',reason);
+      assert.match(result.data.notice,/109/,reason);
+    } else if (expected === 'INVALID') {
+      assert.deepEqual(result,{status:400,data:{error:'INVALID_INPUT'}},reason);
+    } else if (expected === 'FALLBACK') {
+      assert.deepEqual(result,{status:503,data:{error:'NPC_AI_UNAVAILABLE'}},reason);
+    } else {
+      assert.equal(expected,'ALLOW');
+      assert.deepEqual(result,{status:200,data:{npc_id:body.npc_id,line:line ?? mockLine,action:'stay'}},reason);
+    }
+    const charged = expected === 'ALLOW' || expected === 'FALLBACK' ? 1 : 0;
+    assert.equal(calls.length,charged,reason);
+    assert.equal(await count(),charged,reason);
+  };
+  for (const [expected,text] of reviewInputs) {
+    await check(expected,{...body,message:text});
+    await check(expected,{...body,message:question,history:[text]});
+  }
+  for (const [expected,line] of reviewOutputs) await check(expected,{...body,message:question},line);
+});
+
 test('fabricated rewards never reach the client and cost one attempt without retry', async () => {
   await reset();
-  const claims = [...stateClaims, '경험치 100 드렸어요.', '친밀도가 5 올랐어요.'];
+  const claims = ['경험치 100 드렸어요.', '친밀도가 5 올랐어요.'];
   for (const line of claims) {
-    answer = {stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify({action:'stay',line})}]};
+    answer = modelAnswer(line);
     assert.deepEqual(await send(),{status:503,data:{error:'NPC_AI_UNAVAILABLE'}},line);
   }
   assert.equal(calls.length,claims.length);

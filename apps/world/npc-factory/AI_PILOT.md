@@ -36,7 +36,9 @@ node scripts/build-cloudflare-live.mjs dist-cloudflare-live
 node npc-worker/tests/runtime/chat-browser.mjs dist-cloudflare-live
 ```
 
-`npc-worker/tests/chat-cases.mjs`의 합성 문장을 단위·Worker·브라우저 검사에서 함께 사용한다. Worker 시험은 workerd와 로컬 SQLite에서 인증·공급자 응답을 대체한다. 위기·개인정보 표본의 호출과 차감이 모두 0회인지, 허위 처리 답변은 한 번만 차감하는지 확인한다. 화면 시험은 공개 빌드의 NPC 런타임에서 전송 차단, HTTP 200으로 온 허위 처리 답변의 로컬 대사 전환, 종료·계정 전환 시 문답 삭제를 확인한다. 운영용 저장소·외부 모델을 사용하지 않는다. 배포·저장소 생성·유료 호출은 별도 결정이 필요하다.
+`npc-worker/tests/chat-cases.mjs`의 합성 문장을 단위·Worker·브라우저 검사에서 함께 사용한다. Worker 시험은 workerd와 로컬 SQLite에서 인증·공급자 응답을 대체한다. 재검수 표본 45건은 입력 19종을 이번 질문과 이전 질문에 각각 넣은 38건, 모의 응답 7건으로 구성된다. 매번 한도를 초기화한 뒤 HTTP 상태, 응답 내용, 호출 수와 차감 수를 확인한다. 단독으로 쓴 ‘예시. 한국’은 도메인으로 간주해 차단하고 ‘좋아요. 한국어 수업은 어디서 열려요?’는 허용한다.
+
+화면 시험은 공개 빌드의 NPC 런타임에서 전송 차단, HTTP 200으로 온 허위 처리 답변의 로컬 대사 전환, 종료·계정 전환 시 문답 삭제를 확인한다. 운영용 저장소·외부 모델을 사용하지 않는다. 배포·저장소 생성·유료 호출은 별도 결정이 필요하다.
 
 ---
 

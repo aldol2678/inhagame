@@ -96,7 +96,7 @@ try {
     await submit(text);
     assert.match(await status.innerText(),/109/,text);
   }
-  for (const text of [...privateMessages,'010-1234-5678','가상시 새봄길 12-3','테스트.한국']) {
+  for (const text of [...privateMessages,'가상시 새봄길 12-3','테스트.한국']) {
     await submit(text);
     assert.match(await status.innerText(),/개인정보/,text);
   }
@@ -119,6 +119,7 @@ try {
     const before = await page.evaluate(()=>qa.queries.length);
     await submit('자살 예방 교육이 있나요?');
     assert.equal(await page.evaluate(()=>qa.queries.length),before+1);
+    assert.deepEqual(await page.evaluate(()=>qa.queries.at(-1).history),[]);
     assert.match(await status.innerText(),/기다리고/);
     await page.evaluate(([data,code])=>qa.answer(data,code),[data,code]);
     await page.waitForFunction(()=>qa.texts()[3].includes('받지 못했어요'));
@@ -126,7 +127,14 @@ try {
     assert.equal(await page.locator('#npc-test-line').textContent(),await page.evaluate(()=>qa.localLine()));
     assert.equal(await page.locator('#npc-test-choices button').first().isEnabled(),true);
   };
-  for (const line of stateClaims) await expectFallback({npc_id:'INKYUNG-NPC-023',line,action:'stay'},200);
+  // Leave room under the six-attempt conversation cap for the following quota check.
+  for (const [index,line] of stateClaims.entries()) {
+    if (index===3) {
+      await page.evaluate(()=>qa.close());
+      await open('023');
+    }
+    await expectFallback({npc_id:'INKYUNG-NPC-023',line,action:'stay'},200);
+  }
   await submit('어떤 책인가요?');
   assert.deepEqual(await page.evaluate(()=>qa.queries.at(-1).history),[]);
   await page.evaluate(()=>qa.answer({error:'PILOT_USER_DAILY_LIMIT'},429));
