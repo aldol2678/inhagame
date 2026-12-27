@@ -1,0 +1,68 @@
+// The workbench: choose a recipe, compare what it takes with what is in the bag, look at the result, confirm.
+import { LIFE_ITEM_BY_ID, LIFE_RECIPE_BY_ID, LIFE_RECIPES, lifeItemName, lifeItemSubject } from "./life-loop-catalog.js";
+import { LIFE_STEP, nextLifeStep } from "./life-loop-progress.js";
+
+const SETTLE_MS = 350; // a double click is one wish, not two
+const REFUSED = Object.freeze({ BAG_FULL: "가방이 가득 차서 만들 수 없어요.", UNKNOWN: "만들지 못했어요. 재료는 그대로예요." });
+
+/** How often the bag allows a recipe right now. */
+export const craftableTimes = (recipe, bag) => Math.min(...recipe.plan.consumes.map(({ itemId, quantity }) => Math.floor((bag[itemId] ?? 0) / quantity)));
+
+export function createWorkbenchView({ store, createId, preview, onCrafted = () => {}, setTimer = setTimeout }) {
+  let recipeId = LIFE_RECIPES[0].recipeId, resting = false;
+
+  function craft({ say, refresh, close }) {
+    if (resting) return;
+    const recipe = LIFE_RECIPE_BY_ID.get(recipeId), result = store.craft({ requestId: createId(), recipeId });
+    if (!result.ok) {
+      say(result.code === "NOT_ENOUGH" ? `${lifeItemSubject(result.itemIds[0])} 모자라요.` : REFUSED[result.code] ?? REFUSED.UNKNOWN);
+      return;
+    }
+    resting = true;
+    setTimer(() => { resting = false; refresh(); }, SETTLE_MS);
+    say(`${recipe.doneText} 가방에 ${lifeItemName(recipe.output.itemId)} ${store.held(recipe.output.itemId)}개가 있어요.`);
+    onCrafted({ recipe, receipt: result.receipt, close });
+  }
+  return Object.freeze({
+    title: "🧵 생활 작업대",
+    note: "시험 재료로 만들어요. 계정의 재화나 가방은 쓰지 않아요.",
+    onOpen() {
+      const step = nextLifeStep(store.state).id, wanted = step === LIFE_STEP.CRAFT ? "recipe.fabric_cushion" : "recipe.plant_fiber_fabric";
+      recipeId = LIFE_RECIPE_BY_ID.has(wanted) ? wanted : recipeId;
+      preview.open(LIFE_RECIPE_BY_ID.get(recipeId).output.itemId);
+    },
+    onClose() { preview.close(); },
+    render({ el, button, refresh }) {
+      const { bag } = store.state, recipe = LIFE_RECIPE_BY_ID.get(recipeId), output = LIFE_ITEM_BY_ID.get(recipe.output.itemId);
+      const list = el("div", "life-recipes");
+      list.setAttribute("role", "group"); list.setAttribute("aria-label", "만들 것");
+      for (const entry of LIFE_RECIPES) {
+        const item = LIFE_ITEM_BY_ID.get(entry.output.itemId), times = craftableTimes(entry, bag);
+        const choice = button("life-recipe", null, () => { recipeId = entry.recipeId; preview.show(entry.output.itemId); refresh(); }, { key: entry.recipeId });
+        choice.setAttribute("aria-pressed", String(entry === recipe));
+        if (entry === recipe) choice.dataset.first = "";
+        choice.append(el("span", "life-recipe-icon", item.icon), el("strong", "", item.name), el("small", "", times ? `${times}번 가능` : "재료 부족"));
+        list.append(choice);
+      }
+      const detail = el("div", "life-recipe-detail"), facts = el("div", "life-recipe-facts"), needs = el("ul", "life-needs");
+      for (const { itemId, quantity } of recipe.plan.consumes) {
+        const item = LIFE_ITEM_BY_ID.get(itemId), held = bag[itemId] ?? 0, row = el("li");
+        row.dataset.enough = String(held >= quantity);
+        row.append(el("span", "", `${item.icon} ${item.name}`), el("strong", "", `${held} / ${quantity}`));
+        needs.append(row);
+        if (held < quantity) needs.append(el("li", "life-need-hint", item.hint));
+      }
+      facts.append(el("h3", "", recipe.name), needs, el("p", "life-result", `결과: ${output.icon} ${output.name} ${recipe.output.quantity}개 · 지금 ${bag[output.itemId] ?? 0}개`));
+      detail.append(preview.element, facts);
+      return [list, detail, el("p", "life-fine", output.hint)];
+    },
+    actions(tools) {
+      const recipe = LIFE_RECIPE_BY_ID.get(recipeId), missing = recipe.plan.consumes.find(({ itemId, quantity }) => store.held(itemId) < quantity);
+      const text = missing ? `${lifeItemName(missing.itemId)} ${missing.quantity - store.held(missing.itemId)}개가 더 필요해요`
+        : `${recipe.name} (${recipe.plan.consumes.map(({ itemId, quantity }) => `${lifeItemName(itemId)} ${quantity}개 사용`).join(", ")})`;
+      const confirm = tools.button("shop-offer-buy life-confirm", text, () => craft(tools), { disabled: Boolean(missing) || resting, key: "confirm" });
+      confirm.dataset.sound = "sfx_ui_button";
+      return [confirm];
+    }
+  });
+}

@@ -56,10 +56,16 @@ export function createWorldLoading({
     const progress = percent();
     root.dataset.phase = phase;
     root.dataset.state = finished ? "DONE" : slow ? "SLOW" : "LOADING";
+    const journey = root.querySelector?.(".induck-journey-map");
+    journey?.style?.setProperty("--journey-progress", `${progress}%`);
+    for (const sign of journey?.querySelectorAll?.("[data-journey-at]") ?? []) {
+      sign.dataset.reached = String(progress >= Number(sign.dataset.journeyAt));
+    }
     if (messageElement) messageElement.textContent = spec.message;
     if (barElement) {
       barElement.style.width = `${progress}%`;
       barElement.setAttribute?.("aria-valuenow", String(progress));
+      barElement.parentElement?.setAttribute?.("aria-valuenow", String(progress));
     }
     if (percentElement) percentElement.textContent = `${progress}%`;
     if (detailElement) detailElement.textContent = phase === "SCENERY"

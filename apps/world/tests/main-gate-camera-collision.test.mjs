@@ -165,6 +165,8 @@ test('local visibility guard follows GLB loading, equipment, bike, helicopter an
   const prototypes = Object.fromEntries(prototypeDefinitions.flatMap(([constant, id, factory]) => [
     [constant, id], [factory, player => { const e = new Entity(id); player.addChild(e); return e; }]
   ]));
+  Object.assign(prototypes, { CAMPUS_RIDE_IDS: ['mount.campus_scooter.prototype'],
+    createCampusRide: (player, id) => { const e = new Entity(id); player.addChild(e); return e; } });
   const createCharacter = new Function('pc', 'composeEmotePose', 'emoteOffsets', 'REST_OFFSETS', 'SIT_OFFSETS',
     'HUMAN_HEIGHT', 'PLAYER_ORIGIN_Y', 'CAMPUS_BIKE_ID', 'attachRiderBike', 'CAMPUS_HELICOPTER_ID', 'attachRiderHelicopter', 'createEquipmentAnchors', 'prototypes',
     `const {${Object.keys(prototypes).join(',')}} = prototypes;\n${text};return createCharacter;`)
@@ -205,7 +207,7 @@ test('local visibility guard follows GLB loading, equipment, bike, helicopter an
   character.setFirstPerson(true);
   assert.equal(player.findByName('RiderHelicopter').enabled, false);
   character.setFirstPerson(false);
-  for (const [, id] of prototypeDefinitions) {
+  for (const [, id] of [...prototypeDefinitions, ['', 'mount.campus_scooter.prototype']]) {
     player.mountKind = id; character.setMounted(true);
     assert.equal(player.findByName(id).enabled, true, `${id} is visible when ridden`);
     assert.equal(player.findByName('RiderHelicopter').enabled, false);
