@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { updateCampusEntry } from '../src/ui/campus-mode.js';
-import { campusUiMode, createCampusUi } from '../src/ui/campus-ui.js';
+import { campusComparisonEnabled, campusUiMode, createCampusUi } from '../src/ui/campus-ui.js';
 
 test('Development pages without a deployment default retain the opt-in launcher', () => {
   for (const search of ['', '?look=anime', '?campusUi', '?campusUi=PHONE', '?campusUi=invalid']) {
@@ -61,5 +61,21 @@ test('Source and guest build both use the same campus launcher and input owner',
   const html = await read('campus/index.html');
   for (const [_,id] of launcher.matchAll(/\['((?:open-|toggle-)[a-z-]+|(?:nearby|chat|emote)-toggle)',/g)) {
     assert.ok(html.includes('id="'+id+'"'),id);
+  }
+});
+
+test('Comparison controls are restricted to local and project preview hosts, independent of recovery mode', () => {
+  const pages = 'inhagame-playcanvas-live.pages.dev';
+  for (const host of ['localhost','127.0.0.1','[::1]', '012abcde.' + pages, 'ui-compare.' + pages]) {
+    assert.equal(campusComparisonEnabled(host), true, host);
+  }
+  for (const host of ['inhagame.app','www.inhagame.app',pages,'main.' + pages,'preview.other.pages.dev',
+    'a.b.' + pages, 'preview.' + pages + '.example.org', '', undefined]) {
+    assert.equal(campusComparisonEnabled(host), false, host);
+  }
+  for (const mode of ['classic','hud','phone']) {
+    const recovery = new URL('https://inhagame.app/campus/?campusUi=' + mode + '&lobby=1');
+    assert.equal(campusUiMode(recovery.search, 'phone'), mode);
+    assert.equal(campusComparisonEnabled(recovery.hostname), false);
   }
 });
