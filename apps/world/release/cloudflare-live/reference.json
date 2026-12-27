@@ -376,7 +376,7 @@
     "campus/icons/icon-192.png": "2e72a2ab7e1711279f468a8accec9091f9fff5723ae56066237b7f8174891302",
     "campus/icons/icon-512.png": "d6dc5f7bf59e939d6d6060b30383a51024e05ab3d13f752e2d094d96b8ec2478",
     "campus/icons/icon-maskable-512.png": "c816ecce53f927559ccf59e1a198cce7d41ff1f2fe9d46da5b51c99f256707a6",
-    "campus/index.html": "4349aabf49fb2b04cde5652cac46bf3146d5ff4f1425cb89d71c910214bb630a",
+    "campus/index.html": "cc9f41b22e2cc9be44c6084fe33c4ddeb3890329a14fcfb72ad3b94b96e547c5",
     "campus/induck-store-v0.2.1.html": "1f80d8a2d0c45460e1297d1c09bd85f7f9c52f9933155ffdc0a80cee6d4b6647",
     "campus/manifest.webmanifest": "3f550cbc90b8739bb2039f61e90ed3193309e8c3dcd1bca4b3d322fac5a7e1b6",
     "cinematic.css": "145f17a214eccf0348c374d4fd0b26de0147e4a0be5f7854d5217d22e2aa85e7",
@@ -1437,10 +1437,12 @@
     "src/wallet/wallet-client.js": "87abf67e99edd9dbdd84d6e0d921e68a60a122428c47101a99240421a79dd25e",
     "src/webgpu-device.js": "5e1d2f53c368fb6e6815a813ffab027d30c6bc0352d3f99ea102718d2f3dfe21",
     "src/winter/arena.js": "796850ee57817258bdf062f9f780cf414e96f37db8d1edc47663fe4ab9fb2d9b",
+    "src/winter/course.js": "6a8ad92b3765bfceec91d45264fc29d3dd8dd880b3cafd2b9917fad7cf1771d8",
     "src/winter/crafting.js": "dbaee816cde232ae419fd642fba4dcb07c0b1d2a6790665e5c4a92d539176526",
-    "src/winter/matches.js": "ef8093c9bb865446a3b78c8d14c623e433c6e010cd97d79503566334276e45a8",
+    "src/winter/matches.js": "ca19e29f9fb773923169c83823be09cc50eef7f91dfeeff26786d0813559369f",
     "src/winter/play.css": "d3c973540d13ee0eeb47906873dc644d71e7ce94b110f17c642d18966c76f438",
-    "src/winter/play.js": "41b9fb77aae0b77b0b0360444a77fba80c32e0085894189b193b664400296706",
+    "src/winter/play.js": "5f9660a91a3b5fd44c82514f4e0f345a908051841b299d0d18c450e9358cfbe4",
+    "src/winter/sled-arena.js": "d646c535480548c306ce1e683ef3c13231f009933c1e86e53bee70bc174ddef2",
     "src/winter/snow-models.js": "58b007ab7eb29935e00ccc88dfd5ca8be884436f24aa96e27c7636209e7c7eb0",
     "src/world-collision.js": "d5886f2064ccf1be16f1a1d664bc893eb3cc7c6b85baa3e6a5a4f2bc673bd425",
     "src/world-exterior-bounds.js": "fc8f423d3c36ee193eed3c2f70f0ed84c86e7039deeadaf8f581c024b3718fee",
@@ -1884,6 +1886,8 @@
     "src/winter/crafting.js",
     "src/winter/snow-models.js",
     "src/winter/arena.js",
-    "src/winter/matches.js"
+    "src/winter/matches.js",
+    "src/winter/course.js",
+    "src/winter/sled-arena.js"
   ]
 }

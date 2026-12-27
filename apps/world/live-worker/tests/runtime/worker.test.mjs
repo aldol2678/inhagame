@@ -263,3 +263,37 @@ test("winter fight timer advances without client poses, late visitors watch, ret
   await a.until(c => c.game().phase === "result");
   assert.match(a.game().result, /승리/);
 });
+
+test("sled racers advance without campus poses, observe the same gates and resume a frozen run", async t => {
+  const connect = async (session = login()) => {
+    const c = open({ path: WINTER_LIVE_PATH + "AREA_HITECH", protocols: sessionProtocols(session) });
+    t.after(() => c.ws.close());
+    c.game = () => c.of("match").at(-1);
+    c.act = (op, extra = {}) => c.send({ t: "winter", op, ...extra });
+    await c.until(x => x.of("winter").length);
+    c.sid = c.of("welcome")[0].self.sessionId;
+    return c;
+  };
+  const sa = login(), a = await connect(sa), b = await connect();
+  for (const c of [a, b]) c.act("join", { mode: "sled" });
+  await a.until(c => c.game()?.players.length === 2);
+  a.act("start");
+  await a.until(c => c.game()?.phase === "playing");
+  a.act("move", { x: -1, z: 0, finishMs: 1, checkpoint: 3 });
+  await b.until(c => c.game()?.players.find(p => p.sid === a.sid)?.checkpoint === 1, "first gate");
+  const spectator = await connect();
+  await spectator.until(c => c.game()?.players.find(p => p.sid === a.sid)?.checkpoint === 1);
+  assert.equal(spectator.game().players.find(p => p.sid === b.sid).checkpoint, 0);
+  a.ws.close();
+  await b.until(c => c.game().players.some(p => p.offlineUntil));
+  const frozen = b.game().players.find(p => p.sid === a.sid);
+  assert.equal(frozen.vz, 0);
+  const again = await connect(sa);
+  await again.until(c => c.game()?.players.some(p => p.offlineUntil));
+  assert.equal(again.game().players.find(p => p.sid === a.sid).z, frozen.z);
+  again.act("join", { mode: "sled" });
+  await b.until(c => c.game().players.some(p => p.sid === again.sid && p.z > frozen.z));
+  again.act("leave");
+  b.act("leave");
+  await spectator.until(c => c.game().phase === "idle");
+});

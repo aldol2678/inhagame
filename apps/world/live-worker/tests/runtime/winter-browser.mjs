@@ -3,10 +3,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { startLocalStack } from '../../tools/local-stack.mjs';
 
 const { chromium } = createRequire(new URL('../../../tests/browser/package.json', import.meta.url))('playwright');
 const errors = [];
+const shot = (page, name) => process.env.WINTER_SHOTS
+  ? page.screenshot({ path: join(process.env.WINTER_SHOTS, name + '.png') }) : Promise.resolve();
 const stack = await startLocalStack({ site: true });
 let browser;
 
@@ -35,7 +38,8 @@ async function client(nickname, mobile) {
     const { CloudflareLiveTransport } = await import('/src/network/cloudflare-live-transport.js');
     const { encodePose } = await import('/src/network/protocol.js');
     const app = new pc.Application(document.querySelector('canvas'));
-    const resize = () => app.resizeCanvas(innerWidth, innerHeight);
+    app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+    const resize = () => app.resizeCanvas();
     app.setCanvasResolution(pc.RESOLUTION_AUTO);
     window.addEventListener('resize', resize);
     resize();
@@ -103,6 +107,7 @@ try {
   await a.tap('[data-style=berry]');
   await b.page.waitForSelector('[data-style=berry][aria-pressed=true]');
   await b.page.setViewportSize({ width: 844, height: 390 });
+  await b.page.waitForFunction(() => document.querySelector("canvas").clientWidth === 844);
   await b.tap('[data-style=sky]');
   await a.page.waitForSelector('[data-style=sky][aria-pressed=true]');
   for (const { page } of [a, b]) {
@@ -123,6 +128,8 @@ try {
   const phase = async (client, state) => client.page.waitForFunction(
     wanted => window.fixture.online.transport.winter.match.phase === wanted, state);
   await phase(b, 'playing');
+  await shot(a.page, 'team');
+  await shot(b.page, 'team-landscape');
   await a.page.keyboard.down('KeyD');
   await a.page.waitForFunction(() => window.fixture.online.transport.winter.match.players[0].x > -3.8);
   await a.page.keyboard.up('KeyD');
@@ -139,6 +146,42 @@ try {
       !window.fixture.controller.blockMount && !window.fixture.inputFocus.snapshot().activeClaimCount);
   }
   console.log('ok - opt in, spectate, start, WASD, throw, five hits, team result and return');
+  await phase(a, 'idle');
+  await b.page.setViewportSize({ width: 390, height: 844 });
+  for (const c of [a, b]) {
+    await c.tap('[data-tab=sled]');
+    await c.tap('[data-mode=sled]');
+    await c.page.waitForSelector('#winter-match');
+  }
+  await b.op('start');
+  await phase(b, 'playing');
+  await shot(b.page, 'sled-portrait');
+  await shot(a.page, 'sled');
+  // Drive only the input axes. The room computes all movement and gate crossings.
+  await Promise.all([a, b].map(async c => c.page.evaluate(async () => {
+    const { COURSE } = await import('/src/winter/course.js');
+    const { controller, online } = window.fixture;
+    const timer = setInterval(() => {
+      const { sid, match } = online.transport.winter;
+      const p = match.players?.find(p => p.sid === sid);
+      if (match.phase !== 'playing' || !p || p.finishMs != null) {
+        clearInterval(timer);
+        controller.touchVector = { x: 0, y: 0 };
+        return;
+      }
+      const target = COURSE.gates[p.checkpoint]?.x ?? 0;
+      const x = (target - p.x) * 1.3 - p.vx * .4;
+      controller.touchVector = { x: Math.max(-1, Math.min(1, x)), y: -1 };
+    }, 65);
+  })));
+  for (const c of [a, b]) {
+    await phase(c, 'result');
+    assert.ok(await c.page.evaluate(() => window.fixture.online.transport.winter.match.players
+      .every(p => p.checkpoint === 3 && p.finishMs > 0 && p.rank > 0)));
+  }
+  await shot(a.page, 'sled-result');
+  for (const c of [a, b]) await c.op('leave');
+  console.log('ok - two sleds, ice, three checkpoints, finish times and ranks');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
