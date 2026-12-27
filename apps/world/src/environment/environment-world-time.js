@@ -29,6 +29,7 @@ export function createEnvironmentWorldTime({
   let schedule = null;
   let environmentTime = null;
   let weather = null;
+  let snowIntensity = 0;
   let visual = null;
   let disposed = false;
 
@@ -51,8 +52,10 @@ export function createEnvironmentWorldTime({
       environmentTime = nextVisual.environmentTime;
     }
 
-    if (nextVisual.weather !== weather && environment.setWeather) {
-      environment.setWeather(nextVisual.weather, { immediate: forceImmediate });
+    const nextSnow = nextVisual.snowEvent.active ? nextVisual.snowEvent.intensity : 0;
+    if ((nextVisual.weather !== weather || nextSnow !== snowIntensity) && environment.setWeather) {
+      environment.setWeather(nextVisual.weather, { immediate: forceImmediate, snowIntensity: nextSnow });
+      snowIntensity = nextSnow;
       weather = nextVisual.weather;
     }
 
@@ -88,6 +91,7 @@ export function createEnvironmentWorldTime({
       weather,
       baseWeather: visual?.baseWeather ?? null,
       rainEvent: visual?.rainEvent ?? null,
+      snowEvent: visual?.snowEvent ?? null,
       visualPhase: visual?.phase ?? null,
       visualPhaseProgress: visual?.phaseProgress ?? null,
       cycleMinute: visual?.cycleMinute ?? null,
