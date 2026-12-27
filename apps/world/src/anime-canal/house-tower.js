@@ -3,11 +3,9 @@ import { besides, moved } from './building-shapes.js';
 import { hillWalls } from './hill-walls.js';
 import { BEDS, BLOCKS, BOLLARDS, CUBE, CUBES, cubeRing, DRAGON, LANDING, LOWER, OPEN_EDGE, PILLAR, RIMS, RISE, SIGN, TOWER_LINE, towerAt, towerGround } from './tower-square.js';
 
-// 비룡탑 and what stands on its square: the edges of the five steps, the planters, the
-// pillar with its four blocks, the cubes, the dragon, the white posts by the road, and
-// the 18 stones of the ring. The stonework follows two photographs taken on the steps, the dragon
-// three taken from the air. Heights count from the lawns of the canal, places are
-// those of tower-square.js.
+// 비룡탑 and what stands on its square: the edges of the five steps, the planters, the pillar with its four blocks, the cubes,
+// the dragon, the white posts by the road, and the 18 stones of the ring. The stonework follows two photographs from the
+// steps, the dragon three from the air. Places are those of tower-square.js, heights count from the lawns of the canal.
 
 const STONE = '#ece6d9', CAP = '#f3efe5', CUT = '#d9d3c6', RISER = '#cfcbc1', NOSING = '#e4e1d8', WHITE = '#efece4', GRANITE = '#70757a', EARTH = '#7a6348', PLATE = '#a08a70', EMBLEM = '#4c4a47';
 const RING_STONE = '#a6a9a6', RING_TOP = '#c4c7c2', VERDIGRIS = '#8fa999', PALE = '#bccdbd', BROWN = '#71694f';
@@ -102,9 +100,8 @@ const unit = v => { const long = Math.hypot(...v) || 1; return v.map(n => n / lo
 const patina = up => up > .42 ? PALE : up < -.3 ? BROWN : VERDIGRIS;
 
 /**
- * The dragon crouches on the pillar: the chest over the steps, the head turned to the
- * left with open jaws, a forefoot stretched out before it, a hind foot and the raised
- * tail behind. `place` takes [right, front, up] from the middle of the plate.
+ * The dragon crouches on the pillar: the chest over the steps, the head turned to the left with open jaws, a forefoot stretched out
+ * before it, a hind foot and the raised tail behind. `place` takes [right, front, up] from the middle of the plate.
  */
 function dragon(s, place, facing) {
   /** A round limb through [right, front, up, radius] points; it ends in a point where the radius is nothing. */

@@ -1,13 +1,11 @@
 import { standAt } from './north-stand.js';
 
-// The avenue of planes above the stadium, between 서호관 and the road to 정석, read from three
-// aerial photographs of 2025 and 2026. The asphalt begins right at the top of the stand. On its
-// other side a clipped hedge, a walk of dark red brick with pale squares in it and a small park
-// rise to the drive before 5호관, which two openings join to the avenue. In the west another
-// drive goes down past the bollards to the car park beside the stadium.
+// The avenue of planes above the stadium, between 서호관 and the road to 정석, read from three aerial photographs of 2025 and
+// 2026. The asphalt begins right at the top of the stand. On its other side a clipped hedge, a walk of dark red brick and a
+// small park rise to the drive before 5호관, which two openings join to the avenue. In the west another drive goes down to the
+// car park beside the stadium. How the walk ends there no photograph shows.
 //
-// Places are [a, out] in the frame of the stand (north-stand.js): `a` along its foot from the
-// west, `out` towards 5호관. How the walk ends in the west no photograph shows.
+// Places are [a, out] in the frame of the stand (north-stand.js): `a` along its foot from the west, `out` towards 5호관.
 
 const freeze = rows => Object.freeze(rows.map(Object.freeze));
 

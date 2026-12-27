@@ -9,11 +9,10 @@ import { BENCH_HIGH, BENCHES, BOWL, DROPS, FRAME, LOW_BED, lowBedWalls, PLINTH, 
 const GRANITE = '#b9bcb8', PALE = '#f1f0ec', RAW = '#bdb3a3', RED = '#b8544a';
 
 /**
- * Polished steel: every ring of a drop shows another part of what is around it.
- * Its lower half mirrors the pale plinth, a dark line runs where the ground ends,
- * and the shoulder above it is grey with one bright side. The long stem is silver
- * with a breath of brown: streaks of trees and houses, light and dark beside each other.
- * [part of the height, part of the radius, colours of the band that ends there, side by side]
+ * Polished steel: every ring of a drop shows another part of what is around it. Its lower half mirrors the pale plinth, a dark line
+ * runs where the ground ends, and the shoulder above it is grey with one bright side. The long stem is silver with a breath of
+ * brown: streaks of trees and houses, light and dark beside each other. [part of the height, part of the radius, colours of the
+ * band that ends there, side by side]
  */
 const STEM = ['#7d7461', '#91887a', '#cfd1ce', '#6f6755', '#857c68', '#a8a294', '#dfe3e2', '#776e5c'];
 const STEEL = [[0, .04], [.006, .4, ['#85837d']], [.02, .69, ['#a3a19b']], [.042, .91, ['#c4c3bd', '#b3b2ac']], [.065, 1, ['#dddcd6', '#cbcac4']], [.074, .99, ['#4a4642']], [.098, .88, ['#76736e', '#66635f', '#8f8d88', '#a9a8a3', '#7f7c76']], [.127, .67, ['#94928d', '#7b7873', '#c9c9c5', '#e9e9e6', '#8b8882']], [.152, .45, ['#a5a39e', '#84817b', '#dcdcd9', '#c6c6c2', '#928f89']],
@@ -57,14 +56,14 @@ export function libraryGarden(s) {
   const soil = floor(LOW_BED.ring) + LOW_BED.high;
   for (const wall of lowBedWalls()) s.body(points(wall), soil - .8, soil, { color: RAW, open: .95, lid: { color: COPING } });
   s.level([points(LOW_BED.ring)], soil - .1, { color: '#8a7b55', open: .85 });
-  for (let k = 0; k < 4; k++) { const [a, b] = [SMALL_LOT[0], SMALL_LOT[1]], u = a[0] + (b[0] - a[0]) * (k + .5) / 4, v = a[1] + (b[1] - a[1]) * (k + .5) / 4, y = ground(u, v); s.post(L, u, v, [y - .1, y + .4], .055, { sides: 6, color: '#d8c04a' }); }
+  for (let k = 0; k < 4; k++) { const [a, b] = SMALL_LOT.slice(2), u = a[0] + (b[0] - a[0]) * (k + .5) / 4, v = a[1] + (b[1] - a[1]) * (k + .5) / 4 - .3, y = ground(u, v); s.post(L, u, v, [y - .1, y + .4], .055, { sides: 6, color: '#dfe1df' }); }
 
   // Red picnic tables under the row of cherry trees, and a boulder with an inscription near the road.
-  for (const [u, v, a] of [[-22.7, -12.9, .1], [-22.6, -8.2, -.12], [-22.4, -4, .2]]) {
+  for (const [u, v, a] of [[-19.6, -13, .1], [-19.5, -11.2, -.05], [-19.4, -8.5, -.12], [-18.5, -5.2, .2]]) {
     const y = ground(u, v), c = Math.cos(a), d = Math.sin(a), wall = wallFrom(frontAt(u, v), frontAt(u + d, v + c));
     s.box(wall, [-.45, .45], [-.2, .2], [y + .34, y + .38], { color: RED, under: true });
     for (const side of [-1, 1]) s.box(wall, [-.45, .45], [side * .38 - .07, side * .38 + .07], [y + .19, y + .22], { color: RED, under: true });
     for (const end of [-.32, .32]) s.box(wall, [end - .03, end + .03], [-.4, .4], [y - .05, y + .19], { color: '#7d4a42', lid: false });
   }
-  s.rock(frontAt(-22.9, .4), ground(-22.9, .4) + .1, .5, '#a9a598', 5.2);
+  s.rock(frontAt(-20.1, -1.05), ground(-20.1, -1.05) + .1, .5, '#a9a598', 5.2);
 }

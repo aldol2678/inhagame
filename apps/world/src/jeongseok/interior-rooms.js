@@ -35,13 +35,25 @@ const front = (u, v) => LIBRARY_FRONT.at(u, v);
 const outward = (() => { const a = front(0, 0), b = front(0, 1); return { x: b.x - a.x, z: b.z - a.z }; })();
 const facing = (x, z) => Math.atan2(x, z) * 180 / Math.PI;
 
+// Where the door and the way out lie on the campus: before the house of the map, unless the picture
+// that is shown has the house elsewhere; then both move by [x, z] with it, and nothing else does.
+const OWN_PLACES = Object.freeze({
+  door: Object.freeze(front(0, 0.45)),
+  out: Object.freeze({ ...front(-2.6, 1.05), y: PLAYER_ORIGIN_Y + LIBRARY_ENTRY_HEIGHT })
+});
+let places = OWN_PLACES;
+export function setShownDoors(move = null) {
+  const moved = place => Object.freeze({ ...place, x: place.x + move[0], z: place.z + move[1] });
+  places = move ? Object.freeze({ door: moved(OWN_PLACES.door), out: moved(OWN_PLACES.out) }) : OWN_PLACES;
+}
+
 // Under the unchanged exterior canopy, leading only to the public lobby.
 export const JEONGSEOK_ENTRANCE = Object.freeze({
   id: "JEONGSEOK_ENTRANCE",
   roomId: JEONGSEOK_LOBBY_ROOM_ID,
   placeZoneId: "AREA_JUNGSEOK_WOONAM",
   buildingId: "bldg_jungseok",
-  position: Object.freeze(front(0, 0.45)),
+  get position() { return places.door; },
   facingYaw: facing(-outward.x, -outward.z),
   radius: 1.0,
   returnAnchor: "JEONGSEOK_CAMPUS_RETURN",
@@ -54,7 +66,7 @@ export const JEONGSEOK_ENTRANCE = Object.freeze({
 export const JEONGSEOK_CAMPUS_RETURN = Object.freeze({
   id: "JEONGSEOK_CAMPUS_RETURN",
   placeZoneId: "AREA_JUNGSEOK_WOONAM",
-  position: Object.freeze({ ...front(-2.6, 1.05), y: PLAYER_ORIGIN_Y + LIBRARY_ENTRY_HEIGHT }),
+  get position() { return places.out; },
   yaw: facing(outward.x, outward.z),
   trace: GAME_ADAPTATION("safe campus return on the front landing")
 });

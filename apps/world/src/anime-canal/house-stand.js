@@ -5,11 +5,9 @@ import { inStadium, side } from './sports-ground.js';
 import { STONE } from './sports-kit.js';
 import { COVER, COVER_POSTS, COVERED, FLIGHTS, seatHeight, slopeFoot, STEPS_END, WEST_CAGE, WEST_STEPS, WEST_WALL, westFrame } from './stadium-west.js';
 
-// The covered stand on the western side of the stadium with the stone steps beside it,
-// and the walls around the caged pitch: their upright parts, whose treads and floors are
-// ground (stadium-west-plan.js). Heights count from the floor of the stadium. Read from
-// one aerial photograph of November 2026 that looks at the front; the rear is plain here,
-// because no photograph shows it.
+// The covered stand on the western side of the stadium, the stone steps beside it and the walls around the caged pitch: their
+// upright parts, whose treads and floors are ground (stadium-west-plan.js). Heights count from the floor of the stadium. Read
+// from one aerial photograph of November 2026; the rear is plain, because no photograph shows it.
 
 const GREY = '#c6c2b8', RISER = '#8f8474', EDGE = '#b0ab9e', NAVY = '#34507a', RIB = '#bfe0e0', PLAIN = '#eef0ef', CREAM = '#fff4ee', DEEP = .3;     // so far walls go on below the floor before them
 /** Walls in the frame of the stadium: seen from the pitch, from the car park, from the south, from the north. */

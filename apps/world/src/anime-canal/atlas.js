@@ -12,11 +12,9 @@ import { finish } from './steps.js';
 import { studentOutline } from './student-front.js';
 import { BRICK_WALK, BRICK_WIDTH, PLANE_ROAD, PLANE_ROAD_WIDTH, towerRing } from './tower-square.js';
 
-// The campus as the maps on the screen show it while the look is on: the same
-// streets, houses, courts and trees people walk among. Both maps draw closed
-// rings filled with a colour. A street is a ring that runs along its middle line
-// and back; it holds nothing, but its stroke has the width of the street, turns
-// without gaps and joins the next one.
+// The campus as the maps on the screen show it while the look is on: the same streets, houses, courts and trees people walk
+// among. Both maps draw closed rings filled with a colour. A street is a ring along its middle line and back: it holds
+// nothing, but its stroke has the width of the street, turns without gaps and joins the next one.
 
 const pairs = ring => ring.map(({ x, z }) => [x, z]);
 /** There along the line, and back again. The maps want three points at least. */

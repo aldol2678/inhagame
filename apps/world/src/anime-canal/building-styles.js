@@ -1,20 +1,15 @@
-// What the walls, windows and roofs of the campus are made of. One row per
-// style; the vertex shader reads the row and hands it on. Lengths are campus
-// units (about two metres), counted inside one bay of one floor.
+// What the walls, windows and roofs of the campus are made of. One row per style; the vertex shader reads the row and hands it on.
+// Lengths are campus units (about two metres), counted inside one bay of one floor.
 
 export const KIND = Object.freeze({ wall: 0, window: 1, roof: 2, seam: 3, solar: 4, pane: 5 });
 
 /**
- * A window: `pier` half the width of the upright between two bays, `band` the
- * strip above every floor, both in the plane of the wall; `panel` how far the
- * wall between them lies back, `glass` how far the window does. `side`, `sill`
- * and `head` keep the opening off the panel's edges. `arch` 1 rounds its top;
- * what it has above 1 is the height of a storey, for tall glass with floors behind.
- * `panes` counts the panes, `line` is half the width of a bar between them. A part
- * of a pane, 1.2 of them, is a strip of low lights that open, at the foot of the window.
- * `mirror` is how much of the sky the glass shows; .2 or less leaves the glass
- * out: an open gallery with a railing up to the sill. With two panes it runs on behind
- * its uprights, `panel` deep, past a door and a window for every bay.
+ * A window: `pier` half the width of the upright between two bays, `band` the strip above every floor, both in the plane of the
+ * wall; `panel` how far the wall between them lies back, `glass` how far the window does. `side`, `sill` and `head` keep the
+ * opening off the panel's edges. `arch` 1 rounds its top; what it has above 1 is the height of a storey, for tall glass with floors
+ * behind. `panes` counts the panes, `line` is half the width of a bar between them; a part of a pane, 1.2 of them, is a strip of
+ * low lights at the foot. `mirror` is how much of the sky the glass shows; .2 or less leaves the glass out: an open gallery with a
+ * railing up to the sill. With two panes it runs on behind its uprights, `panel` deep, past a door and a window for every bay.
  * `lit` is the share of rooms with light at night, `blind` of those with a blind.
  */
 const WINDOW = Object.freeze({

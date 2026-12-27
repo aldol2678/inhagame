@@ -2,11 +2,9 @@ import { BACK_GATE_FRAME, BACK_ROADS } from '../back-gate-layout.js';
 import { BACK_SIGNAL_CROSSINGS } from '../back-roadside-layout.js';
 import { BACK_STREET_RAILS } from '../back-street-layout.js';
 
-// The back gate, the crossing before it and the lane behind 2호관, as four aerial photographs
-// show them; where these differ the newest one, of November 2026, counts. The game has the gate
-// twice as wide and its crossing twenty metres farther west. Places are read to about a metre
-// and a half, heights to half a metre. What stands on the box over the middle post, and whether
-// the gate bears a name, is on none of them.
+// The back gate, the crossing before it and the lane behind 2호관, as four aerial photographs show them; where these differ the
+// newest one, of November 2026, counts. The game has the gate twice as wide and its crossing twenty metres farther west. Places
+// are read to about a metre and a half, heights to half a metre. No photograph shows what stands on the middle post, or a name.
 
 const freeze = Object.freeze, O = BACK_GATE_FRAME.at(0, 0), U = BACK_GATE_FRAME.at(1, 0), V = BACK_GATE_FRAME.at(0, 1);
 const range = (...pair) => freeze(pair), box = (us, vs, more = {}) => freeze({ us: range(...us), vs: range(...vs), ...more });

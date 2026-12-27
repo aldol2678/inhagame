@@ -1,11 +1,10 @@
 import { FACILITIES, partitionCourtyard } from '../campus-facilities.js';
 import { FIVE_HIGH, FIVE_RINGS } from './five-front.js';
 
-// The houses of the campus where they really stand. The open map, and the game with it, has
-// 로스쿨관 twelve metres too close to the library: right on the road between the two. Two aerial
-// photographs of 2026 show its front beyond that road; while the look is shown it stands there.
-// 5호관 stays, but its inner court is wider and one of its corners is another than in the map.
-// The others are drawn where the map has them, a few of them some metres off.
+// The houses of the campus where they really stand. The open map, and the game with it, has 정석 some ten metres too far south-west, and
+// 로스쿨관 twelve metres too close to it: right on the road between the two. Two aerial photographs of 2026 show its front beyond that
+// road; while the look is shown it stands there. 5호관 stays, but its inner court is wider and one of its corners is another than in the
+// map. The others are drawn where the map has them, a few of them some metres off.
 
 /** How far such a house moves, east and north. */
 const MOVED = Object.freeze({ bldg_lawschool: Object.freeze([-2.909, -5.248]) });

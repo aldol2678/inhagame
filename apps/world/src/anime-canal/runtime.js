@@ -44,12 +44,10 @@ const HERO_WINDOW = 1.7, CHEST = .65;   // radius of the opening in the leaves, 
 const liesOnTheGround = ({ name }) => name === 'INKYUNG_DOCK' || Boolean(name?.startsWith('RC_'));
 
 /**
- * The anime look of the campus. The module is imported only when the switch asks
- * for it, adds its own objects beside today's campus, and puts every borrowed
- * value back when it is turned off. It is made in small steps, quickly while the
- * loading screen has the campus `covered`, else beside the running world; `spent`
- * tells what that cost, and `tell` hears how much of it is done. Resolves with
- * null when the world is torn down before it is done.
+ * The anime look of the campus. The module is imported only when the switch asks for it, adds its own objects beside today's
+ * campus, and puts every borrowed value back when it is turned off. It is made in small steps, quickly while the loading screen has
+ * the campus `covered`, else beside the running world; `spent` tells what that cost, and `tell` hears how much of it is done.
+ * Resolves with null when the world is torn down before it is done.
  */
 export async function createAnimeCanal({ fetchImpl, wanted = () => true, covered = () => false, tell = () => {}, spent = {}, ...world }) {
   const { app } = world, pictures = await fetchAnimeCanalPictures({ fetchImpl });
@@ -94,7 +92,7 @@ function* lookSteps(world) {
     const scene = yield* roadSteps(today, { hills: !!lift, groundAt, stationPaving: stationPaint(stationPlan) }), buildings = keep(yield* animeBuildingSteps({ app, hills: !!lift, heightAt: groundAt }));
     const isDrawnAnew = entity => isOldPlant(entity.name) || buildings.replaces(entity);
     yield;
-    const prisms = buildingOutlines(buildings.blocks), maps = keep(yield* paintedMapSteps({ app, scene, plants, prisms, field }));
+    const prisms = buildingOutlines(buildings.blocks, !!lift), maps = keep(yield* paintedMapSteps({ app, scene, plants, prisms, field }));
     yield;
     const ground = keep(yield* animeGroundSteps({ app, base, scene, field }));
     yield;
@@ -116,7 +114,7 @@ function* lookSteps(world) {
     const station=keep(createStationModel({app,plan:stationPlan}));
     const solids = keep(createSolids({ hills: !!lift, getPlayerPosition, setPlayerPosition, solids:[...addedSolids({hills:!!lift}),...stationSolids(stationPlan)] }));
     yield;
-    const mapView = world.screenMaps ? [keep(yield* mapViewSteps({...world,extraGuideSolids:stationSolids(stationPlan)}))] : [];      // both maps on the screen
+    const mapView = world.screenMaps ? [keep(yield* mapViewSteps({...world,hills:!!lift,extraGuideSolids:stationSolids(stationPlan)}))] : [];      // both maps on the screen
     yield;
 
     // What the first pictures need, before anybody sees them: leaves, shade, and today's meshes cut along the hills.
@@ -147,18 +145,16 @@ function runLook({
   app.root.addChild(stage);
   let requested = true, raised = false, weight = 0, time = 0, destroyed = false, failed = null;
 
-  // Each of these brings programs the graphics chip has not drawn with yet, so they
-  // enter one per frame, or all at once behind the loading screen. On the flat
-  // campus every mixture of old and new fits together; the hills rise last, under
+  // Each of these brings programs the graphics chip has not drawn with yet, so they enter one per frame, or all at once
+  // behind the loading screen. On the flat campus every mixture of old and new fits together; the hills rise last, under
   // everything at once. A lean campus has no houses or trees to mix with.
   const show = (...some) => () => { for (const part of some) { part.setActive(true); shown.add(part); } };
   const entrances = [show(ground), show(water), show(pond), show(buildings, solids, ...(station?[station]:[])), show(trees), show(planting), show(facades), show(grass), show(lamps, signals, cars), () => { raised = true; }, show(town), show(...mapView)];
   let entered = 0;
   const allowed = () => requested && (!tiers || tiers.includes(getGraphicsTier()));
 
-  // Buildings and today's trees are rebuilt whenever a chunk streams in. Both are
-  // seen to in the same frame, so today's look never shows for a moment. Moving
-  // what is drawn anew to no layer leaves its own state alone.
+  // Buildings and today's trees are rebuilt whenever a chunk streams in. Both are seen to in the same frame, so today's look never
+  // shows for a moment. Moving what is drawn anew to no layer leaves its own state alone.
   const isGone = entity => (shown.has(trees) && isOldPlant(entity.name)) || (shown.has(buildings) && buildings.replaces(entity)) || (shown.has(ground) && isOldWeather(entity.name));
   const hidden = new Map(), layers = createLayerWatch(chunkRenderer.parent, () => Boolean(chunkRenderer.lean));
   function takeOverLayers() {

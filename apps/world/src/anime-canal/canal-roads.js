@@ -1,16 +1,13 @@
 import { CANAL_FRAME } from './pool-frame.js';
 
-// The ways around the canal and its four lawns, read off the newest official aerial photograph;
-// road marks that three others show as well tie it down to about half a metre. The game has the
-// same ways, but the two beside the canal are half as wide again and a little aslant there, the
-// lanes across the lawns are wider too, and the road from the fork to the gate is narrower.
-// Pure data: the ground, the plants and the guide read it.
+// The ways around the canal and its four lawns, read off the newest official aerial photograph; road marks that three others show as well
+// tie it down to about half a metre. The game has the same ways, but the two beside the canal are half as wide again and a little aslant
+// there, the lanes across the lawns are wider too, and the road from the fork to the gate is narrower. Pure data.
 
 const { center, along } = CANAL_FRAME;
 /**
- * A place beside the canal: `a` runs along it from its middle, plus towards 본관,
- * `b` square to it, plus to the east. (The frame of the pool itself is a little
- * skewed, as its ends are.)
+ * A place beside the canal: `a` runs along it from its middle, plus towards 본관, `b` square to it, plus to the east. (The frame of
+ * the pool itself is a little skewed, as its ends are.)
  */
 export const canalAt = (a, b) => [center.x + along.x * a + along.z * b, center.z + along.z * a - along.x * b];
 
@@ -39,8 +36,7 @@ export const BANK_BOW = Object.freeze([
 export const BOW_WAY = Object.freeze([[35, 4.65], [35.6, 4.2], [36.05, 3.2], [36.2, 1.5], [36.25, 0], [36.2, -1.6], [36.05, -3.2], [35.6, -4.1], [35.05, -4.5]].map(Object.freeze));
 
 /**
- * The lanes across the lawns, along the game's own lines: `line` from west to east,
- * then both kerbs as [along it, north of it].
+ * The lanes across the lawns, along the game's own lines: `line` from west to east, then both kerbs as [along it, north of it].
  */
 export const CROSS_LANES = Object.freeze({
   west: Object.freeze({ line: Object.freeze([[-16.99, -25.3], [18.07, -45.13]].map(Object.freeze)), south: [[1.78, .2], [5, .2], [20, .2], [32, .35], [36.96, .46]], north: [[5, 2.45], [20, 2.4], [32, 2.5], [36.92, 2.39]] }),

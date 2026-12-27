@@ -1,18 +1,22 @@
 import { BUILDINGS } from '../basic-campus.js';
 import { wallFrom } from './building-shapes.js';
 
-// The frame in which the grounds around 정석학술정보관 are laid out: `u` runs along
-// its front from the south-western corner, `v` out to the road before it. One unit
-// is about two metres. Heights count from the lawns beside the canal.
+// The frame in which the grounds around 정석학술정보관 are laid out: `u` runs along its front from the south-western corner that the open
+// map has, `v` out to the road. One unit is about two metres. Heights count from the lawns beside the canal.
 
-export const LIBRARY_RING = BUILDINGS.find(({ id }) => id === 'bldg_jungseok').vertices;
-/** The front of the house: `at(u, v)`. */
-export const LIBRARY_LINE = wallFrom(LIBRARY_RING[11], LIBRARY_RING[4]);
+const OWN = BUILDINGS.find(({ id }) => id === 'bldg_jungseok').vertices;
+export const LIBRARY_LINE = wallFrom(OWN[11], OWN[4]);
+const { along, out } = LIBRARY_LINE, by = (u, v) => Object.freeze([along.x * u + out.x * v, along.z * u + out.z * v]);
 export const frontAt = (u, v) => LIBRARY_LINE.at(u, v);
 export function frontOf(x, z) {
-  const { along, out } = LIBRARY_LINE, dx = x - LIBRARY_RING[11].x, dz = z - LIBRARY_RING[11].z;
+  const dx = x - OWN[11].x, dz = z - OWN[11].z;
   return [dx * along.x + dz * along.z, dx * out.x + dz * out.z];
 }
+/** Eight aerial photographs show the house nearly ten metres north of its place in the open map, and its doors in the middle of the glass. With the hills of the look it stands there: how far both move, east and north, and the outline. */
+export const HOUSE_MOVE = by(4.6, -1.35), DOOR_MOVE = by(3.76, -1.35);
+export const LIBRARY_RING = Object.freeze(OWN.map(({ x, z }) => Object.freeze({ x: x + HOUSE_MOVE[0], z: z + HOUSE_MOVE[1] })));
+/** Where the maps mark it. */
+export const HOUSE_MIDDLE = Object.freeze(Object.fromEntries(['x', 'z'].map(k => [k, LIBRARY_RING.reduce((sum, p) => sum + p[k], 0) / LIBRARY_RING.length])));
 /** Rings in the frame of the front as [x, z] pairs. */
 export const frontRing = points => points.map(([u, v]) => { const { x, z } = frontAt(u, v); return [x, z]; });
 

@@ -3,21 +3,16 @@ import { wallFrom } from './building-shapes.js';
 import { between, ease, facetted, mix } from './library-frame.js';
 import { within } from './real-map.js';
 
-// The square of 비룡탑, read from three aerial photographs and two taken on its steps. A
-// landing of small stones lies level with the road along 인경호; five low steps, each with a
-// blunt nose in the middle, lead down all across it to a floor of large slabs. The pillar
-// with the dragon stands above the noses among four lower blocks and seven stone cubes; a
-// chain of white planters closes each side.
+// The square of 비룡탑, read from five photographs: a landing of small stones level with the road along 인경호, five low steps with a
+// blunt nose down to a floor of large slabs, the pillar with the dragon among four lower blocks and seven stone cubes, and a
+// chain of white planters on each side.
 //
-// `u` runs to the right of one who looks at the tower from the lower floor, `v` out
-// towards that one, south by west. Heights count from the lawns beside the canal.
+// `u` runs to the right of one who looks at the tower from the lower floor, `v` out towards that one, south by west. Heights count
+// from the lawns beside the canal.
 //
-// The game has a round platform here, four units farther south, and its ring of 울림돌 where
-// trees hide the real ground. The ring, its walk and the one who waits there keep their
-// places: the lower floor is drawn two units longer than it is, its two lowest steps as much
-// shorter, and the road under the plane trees one unit nearer, as the houses beyond it are.
-// This gives the hills (towerLift, see bake-anime-lift.mjs) and how high people walk above
-// them (towerWalk).
+// The game has a round platform here, four units farther south; its ring of 울림돌 and the one who waits there keep their places.
+// So the lower floor is two units longer than the real one, its two lowest steps as much shorter, and the road under the plane
+// trees one unit nearer. This gives the hills (towerLift) and how high people walk above them (towerWalk).
 
 const [OX, OZ] = [107.7, -12.4];
 /** The frame in the form of a wall that is seen from the lower floor. */

@@ -3,10 +3,9 @@ import { wideHeight } from './land-heights.js';
 import { LETTERS } from './real-map.js';
 import { LAND, landHeight } from './town-plan.js';
 
-// What stands and lies beyond the mapped land, out to 6.6 km: the lie of the land,
-// the houses that rise out of the town, and the hills that close the horizon. All
-// of it is measured (scripts/bake-anime-far-town.mjs); the low houses in between
-// are not mapped and are made up in far-shader.js.
+// What stands and lies beyond the mapped land, out to 6.6 km: the lie of the land, the houses that rise out of the town, and
+// the hills that close the horizon, all measured (scripts/bake-anime-far-town.mjs). The low houses in between are made up in
+// far-shader.js.
 
 const { out, around, rings, land, towers, mast, hills } = FAR_TOWN;
 const X = (LAND.minX + LAND.maxX) / 2, Z = (LAND.minZ + LAND.maxZ) / 2, WIDE = X - LAND.minX + LAND.reach, DEEP = Z - LAND.minZ + LAND.reach, ROUND = Math.PI * 2;

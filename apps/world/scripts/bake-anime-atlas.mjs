@@ -26,7 +26,8 @@ const { realMap } = await import('../src/anime-canal/real-map.js');
 const { EXTERIOR_WORLD_BOUNDS: WORLD_BOUNDS } = await import('../src/world-exterior-bounds.js');
 const { loadLiftField } = await import('../src/anime-canal/lift.js');
 const { landHeight } = await import('../src/anime-canal/town-plan.js');
-const { ATLAS_SHEET, ATLAS_STEP, packRings } = await import('../src/anime-canal/atlas-shapes.js');
+const { ATLAS_SHEET, ATLAS_STEP } = await import('../src/anime-canal/atlas-shapes.js');
+const { packRings } = await import('./anime-packing.mjs');
 
 const OUT = new URL('../src/anime-canal/atlas-data.js', import.meta.url);
 const { step } = CAMPUS_MAP, { minX, minZ, side } = ATLAS_SHEET, columns = Math.ceil(side / step), rows = columns, count = columns * rows;

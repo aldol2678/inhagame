@@ -2,13 +2,10 @@ import { FACILITIES } from '../campus-facilities.js';
 import { wallFrom } from './building-shapes.js';
 import { KIND } from './ground-kinds.js';
 
-// The stadium and the courts around it, measured in seven aerial photographs of 2025 and 2026,
-// which agree to about three metres. What lies inside the stadium and west of it was read once
-// more in one of November 2026 with the lines of the football pitch for a ruler: to about one
-// unit there. The game draws its running track smaller and about ten metres further west, and
-// lacks the caged pitches. Here all of them stand at their real places; paint, posts and the
-// maps on the screen read them from this file. The outlines of the grounds are the game's own,
-// which are those of the open map. Places are [x, z] pairs in campus units.
+// The stadium and the courts around it, measured in seven aerial photographs of 2025 and 2026, which agree to about three
+// metres; what lies inside the stadium and west of it once more in one of November 2026, to about one unit. The game draws
+// its running track smaller and about ten metres further west, and lacks the caged pitches. Here all of them stand at their
+// real places; the outlines of the grounds are the game's own. Places are [x, z] pairs in campus units.
 
 const pairs = id => FACILITIES.find(f => f.id === id).rings[0].map(({ x, z }) => [x, z]);
 export const STADIUM_RING = pairs('fac_stadium'), BASKET_RING = pairs('fac_basketball'), TENNIS_RING = pairs('fac_tennis'), SOUTH_RING = pairs('fac_south_court');
@@ -76,7 +73,7 @@ export const CAGES = Object.freeze([Object.freeze({ along: [39.8, 77.4], across:
 /** The paved way between them, from the road to the stadium. */
 export const PASSAGE = Object.freeze([[77.9, 80.1], [-2.6, -25]]);
 /** Arched roofs over the ways from the road to the long pitch: their middle lines. */
-export const SHELTERS = Object.freeze([[42, -22.65, -12.5], [50.7, -22.85, -12.5], [66.8, -23.2, -12.5], [75.5, -23.4, -12.5]].map(([u, from, to]) => Object.freeze([inStadium(u, from), inStadium(u, to)])));
+export const SHELTERS = Object.freeze([[42, -21, -12.5], [50.7, -21.2, -12.5], [66.8, -21.55, -12.5], [75.5, -21.75, -12.5]].map(([u, from, to]) => Object.freeze([inStadium(u, from), inStadium(u, to)])));
 
 /** West of the tennis lawn a bank comes down from the rim of the stadium; the courts are level from here on. */
 export const TENNIS_BANK = 3.3;
@@ -89,10 +86,9 @@ export const TENNIS_HALF = 2.75;
 /** Between the tennis lawn and the hard courts: a strip of grass with four trees under the fence of the lawn, a kerb, slanted bays along it, and the lane. All as `u`; the ends as `v`. */
 export const COURT_LANE = Object.freeze({ fence: 4.25, trees: 3.2, kerb: 2.1, south: -4.75, bays: Object.freeze([-.9, -17.4]), deep: 2.3, lean: 1.9 });
 
-// Fences as walls between two corners, seen with the court on the left: how high, what
-// they are made of, and the openings along them. The long cage opens where the covered
-// ways arrive, the short one at the corner beside the way up to the road, the tennis lawn
-// where the game lets people through to the stadium.
+// Fences as walls between two corners, seen with the court on the left: how high, what they are made of, and the openings along
+// them. The long cage opens where the covered ways arrive, the short one at the corner beside the way up to the road, the tennis
+// lawn where the game lets people through to the stadium.
 const gate = (at, half = .75) => Object.freeze([at - half, at + half]);
 function around(corners, openings, looks, shared) {
   return corners.map((p, i) => Object.freeze({ ...shared, ...looks[i], from: p, to: corners[(i + 1) % corners.length], gates: Object.freeze(openings[i] ?? []) }));

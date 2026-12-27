@@ -1,12 +1,10 @@
 import { wallFrom } from './building-shapes.js';
 
-// The lane between C호관 and the aviation high school next door, and the front yard of that
-// school, where a small twin-engined trainer stands on a pale slab. Read from an aerial
-// photograph of summer; the trees have the colours of one of November 2026. Around it: the way
-// into the wood south of the yard, and the lot between 6호관, the gym and the college.
+// The lane between C호관 and the aviation high school next door, and the front yard of that school, where a small twin-engined
+// trainer stands on a pale slab. Read from an aerial photograph of summer; the trees have the colours of November 2026. Around it:
+// the way into the wood south of the yard, and the lot between 6호관, the gym and the college.
 //
-// `u` runs southwards along the eastern wall of C호관 from its northern corner, `out` away from
-// the wall. Places are good to about one unit.
+// `u` runs southwards along the eastern wall of C호관 from its northern corner, `out` away from it. Places are good to one unit.
 
 const NORTH = Object.freeze({ x: 176.7, z: 31.6 });
 /** The eastern wall of C호관 as it is seen from the lane. */

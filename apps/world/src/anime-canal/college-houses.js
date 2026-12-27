@@ -1,10 +1,9 @@
 import { inward, partOf } from './building-shapes.js';
 import { bump, flat, skin } from './neighbour-kit.js';
 
-// The technical college next to the campus, house by house, and the front house of the
-// aviation high school beside it, as far as aerial photographs of November 2026 show them. Outlines and names come from the open map,
-// heights were measured on the walls (about a metre more or less). Backs that no
-// photograph shows repeat the front. Names and emblems on the houses are left out.
+// The technical college next to the campus, house by house, and the front house of the aviation high school beside it, as
+// aerial photographs of November 2026 show them. Outlines and names come from the open map, heights were measured on the walls
+// (to about a metre). Backs that no photograph shows repeat the front. Names and emblems on the houses are left out.
 
 const WHITE = '#efeeea', PANEL = '#e8e5de', CONCRETE = '#b9b7b1', TEAL = Object.freeze({ color: '#3d7c76', style: 'cafe_dark', least: 0 }), SOLAR = Object.freeze({ color: '#5d6b80', style: 'solar' });
 const edge = ({ walls }, k) => walls.find(({ index }) => index === k);

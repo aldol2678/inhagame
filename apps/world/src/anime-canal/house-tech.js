@@ -3,10 +3,9 @@ import { hillWalls } from './hill-walls.js';
 import { BENCH, BENCHES, COURT, DECK, FIGURE, FLAGPOLE, FLOOR, LOWER, PARAPET, PARAPET_TOP, ROOFS, ROUND_BED, TECH_LINE, TUB, TUBS } from './tech-square.js';
 import { fir } from './houses-east.js';
 
-// What stands on the square before 하이테크센터 and on the court below it: the wall that
-// carries the slabs, with the windows and doors of the lower floor under its parapet, tubs
-// with small firs, benches, a flagpole, and the roofs of the court. Heights count from the
-// lawns of the canal, places are those of tech-square.js, all read from one photograph.
+// What stands on the square before 하이테크센터 and on the court below it: the wall that carries the slabs, with windows and doors
+// under its parapet, tubs with small firs, benches, a flagpole, the roofs of the court. All read from one photograph. Places
+// are those of tech-square.js, heights count from the lawns of the canal.
 
 const PALE = '#ece7dd', WALL = '#dcd5c9', BROWN = '#96573f', POST = '#7d4f3b', PANEL = '#4b515b', FIR = '#5d8646';
 

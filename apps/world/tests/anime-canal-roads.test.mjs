@@ -6,9 +6,9 @@ import { polygonOverlap } from '../src/polygon-collision.js';
 import { edgeFrame, POND_RING, roadviewGroundHeight, setRaisedGround } from '../src/roadview-layout.js';
 import { GAZEBO } from '../src/landmark-detail-layout.js';
 import { SPORTS_CUT_RING, SPORTS_FLOOR, SPORTS_SIDE_ENTRIES } from '../src/stadium-stands-layout.js';
-import { FOUNTAIN_WALLS, isFountain, STAIR } from '../src/anime-canal/fountain-garden.js';
+import { DECK, FOUNTAIN_WALLS, isFountain, STAIR } from '../src/anime-canal/fountain-garden.js';
 import { strokesOf } from '../src/anime-canal/lettering.js';
-import { FLIGHT, FLIGHTS, flightSides, frontOf, raisedLevel, RAMP, TERRACE } from '../src/anime-canal/library-front.js';
+import { FLIGHT, FLIGHTS, flightSides, frontOf, raisedLevel, TERRACE } from '../src/anime-canal/library-front.js';
 import { backLevel, backOf, BRIDGE, CLIMB, EAST, PATH, STAIRS, WEST } from '../src/anime-canal/hall-back.js';
 import { hillWalk } from '../src/anime-canal/raised-ground.js';
 import { hallAt, hallOf } from '../src/anime-canal/student-hall.js';
@@ -32,8 +32,9 @@ app.root.addChild(campus);
 const EDGE = { minX: CAMPUS_FRAME.minX, maxX: CAMPUS_FRAME.minX + CAMPUS_FRAME.width, minZ: CAMPUS_FRAME.minZ, maxZ: CAMPUS_FRAME.minZ + CAMPUS_FRAME.depth };
 /** The two flights before 정석, which are drawn over plain slabs. */
 const onStairs = (x, z) => { const [u, v] = frontOf(x, z); return v > TERRACE.edge && v <= FLIGHT.to && FLIGHTS.some(flight => { const [a, b] = flightSides(flight, v); return u >= a && u <= b; }); };
-const onRamp = (u, v) => u > RAMP.sides[0] && u < RAMP.sides[1] && v > RAMP.foot && v < RAMP.head;
-const isRaised = (x, z) => { const [u, v] = frontOf(x, z); return raisedLevel(u, v) !== null || onRamp(u, v); };
+const isRaised = (x, z) => raisedLevel(...frontOf(x, z)) !== null;
+/** The deck beside 정석 juts out over the garden: the ground goes on below its rim as far as the wall it stands on. */
+const underDeck = (u, v) => u > 43.4 && u < DECK.side && v > DECK.end && v < 0 && (u > DECK.under - .05 || v < DECK.back + .05);
 /** Below the great stair of the garden with the fountain, and in its walls, nobody sees the ground or stands on it. */
 const inWall = (u, v) => (u > STAIR.sides[0] - .2 && u < STAIR.sides[1] + .2 && v > STAIR.foot - .2 && v < .3) || FOUNTAIN_WALLS.some(({ line, half }) => line.some(([bu, bv], i) => {
   if (!i) return false;
@@ -103,11 +104,9 @@ test('the sheets lie flat on the ground that people walk on', context => {
     // What is laid on the terrace before 정석 lies on the floor people walk on there, in pieces of its own, some of them below the low steps of its way.
     const [mx, my, mz] = [0, 1, 2].map(k => (corners[k] + corners[k + 3] + corners[k + 6]) / 3), raised = isRaised(mx, mz);
     assert.ok(normal[1] > (raised || isFountain(...frontOf(mx, mz)) ? .8 : .9), `sheet ${t} leans: ${normal}`);
-    const [u] = frontOf(mx, mz);
-    if (raised && raisedLevel(...frontOf(mx, mz)) === null && Math.min(u - RAMP.sides[0], RAMP.sides[1] - u) < .25) continue;   // the rim of the ramp, too near to the wall of the house for anybody to stand there
     // The garden with the fountain has a floor, banks and ramps of its own.
     const [gu, gv] = frontOf(mx, mz);
-    if (gu > 43.4 && ([0, .1].some(d => isFountain(gu, gv - d)) || inWall(gu, gv))) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(inWall(gu, gv) || (above > -.1 && above < highest + .1), `${above} above the garden at ${gu}, ${gv}`); continue; }
+    if (gu > 43.4 && ([0, .1].some(d => isFountain(gu, gv - d)) || inWall(gu, gv))) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(inWall(gu, gv) || ((above > -.1 || underDeck(gu, gv)) && above < highest + .1), `${above} above the garden at ${gu}, ${gv}`); continue; }
     const back = behindHall(mx, mz);
     if (back && belowHall(...back)) continue;
     if (back && (onBackSteps(...back) || backLevel(...back) !== null)) { const above = my - roadviewGroundHeight(mx, mz); assert.ok(onBackSteps(...back) || (above > -.05 && above < highest + .1) || highestAt(mx, mz) - roadviewGroundHeight(mx, mz) > -.05, `${above} above the terrace behind 본관 at ${back}`); continue; }
@@ -199,7 +198,7 @@ test('no sheet runs through a stair or a terrace', context => {
     // The plaza goes on below the steps of the dragon's column, the yard below those at the door of 60주년기념관.
     if ([[108.7, -14.8, 5.6], [54, 75, 3]].some(([u, v, r]) => Math.hypot(x - u, z - v) < r)) continue;
     const back = behindHall(x, z);
-    if (onStairs(x, z) || inWall(...frontOf(x, z)) || (back && (onBackSteps(...back) || (backLevel(...back) !== null && highestAt(x, z) - roadviewGroundHeight(x, z) > -.05)))) continue;
+    if (onStairs(x, z) || inWall(...frontOf(x, z)) || underDeck(...frontOf(x, z)) || (back && (onBackSteps(...back) || (backLevel(...back) !== null && highestAt(x, z) - roadviewGroundHeight(x, z) > -.05)))) continue;
     if (inPlanter(x, z) || underPavilion(x, z) || underShaped(x, z)) continue;
     // The square goes on below the stairs of 학생회관, and a path of the open map below the landing at the side door of 5호관: both are drawn with their houses, and their own tests look at what lies on top there.
     if (Object.values(FLOORS).some(({ ring }) => within(hallOf(x, z), ring)) || landingWalk(x, z) !== null) continue;

@@ -1,16 +1,12 @@
 import { studentConnectedFrame } from '../student-center-frame.js';
 
-// 학생회관 above the two floors people walk through, read from nine photographs of 2025 and
-// 2026: five storeys of decks that step back towards the square of 비룡탑, the tall end with
-// its half round front, the open stair that winds around a pink wall in three landings, and
-// the wing beside it. What lies before the house is planned in student-front.js.
+// 학생회관 above the two floors people walk through, read from nine photographs of 2025 and 2026: five storeys of decks that
+// step back towards the square of 비룡탑, the tall end with its half round front, the open stair around a pink wall, and the
+// wing. What lies before the house is planned in student-front.js.
 //
-// Places are metres in the frame of the building (x along its front, z towards the pond),
-// heights campus units above its floor. The house of the game is eight metres longer than the
-// real one and stands six to eight metres nearer to the pond: places in between are stretched
-// along the front, the stair is pushed together by up to three metres, and the lower galleries
-// reach one and a half metres farther out at the south-western end, because the stair hall of
-// the game's upper floor lies behind them.
+// Places are metres in the frame of the building (x along its front, z towards the pond), heights campus units above its
+// floor. The house of the game is eight metres longer than the real one and six to eight metres nearer to the pond: places
+// in between are stretched along the front, the stair is pushed together by up to three metres.
 
 /** Where a deck begins, the floor on it, the top of its parapet. The terrace is that of the game. */
 export const TIER = Object.freeze({

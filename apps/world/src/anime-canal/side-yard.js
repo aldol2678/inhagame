@@ -2,10 +2,9 @@ import { airframe } from './air-kit.js';
 import { block, wallFrom } from './building-shapes.js';
 import { BOARD, HUT, POSTS, SAND_BOX, SCHOOL_STAIRS, SCHOOL_TERRACE, SIDE_LINE, sideAt, TRAINER } from './side-lane.js';
 
-// What stands in the yard of the school beside C호관 (side-lane.js): the trainer with
-// its two round fins, the stairs under a terrace with a pergola, a hut of green glass, a
-// blue board on its post, a yellow box for sand, and seven posts towards the lane. The
-// words on the board cannot be read; the board stays empty.
+// What stands in the yard of the school beside C호관 (side-lane.js): the trainer with its two round fins, the stairs under a
+// terrace with a pergola, a hut of green glass, a blue board on its post, a yellow box for sand, seven posts towards the lane.
+// The words on the board cannot be read; it stays empty.
 
 const WHITE = '#eceeed', SILVER = '#d3d8da', BELLY = '#bcc3c6', PANE = '#2a3a44', COWL = '#8e4a44', RUBBER = '#33383b', STRUT = '#8b9397', STONE = '#e6e3da', STEEL = '#aeb5b8';
 const point = ([x, z]) => ({ x, z }), L = SIDE_LINE.length, us = ([a, b]) => [L - b, L - a];

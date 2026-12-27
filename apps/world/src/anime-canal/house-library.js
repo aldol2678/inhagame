@@ -1,16 +1,18 @@
 import { fillJeongseokEntry, JEONGSEOK_ENTRY_LAYOUT } from '../jeongseok-entry-geometry.js';
 import { block, inward, partOf, wallFrom } from './building-shapes.js';
+import { DECK } from './fountain-garden.js';
 import { COPING, hillWalls, spread } from './hill-walls.js';
 import { keep, wallsBy } from './house-kit.js';
+import { DOOR_MOVE } from './library-frame.js';
 import {
-  BED, bedLevel, BENCH, CANOPY, COLONNADE, FLIGHT, flightFoot, flightLevel, FLIGHTS, flightSides, frontAt, LIBRARY_LINE, LOOKOUT, PARAPET, pavingLevel, PODIUM, RAMP, rampLevel, SCREEN, SHRUBS, stripEdge,
-  TERRACE, terraceEdge, TREADS, WAY
+  BED, BENCH, CANOPY, COLONNADE, EAST, FLIGHT, flightFoot, flightLevel, FLIGHTS, flightSides, frontAt, frontOf, LIBRARY_LINE, LOOKOUT, PARAPET, pavingLevel, PODIUM, SCREEN, SHRUBS, stripEdge,
+  TERRACE, terraceEdge, TREADS, WAY, WEST
 } from './library-front.js';
 
 // 정석학술정보관 and the terrace it stands on.
 
 const STONE = '#eceae6', BLOCKS = '#dcd6c9', WHITE = '#f4f4ef', CONCRETE = '#bdb3a3', SMOOTH = '#c9cccb', TREAD = '#ece8de', RISE = '#d2ccbf';
-const BOULDERS = ['#8f8578', '#7f776d', '#9c9184', '#6f6a63'];
+const BOULDERS = ['#a19f9b', '#8c8d8c', '#b3afa8', '#7d7f80'];
 
 /** The great roof over the middle: two leaves that sag between their edges, as [place, height] of their upper side. */
 const FRONT_LEAF = [[1.55, 22.3], [.25, 21.88], [-1.75, 21.2], [-3.75, 20.62], [-5.75, 20.14], [-7.75, 19.8], [-9.75, 19.62], [-11.75, 19.7]];
@@ -18,14 +20,13 @@ const REAR_LEAF = [[-13.45, 20.05], [-14.6, 19.72], [-16.4, 19.58], [-18.3, 19.6
 const LEAF = .6;
 
 /**
- * The house: two stone blocks, green glass bowed out between them under a bright
- * band, a glazed floor above it, and a white roof in two leaves. The doors stay
- * today's, so the glass begins above them. Heights and places are read from two
- * aerial photographs that show the front from both sides.
+ * The house: two stone blocks, green glass bowed out between them under a bright band, a glazed floor above it, and a white roof in
+ * two leaves, read from two aerial photographs that show the front from both sides. The doors stay the game's, so the glass begins
+ * above them. At its real place (`moved`) it stands over the doors, not quite in the middle of its wall.
  */
-export function library(s, { rings: [ring] }) {
+export function library(s, { rings: [ring], moved }) {
   const stone = { color: STONE }, slabs = { ...stone, style: 'slabs', bay: 1.3, tall: .85 }, cap = '#efeade';
-  const W = wallsBy(ring), front = W(6), mid = front.length / 2, FLOOR = TERRACE.floor - TERRACE.house, DOWN = -1.4;
+  const W = wallsBy(ring), front = W(6), half1 = front.length / 2, mid = moved ? LOOKOUT.middle - frontOf(ring[7].x, ring[7].z)[0] : half1, FLOOR = TERRACE.floor - TERRACE.house, DOWN = -1.4;
   const FOOT = 4.9, STOREY = 2.4, LOW = FOOT + 4 * STOREY, HIGH = 17, SLAB = 17.5, BEHIND = -3.6, BACK = -15.7;
   const at = (u, v) => front.at(u, v), left = -2.98, right = 19.5, lowTop = [LOW, LOW + .55], slabTop = [SLAB, SLAB + .55], lobby = { ...stone, style: 'lib_lobby', floors: 1 };
   s.plinth([ring], '#c3bcae', DOWN);
@@ -76,8 +77,8 @@ export function library(s, { rings: [ring] }) {
   const niches = [[low, tiles], [low + 7 * TALL, { ...tiles, style: 'lib_niche', bays: 2, floors: 7 }]], proud = .16, crown = [SLAB - .55, slabTop[1] + .02];
   s.front(W(0), slabTop, tiles, [[2.15], [3.9, vents], [5.95], [7.7, vents], [7.95], [9.36, {}, proud], [10.06, strip, proud - .14], [11.5, {}, proud], [12.35], [18.65, niches], [19.5], [20.94, {}, proud], [21.64, strip, proud - .14], [23.05, {}, proud], [23.3], [25.05, vents], [27.05], [28.8, vents], [0]]);
   // Above it, a little farther back, a row of dark windows between two blocks of stone carries the rear edge of the great roof.
-  const loftWall = partOf(W(0), 8.3, 23.1, -1.9); s.front(loftWall, [19.5, 19.5, SLAB], slabs, [[1.65], [13.15, { ...stone, style: 'lib_loft', bays: 11, floors: 1 }], [0]]);
-  for (const u of [8.3, 23.1]) s.box(W(0), [u - .01, u + .01], [-4.4, -1.9], [SLAB, 19.3], { color: STONE });
+  const rear = [8.3, 23.1].map(u => u + half1 - mid); s.front(partOf(W(0), ...rear, -1.9), [19.5, 19.5, SLAB], slabs, [[1.65], [13.15, { ...stone, style: 'lib_loft', bays: 11, floors: 1 }], [0]]);
+  for (const u of rear) s.box(W(0), [u - .01, u + .01], [-4.4, -1.9], [SLAB, 19.3], { color: STONE });
   for (const [a, b, out] of [[-.07, 7.95, 0], [7.95, 11.5, proud], [11.5, 19.5, 0], [19.5, 23.05, proud], [23.05, W(0).length + .07, 0]]) s.box(W(0), [a, b], [0, out + .08], crown, { color: '#ddd5c6', style: 'slabs', bay: .82, tall: .53, under: true });
   s.front(W(1), slabTop, slabs, [[1.4], [2.8, small], [0]]);
   s.front(W(13), [...slabTop, -.36], slabs, [[1.1], [-1.1, [[1.7, { ...lobby, bays: 2 }], [2.4, slabs], [SLAB - .6, { ...stone, style: 'lib_small', bays: 1, floors: 6 }], [SLAB, slabs]]], [0]]);
@@ -159,7 +160,7 @@ export function library(s, { rings: [ring] }) {
   s.shades([block(front, [mid - 8.3, mid + 8.3], [-20.25, -2.4])], 20.4);
 
   // Before it the doors people know, and over them a canopy that sags like the great roof and hangs from two masts.
-  keep(s, batch => { for (const tier of ['BASE', 'NEAR', 'DETAIL']) fillJeongseokEntry(batch, tier); });
+  keep(s, batch => { for (const tier of ['BASE', 'NEAR', 'DETAIL']) fillJeongseokEntry(batch, tier); }, {}, Infinity, moved && DOOR_MOVE);
   const { half, bend, thick, rim: high } = CANOPY, [tail, head] = [bend[0], bend.at(-1)], beam = inward(front, mid + half, 8, -8), pale = { color: '#f4f5f2' };
   const lineOf = points => points.map(([v, y]) => [8 - v, y]).reverse();
   s.plate(beam, lineOf(bend.map(([v, y]) => [v, y - thick / 2])), thick / 2, [-2 * half, 0], { top: { color: '#474a4b', style: 'solar', size: [2.1, 1.75] }, under: { color: '#fff1ec', style: 'slabs', size: [1.45, 1.45] }, rim: pale });
@@ -175,16 +176,15 @@ export function library(s, { rings: [ring] }) {
 }
 
 /**
- * What stands on the hills before it: the retaining walls of the terrace, the two
- * flights beside the rounded wall, covered ways with green glass vaults, railings,
- * boulders in the bank. Heights count from the lawns of the canal.
+ * What stands on the hills before it: the retaining walls of the terrace, the two flights beside the rounded wall, covered ways
+ * with green glass vaults, railings, boulders in the bank. Heights count from the lawns of the canal.
  */
 export function libraryFront(s, { vertices: ring }) {
-  const L = LIBRARY_LINE, { floor, edge, north } = TERRACE, { x: ox, z: oz } = L.out, { x: ax, z: az } = L.along;
-  const { put, line, ground, slab, rail } = hillWalls(s), blocks = { color: BLOCKS, style: 'slabs', bay: .85, tall: .34, open: .92 };
+  const L = LIBRARY_LINE, { floor, edge, side: brink, north } = TERRACE, { x: ox, z: oz } = L.out, { x: ax, z: az } = L.along;
+  const { put, line, ground, slab, rail } = hillWalls(s), blocks = { color: BLOCKS, style: 'slabs', bay: .7, tall: .23, open: .92 };
 
-  // The two flights, steps of stone between stepped cheeks.
-  for (const flight of FLIGHTS) {
+  // The two flights, steps of stone between stepped cheeks; where they widen beside the terrace, a low border follows the steps.
+  FLIGHTS.forEach((flight, n) => {
     let above = 1;
     for (const [v0, v1, left] of [...TREADS, [FLIGHT.to, null, 0]]) {
       const level = part => u => flightFoot(u) + (floor - flightFoot(u)) * part, now = level(left), before = level(above), [a, b] = flightSides(flight, v0);
@@ -194,7 +194,8 @@ export function libraryFront(s, { vertices: ring }) {
     }
     s.level([block(L, flight.top, [edge - .1, FLIGHT.from])], floor + .037, { color: COPING });
     [0, 1].forEach(end => {
-      const parts = 5, out = end ? 1 : -1, place = (t, off) => { const v = FLIGHT.from + (FLIGHT.to + .1 - FLIGHT.from) * t; return [flightSides(flight, v)[end] + off * out, v]; }, tops = [];
+      const parts = 5, out = end ? 1 : -1, beside = (v, off) => [flightSides(flight, v)[end] + off * out, v], place = (t, off) => beside(FLIGHT.from + (FLIGHT.to + .1 - FLIGHT.from) * t, off), tops = [];
+      if (end === n) { slab([brink + .02, brink + .63, FLIGHT.to + .1].map(v => beside(v, .16)), .16, (u, v) => ground(u, v) - .3, (u, v) => flightLevel(u, v) + .17, { color: COPING }); return; }
       for (let k = 0; k < parts; k++) {
         const [t0, t1] = [k / parts, (k + 1) / parts], corners = [place(t0, 0), place(t1, 0), place(t1, .32), place(t0, .32)], y = flightLevel(...place(t0 + .02, 0)) + .2;
         s.body(corners.map(p => frontAt(...p)), Math.min(...corners.map(p => ground(...p))) - .3, y, { color: BLOCKS, style: 'slabs', bay: .8, tall: .3, open: .9, lid: { color: COPING, style: 'plain' } });
@@ -204,27 +205,25 @@ export function libraryFront(s, { vertices: ring }) {
       s.box(L, [u - .24, u + .24], [v - .1, v + .36], [y - .4, y + .62], { color: BLOCKS, lid: { color: COPING } });
       rail([...tops, [u, v + .1, y + .62]].map(([a, b]) => [a, b]), (a, b) => (tops.find(top => top[0] === a && top[1] === b) ?? [0, 0, y + .62])[2]);
     });
-  }
+  });
 
-  // Retaining walls of large pale blocks with a white railing: beside the bed, rounded before the doors, and low along the promenade.
-  const [[west], [, east]] = FLIGHTS.map(({ top }) => top), copes = (points, half = .17) => slab(points, half, u => pavingLevel(u) - .02, u => pavingLevel(u) + .12);
-  s.wall(line([BED.north, edge + .04], [west - .3, edge + .04]), 0, floor, blocks);
-  copes([[BED.north, edge - .11], [west, edge - .11]]); rail(spread([[BED.north, edge - .11], [west - .1, edge - .11]], 1.5), u => pavingLevel(u) + .12);
+  // Retaining walls of pale blocks that lean back in low steps, with a white railing: beside both stairs, rounded before the doors.
+  const copes = (points, half = .17, level = pavingLevel) => slab(points, half, u => level(u) - .02, u => level(u) + .12), fence = (points, level = pavingLevel) => { copes(points, .17, level); rail(spread(points, 1.6), u => level(u) + .12); };
+  const steps = (us, [v0, v1], top, many) => { for (let k = 0; k < many; k++) s.box(L, us, [v0, v1 + .07 * k], [k < many - 1 ? top - .46 * (k + 1) : 0, top - .46 * k], { ...blocks, lid: k ? { color: COPING } : false }); };
+  steps([BED.step, WEST], [edge, brink], floor, 4); fence([[BED.step, brink - .17], [WEST - .17, brink - .17], [WEST - .17, COLONNADE.front + .2]]);
   const round = Array.from({ length: 13 }, (_, k) => { const u = LOOKOUT.middle + LOOKOUT.half * (k / 6 - 1); return [u, terraceEdge(u)]; });
   round.slice(1).forEach((p, k) => s.wall(line(round[k], p), .1, floor, { color: STONE, style: 'slabs', bay: .68, tall: .56 }));
   copes(round.map(([u, v]) => [u, v - .11])); rail(round.map(([u, v]) => [u, v - .11]), () => floor + .12);
-  const low = line([east + .3, edge + .04], [north, edge + .04]), ends = [0, 66 - east - .3, low.length], tops = ends.map(u => pavingLevel(east + .3 + u));
-  s.wall(partOf(low, 0, ends[1]), .7, floor, blocks);
-  s.shape(low, [[ends[1], 1.6], [ends[2], 1.6], [ends[2], tops[2]], [ends[1], tops[1]]], { color: BLOCKS, style: 'slabs', bay: .85, tall: .34 });
-  s.wall(line([north, edge + .04], [north, edge - .28]), 1.6, tops[2] + .12, { color: BLOCKS });
-  copes([[east, edge - .11], [66, edge - .11], [north, edge - .11]]); rail(spread([[east + .1, edge - .11], [66, edge - .11], [north, edge - .11]], 1.6), u => pavingLevel(u) + .12);
+  const low = line([43, brink], [north, brink]), bend = 66 - 43, last = pavingLevel(north);
+  steps([EAST, 43], [edge, brink], floor, 4); s.wall(partOf(low, 0, bend), 1.9, floor, blocks);
+  s.shape(low, [[bend, 1.6], [low.length, 1.6], [low.length, last], [bend, floor]], blocks); s.wall(line([north, brink], [north, brink - .34]), 1.6, last + .12, { color: BLOCKS });
+  fence([[EAST + .17, COLONNADE.front + .2], [EAST + .17, brink - .17], [66, brink - .17], [north, brink - .17]]);
 
-  // The beds at the south-western end behind walls of raw concrete: the upper one slopes from the terrace, the others lie lower.
-  const foot = (u, v) => ground(u, v) - .35, raw = { color: CONCRETE, style: 'slabs', bay: 1.1, tall: .36, open: .94 }, upper = (u, v) => bedLevel(BED.step, v) + .1, low1 = () => BED.low + .1;
-  slab(spread([[BED.north, edge + .1], [BED.north, BED.edge], [BED.step, BED.edge]], 1.6), .1, foot, upper, raw);
-  slab([[BED.step, BED.edge], [BED.step, edge], [BED.step, WAY.to]], .12, foot, upper, raw); slab([[BED.step, WAY.to + .06], [TERRACE.south, WAY.to + .06], [TERRACE.south, edge]], .09, foot, () => floor + .16, raw);
-  slab([[BED.step, BED.edge], [BED.south, BED.edge], [BED.south, BED.inner], [BED.middle, BED.inner], [BED.middle, WAY.to + .06], [BED.step, WAY.to + .06]], .12, foot, low1, raw);
-  rail(spread([[BED.north, BED.edge], [BED.step, BED.edge]], 1.4), upper, .4); rail(spread([[BED.step + .1, BED.edge], [BED.south, BED.edge], [BED.south, BED.inner + .1]], 1.4), low1, .4);
+  // The beds at the south-western end: the wall goes on before them, two steps lower from one to the next, the rest is raw concrete.
+  const foot = (u, v) => ground(u, v) - .35, raw = { color: CONCRETE, style: 'slabs', bay: 1.1, tall: .36, open: .94 };
+  steps([BED.south, BED.step], [BED.edge - .4, BED.edge], BED.low, 3); fence([[BED.step, BED.edge - .17], [BED.south + .17, BED.edge - .17], [BED.south + .17, BED.inner]], () => BED.low);
+  slab([[BED.step, brink], [BED.step, WAY.to + .06], [TERRACE.south, WAY.to + .06]], .12, foot, () => BED.high + .1, raw);
+  slab([[BED.south + .12, BED.edge - .3], [BED.south + .12, BED.inner], [BED.middle, BED.inner], [BED.middle, WAY.to + .06], [BED.step, WAY.to + .06]], .12, foot, () => BED.low + .1, raw);
 
   // The wall between the stepped way and the garden: grey stone with two round holes, its top one step lower at the far end.
   const screen = line(PARAPET[0], PARAPET[1]), drop = screen.length * (SCREEN.drop - PARAPET[0][0]) / (PARAPET[1][0] - PARAPET[0][0]), half = .1, sides = 14;
@@ -252,16 +251,14 @@ export function libraryFront(s, { vertices: ring }) {
   }
   for (const [u, low, high, side] of [[0, 0, SCREEN.low, -1], [drop, SCREEN.low, SCREEN.high, -1], [screen.length, 0, SCREEN.high, 1]]) s.wall(side < 0 ? inward(screen, u, -half, half) : inward(screen, u, half, -half), low, high, { color: WHITE });
   // The steps of the way keep low cheeks at their sides.
-  slab([[-18.9, WAY.from - .08], [-17.4, WAY.from - .08]], .09, foot, () => 1, { color: SMOOTH });
-  for (const v of [WAY.from, WAY.to]) slab(WAY.drops.filter(([u]) => u <= -17.6).map(([u]) => [u, v]), .06, foot, u => pavingLevel(u) + .03, { color: COPING });
+  for (const v of [WAY.from, WAY.to]) slab(WAY.drops.filter(([u]) => u < -16).map(([u]) => [u, v]), .06, foot, u => pavingLevel(u) + .03, { color: COPING });
 
-  // Where the promenade stands above the garden, and the ramp that comes up beside the house under a roof of dark glass.
-  const [r0, r1] = RAMP.sides, side = v => rampLevel(r1, v), run = [-16, -13, -10, -7, -4, -1, .2];
-  slab([[41.5, .28], [50.6, .28]], .08, foot, u => pavingLevel(u) + .1); rail(spread([[41.5, .28], [50.4, .28]], 1.5), u => pavingLevel(u) + .1, .42);
-  for (const u of [r0, r1]) slab(run.map(v => [u, v]), .05, foot, (_, v) => side(v) + .06, { color: BLOCKS });
-  for (const u of [r0 + .02, r1]) rail(spread([[u, -14.2], [u, -.7]], 1.5), (_, v) => side(v) + .05);
-  s.box(L, [r0 - .1, r1 + .15], [-15.7, -.35], [4.92, 5.06], { color: WHITE, under: true, lid: { color: '#46525a', style: 'solar' } });
-  for (let v = -15.4; v < -.3; v += 2.46) s.box(L, [r1 - .01, r1 + .09], [v - .05, v + .05], [ground(r1, v) - .2, 4.92], { color: WHITE });
+  // Where the promenade stands above the garden, and the deck beside the house: a broad pale beam on posts, the wall under it in the shade.
+  const { side, end } = DECK, deep = DECK.under + .02, deck = DECK.back - .02, brim = [[side, end], [side, .28]], under = { color: '#6d665c', open: .6 };
+  slab([[side, .28], [50.6, .28]], .08, foot, u => pavingLevel(u) + .1); rail(spread([[side, .28], [50.4, .28]], 1.5), u => pavingLevel(u) + .1, .42);
+  for (const points of [brim, [[44.8, end], [side, end]]]) { slab(points, .13, () => floor - 1.25, () => floor + .1); rail(spread(points, 2.05), () => floor + .1, .42); }
+  slab([[deep, deck], [deep, .2]], .05, foot, () => floor - .1, under); slab([[44.8, deck], [deep, deck]], .05, foot, () => floor - .1, under);
+  for (let v = end; v < 0; v += 4.1) s.box(L, [side - .12, side + .12], [v - .12, v + .12], [ground(side, v) - .3, floor - 1.2], { color: COPING, lid: false });
 
   // The covered ways: posts in pairs, a pale beam, green glass over it and a slanting pane towards the road.
   const { front, back, rows, beam: [b0, b1], rise } = COLONNADE;
@@ -294,11 +291,12 @@ export function libraryFront(s, { vertices: ring }) {
     const wave = Math.sin(k * 2.3 + off * 9), v = stripEdge(u) - off - .1 * wave, p = frontAt(u + .12 * Math.sin(k * 1.7), v);
     if ((k * 7 + Math.round(off * 10)) % 9 === 4) s.bush(p, ground(u, v) - .02, size * .82, '#7f8f45'); else s.rock(p, ground(u, v) + .02, size * (1 + .18 * wave), BOULDERS[(k * 5 + Math.round(off * 10)) % 4], k * 3.1 + off * 40);
   } };
-  bank(-12.4, FLIGHTS[0].foot[0] - .9, [[.45, .74, .42], [1.05, .8, .36]]);
-  bank(FLIGHTS[1].foot[1] + .9, 73.6, [[.42, .82, .4], [.98, 1.5, .34]]);
+  for (const [from, to] of [[BED.south + .35, 9.1], [40.6, north - .5]]) bank(from, to, [[.45, .74, .42], [1.05, .8, .36]]);
+  // Where the grass ends before the stairs they reach up to the wall.
+  for (const [u, v, k] of [8.95, 40.45, 41.1].flatMap((u, n) => [6.3, 6.95].map((v, m) => [u, v, n * 2 + m]))) s.rock(frontAt(u, v), ground(u, v) + .02, .4 - .05 * (k % 2), BOULDERS[k % 4], k * 3.1);
 
   // On the promenade: shelters for bicycles with glass roofs, and a round bench where it meets the road.
-  for (const [u0, u1] of [[51.1, 57.4], [61.7, 65], [66.4, 72.4]]) {
+  for (const [u0, u1] of [[51.4, 57.8], [59.5, 63.8], [65.7, 71.8]]) {
     const y = u => pavingLevel(u), roof = (u, v, up) => put(u, v, y(u) + 1.28 + (v - .5) * .14 + up);
     for (const [up, normal, look] of [[.05, [0, 1, 0], { color: '#5d8f88' }], [0, [0, -1, 0], { color: '#8fb3ab', open: .7 }]]) s.face([roof(u0, .42, up), roof(u1, .42, up), roof(u1, 1.8, up), roof(u0, 1.8, up)], normal, look);
     for (const [v, sign] of [[1.8, 1], [.42, -1]]) s.face([roof(u0, v, -.03), roof(u1, v, -.03), roof(u1, v, .07), roof(u0, v, .07)], [ox * sign, 0, oz * sign], { color: '#4c565a' });

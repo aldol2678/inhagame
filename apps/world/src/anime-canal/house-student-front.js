@@ -7,12 +7,10 @@ import { BOLLARDS, BOX, CLOSED, COURT, COURT_STEPS, courtLine, CURVE, curveLine,
 import { CORNER, PIERS, spiralAt, TIER, WALLS } from './student-hall.js';
 import { CREAM, hallKit, INSIDE, SHADED, SOFFIT, STEP, WHITE, cream, stone, white } from './student-kit.js';
 
-// What stands before 학생회관 on the hills of student-front.js: the parapet of the terrace with
-// its rail and lamps, the glass of the shops half a storey down with the curved steps and the
-// ramp before it, the broad stair, the court with its low steps, the fan of steps, the stair
-// beside the tall end, and the walls behind the terrace. Its floors are ground:
-// student-front-plan.js. Places are metres in the frame of the building, heights campus units
-// above the floor of its rooms.
+// What stands before 학생회관 on the hills of student-front.js: the parapet of the terrace with its rail and lamps, the glass of the
+// shops with the curved steps and the ramp before it, the broad stair, the court, the fan of steps, the stair beside the tall end,
+// and the walls behind the terrace. Its floors are ground: student-front-plan.js. Places are metres in the frame of the building,
+// heights campus units above the floor of its rooms.
 
 const up = height => height - FLOOR, SQ = up(SQUARE), YARD = up(COURT), DECK = up(TERRACE), LOW = up(SUNK), DEEP = -.35;
 /** Concrete with two grooves along it and upright joints, as the parapet is cast; the pale yellow of the walls at the ramp; tube rails. */

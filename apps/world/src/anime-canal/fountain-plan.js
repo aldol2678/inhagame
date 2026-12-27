@@ -1,14 +1,13 @@
 import {
-  BANK_SIDE, bankLevel, BRICK_BAND, BRICK_PATH, east, eastKerb, FLOOR, FOUNTAIN, FRAMED_BED, gardenGround, GINKGO_BED, HEDGE_SQUARE, innerRun, LAWNS, LOW_KERB, MAIN_WAY, OLIVE_BED,
-  outerRun, PLANTERS, PROMENADE_BED, RAMPS, SHRUB_SQUARE, STAGE, stageFloor, STAIR, TABLET_BED, terraceLevel, UPPER_PLACE, WAY_DOWN, wayLevel, west, YARD
+  BANK_SIDE, bankLevel, BRICK_BAND, BRICK_PATH, DECK, east, eastKerb, FLOOR, FOUNTAIN, FRAMED_BED, gardenGround, GINKGO_BED, HEDGE_SQUARE, innerRun, LAWNS, LOW_KERB, MAIN_WAY, OLIVE_BED,
+  outerRun, PLANTERS, PROMENADE_BED, RAMPS, SHRUB_SQUARE, STAGE, stageFloor, STAIR, TABLET_BED, terraceLevel, UPPER_PLACE, WAY_DOWN, wayLevel, YARD
 } from './fountain-garden.js';
 import { frontAt, frontOf, frontRing, promenadeHills } from './library-front.js';
 import { LEVEL, PAINT, along, rounded } from './road-tools.js';
 
-// The ground of the garden with the fountain, north-east of 정석학술정보관, and the
-// marks on the two roads beside it. Its floor lies a little above the hills the
-// picture has there, so its sheets are laid as a raised floor; the bank below the
-// promenade is the hill itself.
+// The ground of the garden with the fountain, north-east of 정석학술정보관, and the marks on the two roads beside it. Its floor lies a
+// little above the hills the picture has there, so its sheets are laid as a raised floor; the bank below the promenade is the hill
+// itself.
 
 const SUNK = -.6;                      // the game's own floor in this garden
 const pair = ({ x, z }) => [x, z];
@@ -25,9 +24,9 @@ export function fountainGarden(s) {
   const land = (u, v) => gardenGround(u, v, top(u)), floor = work => s.raised(() => FLOOR, work);
 
   // The paved floor, and what lies on it.
-  const { inner, middle, outer, turn, end, foot, high } = RAMPS;
+  const { inner, middle, outer, turn, end, foot, high } = RAMPS, deck = DECK.under;
   floor(() => {
-    lay(PAINT.clay, [[46.2, -25.42], [53.2, -25.42], [53.2, WAY_DOWN.foot], [54.4, WAY_DOWN.foot], [54.4, -21.95], [55, -21.95], [55, -22.8], [58.2, -22.8], [58.2, -21.3], [65.2, -21.3], [65.2, -22.38], [71.92, -22.38], [71.92, -9], [inner(-9), -9], [inner(foot), foot], [middle(foot), foot], [middle(PROMENADE_BED), PROMENADE_BED], [BANK_SIDE, PROMENADE_BED], [BANK_SIDE, -4.92], [46.2, -4.92]], LEVEL.lot);
+    lay(PAINT.clay, [[46.2, -25.42], [53.2, -25.42], [53.2, WAY_DOWN.foot], [54.4, WAY_DOWN.foot], [54.4, -21.95], [55, -21.95], [55, -22.8], [58.2, -22.8], [58.2, -21.3], [65.2, -21.3], [65.2, -22.38], [71.92, -22.38], [71.92, -9], [inner(-9), -9], [inner(foot), foot], [middle(foot), foot], [middle(PROMENADE_BED), PROMENADE_BED], [BANK_SIDE, PROMENADE_BED], [BANK_SIDE, -4.92], [deck, -4.92], [deck, DECK.back], [46.2, DECK.back]], LEVEL.lot);
     lay(PAINT.cobble, YARD); lay(PAINT.cobble, UPPER_PLACE, LEVEL.bed);
     lay(PAINT.blush, MAIN_WAY); lay(PAINT.blush, [[59, -4.94], [59, -6.1], [MAIN_WAY[4][0] + .02, -6.1], [MAIN_WAY[4][0] + .02, -5.4], [71.7, -5.4], [71.7, -4.94]]); lay(PAINT.brick, BRICK_BAND, LEVEL.fill); lay(PAINT.brick, BRICK_PATH, LEVEL.bed);
     lay(PAINT.rose, [[71.9, -2.8], [74.9, -2.8], [75, -1.3], [71.9, -1.3]]);
@@ -42,8 +41,8 @@ export function fountainGarden(s) {
     for (const { outer: square } of PLANTERS) lay(PAINT.umber, square, LEVEL.fill);
   });
 
-  // Beside the library: slabs from the foot of the ramp to the garden, and the asphalt that comes in from the road (stadium-road-plan.js).
-  lay(PAINT.cobble, [[41.4, -17.6], [43.4, -17.6], [43.4, -25.44], [46.24, -25.44], [46.24, -4.94], [43.4, -4.94], [43.4, -6.2], [41.4, -7]]);
+  // The corner behind the library, and the asphalt that comes in from the road (stadium-road-plan.js).
+  lay(PAINT.cobble, [[41.7, -25.44], [46.24, -25.44], [46.24, DECK.back], [44.7, DECK.back], [44.7, DECK.end], [41.7, DECK.end]]); lay(PAINT.lot, [[41.7, -27.25], [45.55, -27.25], [45.55, -25.4], [41.7, -25.4]], LEVEL.lot);
   fields(PAINT.lot, [45.5, 49, 53.2], [LOW_KERB - .05, -29, -25.4], land);
   s.raised(place => land(...frontOf(...place)), () => s.bays(...frontRing([[53, -26.35], [50.45, -26.35]]), { deep: 2.6, blue: [1] }));
   const { sides: [w0, w1], lane, top: landing } = WAY_DOWN;
@@ -51,8 +50,8 @@ export function fountainGarden(s) {
 
   // The banks: below the promenade, behind the wall along the lower road, and the wood that climbs to the upper one.
   const bank = [-4.95, -4, -3, -2, -1.2, -.5, -.005];
-  lay(PAINT.litter, [[41.45, -5], [46.75, -5], [46.9, .24], [41.45, .24]]); lay(PAINT.litter, [[46.8, 0], [51, 0], [51, .24], [46.8, .24]]);
-  fields(PAINT.litter, [v => west(v) - .1, 47.6, 48.4, 49.2, 50], bank, land); lay(PAINT.litter, [[49.9, -4.95], [69.9, -4.95], [69.9, -.005], [49.9, -.005]], SUNK + LEVEL.paving);
+  lay(PAINT.litter, [[deck, 0], [51, 0], [51, .24], [deck, .24]]);
+  fields(PAINT.litter, [deck, DECK.side, 49.2, 50], bank, land); lay(PAINT.litter, [[49.9, -4.95], [69.9, -4.95], [69.9, -.005], [49.9, -.005]], SUNK + LEVEL.paving);
   for (const [u0, u1] of [STAIR.sides, [RAMPS.middle(0) - .4, 75.5]]) lay(PAINT.slab, [[u0 - .1, -.004], [u1 + .1, -.004], [u1 + .1, .3], [u0 - .1, .3]]);
   fields(PAINT.litter, [69.8, 70.4, 71.1, BANK_SIDE], bank, (u, v) => bankLevel(u, v, top(u)));
   fields(PAINT.litter, [BANK_SIDE, 73.4, v => middle(v)], [PROMENADE_BED, .1], u => top(u) - .12);

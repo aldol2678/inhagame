@@ -15,10 +15,10 @@ const load = async names => Object.assign({}, ...await Promise.all(names.map(nam
 const {
   OBSTACLES, WORLD_BOUNDS, polygonOverlap, campusNavPolylines, createMiniMapDataSource, SHUTTLE_ROUTE, CampusChunkRenderer, RenderChunkRegistry,
   KIND, collectGround, layRoads, surfaceSteps, CAMPUS_FRAME, CAMPUS_MAP, Sheets, ROAD_ZONES, campusLamps, unpackPlants, PLANT_DATA, PLANT_SHAPES, realMap, stretch, within, CORE,
-  neighbourHouses, carPlaces, builtSolids, keptSolids, footOf, packCars, unpackCars, guideGraphSteps, finish, fiveWay, CROSSING, northOf
+  neighbourHouses, carPlaces, builtSolids, keptSolids, footOf, unpackCars, guideGraphSteps, finish, fiveWay, CROSSING, northOf
 } = await load(['campus-layout', 'polygon-collision', 'navigation/campus-navigation', 'minimap/minimap-data', 'mobility/transit-runtime', 'campus-chunk-renderer', 'render-chunk-registry',
   ...['ground-tiles', 'road-plan', 'road-tools', 'campus-map', 'plant-list', 'plant-data', 'plant-shapes', 'real-map', 'neighbours', 'neighbour-houses', 'solids', 'car-list', 'guide', 'steps', 'five-front', 'north-gate'].map(name => `anime-canal/${name}`)]);
-const { WALK_SHAPE } = await import('../src/player-dimensions.js'), spawn = await import('../src/campus-spawn.js'), OUT = new URL('../src/anime-canal/car-data.js', import.meta.url);
+const { packCars } = await import('./anime-packing.mjs'), { WALK_SHAPE } = await import('../src/player-dimensions.js'), spawn = await import('../src/campus-spawn.js'), OUT = new URL('../src/anime-canal/car-data.js', import.meta.url);
 
 // ------------------------------------------------------- what is in the way --
 

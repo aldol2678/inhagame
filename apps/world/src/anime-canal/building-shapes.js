@@ -3,9 +3,8 @@ import { triangulatePolygon } from '../reality-adapter.js';
 import { styleId } from './building-styles.js';
 import { engravedStrokes } from './lettering.js';
 
-// Walls, roofs and the small things on them, collected in campus coordinates
-// (x east, z north, y up from the floor of the house). Everything here is plain
-// numbers; buildings.js turns them into meshes.
+// Walls, roofs and the small things on them, collected in campus coordinates (x east, z north, y up from the floor of the house).
+// Everything here is plain numbers; buildings.js turns them into meshes.
 
 const TOP = 99;                      // nothing juts out above this wall
 const signedArea = ring => ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p.x * q.z - q.x * p.z; }, 0) / 2;
@@ -112,11 +111,10 @@ export class Shell {
   shades(rings, height) { for (const ring of rings.length > 1 ? partitionCourtyard(rings) : rings) this.blocks.push({ ring, height: height + this.floor }); }
 
   /**
-   * One convex face with one normal, or with one for every corner. `cells` are
-   * the places of its corners in the pattern of the style, one cell being `size`
-   * large; without them the pattern lies on the campus itself. `top` and `eave`
-   * say what juts out above and how far, `open` how much of the sky the corners
-   * see, `many` how many bays and floors there are, `seed` which rooms are lit.
+   * One convex face with one normal, or with one for every corner. `cells` are the places of its corners in the pattern of the
+   * style, one cell being `size` large; without them the pattern lies on the campus itself. `top` and `eave` say what juts out
+   * above and how far, `open` how much of the sky the corners see, `many` how many bays and floors there are, `seed` which rooms
+   * are lit.
    */
   face(corners, normal, { color, style = 'plain', cells = null, size = [1, 1], many = [0, 0], top = TOP, eave = 0, seed = 0, open = 1 }) {
     const own = Array.isArray(normal[0]), [nx, ny, nz] = own ? normal[0] : normal;
@@ -151,11 +149,9 @@ export class Shell {
   }
 
   /**
-   * A front from left to right. Every strip is [where it ends, look, out]: the
-   * place counts from the left, or from the right end when it is zero or less.
-   * The look is one for all floors, a list of rows, nothing for a plain wall or
-   * null to leave the strip open. Floors end at `high`, the wall at `top`;
-   * both start at `low`. A strip that steps out or back gets its sides.
+   * A front from left to right. Every strip is [where it ends, look, out]: the place counts from the left, or from the right end
+   * when it is zero or less. The look is one for all floors, a list of rows, nothing for a plain wall or null to leave the strip
+   * open. Floors end at `high`, the wall at `top`; both start at `low`. A strip that steps out or back gets its sides.
    */
   front(wall, [high, top, low = 0], plain, strips) {
     let from = 0;
@@ -212,8 +208,7 @@ export class Shell {
   }
 
   /**
-   * A flat roof behind a raised rim. The walls below must reach `y + rim`.
-   * The floor gets darker towards the rim.
+   * A flat roof behind a raised rim. The walls below must reach `y + rim`. The floor gets darker towards the rim.
    */
   roof(rings, y, { color, rim = .45, wide = .26, cap = '#efece4', style = 'roof', shade = .9 }) {
     const inside = [], up = () => [0, 1, 0];
@@ -241,8 +236,8 @@ export class Shell {
   }
 
   /**
-   * A body over a ring: walls, a lid and, where it hangs free, an underside.
-   * `walls` may give every wall a look of its own, as in around().
+   * A body over a ring: walls, a lid and, where it hangs free, an underside. `walls` may give every wall a look of its own, as in
+   * around().
    */
   body(ring, y0, y1, { walls = null, lid = null, under = false, ...look }) {
     this.around(ring, y0, y1, walls ? wall => { const own = walls(wall); return Array.isArray(own) || !own ? own : { ...look, ...own }; } : look);
@@ -400,14 +395,15 @@ export class Shell {
   }
 
   /** Takes over parts that are drawn with today's box builder: colour -> positions, normals, corners. */
-  take(groups, { glass = new Set(), recolor = {}, high = Infinity } = {}) {
+  take(groups, { glass = new Set(), recolor = {}, high = Infinity, by } = {}) {
+    const [dx, dz] = by || [0, 0];
     for (const [name, { positions, normals, indices }] of groups) {
       const color = name in recolor ? recolor[name] : name;       // null: leave these out
       if (color === null) continue;
       for (let t = 0; t < indices.length; t += 3) {
         const [a, b, c] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3];
         if (Math.max(positions[a + 1], positions[b + 1], positions[c + 1]) > high) continue;
-        this.face([a, b, c].map(k => positions.slice(k, k + 3)), [a, b, c].map(k => normals.slice(k, k + 3)), { color, style: glass.has(name) ? 'pane' : 'plain' });
+        this.face([a, b, c].map(k => [positions[k] + dx, positions[k + 1], positions[k + 2] + dz]), [a, b, c].map(k => normals.slice(k, k + 3)), { color, style: glass.has(name) ? 'pane' : 'plain' });
       }
     }
   }

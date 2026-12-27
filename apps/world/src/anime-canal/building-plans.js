@@ -9,6 +9,7 @@ import { libraryGarden } from './house-garden.js';
 import { hall6, hall9 } from './house-halls.js';
 import { lawSchool } from './house-law.js';
 import { library, libraryFront } from './house-library.js';
+import { LIBRARY_RING } from './library-frame.js';
 import { hallTerraces } from './house-terraces.js';
 import { studentCenter } from './house-student.js';
 import { studentFlatFront, studentFrontHouse } from './house-student-front.js';
@@ -38,9 +39,9 @@ export const houseOf = id => id.replace(/_(front|back|garden|fountain|flat)$/, '
 /** Two houses count their heights from a floor above the ground they are drawn on. */
 const FLOORS = Object.freeze({ bldg_01: HALL_FOUNDATION_HEIGHT, bldg_07_front: FLOOR });
 
-/** The shell of one house. 본관 stands on a stone foundation, the others on the ground; the plans of ON_HILLS give heights above the lawns of the canal, but for the one of 학생회관, which counts from its floor. */
-export function drawHouse(id) {
-  const shell = new Shell({ floor: FLOORS[id] ?? 0 }), building = BUILDINGS.find(item => item.id === houseOf(id));
-  (PLANS[id] ?? FLAT[id])(shell, building ? { ...building, rings: [building.vertices] } : placed(id));
+/** The shell of one house. 본관 stands on a stone foundation, the others on the ground; the plans of ON_HILLS give heights above the lawns of the canal, but for the one of 학생회관, which counts from its floor. With the hills 정석 stands at its real place. */
+export function drawHouse(id, hills = true) {
+  const shell = new Shell({ floor: FLOORS[id] ?? 0 }), building = BUILDINGS.find(item => item.id === houseOf(id)), moved = hills && building?.id === 'bldg_jungseok', vertices = moved ? LIBRARY_RING : building?.vertices;
+  (PLANS[id] ?? FLAT[id])(shell, building ? { ...building, vertices, rings: [vertices], moved } : placed(id));
   return shell;
 }

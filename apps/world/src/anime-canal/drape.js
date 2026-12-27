@@ -4,16 +4,14 @@ import { cutTriangles } from './lift-cut.js';
 import { LIFT_GRID } from './lift-shader.js';
 import { hillGround } from './raised-ground.js';
 
-// Some lawns have gentle humps that people walk over. What is laid on such a lawn is cut along
-// the creases of the hump and follows it, so nothing sinks into the grass.
+// Some lawns have gentle humps that people walk over. What is laid on such a lawn is cut along the creases of the hump and
+// follows it, so nothing sinks into the grass.
 //
-// The terraces before 정석 and behind 본관 are floors of their own above the hills. Their sheets
-// give their height above the lawns of the canal; the hills under them are taken off again, and
-// since the picture adds the same hills the floor comes out flat.
+// The terraces before 정석 and behind 본관 are floors of their own above the hills. Their sheets give their height above the
+// lawns of the canal; the hills under them are taken off again, and the picture adds them back.
 //
-// The bank of 인경호 is steeper than the hills can draw, which know one height for every campus
-// unit. Its sheets take the place of the ground: a function of their own shapes them, asked
-// wherever they cross a fold of the hills.
+// The bank of 인경호 is steeper than the hills can draw, which know one height for every campus unit. A function of its own
+// shapes its sheets, asked wherever they cross a fold of the hills.
 
 /** Added to the height of a sheet that counts from the lawns of the canal. */
 export const ABOVE_LAWNS = 64;

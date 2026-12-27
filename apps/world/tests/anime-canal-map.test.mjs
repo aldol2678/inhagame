@@ -13,8 +13,8 @@ import { studentCenterFrontPoint } from '../src/student-center-front.js';
 
 // Both maps on the screen while the look is shown: the corrected campus, its names and a guide who knows its streets.
 await nullApp();
-const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }, { AIRCRAFT }, { backAt, hallOutline, NO_WAYS, REAR, ROAD_MOVES }, { POND_WALK, SHORE_MOVES, SHORE_WALK }, { LANE_MOVES, NO_LANE }, { FIVE_MOVES }] = await Promise.all([
-  'atlas', 'atlas-shapes', 'guide', 'map-names', 'map-view', 'solids', 'steps', 'aircraft', 'hall-back', 'campus-ways', 'gate-front', 'five-front'
+const [{ atlasAround, atlasGeometry, atlasLayers, atlasWays }, { ATLAS_BOUNDS }, { guideGraphSteps, guideSteps }, { fittingNames, mapNames }, { mapStyles, mapViewSteps }, { addedSolids, keptSolids }, { finish }, { AIRCRAFT }, { backAt, hallOutline, NO_WAYS, REAR, ROAD_MOVES }, { POND_WALK, SHORE_MOVES, SHORE_WALK }, { LANE_MOVES, NO_LANE }, { FIVE_MOVES }, { HOUSE_MIDDLE, LIBRARY_RING }] = await Promise.all([
+  'atlas', 'atlas-shapes', 'guide', 'map-names', 'map-view', 'solids', 'steps', 'aircraft', 'hall-back', 'campus-ways', 'gate-front', 'five-front', 'library-frame'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
 const points = list => list.reduce((sum, { rings }) => sum + rings.reduce((all, ring) => all + ring.length, 0), 0);
 const within = ({ x, z }, { minX, maxX, minZ, maxZ }, rim = 0) => x > minX + rim && x < maxX - rim && z > minZ + rim && z < maxZ - rim;
@@ -69,8 +69,13 @@ test('every name stands where it belongs and leaves room for the markers', () =>
 test('the guide keeps every path it knew, joins the real streets and leads through no wall', () => {
   const today = campusNavGraphData(), { data } = finish(guideGraphSteps()), at = new Map(data.nodes.map(node => [node.id, node]));
   // Only the corners of the road behind 본관, of the lane east of the gate, of the lane before 5호관 and of the walk north of 인경호 lie where the way really runs.
+  // The ways through the place where 정석 really stands are left out, with the corners that nothing else leads to; the terrace before it and beside it has ways of its own.
+  const built = today.edges.filter(({ lineId }) => /^(garden_library|library_front_link)/.test(lineId)), places = new Map(today.nodes.map(node => [node.id, node])), used = new Set(today.edges.filter(edge => !built.includes(edge)).flatMap(({ a, b }) => [a, b]));
+  const through = built.filter(({ a, b }) => Array.from({ length: 41 }, (_, k) => k / 40).some(t => { const [p, q] = [places.get(a), places.get(b)]; return polygonOverlap(p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t, LIBRARY_RING, 0); }));
+  assert.ok(built.length < 24 && through.length > 2, `${through.length} of ${built.length} lead through the house`);
   const moves = [...ROAD_MOVES.map(line => line.map(([u, b]) => backAt(u, b))), ...[...LANE_MOVES, ...FIVE_MOVES, ...SHORE_MOVES].map(line => line.map(([x, z]) => ({ x, z })))], moved = [];
   for (const { id, x, z } of today.nodes) {
+    if (!used.has(id)) continue;
     const to = moves.find(([from]) => Math.hypot(from.x - x, from.z - z) < .1)?.[1] ?? { x, z };
     if (to.x !== x) moved.push(id);
     assert.ok(at.get(id)?.x === to.x && at.get(id).z === to.z, `${id} is missing`);
@@ -175,9 +180,9 @@ test('the maps show the corrected campus while the look is on, and get everythin
   assert.ok(small.bounds === ATLAS_BOUNDS && large.bounds === ATLAS_BOUNDS && label === '캠퍼스 전체 지도');
   assert.equal(large.geometry(), atlasGeometry());
   assert.ok(small.geometry().length < large.geometry().length);
-  // The places are the game's; only 우남호 has its marker where the look shows it.
-  const own = today.source.poiRegistry(), shown = large.poiRegistry(), list = own.list({ includeHidden: true }), there = poi => poi.poiId === 'poi.woonam-aircraft' ? { ...poi, x: AIRCRAFT.x, z: AIRCRAFT.z } : poi;
-  assert.ok(list.length > 8 && list.some(poi => there(poi) !== poi));
+  // The places are the game's; only 우남호 and 정석 have their markers where the look shows them.
+  const own = today.source.poiRegistry(), shown = large.poiRegistry(), list = own.list({ includeHidden: true }), shownAt = { 'poi.woonam-aircraft': AIRCRAFT, 'poi.jungseok': HOUSE_MIDDLE }, there = poi => { const at = shownAt[poi.poiId]; return at ? { ...poi, x: at.x, z: at.z } : poi; };
+  assert.ok(list.length > 8 && list.filter(poi => there(poi) !== poi).length === 2);
   assert.deepEqual(shown.list({ includeHidden: true }), list.map(there));
   for (const poi of list) assert.deepEqual(shown.get(poi.poiId), there(poi));
   assert.equal(small.poiRegistry(), shown);

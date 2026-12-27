@@ -1,5 +1,6 @@
 import { BUILDINGS } from '../basic-campus.js';
 import { REAR_RING } from './hall-back.js';
+import { LIBRARY_RING } from './library-frame.js';
 import { heightOf } from './neighbour-houses.js';
 import { neighbourHouses } from './neighbours.js';
 import { PLACED } from './placed-houses.js';
@@ -14,15 +15,14 @@ const HOUSES = [
 ];
 
 /**
- * Footprints of everything tall enough to throw a shadow (campus coordinates).
- * `blocks` gives the bodies of the houses that are drawn anew, by their number:
- * each of them throws its own shade, and where they leave a gap in the outline
- * of the campus data that is as high as the lowest of them.
+ * Footprints of everything tall enough to throw a shadow (campus coordinates). `blocks` gives the bodies of the houses that are
+ * drawn anew, by their number: each of them throws its own shade, and where they leave a gap in the outline of the campus data that
+ * is as high as the lowest of them. With the hills 정석 stands at its real place.
  */
-export function buildingOutlines(blocks = {}) {
+export function buildingOutlines(blocks = {}, hills = true) {
   const houses = HOUSES.flatMap(({ id, rings, height }) => {
     const bodies = blocks[id] ?? [], low = Math.min(height, ...bodies.map(body => body.height));
-    const outline = id === OWN_SHAPE && bodies.length ? [] : rings.map(ring => ({ ring, height: low }));
+    const outline = id === OWN_SHAPE && bodies.length ? [] : (hills && id === 'bldg_jungseok' ? [LIBRARY_RING] : rings).map(ring => ({ ring, height: low }));
     return [...outline, ...bodies.filter(body => body.height > Math.max(low, LEAST))];
   });
   return [

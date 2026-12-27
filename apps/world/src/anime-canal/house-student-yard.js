@@ -3,11 +3,9 @@ import { GALLERY, RISE, slantAt } from './student-hall.js';
 import { MOTORCYCLE, OPENINGS, parapetAt, PORCH, RACK, SCREEN, SCREEN_END, SCREEN_LAMPS, WING_STAIR, yardHigh } from './student-yard.js';
 import { hallKit, ROOFED, SHADED, SOFFIT, STEP, cream, white } from './student-kit.js';
 
-// Under the wing of 학생회관 and before it, as planned in student-yard.js: the gallery beyond the
-// passage with the flight that climbs on along the slanted front, the broad stair that leads
-// through below it, the covered floor behind it, the turquoise wall before that floor, a rack
-// for bicycles and a motorcycle. Places are metres in the frame of the building, heights campus
-// units above the floor of its rooms.
+// Under the wing of 학생회관 and before it, as planned in student-yard.js: the gallery beyond the passage with the flight that
+// climbs on along the slanted front, the broad stair through below it, the covered floor behind it, the turquoise wall, a rack
+// for bicycles and a motorcycle. Places are metres in the frame of the building, heights campus units above the floor of its rooms.
 
 const DEEP = -.35, TURQUOISE = { color: '#7be3d8' }, LIT = { color: '#d2f8f2' }, PALE = { color: '#e3ddcf' }, LAMP = { color: '#2f3a3c' }, HOOP = { color: '#a3a2e6' }, POST = { color: '#a7cdbd' }, STRIP = { color: '#efbf5a' }, GREEN = { color: '#64835c' };
 

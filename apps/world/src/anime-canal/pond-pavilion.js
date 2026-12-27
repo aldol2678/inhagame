@@ -3,13 +3,10 @@ import { polygonOverlap } from '../polygon-collision.js';
 import { wallFrom } from './building-shapes.js';
 import { PAVILION } from './pond-frame.js';
 
-// The pavilion in 인경호. An aerial photograph shows it from the hall side: six sides, a roof of
-// dark grey tiles with pale ridges, corners that turn up and a pale knob on top, dark posts, a
-// brown railing, short pale legs in the water. The game has an eight-sided red one, a quarter
-// wider. The real one stands in its place, turned so that one side faces the shore, where the
-// game lets people in; in the photograph a corner points there. How it is reached in reality no
-// photograph shows: the small bridge follows the steps people walk on in the game. Heights count
-// from the water.
+// The pavilion in 인경호. An aerial photograph shows it from the hall side: six sides, a roof of dark grey tiles with pale ridges,
+// upturned corners and a pale knob, dark posts, a brown railing, short pale legs in the water. The game has an eight-sided red
+// one, a quarter wider. The real one stands in its place, with one side to the shore, where the game lets people in; in the
+// photograph a corner points there. The small bridge follows the steps of the game. Heights count from the water.
 
 const { x: X, z: Z, posts: POSTS, ledge: LEDGE, eaves: EAVES, floor: FLOOR, eave: EAVE, top: TOP } = PAVILION;
 const SIDES = 6, OPEN = 2;                                 // the side towards the shore

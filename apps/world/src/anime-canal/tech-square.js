@@ -3,21 +3,15 @@ import { wallFrom } from './building-shapes.js';
 import { between, facetted, mix } from './library-frame.js';
 import { within } from './real-map.js';
 
-// The square of 하이테크센터 and the court below it, read from two aerial photographs of 2026.
-// Large slabs lie level with the doors of the tower. A drive comes in from the west; in the
-// south a wall with a pale parapet carries the edge. A lower floor at its foot opens to a path
-// and to a court marked like the runway of an airport, with roofs over its benches; between
-// the two a bank with trees falls to the west.
+// The square of 하이테크센터 and the court below it, read from two aerial photographs of 2026: large slabs level with
+// the doors of the tower, a drive from the west, in the south a wall with a pale parapet. A lower floor at its foot opens
+// to a path, a bank with trees, and a court marked like a runway, with roofs over its benches.
 //
-// `u` runs to the right of one who looks at the wall from the court, `v` out towards that
-// one, south by west, from the south-western corner of the tower. Heights count from the
-// lawns beside the canal.
+// `u` runs to the right of one who looks at the wall from the court, `v` out towards that one, south by west, from the
+// south-western corner of the tower. Heights count from the lawns beside the canal.
 //
-// The tower of the game stands up to three units beside the real one, turned by five degrees;
-// everything keeps its distance from it. The wing of 학생회관 reaches three units farther north
-// in the game, so the last strip of the court is narrower, and one roof stands two units
-// farther east, clear of the walk of the game. This gives the hills (techLift, see
-// bake-anime-lift.mjs) and how high people walk above them.
+// The tower of the game stands up to three units beside the real one: so the last strip of the court is narrower, and one
+// roof stands two units farther east. This gives the hills (techLift) and how high people walk above them.
 
 const [OX, OZ] = [178.9, 52.9];
 /** The frame in the form of a wall that is seen from the court. */

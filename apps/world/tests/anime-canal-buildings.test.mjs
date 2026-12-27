@@ -9,6 +9,7 @@ import { STYLES, stylePixels, STYLE_TEXELS } from '../src/anime-canal/building-s
 import { insideRing } from '../src/anime-canal/campus-map.js';
 import { HALL_BANK, hallStrip } from '../src/anime-canal/hall-front.js';
 import { addedSolids, keptSolids, raisedWalk } from '../src/anime-canal/solids.js';
+import { HOUSE_MOVE } from '../src/anime-canal/library-frame.js';
 import { LIFT_HOUSES } from '../src/anime-canal/lift-data.js';
 import { MAIN_HALL_APPROACH } from '../src/main-hall-approach.js';
 
@@ -106,8 +107,10 @@ test('nothing solid is drawn where people walk today', () => {
         const corners = [at(index[t]), at(index[t + 1]), at(index[t + 2])], ys = corners.map(([, y]) => y);
         if (Math.max(...ys) < .3 || Math.min(...ys) > 2.8) continue;
         for (const [x, y, z] of pointsOn(corners)) {
-          const asked = around.get(key(x, z));
-          if (asked && inTheWay(x, y, z)) for (const here of asked) open.delete(here);
+          if (!inTheWay(x, y, z)) continue;
+          for (const here of around.get(key(x, z)) ?? []) open.delete(here);
+          // 정석 stands a few metres further on: its walls are compared with today's at the same place of the house.
+          for (const here of around.get(key(x + HOUSE_MOVE[0], z + HOUSE_MOVE[1])) ?? []) if (open.get(here)?.startsWith('bldg_jungseok ')) open.delete(here);
         }
       }
     }

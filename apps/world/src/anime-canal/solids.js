@@ -1,5 +1,6 @@
 import { setShownTower } from '../biryong/biryong-layout.js';
 import { WORLD_BOUNDS } from '../campus-layout.js';
+import { setShownDoors } from '../jeongseok/interior-rooms.js';
 import { overPondWater } from '../landmark-detail-layout.js';
 import { PLAYER_ORIGIN_Y, WALK_SHAPE } from '../player-dimensions.js';
 import { polygonOverlap } from '../polygon-collision.js';
@@ -14,6 +15,7 @@ import { eastSolids } from './five-east.js';
 import { fiveSolids } from './five-front.js';
 import { backSolids, rearSolids } from './hall-back.js';
 import { lawSolids, lawWalk } from './law-front.js';
+import { DOOR_MOVE } from './library-frame.js';
 import { frontSolids, isOldFront } from './library-front.js';
 import { gateSolids, isOldGate } from './gate-front.js';
 import { annexSolids, isLowered } from './house-annexes.js';
@@ -34,12 +36,10 @@ import { yardSolids } from './student-yard.js';
 import { techSolids } from './tech-square.js';
 import { isOldTower, SHOWN_TOWER, towerSolids } from './tower-square.js';
 
-// What the look adds to the campus that nobody walks through: the real houses around it, what stands
-// in the sports grounds, before 정석 and in its gardens, behind 본관 and at the main gate, 학생회관
-// without the rooms of the game, 로스쿨관, 우남호 and 비룡탑 at their real places, and the parked cars.
-// They are handed to the game's own collision while the look is shown and taken back with it, and so
-// is the height of the places where people walk on other ground than today (raised-ground.js). All of
-// it counts in the flat ground plan the game walks on.
+// What the look adds to the campus that nobody walks through: the real houses around it, what stands in the sports grounds, before
+// 정석 and in its gardens, behind 본관 and at the main gate, 학생회관 without the rooms of the game, 정석, 로스쿨관, 우남호 and 비룡탑 at their real
+// places, and the parked cars. The game's own collision has them while the look is shown, and with them the height of the places
+// where people walk on other ground than today (raised-ground.js). All of it counts in the flat ground plan the game walks on.
 
 // `finite` keeps the camera out of the outline itself, not of the strip of empty ground in line with a long fence or behind a thin trunk.
 // The game's own outlines get it as well while the look is shown: the ways round 인경호 lead close by its trees.
@@ -74,10 +74,8 @@ const boundsOf = solid => {
 const bounded = list => list.map(solid => ({ solid, bounds: boundsOf(solid) }));
 
 /**
- * Answers which obstacles stand near a place, the game's own and the added ones, in
- * the game's order. A step of the player looks at every obstacle it is given, and
- * today it is given all of the campus; with one list for each cell of the ground it
- * costs a small part of that, which the look can well use on a phone.
+ * Answers which obstacles stand near a place, the game's own and the added ones, in the game's order. A step of the player looks at
+ * every obstacle it is given, today all of the campus; with one list for each cell of the ground it costs a small part of that.
  */
 export function createSolids({ hills = true, solids = addedSolids({ hills }), getPlayerPosition, setPlayerPosition = null }) {
   const parts = bounded(solids), owns = new WeakMap();
@@ -113,8 +111,8 @@ export function createSolids({ hills = true, solids = addedSolids({ hills }), ge
     return false;
   }
   /**
-   * Whoever goes on at a place kept long ago, where something new stands today, begins at an open place beside it that
-   * leads anywhere, and everybody on the ground as it is now. Where all is solid under a deck, that is the deck.
+   * Whoever goes on at a place kept long ago, where something new stands today, begins at an open place beside it that leads
+   * anywhere, and everybody on the ground as it is now. Where all is solid under a deck, that is the deck.
    */
   function settle() {
     const { x, y, z } = getPlayerPosition(), beside = [];
@@ -137,6 +135,7 @@ export function createSolids({ hills = true, solids = addedSolids({ hills }), ge
       setRaisedGround(active ? raisedWalk({ hills, feet }) : null);
       setDetours(active ? points => leadAround(points, { hills }) : null);
       setShownTower(active && hills ? SHOWN_TOWER : null);
+      setShownDoors(active && hills ? DOOR_MOVE : null);
       setStudentCampusWalk(active && hills ? beforeRooms : null);
     },
     follow(view, dt, onCampus) {

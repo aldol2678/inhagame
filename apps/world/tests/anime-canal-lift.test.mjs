@@ -6,8 +6,9 @@ import { nullApp } from './helpers/anime-canal-app.mjs';
 
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
-const [{ LAYERS, LIFT_GRID, liftedTransform, installLift, SPREAD }, { createLiftField, fillLeaves, packLift, unpackLift }, { cutTriangles }, { createLift, loadLiftField, ownLevel }, { LIFT_HOUSES }, { BUILDING_CHUNKS }] =
+const [{ LAYERS, LIFT_GRID, liftedTransform, installLift, SPREAD }, { createLiftField, fillLeaves, unpackLift }, { cutTriangles }, { createLift, loadLiftField, ownLevel }, { LIFT_HOUSES }, { BUILDING_CHUNKS }] =
   await Promise.all([load('lift-shader'), load('lift-field'), load('lift-cut'), load('lift'), load('lift-data'), load('building-shader')]);
+const { packLift } = await import('../scripts/anime-packing.mjs');
 const { simplifyLift } = await import('../scripts/anime-lift-leaves.mjs');
 const { along, joinEdges, sharesAt, straighten } = await import('../scripts/anime-lift-edges.mjs');
 const { columns, rows, minX, minZ } = LIFT_GRID;

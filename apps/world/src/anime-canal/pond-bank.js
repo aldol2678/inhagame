@@ -1,11 +1,9 @@
 import { edgeFrame, POND_RING } from '../roadview-layout.js';
 import { POND_LEVEL, POND_WATER_Y } from './pond-frame.js';
 
-// The bank round 인경호. The hills know one height for every two metres, too few
-// for the edge of a pond: a drop as short as this one would come out as a row of
-// teeth. So the hills only lean towards the water, and the last step down to it is
-// a sheet with a shape of its own (Sheets.shaped, laid in pond-plan.js). It begins
-// where nobody can walk any more and ends below the water.
+// The bank round 인경호. The hills know one height for every two metres, too few for a drop as short as this one: it would come
+// out as a row of teeth. So they only lean towards the water, and the last step down to it is a sheet with a shape of its own
+// (Sheets.shaped, laid in pond-plan.js). It begins where nobody can walk any more and ends below the water.
 
 const EDGES = POND_RING.map((_, i) => edgeFrame(POND_RING, i));
 

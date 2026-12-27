@@ -2,8 +2,12 @@ import { shownTower } from '../biryong/biryong-layout.js';
 import { OBSTACLES, WORLD_BOUNDS } from '../campus-layout.js';
 import { campusNavGraphData, createCampusNavigation } from '../navigation/campus-navigation.js';
 import { NAV_EDGE_KIND, createNavGraph, largestNavComponent } from '../navigation/nav-graph.js';
-import { ROUTE_MODE, createRouteSolver } from '../navigation/route-solver.js';
+import { ROUTE_MODE, createRouteSolver, polylineLength } from '../navigation/route-solver.js';
+import { overPondWater } from '../landmark-detail-layout.js';
+import { PLAYER_ORIGIN_Y, WALK_SHAPE } from '../player-dimensions.js';
 import { polygonOverlap } from '../polygon-collision.js';
+import { POND_RING, roadviewGroundHeight } from '../roadview-layout.js';
+import { canOccupy } from '../world-collision.js';
 import { AIRCRAFT } from './aircraft.js';
 import { atlasWays } from './atlas.js';
 import { SHORE_MOVES } from './campus-ways.js';
@@ -11,27 +15,26 @@ import { FOUNTAIN_WAYS } from './fountain-garden.js';
 import { BACK_WAYS, NO_WAYS, ROAD_MOVES, backAt } from './hall-back.js';
 import { FIVE_MOVES } from './five-front.js';
 import { EAST_LANE, LANE_MOVES, NO_LANE } from './gate-front.js';
-import { FRONT_DOOR, FRONT_WAYS, frontAt } from './library-front.js';
+import { HOUSE_MIDDLE } from './library-frame.js';
+import { AT_DOOR, FRONT_DOOR, FRONT_WAYS, frontAt } from './library-front.js';
 import { addedSolids, keptSolids } from './solids.js';
 import { finish } from './steps.js';
 import { hallAt } from './student-hall.js';
 import { STAIR_WAY, WALK_PART } from './student-yard.js';
 
-// Where the guide of the map may lead while the look is on: every path it knows today, joined with
-// the real streets around the campus. The game's own network is taken as it is, but for two roads
-// behind 본관, one a few metres farther from the house, the other a path through a grove; the lane
-// from the gate to 6·9호관, which lies south of the lawn instead of crossing it; the walk along the
-// northern shore of 인경호, nearer to the water; and the beginning of the walk to the back gate, where
-// the stair under the wing of 학생회관 stands.
+// Where the guide of the map may lead while the look is on: every path it knows today, joined with the real streets around the
+// campus. The game's own network is taken as it is, but for two roads behind 본관, the lane from the gate to 6·9호관, the walk
+// along the northern shore of 인경호, the beginning of the walk to the back gate, where the stair under the wing of 학생회관
+// stands, and the ways beside 정석, where the house itself stands now.
 
 const CELL = 16, MEET = .6;            // squares of the ground, and how near two lines lie that are meant to touch
 const RIM = 1, CLEAR = .3;             // how far a street keeps from the edge of the world, and a walker from a wall
+const WALKER = { ...WALK_SHAPE, radius: .28 }, GRID = .5, MANY = 1500; // a body with room to spare; how a way round things is looked for
 const JOIN = 6;                        // a street that ends this near to another one, with nothing in between, leads on to it
 const BRIDGE = 40;                     // streets that meet only outside the world are joined over open ground, this far at most
 /**
- * Short ways between two lines that run side by side with nothing in between. Without them
- * the guide would lead to the next junction and back again: a loop on the map around whoever
- * stands there.
+ * Short ways between two lines that run side by side with nothing in between. Without them the guide would lead to the next
+ * junction and back again: a loop on the map around whoever stands there.
  */
 export const SHORTCUTS = Object.freeze([
   [[98.1, 4.9], [97.95, 3.03]],         // the lane west of 인경호 runs straight into the road, not slanting to the east
@@ -42,14 +45,17 @@ export const SHORTCUTS = Object.freeze([
   [[13.3, 52.5], [18.18, 49.85]],       // behind 본관, from the car park to the road up to 60주년기념관
   [[27.5, 64.4], [25.7, 63.7], [28.2, 61.7]], // and where that road ends, to the paved square and to the lane east of it
   [[74.6, 112.6], [75.95, 111.8]],      // the bend of the lane by the back gate
-  [[146, 94.2], [140.9, 95.4]]          // before the back gate, where the walk from 학생회관 meets the lane inside
+  [[146, 94.2], [140.9, 95.4]],         // before the back gate, where the walk from 학생회관 meets the lane inside
+  [[-60, -10.2], [-63.2, -7.6], [-78.4, 2.2], [-85, 5.7], [-100, 9]], // through their gates into the grounds west of 정석
+  [[-66.2, -30.9], [-68, -32.8], [-76, -37]],
+  [[-125.6, 48.2], [-114, 40.4], [-114, 14]]
 ].map(way => Object.freeze(way.map(Object.freeze))));
 
-const spot = ([x, z]) => ({ x, z });
+const spot = ([x, z]) => ({ x, z }), mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
 const away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** The nearest place on a line from a to b: how far along, and how far off. */
 function foot(p, a, b) {
-  const dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))), at = { x: a.x + dx * t, z: a.z + dz * t };
+  const dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))), at = mix(a, b, t);
   return { t, at, off: away(p, at) };
 }
 /** Where two lines cross each other, as shares of both, or null. */
@@ -61,28 +67,33 @@ function crossing(a, b, c, d) {
 }
 
 /** Things found again by where they lie. */
-function squares() {
-  const cells = new Map(), over = (x0, x1, z0, z1, visit) => { for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) visit(`${i} ${j}`); };
+function squares(side = CELL) {
+  const cells = new Map(), over = (x0, x1, z0, z1, visit) => { for (let i = Math.floor(x0 / side); i <= Math.floor(x1 / side); i++) for (let j = Math.floor(z0 / side); j <= Math.floor(z1 / side); j++) visit(`${i} ${j}`); };
   return {
     put(thing, x0, x1, z0, z1) { over(x0, x1, z0, z1, key => { if (cells.has(key)) cells.get(key).push(thing); else cells.set(key, [thing]); }); },
     near(x0, x1, z0, z1) { const found = new Set(); over(x0, x1, z0, z1, key => { for (const thing of cells.get(key) ?? []) found.add(thing); }); return found; }
   };
 }
 
+const boundsOf = (ring, more = 0) => { const xs = ring.map(p => p.x), zs = ring.map(p => p.z); return [Math.min(...xs) - more, Math.max(...xs) + more, Math.min(...zs) - more, Math.max(...zs) + more]; };
 /** Whether something solid stands at a place: walls and houses of today's campus and of the look, not kerbs. */
-function* solidPlaces(extraSolids=[]) {
-  const all = squares();
+function* solidPlaces(extraSolids, hills) {
+  const all = squares(), low = squares(4);
   let n = 0;
-  for (const { polygon, minY = 0, maxY = 0 } of [...keptSolids(OBSTACLES), ...addedSolids(), ...extraSolids]) {
-    if (!(polygon?.length > 2) || maxY < 1.2 || minY > .5) continue;
-    const xs = polygon.map(p => p.x), zs = polygon.map(p => p.z);
-    all.put(polygon, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs));
+  for (const { polygon, minY = 0, maxY = 0 } of [...keptSolids(OBSTACLES, { hills }), ...addedSolids({ hills }), ...extraSolids]) {
+    if (!(polygon?.length > 2)) continue;
+    const box = boundsOf(polygon);
+    low.put({ polygon, minY, maxY }, ...box);
+    if (maxY >= 1.2 && minY <= .5) all.put(polygon, ...box);
     if (++n % 400 === 0) yield;
   }
   const blocked = ({ x, z }, reach = 0) => { for (const polygon of all.near(x - reach, x + reach, z - reach, z + reach)) if (polygonOverlap(x, z, polygon, reach)) return true; return false; };
   /** Whether a wall stands between two places, however near to them. */
-  const between = (a, b) => { const many = Math.ceil(away(a, b) / .12) || 1; for (let k = 1; k < many; k++) if (blocked({ x: a.x + (b.x - a.x) * k / many, z: a.z + (b.z - a.z) * k / many }, .05)) return true; return false; };
-  return { blocked, between, clear(a, b) { for (let k = 0, many = Math.ceil(away(a, b) / .5) || 1; k <= many; k++) if (blocked({ x: a.x + (b.x - a.x) * k / many, z: a.z + (b.z - a.z) * k / many }, CLEAR)) return false; return true; } };
+  const between = (a, b) => { const many = Math.ceil(away(a, b) / .12) || 1; for (let k = 1; k < many; k++) if (blocked(mix(a, b, k / many), .05)) return true; return false; };
+  low.put(null, ...boundsOf(POND_RING, .3));
+  const room = ({ x, z }) => { const r = WALKER.radius, met = [...low.near(x - r, x + r, z - r, z + r)].filter(solid => solid ? polygonOverlap(x, z, solid.polygon, r) : overPondWater(x, z)); return !met.length || !met.includes(null) && canOccupy({ x, y: PLAYER_ORIGIN_Y + roadviewGroundHeight(x, z), z }, WALKER, met); };
+  const open = (a, b) => { const many = Math.ceil(away(a, b) / .2) || 1; for (let k = 1; k <= many; k++) if (!room(mix(a, b, k / many))) return false; return true; };
+  return { blocked, between, room, open, clear(a, b) { for (let k = 0, many = Math.ceil(away(a, b) / .5) || 1; k <= many; k++) if (blocked(mix(a, b, k / many), CLEAR)) return false; return true; } };
 }
 
 /** The parts of a line inside the world. */
@@ -104,8 +115,8 @@ function inside(points) {
 }
 
 /** The joined network in the form of nav-graph.js. */
-export function* guideGraphSteps({extraSolids=[]}={}) {
-  const today = campusNavGraphData(), solid = yield* solidPlaces(extraSolids);
+export function* guideGraphSteps({extraSolids=[], hills=true}={}) {
+  const today = campusNavGraphData(), solid = yield* solidPlaces(extraSolids, hills);
   yield;
   const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares(), nodeOf = p => nodes.find(node => away(node, p) < MEET), todays = place => nodeOf(backAt(...place));
   const gaps = [...NO_WAYS.map(line => line.map(todays)), NO_LANE.map(place => nodeOf(spot(place))), WALK_PART.map(place => nodeOf(hallAt(...place)))];
@@ -119,7 +130,7 @@ export function* guideGraphSteps({extraSolids=[]}={}) {
   };
   const addLine = (a, b, more) => { const line = { a, b, cuts: [], ...more }; lines.push(line); all.put(line, Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.z, b.z), Math.max(a.z, b.z)); return line; };
   const byId = new Map(nodes.map(node => [node.id, node]));
-  for (const { a, b, ...edge } of today.edges) if (!gaps.some(ends => ends.includes(byId.get(a)) && ends.includes(byId.get(b)))) addLine(byId.get(a), byId.get(b), { edge });
+  for (const { a, b, ...edge } of today.edges) if (!(hills && /^(garden_library|library_front_link)/.test(edge.lineId)) && !gaps.some(ends => ends.includes(byId.get(a)) && ends.includes(byId.get(b)))) addLine(byId.get(a), byId.get(b), { edge });
 
   // A street shares a node with every line it crosses or touches.
   const ends = [];
@@ -145,7 +156,7 @@ export function* guideGraphSteps({extraSolids=[]}={}) {
     if (n % 16 === 15) yield;
   }
   // Up to the doors of 정석, through the garden beside it and over the terraces behind 본관, which today's guide leaves to the people themselves; and round the stair of 학생회관.
-  const ways = [...[...FRONT_WAYS, ...FOUNTAIN_WAYS].map(way => way.map(place => frontAt(...place))), ...BACK_WAYS.map(way => way.map(place => backAt(...place))), EAST_LANE.slice(0, 3).map(spot), ...SHORTCUTS.map(way => way.map(spot)), STAIR_WAY.map(place => hallAt(...place))];
+  const ways = [...(hills ? [...FRONT_WAYS, ...FOUNTAIN_WAYS] : []).map(way => way.map(place => frontAt(...place))), ...BACK_WAYS.map(way => way.map(place => backAt(...place))), EAST_LANE.slice(0, 3).map(spot), ...SHORTCUTS.map(way => way.map(spot)), STAIR_WAY.map(place => hallAt(...place))];
   for (const [n, way] of ways.entries()) way.map(nodeAt).forEach((node, i, chain) => { if (i) lay(chain[i - 1], node, { kind: NAV_EDGE_KIND.PATH, source: 'ANIME_ATLAS', lineId: `terrace_${n}` }); });
   yield;
 
@@ -199,40 +210,73 @@ export function* guideGraphSteps({extraSolids=[]}={}) {
     addEdge(a, b, { kind: NAV_EDGE_KIND.CONNECTOR, source: 'JUNCTION', lineId: 'bridge.atlas' });
   }
   yield;
-  return { data: largestNavComponent({ schema: today.schema, nodes, edges }), blocked: solid.blocked, between: solid.between };
+  return { ...solid, data: largestNavComponent({ schema: today.schema, nodes, edges }) };
 }
 
 /** The guide of the campus over the joined network. A place inside one of the added houses is no goal. */
-export function* guideSteps({extraSolids=[]}={}) {
-  const { data, blocked, between } = yield* guideGraphSteps({extraSolids}), graph = createNavGraph(data), guide = createCampusNavigation({ graph });
+export function* guideSteps({extraSolids=[], hills=true}={}) {
+  const { data, blocked, between, room, open } = yield* guideGraphSteps({extraSolids, hills}), graph = createNavGraph(data), guide = createCampusNavigation({ graph });
   // Closed exterior footprint: no station-specific POI or route is introduced.
   const previewBlocked=({x,z})=>extraSolids.some(({polygon})=>polygonOverlap(x,z,polygon,CLEAR));
   const crossesPreview=(points=[])=>extraSolids.length>0 && points.some((b,i)=>{
     if(!i)return previewBlocked(b);
     const a=points[i-1],n=Math.ceil(away(a,b)/.12)||1;
-    for(let k=0;k<=n;k++)if(previewBlocked({x:a.x+(b.x-a.x)*k/n,z:a.z+(b.z-a.z)*k/n}))return true;
+    for(let k=0;k<=n;k++)if(previewBlocked(mix(a,b,k/n)))return true;
     return false;
   });
   const { minX, maxX, minZ, maxZ } = WORLD_BOUNDS, door = Object.freeze(frontAt(...FRONT_DOOR));
-  // Where the streets would lead far around, the game's guide goes straight over open ground. Not through a wall, though.
+  const join = (points, mode) => Object.freeze({ ok: true, mode, reason: null, points: Object.freeze(points.map(({ x, z }) => Object.freeze({ x, z }))), distance: polylineLength(points), nodeIds: Object.freeze([]) });
+  /** The first steps to a goal, or else to the nearest way, round whatever stands between: found on a grid. */
+  const lead = (from, to) => {
+    const least = graph.nearestEdgePoint(from, { maxDistance: 60 })?.distance ?? 60, came = new Map([['0 0', null]]), todo = [[0, 0]], at = ([i, j]) => ({ x: from.x + i * GRID, z: from.z + j * GRID });
+    for (let n = 0; n < todo.length && n < MANY; n++) {
+      const cell = todo[n], p = at(cell), end = n % 8 ? null : to ?? graph.nearestEdgePoint(p, { maxDistance: least + away(from, p) + .01 });
+      if (end && open(p, end)) {
+        const path = [end], steps = [];
+        for (let c = cell; c; c = came.get(c.join(' '))) path.unshift(at(c));
+        for (let here = from, k = 0; k < path.length - 1;) {
+          let m = path.length - 1; while (m > k + 1 && !open(here, path[m])) m--;
+          k = m;
+          // A walker heads for the place after this one from 1.2 away: so it lies that much farther on, where there is room.
+          const turn = path[m], on = mix(here, turn, 1 + 1.15 / away(here, turn));
+          steps.push(turn !== end && open(turn, on) ? on : turn); here = turn;
+        }
+        return steps;
+      }
+      for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const next = [cell[0] + u, cell[1] + v], key = next.join(' '); if (!came.has(key) && room(at(next))) { came.set(key, cell); todo.push(next); } }
+    }
+    return [];
+  };
+  /** Where the streets would lead far around, the game's guide goes straight over open ground. Not through a wall, though. */
+  const route = (from, to, strict = between) => {
+    const way = guide.solver.solve(from, to), previewCrossing = crossesPreview(way.points);
+    if (!previewCrossing && (way.mode !== ROUTE_MODE.DIRECT || !strict(from, to))) return way;
+    const around = createRouteSolver(graph, { directDistance: 0, snapMaxDistance: way.distance * .999 }).solve(from, to);
+    if (around.mode === ROUTE_MODE.NETWORK && !crossesPreview(around.points)) return around;
+    // Never fall back to a straight route through the closed exterior.
+    return previewCrossing ? Object.freeze({ ok: false, reason: 'BLOCKED', points: Object.freeze([]) }) : way;
+  };
   const solver = Object.freeze({
     ...guide.solver,
     solve(from, to) {
-      const way = guide.solver.solve(from, to);
-      const previewCrossing=crossesPreview(way.points);
-      if (!previewCrossing && (way.mode !== ROUTE_MODE.DIRECT || !between(from, to))) return way;
-      const around = createRouteSolver(graph, { directDistance: 0, snapMaxDistance: way.distance * .999 }).solve(from, to);
-      if(around.mode===ROUTE_MODE.NETWORK&&!crossesPreview(around.points))return around;
-      // Never fall back to a straight route through the closed exterior.
-      if(previewCrossing)return Object.freeze({ok:false,reason:'BLOCKED',points:Object.freeze([])});
-      return way;
+      let way = route(from, to), steps;
+      if (!way.ok || open(...way.points)) return way;
+      if (way.mode === ROUTE_MODE.DIRECT) {
+        steps = lead(from, to);
+        if (steps.length) return join([from, ...steps], way.mode);
+        way = route(from, to, () => true);
+        if (open(...way.points)) return way;
+      }
+      steps = lead(from);
+      const rest = steps.length ? route(steps.at(-1), to, (a, b) => !open(a, b)) : way;
+      return rest === way || !rest.ok ? way : join([from, ...steps.slice(0, -1), ...rest.points], rest.mode);
     }
   });
   return Object.freeze({
     ...guide, solver,
     poiTarget(poi, space) {
       const target = guide.poiTarget(poi, space);
-      if (target?.poiId === 'poi.jungseok') return Object.freeze({ ...target, approach: door, arrivalRadius: 2 });
+      if (hills && target?.poiId === 'poi.jungseok') return Object.freeze({ ...target, ...HOUSE_MIDDLE, approach: door, arrivalRadius: AT_DOOR });
       if (target?.poiId === 'poi.biryong-tower') return Object.freeze({ ...target, x: shownTower().x, z: shownTower().z });
       return target?.poiId === 'poi.woonam-aircraft' ? Object.freeze({ ...target, x: AIRCRAFT.x, z: AIRCRAFT.z, approach: AIRCRAFT.view, arrivalRadius: 3 }) : target;
     },

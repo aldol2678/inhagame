@@ -5,12 +5,10 @@ import { BAND, COURT_STEPS, courtLine, CURVE, EDGE, FLOORS, SIDE_STAIR, STAIR } 
 import { CORNER, hallAt, hallOf, PIERS, spiralAt } from './student-hall.js';
 import { FIELD, LINE_OF_CARS } from './student-yard.js';
 
-// The ground before 학생회관, whose shape is planned in student-front.js: the curved band with
-// its yellow strips, the walk before the shops half a storey down, the ramp beside it, the
-// court at the foot of the stairs, the floor of the terrace with its boards and tiles, and the
-// asphalt all round the wing (student-yard.js). What lies below the square is dug out of today's
-// ground. All steps and walls stand in house-student-front.js and house-student-yard.js. Places
-// are metres in the frame of the building.
+// The ground before 학생회관, whose shape is planned in student-front.js: the curved band, the walk before the shops half a storey
+// down, the ramp, the court at the foot of the stairs, the floor of the terrace, and the asphalt round the wing (student-yard.js).
+// What lies below the square is dug out of today's ground. Steps and walls stand in house-student-front.js and
+// house-student-yard.js. Places are metres in the frame of the building.
 
 const court = paint => Object.freeze({ kind: KIND.court, paint });
 /** Pale stone of the band, the walk in the sun and under the terrace, the boards of the terrace in two tones, and what crosses its tiles. */

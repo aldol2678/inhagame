@@ -2,21 +2,17 @@ import { AGORA } from '../roadview-layout.js';
 import { block, joined, wallsOf } from './building-shapes.js';
 import { placed } from './placed-houses.js';
 
-// What some houses really have in front of the walls that the game knows: an
-// entrance hall, low links in a court, the terrace of a shop, a parapet. The
-// house plans draw them, the zones of the ground lay floors around them, the
-// solids keep people out of them. Places are [along the wall from its left
-// end, out in front of it], read off aerial photographs of 2026.
+// What some houses really have in front of the walls that the game knows: an entrance hall, low links in a court, the terrace
+// of a shop, a parapet. The house plans draw them, the zones of the ground lay floors around them, the solids keep people out.
+// Places are [along the wall from its left end, out in front of it], read off aerial photographs of 2026.
 
 const wall = (id, index) => wallsOf(placed(id).parts[0]).find(one => one.index === index), freeze = rows => Object.freeze(rows.map(Object.freeze));
 const pair = ({ x, z }) => [x, z];
 
 /**
- * Before 서호관: a hall of one storey with the shop, askew at its northern end. Its
- * parapet, the roof behind it, and at its southern end the porch, open to the front,
- * where stairs as wide as the opening climb into the house. Measured in an aerial
- * photograph of April 2026, as [along the front of the house, out]; the northern end
- * is not on it.
+ * Before 서호관: a hall of one storey with the shop, askew at its northern end. Its parapet, the roof behind it, and at its southern
+ * end the porch, open to the front, where stairs as wide as the opening climb into the house. Measured in an aerial photograph, as
+ * [along the front of the house, out]; the northern end is not on it.
  */
 export const WEST_HALL = Object.freeze({ wall: 4, corners: freeze([[22.4, 3.95], [38.35, 3.95], [38.35, 0], [18.85, 0]]), top: 3.5, roof: 2.97 });
 export const WEST_PORCH = Object.freeze({ us: Object.freeze([34.45, 37.9]), lintel: 2.46, risers: 9, rise: .08, run: .165 });
@@ -25,10 +21,9 @@ export const WEST_FRONT = wall('bldg_seoho', WEST_HALL.wall), westAt = (u, out) 
 /** The terrace before the shop: from, to along the front, its depth, and the railings around it as lines of places. A pine hides its southern end. */
 export const WEST_TERRACE = Object.freeze({ us: Object.freeze([27.3, 33.9]), out: 5.4, high: .5, rails: freeze([[[27.35, 4], [27.35, 5.35]], [[28.3, 5.35], [33.85, 5.35], [33.85, 4]]]) });
 /**
- * The forecourt: its edge with two low steps down to the garden in the west, that
- * towards the garden in the south, the bollards towards the lane in the east, and
- * the strip of the same stones that goes on along the terrace to the car park.
- * Bicycles stand along the southern edge, scooters on the grass beside the porch.
+ * The forecourt: its edge with two low steps down to the garden in the west, that towards the garden in the south, the bollards
+ * towards the lane in the east, and the strip of the same stones that goes on along the terrace to the car park. Bicycles stand
+ * along the southern edge, scooters on the grass beside the porch.
  */
 export const WEST_COURT = Object.freeze({
   steps: freeze([[30.47, 8.15], [30.39, 8.9], [30.41, 9.6], [30.54, 10.3], [30.74, 10.8], [30.94, 11.3], [31.2, 11.67], [31.55, 11.8]]),
@@ -56,11 +51,9 @@ export const DORM_BUSHES = Object.freeze({ wall: 5, places: freeze([[3.2, 3.8, .
 export const DORM_STAIRS = Object.freeze({ wall: 29, us: Object.freeze([.2, 3.1]), vs: Object.freeze([.2, 1.85]) });
 
 /**
- * The end of 2호관 towards 인경호, as [along its front from the street, out]:
- * the strip of lawn before its wall with a path, a sunken ramp, a stair down
- * under a blue cover and a slim pillar, and the bollards that close the way into
- * the forecourt; the steps before the entrance of the wing, and the low parts
- * that fill the yard between the wing and 4호관 (they lie behind the front).
+ * The end of 2호관 towards 인경호, as [along its front from the street, out]: a strip of lawn with a path, a sunken ramp, a stair down
+ * under a blue cover and a slim pillar, the bollards at the forecourt, the steps before the entrance of the wing, and the low parts
+ * that fill the yard between the wing and 4호관.
  */
 export const TWO_STRIP = Object.freeze({ out: 1.95, path: Object.freeze([9.7, 10.5]), ramp: Object.freeze([6.5, 9.7]), cover: Object.freeze({ us: Object.freeze([7.3, 9.2]), vs: Object.freeze([.06, .85]), high: .5 }), pillar: Object.freeze([15.4, .95]), posts: freeze([[3.5, 3.2], [4.35, 3.2], [5.2, 3.2]]) });
 export const TWO_STEPS = Object.freeze({ us: Object.freeze([25.3, 29]), out: 1.7 });
@@ -80,10 +73,9 @@ export const NORTH_FRONT = wall('bldg_02_north', 4), NORTH_END = wall('bldg_02_n
 export const TWO_FRONT = joined(wall('bldg_02_south', 5), wall('bldg_02_south', 6)), twoAt = (u, out) => pair(TWO_FRONT.at(u, out));
 
 /**
- * The court of 나빌레관, as [along the gallery of its western wing from the south,
- * out from it]: a blue wall with the white stair that winds around it, a maple with
- * a bench round its trunk; the long flight along the eastern wing, counted along
- * and out from that wing; and the low house that closes the gap to 서호관.
+ * The court of 나빌레관, as [along the gallery of its western wing from the south, out from it]: a blue wall with the white stair that
+ * winds around it, a maple with a bench round its trunk; the long flight along the eastern wing, counted along and out from that
+ * wing; and the low house that closes the gap to 서호관.
  */
 export const NABI_COURT = wall('bldg_nabille', 4), NABI_EAST = wall('bldg_nabille', 6), nabiAt = (u, out) => pair(NABI_COURT.at(u, out));
 export const NABI_STAIR = Object.freeze({ u: 8.5, half: .07, from: .25, to: 1.78, wide: 1.15, reach: 2.95, foot: 7.6, end: 10, high: 4.35 });
@@ -92,9 +84,8 @@ export const NABI_TREE = Object.freeze({ u: 11.7, out: 3.3, bench: .72 });
 export const NABI_LINK = Object.freeze({ wall: 10, us: Object.freeze([3.6, 5.4]), out: 6.35, top: 4.9 });
 
 /**
- * The ends of 6호관 and 9호관: [from, to] of a recess of glass along the wall, before
- * it a white shaft, on two of them a box of glass above it. The shafts stand out half
- * as far as in truth: the game's road leaves no more room before the walls.
+ * The ends of 6호관 and 9호관: [from, to] of a recess of glass along the wall, before it a white shaft, on two of them a box of glass
+ * above it. The shafts stand out half as far as in truth: the game's road leaves no more room before the walls.
  */
 const end = (house, index, more) => Object.freeze({ house, index, open: Object.freeze([2.15, 8.6]), us: Object.freeze([4.4, 6.05]), out: 1.1, top: 9.25, ...more });
 export const HALL_ENDS = Object.freeze({
@@ -104,9 +95,8 @@ export const HALL_ENDS = Object.freeze({
 /** Where the court wall of 6호관 meets the wing of 9호관 stands a tower of blue glass: [along that wall, out into the yard]. */
 export const HALLS_TOWER = Object.freeze({ us: Object.freeze([18.9, 21.4]), out: 1.35 });
 /**
- * The raised yard between the two houses: [along its edge towards the road from
- * 9호관, back from that edge]. Floor, stairs and guards are the game's; its stairs are
- * wider than the real ones, so a bed with two round bushes takes the rest.
+ * The raised yard between the two houses: [along its edge towards the road from 9호관, back from that edge]. Floor, stairs and guards
+ * are the game's; its stairs are wider than the real ones, so a bed with two round bushes takes the rest.
  */
 const [SIX_NEAR, SIX_FAR, NINE_FAR, NINE_NEAR] = AGORA.ring;
 export const HALLS_YARD = Object.freeze({ length: AGORA.frame.length, deep: 21, at: AGORA.frame.at, stairs: Object.freeze([11.2, AGORA.stairEnd]), bed: Object.freeze([AGORA.stairStart, 11.2]), path: Object.freeze([13.2, 16.2]) });
@@ -121,16 +111,14 @@ export const HALL_TABLES = freeze([[25.7, 14], [25.7, 16]]);
 /** The front of 드림센터 1관 towards the walk under the planes, and the side with its other door. */
 export const DREAM_FRONT = wall('bldg_dream1', 3), DREAM_YARD = wall('bldg_dream1', 1), dreamAt = (u, out) => pair(DREAM_FRONT.at(u, out));
 /**
- * Grey slabs along that front, two planters on their edge, one at their northern end and
- * a low white wall, as [from, to]. The house stands closer to the walk than the real one,
- * so they are about half as deep.
+ * Grey slabs along that front, two planters on their edge, one at their northern end and a low white wall, as [from, to]. The house
+ * stands closer to the walk than the real one, so they are about half as deep.
  */
 export const DREAM_TERRACE = Object.freeze({ us: Object.freeze([1.3, 16]), out: 1.8, set: -.45, beds: freeze([[2.4, 5.6], [7.3, 12.4]]), vs: Object.freeze([1.26, 1.8]), end: freeze([[1.3, 2.05], [.1, 1.1]]), low: Object.freeze([12.75, 16.7]) });
 
 /**
- * The court between the wings of 로스쿨관, out from the wall of glass at its back:
- * how deep the hall before that wall is, where the wall stands that closes the
- * court, how high its floor lies above the ground and how high that wall is.
+ * The court between the wings of 로스쿨관, out from the wall of glass at its back: how deep the hall before that wall is, where the
+ * wall stands that closes the court, how high its floor lies above the ground and how high that wall is.
  */
 export const LAW_COURT = Object.freeze({ wall: 6, from: 2.7, to: 12, floor: 1.42, top: 2.35 });
 
@@ -147,8 +135,8 @@ export const PORCHES = Object.freeze([
 ].map(([house, before, places, half, high]) => Object.freeze({ house, before, places: freeze(places), half, high })));
 export const porchPosts = house => PORCHES.filter(porch => porch.house === house);
 /**
- * C호관 is far lower than today's: `roof` counts from its floor. As an obstacle it is as
- * high as its railing: nobody bumps into walls that are not there, and no jump reaches the roof.
+ * C호관 is far lower than today's: `roof` counts from its floor. As an obstacle it is as high as its railing: nobody bumps into walls
+ * that are not there, and no jump reaches the roof.
  */
 export const HALL_C = Object.freeze({ id: 'bldg_c', roof: .8, high: 1.4 }), isLowered = ({ id }) => id.startsWith(`${HALL_C.id}_`);
 

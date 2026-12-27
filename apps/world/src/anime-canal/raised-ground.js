@@ -7,12 +7,9 @@ import { atHall, hallGround, hallLift, hallWalk } from './student-front.js';
 import { atTech, techGround, techLift, techWalk } from './tech-square.js';
 import { atTower, towerGround, towerLift, towerSoil, towerWalk } from './tower-square.js';
 
-// Eight places of the campus have floors of their own above the hills: the grounds of 정석
-// (library-front.js), the rear of 본관 (hall-back.js), the squares of 비룡탑 (tower-square.js)
-// and of 하이테크센터 (tech-square.js), the stand north of the stadium (north-stand.js) and its
-// western side (stadium-west.js), the landing before the side door of 5호관 (five-east.js) and
-// the front of 학생회관 (student-front.js). Whoever needs the hills under such a floor, or the
-// height people walk at, asks here.
+// Eight places of the campus have floors of their own above the hills: the grounds of 정석, the rear of 본관, the squares of 비룡탑 and
+// of 하이테크센터, the stand north of the stadium and its western side, the landing before the side door of 5호관 and the front of
+// 학생회관. Whoever needs the hills under such a floor, or the height people walk at, asks here.
 
 const atRear = (x, z) => { const [u, b] = backOf(x, z); return u > -50 && b > -7; };
 /** The height of the hills where one of the eight decides it, or null. */

@@ -7,10 +7,12 @@ import { BANK_BOW, BOW_WAY, CANAL_ENDS, CANAL_SIDES, canalAt, CAR_ROWS, CROSS_LA
 import { backRing } from './hall-back.js';
 import { HALL_BANK, HALL_PORCH, hallStrip } from './hall-front.js';
 import { hallBack, junction, upperRoad } from './hall-plan.js';
+import { DECK } from './fountain-garden.js';
 import { fountainGarden, fountainRoads } from './fountain-plan.js';
 import { EAST_KERB, HALF_MOON, LAWN_TIP } from './gate-front.js';
 import { eastLane, gatePavement, gateSquare, gateYards } from './gate-plan.js';
-import { BED, bedLevel, FLIGHT, FLIGHTS, flightSides, frontAt, frontOf, frontRing, LAWN_BEDS, LOOKOUT, pavingLevel, PODIUM, PODIUM_END, podiumEdge, RAMP, rampLevel, stripEdge, TERRACE, terraceEdge, WAY, wayFrom } from './library-front.js';
+import { between } from './library-frame.js';
+import { BASE, BED, bend, EAST, FLIGHT, FLIGHTS, frontAt, frontOf, frontRing, LAWN_BEDS, LOOKOUT, pavingLevel, PODIUM, PODIUM_END, podiumEdge, ROW, stripEdge, TERRACE, terraceEdge, WAY, wayFrom, WEST } from './library-front.js';
 import { BLOCK_PATH, COURT, FANS, FIELD, FOOTWAY, FRAME, MAT, RINGS, SLAB_PATHS, SMALL_LOT, STONES, turn, YARD } from './library-garden.js';
 import { pondBank, pondBed, pondWood, shoreWalk } from './pond-plan.js';
 import { REAL_ZONES } from './real-ground.js';
@@ -35,11 +37,9 @@ import { brickWalk, planeLane, ringLane, towerPlaza, towerSquare } from './tower
 import { DREAM_FRONT, DREAM_TERRACE, dreamAt, HALLS_YARD } from './house-annexes.js';
 import { dormCourt, eveningLot, nabiCourt, twoLane, westLot } from './house-yards.js';
 
-// Where asphalt, parking bays, crossings and road lettering lie on the real
-// campus, read by eye from aerial photographs and brought onto the roads of the
-// game. Only lettering that could be read is written. Where the game's roads or
-// houses stand differently, the pattern follows the game. Sheets are paint: they
-// change nothing about where one can walk.
+// Where asphalt, parking bays, crossings and road lettering lie on the real campus, read by eye from aerial photographs and
+// brought onto the roads of the game. Only lettering that could be read is written. Where the game's roads or houses stand
+// differently, the pattern follows the game. Sheets are paint: they change nothing about where one can walk.
 
 const LIBRARY = [[19.57, 42.27], [5, 14.95], [4.41, 13.79], [-16.99, -25.3], [-25.64, -39.68], [-27.22, -45.04]];
 
@@ -142,27 +142,25 @@ function libraryRoad(s) {
 }
 
 /**
- * The terrace before the library, five metres above its road, with pale bands in
- * the paving; the promenade that leads on to the junction, the way with low steps
- * down to the lane at the other end, and the place between the two stairs.
+ * The terrace before the library, five metres above its road, with pale bands in the paving; the promenade that leads on to the
+ * junction, the way with low steps down to the lane at the other end, and the place between the two stairs.
  */
 function libraryFront(s) {
   const lay = (paint, corners, y = LEVEL.paving) => s.area(paint, frontRing(corners), y), level = ([x, z]) => pavingLevel(frontOf(x, z)[0]);
-  const inner = u => u < -PODIUM ? wayFrom(u) : u < 8.5 ? .02 : u < 11.4 ? -4.2 : u < 30.9 ? -2.7 : u < 41.4 ? -.05 : .28;
-  const outer = u => Math.abs(u - LOOKOUT.middle) < LOOKOUT.half ? terraceEdge(u) - .02 : TERRACE.edge - .02;
+  const inner = u => u < BASE ? wayFrom(u) : u < 4.6 ? .02 : u < 13.2 ? -1.33 : u < 16.05 ? -5.5 : u < 35.5 ? -4.05 : u < DECK.side ? -1.4 : .28;
+  const outer = u => u < BED.north ? WAY.to : terraceEdge(u) - .02, { south, north, edge, side } = TERRACE, across = (paint, [u0, u1], v0, v1, y) => lay(paint, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], y);
   s.raised(level, () => {
-    // Fields of beige slabs between pale bands, one every ten metres and one along the edge.
-    const ends = [], curb = .42, band = .24;
-    for (let u = -4; u < 80; u += 5) ends.push(u - band, u + band);
-    const stops = [...new Set([TERRACE.south, ...ends.filter(u => u < TERRACE.north), -PODIUM, 0, 8.5, 11.4, 30.9, 41.4, 66, ...Array.from({ length: 9 }, (_, k) => LOOKOUT.middle - LOOKOUT.half + k), TERRACE.north])].sort((a, b) => a - b);
+    // Fields of beige slabs under a net of pale bands: one along the edge, one in line with the top of the stairs, one at every post and between two of them.
+    const stops = [south, BASE, BED.north, 4.6, WEST, 13.2, 16.05, 35.5, EAST, 44.7, DECK.side, 66, ...Array.from({ length: 9 }, (_, k) => LOOKOUT.middle + LOOKOUT.half * (k / 4 - 1)), north].sort((a, b) => a - b), curb = .4, half = .11;
     stops.slice(1).forEach((b, k) => {
-      const a = stops[k], m = (a + b) / 2, pale = ends.some((from, n) => n % 2 === 0 && m > from && m < ends[n + 1]), sides = [a + 1e-6, b - 1e-6];
-      const [i, j] = sides.map(inner), [o, q] = sides.map(outer);
-      lay(pale ? PAINT.kerb : PAINT.sandstone, [[a, i], [b, j], [b, q - curb], [a, o - curb]]);
-      lay(PAINT.kerb, [[a, o - curb], [b, q - curb], [b, q], [a, o]]);
+      const a = stops[k], [[i, o], [j, q]] = [a + 1e-6, b - 1e-6].map(u => [inner(u), outer(u)]);
+      lay(PAINT.sandstone, [[a, i], [b, j], [b, q - curb], [a, o - curb]]); lay(PAINT.kerb, [[a, o - curb], [b, q - curb], [b, q], [a, o]]);
+      if (a >= BED.north) for (const v of [2.45, edge + .05]) if (q > v + 1 || v < 4) across(PAINT.kerb, [a, b], v - half, v + half, LEVEL.bed);
     });
+    for (let k = -1; k < 37; k++) { const u = k < 0 ? BED.north + half : between([[0, .63], [10, 20.91], [14, 28.94], [24, 48.87], [36, 72.5]], k); across(PAINT.kerb, [u - half, u + half], inner(u), outer(u) - curb, LEVEL.bed); }
+    for (const u of ROW.us) { across(PAINT.kerb, [u - .52, u + .52], ROW.v - .52, ROW.v + .52, LEVEL.fill); across(PAINT.soil, [u - .4, u + .4], ROW.v - .4, ROW.v + .4, LEVEL.line); }
     // The roof of the basement: the same slabs, framed and divided by grey bands.
-    const near = v => podiumEdge(v) + PODIUM, far = v => podiumEdge(v) + .1, stops2 = [PODIUM_END + .02, -17.1, -13.1, -8.9, -5, -.9, .02];
+    const near = v => podiumEdge(v) + PODIUM, far = v => podiumEdge(v) + .1, stops2 = [PODIUM_END + .02, -18.4, -14.4, -10.2, -6.3, -2.2, .02];
     stops2.slice(1).forEach((b, k) => {
       const a = stops2[k], quad = (p, q, from, to) => [[p(from), from], [q(from), from], [q(to), to], [p(to), to]];
       lay(PAINT.sandstone, quad(far, near, a, b)); lay(PAINT.tiles, quad(v => far(v) + .3, v => far(v) + .62, a, b), LEVEL.bed); lay(PAINT.tiles, quad(v => near(v) - .7, v => near(v) - .4, a, b), LEVEL.bed);
@@ -171,31 +169,30 @@ function libraryFront(s) {
     // The way down: platforms the colour of sand with bands of grey stone steps between them.
     const drops = WAY.drops.map(([u]) => u);
     drops.slice(1).forEach((b, k) => {
-      const a = drops[k], stairs = k === 2 || k === 4 || k === 6, across = (from, to) => [[from, wayFrom(from)], [to, wayFrom(to)], [to, WAY.to], [from, WAY.to]];
+      const a = drops[k], stairs = k % 2, across = (from, to) => [...[from, bend, to].filter(u => u >= from && u <= to).map(u => [u, wayFrom(u)]), [to, WAY.to], [from, WAY.to]];
       lay(stairs ? PAINT.slab : PAINT.sandstone, across(a, b));
-      if (stairs) for (let n = 0; n < 5; n++) { const u = a + (b - a) * (n + .5) / 5; lay(PAINT.edge, across(u - .035, u + .035), LEVEL.fill); }
+      if (stairs) for (let n = 0; k > 6 && n < 5; n++) { const u = a + (b - a) * (n + .5) / 5; lay(PAINT.edge, across(u - .035, u + .035), LEVEL.fill); }
       else for (const u of [a + .2, b - .2]) if (b - a > 1.5) lay(PAINT.tiles, across(u - .16, u + .16), LEVEL.bed);
     });
+    // Along the northern wall: dark slabs, divided by pale strips.
+    const wide = [44.6, DECK.side - .1];
+    for (let k = 0; k < 10; k++) { const v = DECK.end + 2.1 * k; across(PAINT.umber, wide, v, v + 2.1); across(PAINT.edge, wide, v + (k ? -.13 : .02), v + .13, LEVEL.bed); }
+    across(PAINT.edge, [46.6, 46.9], DECK.end, -1.4, LEVEL.bed);
   });
-  // The beds beside it: the upper one falls away from the terrace, the others are level.
-  const bed = corners => lay(PAINT.litter, corners), slope = ([x, z]) => bedLevel(BED.step, Math.max(TERRACE.edge, frontOf(x, z)[1]));
-  s.raised(slope, () => bed([[BED.step, TERRACE.edge], [BED.north, TERRACE.edge], [BED.north, BED.edge], [BED.step, BED.edge]]));
-  s.raised(() => BED.high, () => bed([[BED.step, WAY.to], [TERRACE.south, WAY.to], [TERRACE.south, TERRACE.edge], [BED.step, TERRACE.edge]]));
-  s.raised(() => BED.low, () => { bed([[BED.middle, WAY.to], [BED.step, WAY.to], [BED.step, BED.edge], [BED.middle, BED.edge]]); bed([[BED.south, BED.inner], [BED.middle, BED.inner], [BED.middle, BED.edge], [BED.south, BED.edge]]); });
-  // On the hills themselves: slabs under the stairs and along their feet, the place between them, the ramp and the garden paths.
-  const { from, to } = FLIGHT, [[a0, a1], [b0, b1]] = FLIGHTS.map(flight => flightSides(flight, to));
-  for (const flight of FLIGHTS) { const [t0, t1] = flight.top, [f0, f1] = flight.foot; lay(PAINT.slab, [[t0, from - .6], [t1, from - .6], [f1, to], [f0, to]]); }
-  lay(PAINT.slab, [[a0 - .3, to - .15], [b1 + .3, to - .15], [b1 + .3, stripEdge(b1) + .02], [a0 - .3, stripEdge(a0) + .02]]);
+  // The beds beside it, all level.
+  s.raised(() => BED.high, () => across(PAINT.litter, [BED.step, BED.north], WAY.to, side));
+  s.raised(() => BED.low, () => { across(PAINT.litter, [BED.middle, BED.step], WAY.to, BED.edge); across(PAINT.litter, [BED.south, BED.middle], BED.inner, BED.edge); });
+  // On the hills themselves: slabs under the stairs, along their feet and beside them as far as the kerb around the grass, and the place between them.
+  const { from, to } = FLIGHT, [[a0, a1], [b0, b1]] = FLIGHTS.map(({ foot }) => foot), ends = [9.5, 39.85];
+  for (const { top: [t0, t1], foot: [f0, f1] } of FLIGHTS) lay(PAINT.slab, [[t0, from - .6], [t1, from - .6], [t1, side], [f1, to], [f0, to], [t0, side]]);
+  lay(PAINT.slab, [[ends[0], side], [WEST, side], [a0, to - .15], [b1, to - .15], [EAST, side], [ends[1], side], [ends[1], to], [ends[1] + .9, stripEdge(ends[1]) + .02], [ends[0] - .9, stripEdge(ends[0]) + .02], [ends[0], to]]);
+  for (const [u, out] of [[ends[0], -1], [ends[1], 1]]) s.line(frontRing([[u, side], [u, to - .5], [u + out * .3, to - .1], [u + out * .9, stripEdge(u) - .05]]), { paint: PAINT.kerb, width: .16, y: LEVEL.bed });
   lay(PAINT.sandstone, [[a1, to - .1], [b0, to - .1], ...Array.from({ length: 9 }, (_, k) => { const u = b0 - (b0 - a1) * k / 8; return [u, terraceEdge(u) - .3]; })]);
-  const [r0, r1] = RAMP.sides;
-  s.raised(([x, z]) => rampLevel(...frontOf(x, z)), () => { for (let v = RAMP.foot; v < .2; v += 1.15) { const end = Math.min(.2, v + 1.15); lay(PAINT.slab, [[r0, v], [r1, v], [r1, end], [r0, end]]); } });
   // At its northern end the promenade lies on the ground and meets the road.
-  const { north, edge } = TERRACE, corner = [[78.75, .28], [79.3, 1.1], [79.5, edge], [79.85, 6.6], [80.45, stripEdge(80.45)]];
-  lay(PAINT.sandstone, [[north, .28], corner[0], corner[1], corner[2], [north, edge]]); lay(PAINT.kerb, [[75.76, .28], [76.24, .28], [76.24, edge], [75.76, edge]], LEVEL.bed);
-  lay(PAINT.sandstone, [[north, edge], ...corner.slice(2), [north + 3.4, stripEdge(77.4)], [north + .8, 6.4]]);
+  const corner = [[78.75, .28], [79.3, 1.1], [79.5, edge], [79.85, 6.6], [80.45, stripEdge(80.45)]];
+  lay(PAINT.sandstone, [[north - 1.5, .28], ...corner, [north, stripEdge(north) - .05], [north, side - .3], [north - 1.5, side - .3]]); across(PAINT.kerb, [74.39, 74.61], .28, stripEdge(74.5) - .1, LEVEL.bed);
+  for (const v of [2.45, edge + .05]) across(PAINT.kerb, [north, v < 4 ? 79.4 : 74.8], v - .11, v + .11, LEVEL.bed);
   s.line(frontRing(corner), { paint: PAINT.kerb, width: .2, y: LEVEL.bed });
-  // A strip of gravel at the foot of the walls.
-  for (const foot of [[[-15.56, 4.7], [-15.56, 6.76], [-4.74, 6.76], [-4.74, 4.32], [5.6, 4.32]], [[34.8, 4.32], [north, 4.32]]]) s.line(frontRing(foot), { paint: PAINT.edge, width: .32, y: LEVEL.paving });
 }
 
 /** On the lawn across the road: a paved half-moon with white bands, right opposite the doors, between two beds of clipped hedges. */
@@ -212,7 +209,7 @@ function libraryLawn(s) {
 /** The garden south of the library: paths of slabs and flat stones, the court, the floor of the lower ring, the field beside the stepped way, and the yard behind. */
 function libraryGarden(s) {
   const lay = (paint, corners, y = LEVEL.paving) => s.area(paint, frontRing(corners), y);
-  s.clear(frontRing([[-24, -25], [-2, -25], [-2, .5], [-24, .5]]), [PAINT.plinth]);
+  s.clear(frontRing([[-24, -27], [10, -27], [10, -22.3], [.6, -22.3], [.6, .5], [-24, .5]]), [PAINT.plinth]);
   lay(PAINT.cobble, FOOTWAY); lay(PAINT.yard, MAT, LEVEL.bed); lay(PAINT.cobble, COURT);
   for (const path of SLAB_PATHS) lay(PAINT.cobble, path);
   lay(PAINT.lawn, FRAME.inner, LEVEL.bed);
@@ -233,15 +230,18 @@ function libraryGarden(s) {
   // Beside the stepped way.
   lay(PAINT.concrete, FIELD); for (const [u, end] of [[-21.2, 4.26], [-18.9, 4.5], [-16.2, 4.5]]) lay(PAINT.edge, [[u - .12, WAY.to], [u + .12, WAY.to], [u + .12, end], [u - .12, end]], LEVEL.bed);
   lay(PAINT.lot, SMALL_LOT, LEVEL.lot);
+  // Two platforms with steps between them lead down to the red strip where the wall ends.
+  const end = BED.south - .06, brink = stripEdge(-13) + .02, stair = (paint, [u0, u1], v0, v1, y) => lay(paint, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], y);
+  lay(PAINT.kerb, [[-14.35, 6.95], [end, 6.95], [end, stripEdge(end) + .02], [-13, brink], [-14.35, stripEdge(-14.35) + .02]]); stair(PAINT.sandstone, [-14.1, end - .25], 7.15, brink - .22, LEVEL.bed);
+  stair(PAINT.sandstone, [-13.1, end - .25], WAY.to + .2, 4.8, LEVEL.bed); for (let v = 5.05; v < 6.9; v += .36) stair(PAINT.edge, [-13.2, end - .1], v, v + .07, LEVEL.bed);
   lay(PAINT.slab, BLOCK_PATH, LEVEL.bed); for (let k = 1; k < 9; k++) { const t = k / 9, at = (p, q) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; s.line(frontRing([at(BLOCK_PATH[1], BLOCK_PATH[2]), at(BLOCK_PATH[0], BLOCK_PATH[5])]), { paint: PAINT.edge, width: .07 }); }
   // The yard at the end of the basement; what lies in its mouth belongs to the road (stadium-road-plan.js).
   lay(PAINT.yard, YARD, LEVEL.lot);
 }
 
 /**
- * Between the garden and 로스쿨관 the game has a thin lane; really it is a road with
- * two lanes, a pavement on the side of the garden, crossings, and cars parked under
- * the glass front.
+ * Between the garden and 로스쿨관 the game has a thin lane; really it is a road with two lanes, a pavement on the side of the garden,
+ * crossings, and cars parked under the glass front.
  */
 function lawRoad(s) {
   const f = along(...LAW_ROAD), ring = (...places) => places.map(([u, out]) => f.at(u, out));
@@ -330,9 +330,8 @@ function engineering(s) {
 }
 
 /**
- * The wood between the east road and 6·9호관. A brick walk runs through it between
- * two rows of plane trees, cars drive right in front of the houses, and the lane
- * of the game goes on as a trodden path among the pines.
+ * The wood between the east road and 6·9호관. A brick walk runs through it between two rows of plane trees, cars drive right in front
+ * of the houses, and the lane of the game goes on as a trodden path among the pines.
  */
 function planeWalk(s) {
   const a = along(...PLANE_WALK.slice(0, 2)), p = along(...PLANE_WALK.slice(1, 3)), c = along([68, -104.8], [81.9, -76.71]), half = PLANE_WALK_WIDTH / 2, road = HALLS_ROAD_WIDTH / 2;

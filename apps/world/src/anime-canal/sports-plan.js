@@ -121,8 +121,8 @@ function tennis(s) {
 /** The lane between the lawn and the hard courts. */
 function courtLane(s) {
   const { fence, kerb, south, bays: [from, to], deep, lean } = COURT_LANE, field = places => places.map(([u, v]) => inStadium(u, v));
-  s.area(PAINT.road, field([[kerb, .5], [kerb, -18.6], [1.4, -20.7], [-.75, -21.4], [-.8, -23.6], [-4.5, -23.6], [south, -20], [south, .5]]));
-  s.area(PAINT.litter, field([[fence, .3], [kerb, .3], [kerb, -18.6], [2.6, -20.2], [fence, -20.2]]));
+  s.area(PAINT.road, field([[kerb, .5], [kerb, -18.6], [1.4, -20.7], [-.72, -21.4], [-.73, -23.6], [-4.5, -23.6], [south, -20], [south, .5]]));
+  s.area(PAINT.litter, field([[fence, .3], [kerb, .3], [kerb, -18.6], [1.55, -20.2], [fence, -20.2]]));
   s.bays(inStadium(kerb, from), inStadium(kerb, to), { deep, lean, pitch: 1.65, share: .34 });
 }
 

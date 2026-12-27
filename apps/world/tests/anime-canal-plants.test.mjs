@@ -4,10 +4,11 @@ import { execFileSync } from 'node:child_process';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { ANIME_CANAL_LEAVES } from '../src/anime-canal/palette.js';
 import { PLANT_DATA } from '../src/anime-canal/plant-data.js';
-import { cloudsOf, growPlants, packPlants, unpackPlants } from '../src/anime-canal/plant-list.js';
+import { cloudsOf, growPlants, unpackPlants } from '../src/anime-canal/plant-list.js';
 import { lumpsOf, PLANT_KINDS, PLANT_SHAPES } from '../src/anime-canal/plant-shapes.js';
 import { isOldPlant, OLD_PLANTS } from '../src/anime-canal/old-plants.js';
 import { insideRing } from '../src/anime-canal/campus-map.js';
+import { LIBRARY_RING } from '../src/anime-canal/library-frame.js';
 import { hillSoil } from '../src/anime-canal/raised-ground.js';
 import { wideHeight } from '../src/anime-canal/land-heights.js';
 import { beyond, LAND, landHeight, townPlan } from '../src/anime-canal/town-plan.js';
@@ -20,6 +21,7 @@ import { EXTERIOR_WORLD_BOUNDS as WORLD_BOUNDS } from '../src/world-exterior-bou
 
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
+const { packPlants } = await import('../scripts/anime-packing.mjs');
 const [{ plantMesh, LEVELS }, { leafCode }, { CampusChunkRenderer }, { RenderChunkRegistry }] =
   await Promise.all([load('plant-mesh'), load('trees'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js')]);
 const bytes = Uint8Array.from(Buffer.from(PLANT_DATA, 'base64')), plants = growPlants(unpackPlants(bytes));
@@ -35,7 +37,8 @@ test('plants survive being packed', () => {
 });
 
 test('every plant stands on the ground of the game, in a colour and shape of ours, outside the houses', () => {
-  const rings = BUILDINGS.map(({ vertices }) => vertices);
+  // 정석 as the look shows it, a few metres further on.
+  const rings = BUILDINGS.map(({ id, vertices }) => id === 'bldg_jungseok' ? LIBRARY_RING : vertices);
   for (const { kind, colour, x, z, y, size } of plants) {
     assert.ok(PLANT_SHAPES[kind] && ANIME_CANAL_LEAVES[colour] && size > .2 && size < 2.5, `${kind} ${colour} ${size}`);
     assert.equal(y, hillSoil(x, z) ?? Math.max(campusReliefHeight(x, z), hallApproachHeight(x, z)));

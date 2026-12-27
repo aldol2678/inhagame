@@ -8,11 +8,8 @@ import { FOOT, keep, LEAF, PALE, RIM, wallsBy, WHITE } from './house-kit.js';
 const CONCRETE = '#d9d2c3', SOFFIT = Object.freeze({ color: '#fff4f0', open: 1 });      // what looks down is lit by the ground alone
 
 /**
- * 서호관: white, with four rows of wide windows in pairs between thin uprights over
- * pale pink panels, a gabled stair with a strip of green glass, a low hall with a
- * shop and the entrance before it and a roof full of solar panels. Places and
- * heights come from five aerials, those of the front and of the hall from the
- * clearest of them.
+ * 서호관: white, with four rows of wide windows in pairs between thin uprights over pale pink panels, a gabled stair with a strip of
+ * green glass, a low hall with a shop and the entrance before it, solar panels on the roof. From five aerials.
  */
 export function westHall(s, { rings: [ring] }) {
   const H = 8.85, EDGE = H + RIM, LOW = .735, TALL = 1.9, LAST = LOW + 4 * TALL, W = wallsBy(ring), front = W(4), side = W(3);
@@ -60,10 +57,9 @@ export function westHall(s, { rings: [ring] }) {
 }
 
 /**
- * The hall before 서호관: the shop with its tall windows under two blue awnings, a
- * dark opening at the northern end, and at the southern end the porch, where stairs
- * of red brick climb into the house between a sloping parapet and a white wall. A
- * screen of open brickwork closes the porch towards 5호관.
+ * The hall before 서호관: the shop with its tall windows under two blue awnings, a dark opening at the northern end, and at the
+ * southern end the porch, where stairs of red brick climb into the house between a sloping parapet and a white wall, closed towards
+ * 5호관 by a screen of open brickwork.
  */
 function westEntrance(s, front) {
   const { corners, top, roof } = WEST_HALL, { us, lintel, risers, rise, run } = WEST_PORCH, white = { color: WHITE }, hall = corners.map(([u, v]) => front.at(u, v));
@@ -101,11 +97,9 @@ function westEntrance(s, front) {
 }
 
 /**
- * 나빌레관: open galleries in three storeys around a court, white before pale yellow
- * walls, with a lime green roof behind a high parapet. Across the gallery of the
- * western wing stands a bright blue wall with a white stair that winds round it; a
- * long flight on white columns climbs along the eastern wing, which ends in a tall
- * blank block. From one photograph out of the court and four aerials.
+ * 나빌레관: open galleries in three storeys around a court, white before pale yellow walls, with a lime green roof behind a high
+ * parapet; a bright blue wall with a white stair that winds round it; a long flight on white columns along the eastern wing, which
+ * ends in a tall blank block. From one photograph out of the court and four aerials.
  */
 export function nabille(s, { rings: [ring] }) {
   const STOREY = 1.7, LAST = 3 * STOREY, EDGE = 5.45, DECK = 4.75, W = wallsBy(ring), white = { color: WHITE }, cream = { color: '#f2e9d8' }, tops = [LAST, EDGE], tile = { color: '#c9c5ba', style: 'slabs' }, below = { color: '#fff4ee', style: 'slabs' };
@@ -196,10 +190,10 @@ export function rotc(s, { rings: [ring] }) {
 }
 
 /**
- * 평생교육관: three storeys in white, two parts with a gap between them. Rows of wide windows with nine narrow
- * panes, slits beside the gaps, a pointed stair of brown glass at the front and another at the back, and blocks that
- * stand up from the flat roof where the parts meet. Places and heights come from four aerials; its outline is that of
- * the open map, about four metres deeper than the house on them.
+ * 평생교육관: three storeys in white, two parts with a gap between them. Rows of wide windows with nine narrow panes, slits beside the
+ * gaps, a pointed stair of brown glass at the front and another at the back, and blocks that stand up from the flat roof where the
+ * parts meet. Places and heights come from four aerials; its outline is that of the open map, about four metres deeper than the
+ * house on them.
  */
 export function continuing(s, { rings: [ring] }) {
   const H = 6, EDGE = H + RIM, HIGH = 7.5, tops = [H, EDGE], white = { color: '#f0f0ec' }, W = wallsBy(ring), back = W(5), rear = W(1), end = W(0);
@@ -239,9 +233,8 @@ export function continuing(s, { rings: [ring] }) {
 }
 
 /**
- * 제1생활관: three white wings with five rows of small square windows, brick in the
- * middle of the front, and two glazed stairs under low round roofs that run right
- * through the house. Heights come from three aerials (within half a unit).
+ * 제1생활관: three white wings with five rows of small square windows, brick in the middle of the front, and two glazed stairs under
+ * low round roofs that run right through the house. Heights come from three aerials (within half a unit).
  */
 export function dorm1(s, { rings: [ring] }) {
   const H = 9.8, EDGE = H + RIM, STAIR = 10.4, SILLS = 1.35, TALL = 1.7, LAST = SILLS + 5 * TALL, W = wallsBy(ring);

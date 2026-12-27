@@ -1,10 +1,9 @@
 import { MASTS } from './gate-front.js';
 import { TRAFFIC_SIGNAL_INTERSECTION } from '../traffic-signal-layout.js';
 
-// The lights at the crossings before the main gate. The game has its crossings a few
-// metres from where they really are, and its masts stand beside them. While the look
-// is shown every mast stands with its arm and its heads where the real one does; the
-// lights themselves go on changing as they always do. When the look goes, so do they.
+// The lights at the crossings before the main gate. The game has its crossings and masts a few metres from where they really
+// are. While the look is shown every mast stands with its arm and its heads where the real one does; the lights themselves go
+// on changing as they always do. When the look goes, so do they.
 
 export function createAnimeSignals({ app }) {
   const root = app.root.findByName(`traffic_signals_${TRAFFIC_SIGNAL_INTERSECTION.id}`), moved = new Map();

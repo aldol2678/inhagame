@@ -5,11 +5,9 @@ import { NORTH_APPROACHES } from '../north-campus-layout.js';
 import { eastSide, SIDE_DOOR } from './house-east.js';
 import { WEST_BRIDGE } from './house-annexes.js';
 
-// 5호관, a white square round a wooded court. Arches under light blue roofs look
-// at the street with a clock tower in their middle; the roofs behind are green
-// decks between low white walls, full of cooling units and solar panels. Read
-// off six aerial photographs of 2026 and an elevation; heights are good to about
-// one unit. Places are given in the frame of the street front, see five-front.js.
+// 5호관, a white square round a wooded court. Arches under light blue roofs look at the street with a clock tower in their
+// middle; the roofs behind are green decks between low white walls, full of cooling units and solar panels. Read off six
+// aerial photographs and an elevation; heights are good to about one unit. Places are those of five-front.js.
 
 const PALE = '#dde1e1', TRAY = '#86c199', DECK = '#5cb488', SHADE = '#4a5a55', BLUE = '#93cdea', RIDGE = '#5b9fc9';
 

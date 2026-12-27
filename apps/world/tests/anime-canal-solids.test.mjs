@@ -47,7 +47,8 @@ test('every new obstacle is a sound outline, and none lies in the way of a route
   const aroundStair = way => way.flatMap((p, i) => i && isAt(way[i - 1], WALK_PART[0]) && isAt(p, WALK_PART[1]) ? [...STAIR_WAY.slice(1, -1).map(pairOf), p] : [p]);
   // The road behind 본관 and the lane before 5호관 are walked where the look draws them, and the walk to the back gate begins round the foot of the stair of 학생회관, as the guide leads there.
   assert.ok(campusNavPolylines().some(({ points }) => aroundStair(points.map(({ x, z }) => [x, z])).length === points.length + STAIR_WAY.length - 2));
-  for (const { id, points } of campusNavPolylines()) { const way = aroundStair(fiveWay(rightWay(points.map(({ x, z }) => [x, z])))).map(([x, z]) => ({ x, z })); for (let i = 1; i < way.length; i++) {
+  // Those through the place where 정석 really stands are none any more; the guide leads over its terrace instead (anime-canal-map.test.mjs).
+  for (const { id, points } of campusNavPolylines()) if (!/^(garden_library|library_front_link)/.test(id)) { const way = aroundStair(fiveWay(rightWay(points.map(({ x, z }) => [x, z])))).map(([x, z]) => ({ x, z })); for (let i = 1; i < way.length; i++) {
     const a = way[i - 1], b = way[i], many = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .25);
     for (let k = 0; k <= many; k++) free({ x: a.x + (b.x - a.x) * k / many, z: a.z + (b.z - a.z) * k / many }, id);
   } }
@@ -55,7 +56,10 @@ test('every new obstacle is a sound outline, and none lies in the way of a route
   for (const { id, x, z, platform } of transit.SHUTTLE_ROUTE.stations) { free({ x, z }, id); free(platform, id); }
   const places = createMiniMapDataSource().poiRegistry().list({ includeHidden: true });
   assert.ok(places.length > 8);
-  for (const place of places) free(place, place.poiId);
+  // The marker of 정석 lies in the house, as ever; where the look shows it, the maps put it in the middle (anime-canal-map.test.mjs).
+  const [library, ...others] = places.toSorted((a, b) => (b.poiId === 'poi.jungseok') - (a.poiId === 'poi.jungseok')); assert.equal(library.poiId, 'poi.jungseok');
+  for (const place of others) free(place, place.poiId);
+  for (const list of [OBSTACLES, all]) assert.deepEqual(list.filter(({ polygon, minY, maxY }) => polygon && minY < .5 && maxY > .1 && polygonOverlap(library.x, library.z, polygon, WALK_SHAPE.radius)).map(({ id }) => id), [list === all ? 'bldg_jungseok_placed' : 'bldg_jungseok']);
 });
 
 test('houses and fences hold people back while the look is shown, and let them pass afterwards', () => {
@@ -238,8 +242,8 @@ test('a visit that ends on ground the look has raised, or where today a house st
   /** The next visit reads the place before the look is there. */
   const next = () => { solids.setActive(false); const { state, record } = store.read(); solids.setActive(true); return state === 'VALID' ? [record.x, record.z, record.y] : state; };
   solids.setActive(true);
-  // Before 정석, in its gardens, behind 본관, and on the canal's road, where the ground is as ever.
-  for (const [x, z] of [[-28, -22], [-8, 6], [-32, -36], [82, 5], [0, -76]]) {
+  // Before 정석, on the stepped way beside it, behind 본관, and on the canal's road, where the ground is as ever.
+  for (const [x, z] of [[-28, -22], [-8, 6], [-31, -30], [82, 5], [0, -76]]) {
     assert.ok(z === -76 || Math.abs(roadviewGroundHeight(x, z) - ownGroundHeight(x, z)) > .35, `${x} ${z}`);
     assert.ok(stop(x, z), `${x} ${z} is kept`);
     assert.deepEqual(next(), [x, z, y + ownGroundHeight(x, z)]);

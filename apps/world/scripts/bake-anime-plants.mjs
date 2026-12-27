@@ -13,12 +13,12 @@ const { pc, app } = await nullApp();
 const load = async names => Object.assign({}, ...await Promise.all(names.map(name => import(`../src/${name}.js`))));
 const {
   MATCHING_TREE, SITE_FEATURES, BUILDINGS, CAMPUS_ROADS, BACK_ROADS, BACK_TREES, BACK_FURNITURE, BACK_FURNITURE_WALLS, BACK_ROADSIDE_ASSETS, NORTH_LANES, FIVE_FRONT_TREES, GATE_DORM_CORRIDORS,
-  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK, frontSolids, isOldFront, keptSolids, gardenSolids, lawSolids, movedSolids, aircraftSolids, rearSolids, backSolids, studentSolids, towerSolids, standSolids, westSolids, eastSolids, gateSolids, hillWalk, placed,
-  KIND, collectGround, layRoads, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps, insideRing, campusLamps, buildingOutlines, PLANT_SHAPES, HEDGE_LENGTH, cloudsOf, packPlants, unpackPlants, growPlants, paintCampusMap, POND_RING, realMap, sosungWestTransition, CORE, INKYUNG_NORTH_SHORE, SHORE_WALK, loadLiftField
+  GARDEN_TREES, OBSTACLES, WORLD_BOUNDS, roadviewGroundHeight, campusReliefHeight, hallPoint, pondSeatTrees, pondBankTrees, campusNavPolylines, CampusChunkRenderer, RenderChunkRegistry, MAIN_HALL_APPROACH, HALL_BANK, LIBRARY_RING, frontSolids, isOldFront, keptSolids, gardenSolids, lawSolids, movedSolids, aircraftSolids, rearSolids, backSolids, studentSolids, towerSolids, standSolids, westSolids, eastSolids, gateSolids, hillWalk, placed,
+  KIND, collectGround, layRoads, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps, insideRing, campusLamps, buildingOutlines, PLANT_SHAPES, HEDGE_LENGTH, cloudsOf, unpackPlants, growPlants, paintCampusMap, POND_RING, realMap, sosungWestTransition, CORE, INKYUNG_NORTH_SHORE, SHORE_WALK, loadLiftField
 } = await load(['matching-tree-layout', 'basic-campus', 'campus-road-layout', 'back-gate-layout', 'back-furniture-layout', 'back-roadside-layout', 'north-campus-layout', 'main-gate-road-layout',
   'library-garden-layout', 'campus-layout', 'roadview-layout', 'campus-relief', 'main-hall-approach', 'navigation/campus-navigation', 'campus-chunk-renderer', 'render-chunk-registry',
-  'anime-canal/hall-front', 'anime-canal/library-front', 'anime-canal/library-garden', 'anime-canal/law-front', 'anime-canal/placed-houses', 'anime-canal/aircraft', 'anime-canal/hall-back', 'anime-canal/student-front', 'anime-canal/tower-square', 'anime-canal/gate-front', 'anime-canal/north-stand', 'anime-canal/stadium-west', 'anime-canal/five-east', 'anime-canal/raised-ground', 'anime-canal/solids', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list', 'anime-canal/real-map', 'anime-canal/campus-ways', 'anime-canal/lift', 'inkyung-north-shore-layout']);
-const { WALK_SHAPE } = await import('../src/player-dimensions.js'), OUT = new URL('../src/anime-canal/plant-data.js', import.meta.url);
+  'anime-canal/hall-front', 'anime-canal/library-frame', 'anime-canal/library-front', 'anime-canal/library-garden', 'anime-canal/law-front', 'anime-canal/placed-houses', 'anime-canal/aircraft', 'anime-canal/hall-back', 'anime-canal/student-front', 'anime-canal/tower-square', 'anime-canal/gate-front', 'anime-canal/north-stand', 'anime-canal/stadium-west', 'anime-canal/five-east', 'anime-canal/raised-ground', 'anime-canal/solids', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/campus-map', 'anime-canal/building-outlines', 'anime-canal/plant-shapes', 'anime-canal/plant-list', 'anime-canal/real-map', 'anime-canal/campus-ways', 'anime-canal/lift', 'inkyung-north-shore-layout']);
+const { packPlants } = await import('./anime-packing.mjs'), { WALK_SHAPE } = await import('../src/player-dimensions.js'), OUT = new URL('../src/anime-canal/plant-data.js', import.meta.url);
 
 // ------------------------------------------------------- what the game has --
 
@@ -170,7 +170,7 @@ const lineOf = ({ road, from = 0, to = Infinity, line, edge, building }) => {
   return [on(from), on(Math.min(1, to))];
 };
 const ringArea = ring => ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p.x * q.z - q.x * p.z; }, 0) / 2;
-const outlineOf = id => placed(id)?.rings[0] ?? BUILDINGS.find(b => b.id === id).vertices;
+const outlineOf = id => placed(id)?.rings[0] ?? (id === 'bldg_jungseok' ? LIBRARY_RING : BUILDINGS.find(b => b.id === id).vertices);
 /** Rings counter-clockwise, so plus is inside a lawn and minus is outside a house. */
 const turned = ring => ringArea(ring) > 0 ? ring : [...ring].reverse();
 

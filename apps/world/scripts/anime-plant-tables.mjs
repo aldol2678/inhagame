@@ -15,7 +15,7 @@ import { fiveAt } from '../src/anime-canal/five-front.js';
 import { BUS_STOP, EAST_KERB, LAWN_TIP, PLANTERS as GATE_TROUGHS, STREET_TREES, streetAt, WEST_BACK, WEST_STREET } from '../src/anime-canal/gate-front.js';
 import { eastKerb, GINKGO_BED, HEDGE_SQUARE, LAWNS as GARDEN_LAWNS, PLANTERS, SHRUB_SQUARE } from '../src/anime-canal/fountain-garden.js';
 import { backAt, CORNER_BED, LANE_BED, TROUGHS } from '../src/anime-canal/hall-back.js';
-import { BENCH, frontAt, LAWN_BEDS } from '../src/anime-canal/library-front.js';
+import { BENCH, frontAt, LAWN_BEDS, ROW } from '../src/anime-canal/library-front.js';
 import { LOW_BED, measured } from '../src/anime-canal/library-garden.js';
 import * as SIDE from '../src/anime-canal/side-lane.js';
 import { COURT_LANE, inStadium } from '../src/anime-canal/sports-ground.js';
@@ -386,21 +386,19 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   // --------------------------------------- 정석학술정보관, garden and park ----
   single('plane:amber plane:olive ginkgo:gold', shore.garden, [.7, .8], { exact: true });
   row('ginkgo:gold*4 maple:amber', { building: building('bldg_jungseok') }, [-2.2, -4], 5.2, [.62, .78]);
-  // On its terrace: clipped hedges before the two blocks, balls beside the doors, narrow trees along the promenade, one in the round bench.
+  // On its terrace: clipped hedges before the two blocks, balls beside the doors, one tree in the round bench, and behind the railing
+  // clipped evergreens in square beds: cones, and between them smaller and lighter ones.
   const lib = (u, v) => frontAt(u, v), potted = { paved: true, tight: true };
-  for (const [from, to] of [[1.1, 8.4], [32, 39.4]]) row('hedge:shrub', { line: [lib(from, .5), lib(to, .5)] }, 0, 1.45, [.5, .5], potted);
-  single('ball:shrub', [10.4, 12.6, 14.8, 27.5, 29.7].map(u => lib(u, -.7)), [.72, .8], { exact: true });
-  single('redwood:moss*3 redwood:shrub', [47.6, 51.3, 55, 58.7, 62.4, 66.1, 69.8, 73.3].map(u => lib(u, 3.5)), [.36, .42], potted);
+  for (const [from, to] of [[5.5, 12.6], [36.3, 43.6]]) row('hedge:shrub*2 hedge:dusk', { line: [lib(from, -.8), lib(to, -.8)] }, 0, 1.45, [1.36, 1.44], potted);
+  single('ball:shrub', [14.6, 16.8, 19, 31.7, 33.9].map(u => lib(u, -2.05)), [.72, .8], { exact: true });
+  const behindRail = (mix, places, size) => single(mix, places.map(n => lib(ROW.us[n], ROW.v)), size, { exact: true });
+  behindRail('dome:shrub', [1, 2], [.28, .31]); behindRail('dome:shrub', [4, 5, 7, 9, 10], [.4, .43]); behindRail('shelf:olive', [0, 3], [.24, .31]); behindRail('ball:olive ball:moss', [6, 8, 11], [.88, .98]);
   single('round:leaf', [lib(BENCH.u, BENCH.v)], [.74, .78], { exact: true });
   single('maple:rust', [lib(83.8, -2.2)], [.95, 1]);
-  // Cherry trees between dark boulders in the beds at its south-western end, a few balls below the wall, round trees on the bank along the promenade.
-  const bed = { tight: true, foot: .2 };
-  single('cherry:wine cherry:rust', [lib(-6.7, 5.5), lib(-9.1, 4.5)], [.7, .78], { exact: true });
-  single('cherry:crimson cherry:wine', [lib(-11.9, 4.9)], [.6, .66], { exact: true });
-  single('stones:slate*2 stones:granite', [lib(-8, 6), lib(-7.6, 4.6), lib(-11, 6), lib(-12.7, 3.7), lib(-14.4, 6)], [.66, .8], bed);
-  single('ball:wine*2 ball:dusk ball:moss', [lib(-10.6, 3.6), lib(-12.6, 6), lib(-5.5, 4.7), lib(-14.7, 5.3)], [.62, .76], bed);
-  row('ball:shrub*3 ball:moss*2 ball:olive', { line: [lib(-3.4, 5.4), lib(5.4, 5.4)] }, [0, .5], 2.4, [.68, .86], { tight: true });
-  row('maple:bronze*3 maple:amber*2 maple:rust', { line: [lib(57, 6.3), lib(74, 6.3)] }, [0, -.6], 5.4, [.42, .52]);
+  // In the beds at its south-western end a wide red maple, a golden ginkgo and a low red-brown maple, with a few dark balls; small round shrubs among the boulders of the bank.
+  single('clump:crimson', [lib(-4, 4.4)], [1.44, 1.5], { exact: true }); single('ginkgo:gold', [lib(-7.9, 5)], [.92, .96], { exact: true }); single('clump:rust', [lib(-10.3, 5)], [.76, .8], { exact: true });
+  single('ball:shrub ball:dusk', [lib(-5.2, 3.6), lib(-2.3, 3.7), lib(-6.5, 3.8), lib(-8.9, 5.4)], [.16, .3], { tight: true, foot: .2 });
+  for (const [from, to] of [[-7.6, 8.2], [41.4, 72]]) row('ball:shrub*3 ball:moss*2 ball:olive', { line: [lib(from, 7.9), lib(to, 7.9)] }, [-.4, .9], 2.1, [.02, .16], { tight: true, foot: .1 });
   // The garden with the fountain, north-east of the library. One ginkgo in every square planter and one in a bed; maples, olive trees and clipped shrubs around the paving.
   const spot = ring => lib(...[0, 1].map(k => ring.reduce((sum, p) => sum + p[k], 0) / ring.length)), spots = list => list.map(([u, v]) => lib(u, v)), loose = { tight: true, foot: .3 };
   single('ginkgo:gold ginkgo:lemon ginkgo:gold', PLANTERS.map(({ inner }) => spot(inner)), [.6, .66], { exact: true });
@@ -415,12 +413,12 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   single('hedge:shrub hedge:moss', [-.19, .19].map(u => nextTo(HEDGE_SQUARE, u, 0, across + Math.PI / 2)), [.6, .66], { exact: true });
   single('ginkgo:lemon', [spot(HEDGE_SQUARE)], [.56, .6], { exact: true });
   // Its western half is hidden in every photo: two more lawns with trees like the others.
-  single('maple:coral ginkgo:gold dome:olive maple:rust ginkgo:lemon', spots([[48.8, -7.6], [48.7, -11.2], [54, -7.4], [56, -8.6], [54.6, -11.6]]), [.72, .84], { exact: true });
+  single('maple:coral ginkgo:gold dome:olive maple:rust ginkgo:lemon', spots([[49.6, -7.6], [49.5, -11.2], [54, -7.4], [56, -8.6], [54.6, -11.6]]), [.72, .84], { exact: true });
   // The bank below the promenade: maples whose crowns run into each other, dark pines behind the great stair.
-  single('maple:rust maple:coral maple:amber maple:rust maple:bronze', spots([[47.4, -2.9], [49.4, -2.1], [51.4, -3], [53.4, -2.2], [55.4, -3]]), [.8, .92], { exact: true });
+  single('maple:coral maple:amber maple:rust maple:bronze', spots([[49.7, -2.2], [51.6, -3], [53.5, -2.2], [55.4, -3]]), [.8, .92], { exact: true });
   single('pine:pine round:pine round:pine', spots([[57.5, -2.4], [62.6, -2.6], [65, -3.1]]), [.78, .9], { exact: true });
   single('maple:crimson maple:wine maple:coral maple:crimson', spots([[64, -1.3], [67.2, -2.2], [69.3, -3], [70.6, -1.5]]), [.6, .74], { exact: true });
-  row('ball:shrub*2 ball:moss*2 ball:dusk', { line: spots([[46.6, -4.4], [58, -4.4]]) }, [0, .5], 1.7, [.66, .82], loose); row('ball:shrub*2 ball:moss*2 ball:dusk', { line: spots([[61.8, -4.4], [71.2, -4.4]]) }, [0, .5], 1.7, [.66, .82], loose);
+  row('ball:shrub*2 ball:moss*2 ball:dusk', { line: spots([[49, -4.4], [58, -4.4]]) }, [0, .5], 1.7, [.66, .82], loose); row('ball:shrub*2 ball:moss*2 ball:dusk', { line: spots([[61.8, -4.4], [71.2, -4.4]]) }, [0, .5], 1.7, [.66, .82], loose);
   // Clipped shrubs, red in autumn, in the narrow bed below the parapet and on the green strip between the ramp and the road.
   row('ball:crimson ball:wine*2 ball:rust', { line: spots([[72.2, -.66], [75, -.66]]) }, 0, .62, [.16, .2], { tight: true, foot: .2, start: .2 });
   for (const [aside, start] of [[.52, .1], [1.05, .55]]) row('ball:crimson*2 ball:wine*2 ball:rust', { line: spots([[eastKerb(-.4) - aside, -.4], [eastKerb(-10) - aside, -10]]) }, 0, 1, [.3, .42], { tight: true, foot: .2, start });
@@ -440,7 +438,7 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   // The garden south of the library lies open; cherry trees close it off towards the road and the yard, wine red in autumn.
   const garden = (...places) => measured(places).map(([u, v]) => lib(u, v)), cherries = 'cherry:wine*3 cherry:crimson*2';
   single(cherries, [[-22.1, -23.5], [-22.2, -20.6], [-22.3, -17.7], [-22.1, -14.7], [-21.7, -11.8], [-22, -9.6], [-21.7, -6.6], [-21.6, -2.4]].map(([u, v]) => lib(u, v)), [.92, 1.06], { tight: true });
-  single(cherries, [[-19.3, -24.4], [-17.2, -22], [-16.2, -23.9], [-14.1, -24.1], [-12.7, -21.4], [-12.3, -23.4], [-8.1, -21.7]].map(([u, v]) => lib(u, v)), [.68, .82], { tight: true });
+  single(cherries, [[-16, -25.2], [-12.9, -25.65], [-12.8, -23.4], [-10.9, -25.3], [-7.8, -25.5], [-7.65, -23.6], [-4.65, -22.55]].map(([u, v]) => lib(u, v)), [.68, .82], { tight: true });
   single('maple:amber', [lib(...[0, 1].map(k => LOW_BED.ring.reduce((sum, p) => sum + p[k], 0) / 4))], [.86, .9], { exact: true });
   single('ball:shrub*3 ball:moss', [lib(-20.4, 8.5), lib(-22, 8), lib(-23.3, 7.6), lib(-23.5, 6.4)], [.62, .76], { tight: true });
   // Low brown hedges on the island in the fork, on both sides of the way that crosses it.
@@ -455,19 +453,20 @@ export function plantTables({ road, lawn, building, shore, greens, streets, core
   // A wood of pines on brown needles between the caged pitch and the road, open where the covered ways cross it.
   const field = (u, v) => { const [x, z] = inStadium(u, v); return at(x, z); };
   for (const [from, to] of [[36, 40.7], [43.3, 49.4], [52, 65.5], [68.1, 74.2]]) {
-    row('round:pine*2 shelf:pine*2 round:olive*2 pine:pine maple:olive', { line: [field(from + .7, -21.5), field(to, -21.5)] }, [0, 1], 2.7, [.7, .9], { tight: true });
-    row('round:pine*3 shelf:pine*2 pine:pine round:olive maple:crimson', { line: [field(from + 2, -18.4), field(to, -18.4)] }, [0, 1], 2.9, [.66, .86], { tight: true });
-    row('ball:shrub*4 ball:moss', { line: [field(from + .5, -15.3), field(to, -15.3)] }, [0, .6], 1.7, [.86, 1.1], { tight: true });
+    row('round:pine*2 shelf:pine*2 round:olive*2 pine:pine maple:olive', { line: [field(from + .7, -19.9), field(to, -19.9)] }, [0, 1], 2.7, [.7, .9], { tight: true });
+    row('round:pine*3 shelf:pine*2 pine:pine round:olive maple:crimson', { line: [field(from + 2, -17), field(to, -17)] }, [0, 1], 2.9, [.66, .86], { tight: true });
+    row('ball:shrub*4 ball:moss', { line: [field(from + .5, -14.3), field(to, -14.3)] }, [0, .6], 1.7, [.86, 1.1], { tight: true });
   }
-  row('round:pine shelf:pine', { line: [field(77.2, -13.2), field(77.2, -21.8)] }, 0, 2.7, [.5, .58], { tight: true });
+  row('round:pine shelf:pine', { line: [field(77.2, -13.2), field(77.2, -20.4)] }, 0, 2.7, [.5, .58], { tight: true });
   row('ball:shrub*3 ball:moss', { line: [field(81.4, -23.7), field(92.8, -23.7)] }, 0, 1.95, [.95, 1.12], { tight: true });
   // Beside the road between it and the library: young ginkgos in the beds between the bays, bigger ones towards the south, a red
-  // bush on the island before the drive, a great old tree at the corner, dry brown bushes under the fence of the tennis lawn.
-  const beside681 = places => places.map(([u, out]) => at(...road681.onRoad(u, out))), beds681 = beside681(road681.BEDS.map(([from, to]) => [(from + to) / 2, -5.65]));
+  // bush on the island before the drive, a dark hedge below it, a great old tree at the corner, dry brown bushes under the fence of the tennis lawn.
+  const beside681 = places => places.map(([u, out]) => at(...road681.onRoad(u, out))), beds681 = beside681(road681.BEDS.map(([from, to]) => [(from + to) / 2, -3.85]));
   single('ginkgo:gold ginkgo:lemon', beds681.slice(0, -2), [.74, .86], { exact: true }); single('ginkgo:gold', beds681.slice(-2), [.96, 1.1], { exact: true });
   single('ginkgo:lemon', beside681([road681.ISLAND_TREE]), [1.12, 1.18], { exact: true }); single('ball:wine', beside681([road681.ISLAND_BUSH]), [1, 1.06], { exact: true });
   single('ginkgo:amber ginkgo:gold', beside681(road681.LAWN_TREES), [.86, 1.06], { exact: true }); single('round:bronze', beside681([road681.CORNER_BED.tree]), [1.46, 1.5], { exact: true });
-  row('ball:bronze*2 ball:umber ball:olive', { line: beside681([[45.2, 4.45], [75.2, 4.45]]) }, [0, .3], 1.2, [.5, .66], { tight: true });
+  row('hedge:dusk hedge:shrub', { line: beside681([[47.8, -6.8], [56, -6.92]]) }, 0, 1.2, [.5, .54], { tight: true, foot: .1 });
+  row('ball:bronze*2 ball:umber ball:olive', { line: beside681([[45.2, 5.35], [75.2, 5.35]]) }, [0, .3], 1.2, [.5, .66], { tight: true });
   row('ginkgo:gold*4 ginkgo:lemon*2', { line: list([-131, 109, -150, 103]) }, [-1.6, -4], 4, [1, 1.2]);
   // Between 비룡주차장 and the avenue golden ginkgos and a few dark crowns.
   single('ginkgo:gold ginkgo:lemon ginkgo:gold', [field(91.2, 80.5), field(92, 77.6), field(91.1, 74.1)], [1.3, 1.44], { tight: true }); single('round:moss', [field(91.2, 71.2)], [1.06, 1.12], { tight: true });

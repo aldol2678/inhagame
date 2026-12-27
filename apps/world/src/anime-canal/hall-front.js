@@ -1,13 +1,11 @@
 import { hallPoint } from '../main-hall-approach.js';
 
-// The ground before 본관, read from aerial photographs: its road runs along the top of a bank.
-// Two wide flights of stairs climb the bank from the ends of the canal roads, with two walls of
-// boulders between them, and a few low steps lead from the road into the porch. In the flat game
-// the great stairs lie between the road and the house. People go on walking where they do now;
-// only the ground under them rises and falls in other places.
+// The ground before 본관, read from aerial photographs: its road runs along the top of a bank. Two wide flights of stairs
+// climb it from the ends of the canal roads, with two walls of boulders between them, and a few low steps lead from the road
+// into the porch. In the flat game the great stairs lie between the road and the house. People go on walking where they do
+// now; only the ground under them rises and falls in other places.
 //
-// `u` runs along the front from its middle, `out` away from the house. Heights count from the
-// lawns beside the canal.
+// `u` runs along the front from its middle, `out` away from the house. Heights count from the lawns beside the canal.
 
 /** The bank: its crown at the road, its foot, and the two flights from side to side. */
 export const HALL_BANK = Object.freeze({

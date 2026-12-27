@@ -26,7 +26,8 @@ const { toPond } = await import('../src/anime-canal/pond-bank.js');
 const { HALL_LANE, POND_WALK, POND_WALK_WIDTH, SHORE_WALK, SHORE_WALK_WIDTH } = await import('../src/anime-canal/campus-ways.js');
 const { hallApproachHeight, hallPoint } = await import('../src/main-hall-approach.js');
 const { HALL_BANK, HALL_PORCH, bankHeight, porchHeight } = await import('../src/anime-canal/hall-front.js');
-const { TERRACE } = await import('../src/anime-canal/library-front.js');
+const { frontOf, TERRACE } = await import('../src/anime-canal/library-front.js');
+const { LIBRARY_RING } = await import('../src/anime-canal/library-frame.js');
 const { FIVE_MIDDLE, fiveOf, LANE_KERB } = await import('../src/anime-canal/five-front.js');
 const { backAt } = await import('../src/anime-canal/hall-back.js');
 const { hillLift } = await import('../src/anime-canal/raised-ground.js');
@@ -42,7 +43,8 @@ const { WEST_FRONT, WEST_HALL, WEST_LANE, WEST_STONES, westFall } = await import
 const { eastGround, eastOf } = await import('../src/anime-canal/five-east.js');
 const { northAt } = await import('../src/anime-canal/north-gate.js');
 const { COLLEGE_GROUND, COLLEGE_LANES, LANE, LANE_WIDTH, SCHOOL_FLAT, SCHOOL_LEVEL, sideAt } = await import('../src/anime-canal/side-lane.js');
-const { createLiftField, packLift, unpackLift } = await import('../src/anime-canal/lift-field.js');
+const { createLiftField, unpackLift } = await import('../src/anime-canal/lift-field.js');
+const { packLift } = await import('./anime-packing.mjs');
 const { simplifyLift } = await import('./anime-lift-leaves.mjs');
 const { joinEdges, straighten } = await import('./anime-lift-edges.mjs');
 const { CORE, within } = await import('../src/anime-canal/real-map.js');
@@ -183,27 +185,38 @@ function stationHeight(stations, part) {
   return at2(low, high, Math.max(0, Math.min(1, (part - a) / (b - a))));
 }
 
-/** Roads are level from side to side; where several meet, the nearest counts most. */
-function layRoads() {
-  const sum = new Float64Array(columns * rows), share = new Float64Array(columns * rows);
-  for (const [id, table] of Object.entries(ROADS)) {
-    const line = lines.find(l => l.id === id);
-    if (!line) throw Error(`No road ${id}`);
-    const { vertices, width, pad = 1.42 } = line, values = Array.isArray(table) ? table : vertices.map(() => table);
-    const stations = Array.isArray(values[0]) ? values : values.length === 2 ? [[0, values[0]], [1, values[1]]] : null;
-    if (!stations && values.length !== vertices.length) throw Error(`${id} has ${vertices.length} points, the table ${values.length}`);
-    const starts = [0];
-    for (let i = 1; i < vertices.length; i++) starts.push(starts[i - 1] + Math.hypot(vertices[i].x - vertices[i - 1].x, vertices[i].z - vertices[i - 1].z));
-    const total = starts[starts.length - 1];
-    const heightAlong = (i, t) => stations ? stationHeight(stations, at2(starts[i - 1], starts[i], t) / total) : at2(values[i - 1], values[i], t);
-    const reach = width / 2 + pad, { x0, x1, z0, z1 } = box(vertices, reach);
-    eachPoint((k, x, z) => {
-      if (x < x0 || x > x1 || z < z0 || z > z1) return;
+/** One road of the table: its line, how far its ground reaches, and for a place how far its middle lies and how high the road there. */
+function roadOf(id) {
+  const line = lines.find(l => l.id === id), table = ROADS[id];
+  if (!line) throw Error(`No road ${id}`);
+  const { vertices, width, pad = 1.42 } = line, values = Array.isArray(table) ? table : vertices.map(() => table);
+  const stations = Array.isArray(values[0]) ? values : values.length === 2 ? [[0, values[0]], [1, values[1]]] : null;
+  if (!stations && values.length !== vertices.length) throw Error(`${id} has ${vertices.length} points, the table ${values.length}`);
+  const starts = [0];
+  for (let i = 1; i < vertices.length; i++) starts.push(starts[i - 1] + Math.hypot(vertices[i].x - vertices[i - 1].x, vertices[i].z - vertices[i - 1].z));
+  const total = starts[starts.length - 1];
+  const heightAlong = (i, t) => stations ? stationHeight(stations, at2(starts[i - 1], starts[i], t) / total) : at2(values[i - 1], values[i], t);
+  return {
+    vertices, reach: width / 2 + pad,
+    nearest(x, z) {
       let best = Infinity, value = 0;
       for (let i = 1; i < vertices.length; i++) {
         const { t, far } = toSegment(x, z, vertices[i - 1], vertices[i]);
         if (far < best) { best = far; value = heightAlong(i, t); }
       }
+      return [best, value];
+    }
+  };
+}
+
+/** Roads are level from side to side; where several meet, the nearest counts most. */
+function layRoads() {
+  const sum = new Float64Array(columns * rows), share = new Float64Array(columns * rows);
+  for (const id of Object.keys(ROADS)) {
+    const { vertices, reach, nearest } = roadOf(id), { x0, x1, z0, z1 } = box(vertices, reach);
+    eachPoint((k, x, z) => {
+      if (x < x0 || x > x1 || z < z0 || z > z1) return;
+      const [best, value] = nearest(x, z);
       if (best > reach) return;
       const w = 1 / (best + .15) ** 2;
       sum[k] += w * value; share[k] += w;
@@ -223,12 +236,13 @@ function holdInside(polygon, height) {
 }
 
 function layLevels() {
-  const houses = [...PLACED.filter(f => f.kind === 'building').map(f => ({ id: f.id, polygon: f.rings[0] })), ...BUILDINGS.map(b => ({ id: b.id, polygon: b.vertices }))];
+  const houses = [...PLACED.filter(f => f.kind === 'building').map(f => ({ id: f.id, polygon: f.rings[0] })), ...BUILDINGS.map(b => ({ id: b.id, polygon: b.id === 'bldg_jungseok' ? LIBRARY_RING : b.vertices }))];
   for (const { id, polygon } of houses) {
     if (HOUSES[id] === undefined) throw Error(`No floor for ${id}`);
     if (id === 'bldg_07') layStudentHall(polygon);
     else if (LEVEL_AROUND[id]) setLevel(polygon, GROUND_BEHIND[id] ?? HOUSES[id], LEVEL_AROUND[id]); else holdInside(polygon, HOUSES[id]);
   }
+  layLibraryRear();
   layPond();
   for (const [id, height] of Object.entries(AREAS)) setLevel(placed(id).rings[0], height, 1.42);
   setLevel(SPORTS_CUT_RING, .9, .25);                                          // the kerb of the road beside it lies 1.6 away
@@ -280,6 +294,16 @@ function layPond() {
   });
   // The benches round the trees on that side stand level, a little below the walk.
   for (const { center } of pondSeatTrees()) eachPoint((k, x, z) => { if (!weight[k] && Math.hypot(x - center.x, z - center.z) < SEAT.reach) { heights[k] = SEAT.height; weight[k] = 1; } });
+}
+
+/** 정석: behind it cars stand right at its wall, on ground as high as the road beside them. */
+function layLibraryRear() {
+  const { nearest } = roadOf('road_481241681');
+  eachPoint((k, x, z) => {
+    const [u, v] = frontOf(x, z);
+    if (u < 8 || u > 46 || v > -25 || v < -32) return;
+    heights[k] = nearest(x, z)[1]; weight[k] = 1; level[k] = 0;
+  });
 }
 
 /** 5호관: before its doors the lane rises to them, so that the slabs, the crossing and their lines lie on one slope. */

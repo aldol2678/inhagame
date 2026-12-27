@@ -1,16 +1,12 @@
 import { moved, wallFrom } from './building-shapes.js';
 import { LANE_MOUTH } from './canal-roads.js';
 
-// The main gate and both sides of 소성로 before it: kerbs, islands, the guard's booth, the two
-// low walls with the name of the university, and the yards across the street. Read off three
-// aerial photographs, places to about half a metre, heights to about one.
+// The main gate and both sides of 소성로 before it: kerbs, islands, the guard's booth, the two low walls with the name of the
+// university, and the yards across the street. Read off three aerial photographs, places to half a metre, heights to one.
 //
-// 소성로 has a frame of its own: `s` runs east along the middle line of the game's road from
-// where that begins, `n` north of it. The game has the street straight and ten units wide.
-// Really its middle lies up to two units farther south, and so do the crossings, which stand
-// where people wait for the light. At both ends the kerbs come back to those of the game.
-//
-// This holds places only: gate-plan.js lays the ground, house-gate.js draws what stands on it.
+// `s` runs east along the middle line of the game's road from where that begins, `n` north of it. The game has the street
+// straight; really its middle and the crossings lie up to two units farther south. gate-plan.js lays the ground, house-gate.js
+// draws what stands on it.
 
 const STREET = wallFrom({ x: -37.38, z: -85.11 }, { x: -37.38 + .8725, z: -85.11 - .4887 });
 /** A place of the street as [x, z]. */
@@ -32,10 +28,9 @@ export const WEST_STREET = Object.freeze([
 ].map(Object.freeze));
 export const WEST_BACK = Object.freeze([[-59.4, -71.2], [-57.52, -71.75], [-54.77, -72.43], [-51.88, -73.08], [-48.87, -73.75], [-45.77, -74.5], [-42.6, -75.4], [-39.37, -76.5], [-36.11, -77.88]].map(Object.freeze));
 /**
- * Planes cut into tall eggs stand in a low hedge along the kerb. In the west their places
- * are distances along `WEST_STREET`, in the east stations of the street. Seven could be
- * counted in the west and ten in the east; the first one in the west and those east of 93
- * go on in the same rhythm.
+ * Planes cut into tall eggs stand in a low hedge along the kerb. In the west their places are distances along `WEST_STREET`, in the
+ * east stations of the street. Seven could be counted in the west and ten in the east; the first one in the west and those east of
+ * 93 go on in the same rhythm.
  */
 export const STREET_TREES = Object.freeze({
   west: Object.freeze([6.3, 10.9, 15.3, 20.4, 27, 29.4, 33.9, 43.2, 47.5]),
@@ -64,7 +59,7 @@ export const LAWN_TIP = Object.freeze([[-9.35, -69.7], [-7.9, -72], [-5.14, -76.
 export const EAST_LAWN = Object.freeze([[15.7, -83.5], [14.8, -84.8], [14.35, -85.9], [14.35, -86.65], [14.95, -87.6], [15.85, -88.07], [50.2, -88.2], [52.6, -87.75], [54.4, -86.9], [55.9, -85.75], [57.2, -84.3]].map(Object.freeze));
 
 /** The lane from the gate to the wood before 6·9호관. In the game it runs up to four units farther north, across the lawn. Its middle line, for the maps and the guide. */
-export const EAST_LANE = Object.freeze([[14.6, -89.25], [51.2, -89.4], [55.3, -87.9], [58.1, -85.2], [59.8, -81.8]].map(Object.freeze)), EAST_LANE_WIDTH = 2.6;
+export const EAST_LANE = Object.freeze([[14.6, -89.25], [51.2, -89.4], [55.3, -87.9], [58.1, -85.2], [59.8, -81.8]].map(Object.freeze));
 /** Where the game has that lane: the straight line across the lawn, and its three points with the places they have here; at last the mouth of the lane across the western lawns. */
 export const NO_LANE = Object.freeze([[14.6, -87.61], [57.44, -85.62]].map(Object.freeze));
 export const LANE_MOVES = Object.freeze([[NO_LANE[0], EAST_LANE[0]], [NO_LANE[1], EAST_LANE[2]], [Object.freeze([59.8, -83.95]), EAST_LANE[4]], LANE_MOUTH].map(Object.freeze));

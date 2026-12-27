@@ -4,15 +4,12 @@ import {
   glColor, LIT_AMBIENT_GLSL, LIT_AMBIENT_WGSL, LIT_DIFFUSE_GLSL, LIT_DIFFUSE_WGSL, LIT_GLSL, LIT_WGSL, wgColor, wgTexture
 } from './shader-common.js';
 
-// The walls of the campus. A wall is one flat face; its uprights, the panels between them, the
-// depth of the windows, blinds and lit rooms are worked out for every pixel from a row of the
-// style table (building-styles.js). So a house keeps its windows at any distance and costs a
-// few hundred triangles.
+// The walls of the campus. A wall is one flat face; its uprights, the panels between them, the depth of the windows, blinds
+// and lit rooms are worked out for every pixel from a row of the style table (building-styles.js). So a house keeps its
+// windows at any distance and costs a few hundred triangles.
 //
-// Three planes lie behind each other in every bay: the uprights in the plane of the wall, the
-// panel, the glass. Looking at the wall from the side shifts the deeper planes (`slope`), the
-// sun shifts their shade (`ray`). Every edge is measured as the share of the pixel it covers,
-// and a bay smaller than a pixel turns into its mean colour, so nothing flickers far away.
+// Three planes lie behind each other in every bay: uprights, panel, glass. Looking from the side shifts the deeper ones
+// (`slope`), the sun their shade (`ray`). Every edge is measured as the share of the pixel it covers, so nothing flickers far away.
 
 const MAKES = [0, 1, 2, 3, 4, 5];
 // Corners lower than this above the floor of their house look up how high the ground lies under them; what stands higher is
