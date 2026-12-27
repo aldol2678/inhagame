@@ -71,9 +71,14 @@ Rain is **not** a whole 15-minute weather state. Each authoritative period indep
 
 Because event timing is derived from the shared server slot, reloads and separate clients do not reroll the current rain window.
 
-Automatic rotation currently includes `CLEAR`, `CLOUDY`, `FOG`, and short `RAIN` events.
+Automatic rotation includes `CLEAR`, `CLOUDY`, `FOG`, and short `RAIN` or `SNOW` events.
 
-`SNOW` is intentionally excluded from automatic time-based selection until a seasonal authority owns winter activation. Existing manual/winter snow systems remain intact.
+The server slot determines winter (December through February in Korea, UTC+9).
+In winter, 70% of the precipitation windows above become snow, keeping their
+duration and cloudy shoulders. Independent slot rolls select light (45%, 0.35),
+normal (40%, 0.65) or heavy (15%, 1.0). The clock chip names the active level.
+Clients share the event and strength. Accumulation and thaw remain local visual
+effects. Manual SNOW still defaults to full intensity.
 
 ## Night visual contract
 
