@@ -5,7 +5,7 @@
 // visual state (protocol.js): never use it for rewards or results. Chat text is relayed and
 // forgotten; nothing here stores or logs it.
 
-import { ActionType, buildPresence, isValidId, sanitizeEquipment, validateAction, validatePose } from "../../src/network/protocol.js";
+import { ActionType, buildPresence, isValidId, poseForWire, sanitizeEquipment, validateAction, validatePose } from "../../src/network/protocol.js";
 import { sanitizeNpcTalk } from "../../src/network/npc-talk-presence.js";
 import { chatHasBannedWord } from "../../src/online/chat-moderation.js";
 import { CHAT_RATE_LIMIT_COUNT, CHAT_RATE_LIMIT_WINDOW_MS, CHAT_REPEAT_LIMIT, CHAT_REPEAT_WINDOW_MS, distanceMeters } from "../../src/online/local-chat.js";
@@ -97,7 +97,7 @@ export class ZoneRoomCore {
     this.#save(ws, member);
     this.#send(ws, {
       t: "welcome", self: this.#presence(member), members: others.map((other) => this.#presence(other)),
-      poses: others.filter((other) => other.pose).map((other) => ({ sid: other.sid, p: other.pose }))
+      poses: others.filter((other) => other.pose).map((other) => ({ sid: other.sid, p: poseForWire(other.pose) }))
     });
     this.#broadcast(member, { t: "join", m: this.#presence(member) });
   }
@@ -171,8 +171,10 @@ export class ZoneRoomCore {
   #pose(ws, member, packet, now, rates) {
     const result = validatePose(packet);
     if (!result.ok || !rates.pose.take(now, LIMITS.pose)) return;
+    // Do not let delayed pre-dismount packets replace the snapshot for a reconnect.
+    if (member.pose && result.pose.seq <= member.pose.seq) return;
     this.#save(ws, { ...member, pose: result.pose });
-    this.#broadcast(member, { t: "pose", sid: member.sid, p: result.pose });
+    this.#broadcast(member, { t: "pose", sid: member.sid, p: poseForWire(result.pose) });
   }
 
   #action(ws, member, packet, now, rates) {
