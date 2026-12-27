@@ -48,8 +48,8 @@ export function mountIdForWire(mount) {
 
 // What a remote avatar shows for one sample: mounted only while FLY; the mount comes from the
 // same sample (legacy FLY without a mount, or an unknown one, is the dragon).
-export function remoteMountState({ anim = null, mount = null } = {}) {
+export function remoteMountState({ anim = null, mount = null, mountExact = null } = {}) {
   const mounted = anim === Anim.FLY;
-  return { mounted, mountId: mounted ? mountIdForWire(mountOf(anim, mount)) : null };
+  return { mounted, mountId: mounted ? mountIdForWire(mountOf(anim, mount, mountExact)) : null };
 }
 
