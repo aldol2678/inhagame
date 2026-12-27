@@ -39,12 +39,15 @@ function createSnowMesh(device, tier) {
   const normals = [];
   const indices = [];
 
+  const uvs = [];
   const flakes = snowFlakeLayout(tier);
   for (const flake of flakes) {
     const { x, y, z, size, stretch, twist } = flake;
     const c = Math.cos(twist), s = Math.sin(twist);
-    const hx = size * stretch;
-    const hy = size;
+    // A shared feathered disc keeps close flakes from reading as square cards.
+    const hx = 0.7 * size * stretch;
+    const hy = 0.7 * size;
+    uvs.push(0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1);
     const ax = c * hx, az = s * hx;
     const bx = -s * hx, bz = c * hx;
 
@@ -69,7 +72,7 @@ function createSnowMesh(device, tier) {
   // Wrap flakes individually below the player. Most frames only translate
   // the root. Reuse the same buffer, mesh and single draw at all strengths.
   const vertices = new Float32Array(positions);
-  const mesh = pc.createMesh(device, vertices, { normals, indices });
+  const mesh = pc.createMesh(device, vertices, { normals, indices, uvs });
   let previous = 0;
   function move(phase, count) {
     let dirty = false;
@@ -90,9 +93,26 @@ function createSnowMesh(device, tier) {
   return { mesh, move };
 }
 
-function createSnowMaterial() {
+function createSnowMaterial(device) {
+  const size = 32;
+  const mask = new pc.Texture(device, {
+    name: 'snow-flake-mask', width: size, height: size, format: pc.PIXELFORMAT_RGBA8,
+    addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE
+  });
+  const pixels = mask.lock();
+  pixels.fill(255);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const radius = Math.hypot(2 * x + 1 - size, 2 * y + 1 - size) / size;
+      const edge = Math.min(1, Math.max(0, (1 - radius) / 0.55));
+      pixels[(y * size + x) * 4 + 3] = Math.round(255 * edge * edge * (3 - 2 * edge));
+    }
+  }
+  mask.unlock();
   const material = new pc.StandardMaterial();
   material.name = 'environment-snow-flakes';
+  material.opacityMap = mask;
+  material.opacityMapChannel = 'a';
   material.diffuse = new pc.Color(0.96, 0.98, 1.0);
   material.emissive = new pc.Color(0.86, 0.91, 0.98);
   material.emissiveIntensity = 0.5;
@@ -313,7 +333,7 @@ export function createSnowWeatherEffects({
   root.addChild(snowRoot);
   root.addChild(groundRoot);
 
-  const material = createSnowMaterial();
+  const material = createSnowMaterial(device);
   const lawnMaterial = createGroundMaterial(
     'environment-snow-ground-lawns',
     [0.92, 0.95, 0.98],
@@ -548,6 +568,7 @@ export function createSnowWeatherEffects({
     destroyed = true;
     snowRoot.destroy();
     groundRoot.destroy();
+    material.opacityMap.destroy();
     material.destroy();
     lawnMaterial.destroy();
     roadMaterial.destroy();
