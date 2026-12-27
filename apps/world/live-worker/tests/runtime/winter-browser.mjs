@@ -185,6 +185,38 @@ try {
   await shot(a.page, 'sled-result');
   for (const c of [a, b]) await c.op('leave');
   console.log('ok - two sleds, ice, three checkpoints, finish times and ranks');
+  for (const c of [a, b]) {
+    await c.tap('[data-tab=festival]');
+    await c.page.evaluate(() => {
+      window.move(3.5);
+      const camera = window.fixture.app.root.findByName('Camera');
+      camera.setLocalPosition(3.5, 2.1, -6);
+      camera.lookAt(3.5, 1, .75);
+    });
+  }
+  for (let i = 0; i < 6; i++) {
+    const c = i % 2 ? a : b;
+    await c.op('pack');
+    await c.op('donate');
+    await a.page.waitForFunction(n => window.fixture.online.transport.winter.festival.giant?.count === n, i + 1);
+  }
+  await b.page.waitForFunction(() => window.fixture.app.root.findByName('FestivalCelebration'));
+  await shot(b.page, 'festival-portrait');
+  await shot(a.page, 'festival');
+  for (let i = 0; i < 6; i++) {
+    await a.page.locator('[data-op=collect]').first().click();
+    await a.page.waitForFunction(n => window.fixture.online.transport.winter.album.kinds.length >= n, i + 1);
+  }
+  await a.op('album');
+  await a.op('claim');
+  await a.page.waitForFunction(() => window.fixture.online.transport.winter.album.claimed);
+  await shot(a.page, 'collection');
+  await a.page.evaluate(() => window.move(0));
+  await a.tap('[data-tab=craft]');
+  await a.tap('[data-style=aurora]');
+  await b.page.waitForFunction(() => window.fixture.online.transport.winter.scene.objects[0].style === 'aurora');
+  assert.equal(await b.page.evaluate(() => window.fixture.online.transport.winter.album.claimed), false);
+  console.log('ok - cooperative giant, six crystals, private album, earned decoration and shared display');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

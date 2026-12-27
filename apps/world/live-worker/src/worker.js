@@ -53,8 +53,8 @@ export default {
   }
 };
 
-// One room per channel and Place Zone. Only the winter sculptures and the sweep
-// alarm outlive the sockets. No chat or pose history is stored.
+// One room per channel and Place Zone. Winter sculptures, event albums and the
+// sweep alarm outlive the sockets. No chat or pose history is stored.
 export class ZoneRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -77,9 +77,10 @@ export class ZoneRoom extends DurableObject {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     this.core.join(server, join);
-    if (await this.ctx.storage.getAlarm() === null && this.core.alarmDelay !== null) {
-      await this.ctx.storage.setAlarm(Date.now() + this.core.alarmDelay);
-    }
+    // A giant in an otherwise empty room may have a much later expiry alarm.
+    const alarm = await this.ctx.storage.getAlarm();
+    const delay = this.core.alarmDelay;
+    if (delay !== null && (alarm === null || alarm > Date.now() + delay)) await this.ctx.storage.setAlarm(Date.now() + delay);
     return new Response(null, { status: 101, webSocket: client, headers: protocolHeader });
   }
 

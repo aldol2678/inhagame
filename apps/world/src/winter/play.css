@@ -117,3 +117,20 @@ body[data-winter-match=play] #joystick { z-index:102; visibility:visible }
   #winter-panel { width:min(365px,calc(100vw - 312px)); max-height:52dvh }
   #winter-panel .winter-tabs { gap:1px; margin-bottom:4px }
 }
+#winter-panel [role=status] { white-space:pre-line }
+#winter-panel button[data-style=aurora]::before { background:linear-gradient(45deg,#7effc7,#94bdff,#f7afff) }
+.winter-album {
+  display:grid; grid-template-columns:repeat(3,1fr); gap:4px;
+  margin:6px 0; font-size:13px;
+}
+.winter-album span { border-radius:8px; background:#0b2138; padding:6px 1px }
+#winter-panel button[data-kind] { color:var(--crystal-color); flex:1 0 28%; padding-inline:4px }
+#winter-panel button[data-kind]::before { content:'❄ '; }
+#winter-panel .winter-actions:has([data-kind]) button:not([data-kind]) { flex:1 0 46% }
+@media (max-width:680px) and (orientation:portrait) {
+  #winter-panel { max-height:34dvh; bottom:calc(60dvh - 42px) }
+}
+@media (orientation:landscape) and (max-height:510px) {
+  #winter-panel { max-height:64dvh; width:min(365px,calc(100vw - 270px)) }
+  #winter-panel .winter-tabs button { padding-inline:4px }
+}
