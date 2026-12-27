@@ -40,6 +40,12 @@ result.tests=await p.evaluate(()=>{
  key('Escape');advance(1);T('도감 복귀',!V.paused&&gs.elapsed-before[0]<.6&&g.survival.battery<before[2],gs.elapsed-before[0]);
  g.keys.KeyW=true;advance(13);g.keys.KeyW=false;key('KeyF');advance(12);key('KeyR');advance(12);key('KeyF');
  T('걷기·소등·뒤돌기·점등',V.frames.some(p=>p.v>3)&&V.frames.filter(p=>p.action).map(p=>p.action).join().includes('소등,뒤돌기,점등'));
+ key('KeyF');key('KeyF'); // two actions on the same game tick
+ key('KeyJ');$('vTabs').children[4].click();
+ const cues=[...document.querySelectorAll('.vCues button')].slice(-2);
+ const labels=cues.map(b=>{b.click();return document.querySelector('.vClock').textContent;});
+ T('한 프레임 안의 두 행동 구분',labels.length===2&&labels[0].endsWith('소등')&&labels[1].endsWith('점등'),labels);
+ key('Escape');
  const earlier=V.frames.find(p=>p.action==='소등');
  const prev=V.frames.at(-1);g.loseGame();advance(5);g.continueGame();advance(4);
  T('이어하기 위치 경계',V.cut>0&&V.frames.some(p=>p.action==='이어서 하기')&&A.at(prev.t-.001).cut===prev.cut);
@@ -119,7 +125,17 @@ result.tests=await p.evaluate(()=>{
  T('접촉 시 전력 감소와 생존',V.copy.mode==='done'&&start-g.survival.battery>7.99&&!gs.lost,start-g.survival.battery);
  reset();advance(9);const mode=V.copy.mode;Object.assign(H.walker,{mode:'warning',warn:.55,aim:{x:s.x,y:s.y,z:s.z}});advance(3);
  T('다른 추격 경고 중 복사본 해제',mode==='turn'&&V.copy.mode==='done',[mode,H.walker.mode,V.copy.mode]);
- g.loseGame();$('vEndBook').click();T('잡힌 뒤 도감 열기',V.paused&&gs.lost);$('vClose').click();g.continueGame();
+ g.loseGame();$('vEndBook').click();T('잡힌 뒤 도감 열기',V.paused&&gs.lost);
+ $('vTabs').children[4].click();
+ const mismatch=[];
+ for(const b of document.querySelectorAll('.vCues button')){
+   b.click();
+   const action=b.textContent.split('　').slice(1).join('　');
+   const clock=document.querySelector('.vClock').textContent;
+   if(!clock.endsWith(action)||!clock.startsWith(b.textContent.split('　')[0]+' /'))mismatch.push(action);
+ }
+ T('모든 행동 버튼의 시간과 설명 일치',!mismatch.length&&document.querySelectorAll('.vCues button').length>=8,mismatch);
+ $('vClose').click();g.continueGame();
  T('복귀 후 도감 보전',V.found.size>=5&&gs.started&&!gs.lost,V.found.size);
  return q;
 });

@@ -352,7 +352,7 @@ const tape45=(()=>{
   }
   function trailMap(parent){
     const cv=node('canvas','vTrace');cv.width=700;cv.height=310;
-    const slider=node('input','vRange');slider.type='range';slider.min='0';slider.max=String(V.frames.at(-1)?.t||0);slider.step='.05';slider.value='0';slider.setAttribute('aria-label','동선 재생 위치');
+    const slider=node('input','vRange');slider.type='range';slider.min='0';slider.max=String(V.frames.at(-1)?.t||0);slider.step='any';slider.value='0';slider.setAttribute('aria-label','동선 재생 위치');
     const label=node('p','vClock'),actions=node('div','vCues');
     const play=button('▶　재생',()=>{V.play=!V.play;if(+slider.value>=+slider.max)slider.value='0';V.last=performance.now();play.textContent=V.play?'Ⅱ　정지':'▶　재생';});
     const ctx=cv.getContext('2d'),a=V.frames;
@@ -364,8 +364,10 @@ const tape45=(()=>{
       r.x0=Math.min(r.x0,v.x);r.x1=Math.max(r.x1,v.x);
       r.z0=Math.min(r.z0,v.z);r.z1=Math.max(r.z1,v.z);
     }
-    const draw=()=>{
-      const t=+slider.value,p=at(t);if(!p)return;
+    // A cue names a particular action, even when two actions share one tick.
+    const draw=cue=>{
+      const t=cue?.t??+slider.value,p=cue?{...cue,index:a.indexOf(cue)}:at(t+1e-7);
+      if(!p)return;
       const f=nearFloor(p.y),r=fits.get(f)??{x0:p.x,x1:p.x,z0:p.z,z1:p.z};
       const k=Math.min(18,614/(r.x1-r.x0||1),208/(r.z1-r.z0||1));
       const toX=v=>350+(v.x-(r.x1+r.x0)/2)*k,toY=v=>174+(v.z-(r.z0+r.z1)/2)*k;
@@ -404,10 +406,10 @@ const tape45=(()=>{
     };
     slider.oninput=()=>{V.play=false;play.textContent='▶　재생';draw();};
     for(const p of a.filter(p=>p.action).slice(-60)){
-      const b=button(sec(p.t)+'　'+p.action,()=>{slider.value=p.t;slider.oninput();});actions.append(b);
+      const b=button(sec(p.t)+'　'+p.action,()=>{V.play=false;play.textContent='▶　재생';slider.value=p.t;draw(p);});actions.append(b);
     }
     parent.append(cv,slider,label,play,node('p','vSub','열쇠를 집기 전까지의 동선입니다. 아래 시점을 골라 이 층에서 했던 행동을 다시 볼 수 있습니다.'),actions);draw();
-    V.paint=()=>{if(!V.play)return;const now=performance.now();slider.value=+slider.value+(now-V.last)/1000*3;V.last=now;draw();if(+slider.value>=+slider.max){V.play=false;play.textContent='▶　재생';}};
+    V.paint=()=>{if(!V.play)return;const now=performance.now();slider.value=+slider.value+(now-V.last)/1000*3;V.last=now;draw();if(+slider.value>=+slider.max-1e-7){V.play=false;play.textContent='▶　재생';}};
   }
   function list(tab){
     V.tab=tab;V.play=false;V.paint=null;
