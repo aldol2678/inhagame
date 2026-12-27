@@ -299,7 +299,7 @@ function hallFront(s) {
   s.word('진입/금지', words, near, { size: .7, high: .7, gap: .14 }); s.arrow(tail, tip, { crossed: true });
   // The great stairs and the porch are drawn as solid steps; beside the porch lies pale paving.
   const { crown, toe, flights } = HALL_BANK, { half, from: porch } = HALL_PORCH;
-  for (const [u0, u1] of flights) s.hole(hallStrip(u0 - .2, u1 + .2, crown - .4, toe + .15));
+  for (const [u0, u1] of flights) s.hole(hallStrip(u0 - .2, u1 + .2, crown - .4, toe));
   s.hole(hallStrip(-half, half, .05, porch + .9));
   s.area(PAINT.slab, hallStrip(half - .1, 21.6, .4, 6.65), LEVEL.paving); s.area(PAINT.slab, hallStrip(-21.6, .1 - half, .4, 3.7), LEVEL.paving); s.area(PAINT.slab, hallStrip(-half - .8, .1 - half, 3.6, 6.65), LEVEL.paving);
 }

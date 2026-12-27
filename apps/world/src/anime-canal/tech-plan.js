@@ -64,7 +64,7 @@ export function techSquare(s) {
   s.clear(techRing(COURT_RING), [...WALK, PAINT.wild]);
   s.area(PAINT.brick, techRing([[west, north], [east, north], [east, BRICK_TO], [far, BRICK_TO]]), LEVEL.lot);
   s.area(PAINT.maroon, techRing([[far, BRICK_TO], [east, BRICK_TO], [east, DARK_TO], [-20.75, DARK_TO], [-20.75, 12], [far, 12]]), LEVEL.lot);
-  s.area(PAINT.brick, techRing([[-20.75, DARK_TO], [east, DARK_TO], [east, south], [far, south], [far, 12], [-20.75, 12]]), LEVEL.lot);
+  s.area(PAINT.brick, techRing([[-20.8, DARK_TO - .1], [east, DARK_TO - .1], [east, south + .1], [far, south + .1], [far, 11.9], [-20.8, 11.9]]), .033);
   s.line([at(far, BRICK_TO), at(east, BRICK_TO)], { width: .09 }); s.dashes(at(far + .5, BRICK_TO + .4), at(east - .2, BRICK_TO + .4), { dash: .55, gap: .6, width: .08 });
   s.word('16R', at(-20.9, 8.75), at(0, 8.75), brown); s.word('ICN', at(-14.3, 8.8), at(0, 8.8), brown); s.word('34L', at(-5.6, 8.8), at(-20, 8.8), brown);
   for (const [u, v] of [[-9.6, 8.8], [-22.2, 10.9]]) plane(s, u, v);

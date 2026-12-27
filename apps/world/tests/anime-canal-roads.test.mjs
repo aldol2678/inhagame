@@ -24,7 +24,7 @@ import { finish } from '../src/anime-canal/steps.js';
 // The sheets the anime look lays over today's ground: roads, lots, beds, paint and letters.
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
-const [{ KIND, collectGround }, { layRoads, ROAD_ZONES }, { Sheets, PAINT, LEVEL }, { CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps }, { createAnimeSky }, { SKY_VERTEX_GLSL, SKY_VERTEX_WGSL }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }] =
+const [{ KIND, collectGround }, { layRoads, ROAD_ZONES }, { parted, Sheets, PAINT, LEVEL }, { CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps }, { createAnimeSky }, { SKY_VERTEX_GLSL, SKY_VERTEX_WGSL }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }] =
   await Promise.all([load('ground-tiles'), load('road-plan'), load('road-tools'), load('campus-map'), load('sky'), load('sky-shader'), load('lift'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js')]);
 const campus = new pc.Entity('CampusCoordinateFrame');
 campus.setLocalScale(1, 1, -1);
@@ -125,6 +125,22 @@ test('the sheets lie flat on the ground that people walk on', context => {
   }
 });
 
+test('a hole may have any simple shape: what lies in it is cut out, and nothing else', () => {
+  const area = ring => Math.abs(ring.reduce((sum, [x, z], i) => { const [p, q] = ring[(i + 1) % ring.length]; return sum + x * q - p * z; }, 0)) / 2, plan = part => part.map(([x, , z]) => [x, z]);
+  for (const [name, ring, [inside, outside]] of [
+    ['a square', [[0, 0], [4, 0], [4, 3], [0, 3]], [[[1, 1], [3.5, 2.5]], [[5, 1], [-1, 1]]]],
+    ['an L', [[0, 0], [6, 0], [6, 2], [2, 2], [2, 5], [0, 5]], [[[5, 1], [1, 4], [1, 1]], [[3, 3], [2.2, 4.8], [5.8, 2.2]]]],
+    ['an arrow', [[0, 0], [5, -3], [2, 0], [5, 3]], [[[1, 0], [4, -2.2], [4, 2.2]], [[3, 0], [4.8, 0]]]]
+  ]) for (const way of [ring, [...ring].reverse()]) {
+    const sheets = new Sheets({ paints: [] }); let left = [[[-10, 0, -10], [10, 0, -10], [10, 0, 10], [-10, 0, 10]]];
+    sheets.hole(way);
+    for (const hole of sheets.holes) left = left.flatMap(part => parted(part, hole.ring)?.around ?? [part]);
+    const gone = 400 - left.reduce((sum, part) => sum + area(plan(part)), 0), lies = place => left.some(part => within(place, plan(part)));
+    assert.ok(Math.abs(gone - area(ring)) < 1e-9, `${name}: ${gone} cut out instead of ${area(ring)}`);
+    assert.ok(!inside.some(lies) && outside.every(lies), name);
+  }
+});
+
 test('the bank of 인경호 leads without a gap from the ground beside it down below the water, and lies nowhere else', () => {
   const own = new Sheets(today); ROAD_ZONES.pondBank(own);
   const ground = loadLiftField().heightAt, water = POND_LEVEL + POND_WATER_Y, bank = finish(own.overSteps(today, ground)), { corners, normals, tags, laid, count } = bank.faces, cover = new Map(), cell = .2, name = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
@@ -149,6 +165,19 @@ test('the bank of 인경호 leads without a gap from the ground beside it down b
     }
   }
   assert.ok(faces > 800, `${faces} pieces`);
+  // Where a corner of one piece lies in the middle of its neighbour's side, it lies on that side: else a hairline stays open between them, and one looks through the ground.
+  const pieces = [], known = new Map(); let joints = 0;
+  for (let t = laid; t < count; t++) if (bank.paints[tags[t]].shaped) { const piece = [0, 3, 6].map(k => { const [x, y, z] = corners.subarray(t * 9 + k, t * 9 + k + 3); return [x, y + ground(x, z), z]; }); if (piece.every(([x, , z]) => toPond(x, z).out > -.17)) pieces.push(piece); }
+  for (const [x, y, z] of pieces.flat()) { const square = name(x, z); if (!known.has(square)) known.set(square, new Map()); known.get(square).set(`${x},${z},${y}`, [x, y, z]); }
+  for (const piece of pieces) piece.forEach((p, k) => {
+    const q = piece[(k + 1) % 3], dx = q[0] - p[0], dz = q[2] - p[2], long = Math.hypot(dx, dz), [i0, i1, j0, j1] = [Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[2], q[2]), Math.max(p[2], q[2])].map(v => Math.floor(v / cell));
+    if (long > .02) for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const [x, y, z] of known.get(`${i},${j}`)?.values() ?? []) {
+      const s = ((x - p[0]) * dx + (z - p[2]) * dz) / long ** 2;
+      if (s * long < .005 || (1 - s) * long < .005 || Math.abs((x - p[0]) * dz - (z - p[2]) * dx) > long * .001) continue;
+      joints++; assert.ok(Math.abs(p[1] + (q[1] - p[1]) * s - y) < .003, `a gap of ${(p[1] + (q[1] - p[1]) * s - y).toFixed(4)} at ${x.toFixed(3)}, ${z.toFixed(3)}`);
+    }
+  });
+  assert.ok(pieces.length > 3000 && joints > 0, `${pieces.length} pieces, ${joints} such corners`);
   POND_RING.forEach((_, i) => {
     const frame = edgeFrame(POND_RING, i);
     for (let u = .6; u < frame.length - .6; u += .37) {

@@ -11,14 +11,14 @@ import { COVER, COVER_POSTS, COVERED, FLIGHTS, seatHeight, slopeFoot, STEPS_END,
 // one aerial photograph of November 2026 that looks at the front; the rear is plain here,
 // because no photograph shows it.
 
-const GREY = '#c6c2b8', RISER = '#8f8474', EDGE = '#b0ab9e', NAVY = '#34507a', RIB = '#bfe0e0', PLAIN = '#eef0ef', CREAM = '#fff4ee';
+const GREY = '#c6c2b8', RISER = '#8f8474', EDGE = '#b0ab9e', NAVY = '#34507a', RIB = '#bfe0e0', PLAIN = '#eef0ef', CREAM = '#fff4ee', DEEP = .3;     // so far walls go on below the floor before them
 /** Walls in the frame of the stadium: seen from the pitch, from the car park, from the south, from the north. */
 const front = (u0, u1, v) => partOf(westFrame, u0, u1, -v), back = (u0, u1, v) => side(inStadium(u1, v), inStadium(u0, v)), south = (u, v0, v1) => side(inStadium(u, v1), inStadium(u, v0)), north = (u, v0, v1) => side(inStadium(u, v0), inStadium(u, v1));
 
 /** What holds the ground back: the wall south of the pitch, and those on three sides of it behind the fences. */
 function walls(s) {
-  const { us: [a, b], vs: [c, d] } = WEST_CAGE, look = { color: STONE, style: 'slabs', bay: 2.4 }, off = .07, thick = .25, high = [0, RIM + .06], wall = side(...WEST_WALL.map(([u, v]) => inStadium(u, v)));
-  s.body(block(wall, [0, wall.length], [-.1, 0]), 0, 1, look);
+  const { us: [a, b], vs: [c, d] } = WEST_CAGE, look = { color: STONE, style: 'slabs', bay: 2.4 }, off = .07, thick = .25, high = [-DEEP, RIM + .06], wall = side(...WEST_WALL.map(([u, v]) => inStadium(u, v)));
+  s.body(block(wall, [0, wall.length], [-.1, 0]), -DEEP, 1, look);
   s.box(westFrame, [a - thick, b + thick], [-d - thick, -d - off], high, look);
   s.box(westFrame, [a - thick, a - off], [-d - off, -c], high, look); s.box(westFrame, [b + off, b + thick], [-d - off, -STEPS_END], high, look);
 }
@@ -26,10 +26,10 @@ function walls(s) {
 /** The risers of the six steps, and their ends beside the pitch and at the slope in the north. */
 function steps(s) {
   const { foot, run, many, parts } = WEST_STEPS, last = parts.length - 1, at = k => foot + run * k, high = k => RIM * k / many, end = side(inStadium(slopeFoot(foot), foot), inStadium(slopeFoot(46.94), 46.94)), reach = v => Math.min(end.length, end.length * (v - foot) / (46.94 - foot));
-  parts.forEach(([from, to], n) => { for (let k = 0; k < many; k++) s.wall(front(from, n < last ? to : slopeFoot(at(k)), at(k)), high(k), high(k + 1) + (k === many - 1 ? .035 : 0), { color: RISER }); });
+  parts.forEach(([from, to], n) => { for (let k = 0; k < many; k++) s.wall(front(from, n < last ? to : slopeFoot(at(k)) + (k > 4 ? .3 : 0), at(k)), high(k) - DEEP, high(k + 1) + (k === many - 1 ? .035 : 0), { color: RISER }); });
   for (let k = 0; k < many - 1; k++) {
-    s.wall(south(parts[0][0], at(k), at(k + 1)), 0, high(k + 1), { color: STONE });
-    s.wall(partOf(end, reach(at(k)), reach(at(k + 1))), 0, high(k + 1), { color: STONE });
+    s.wall(south(parts[0][0] + .07, at(k), at(k + 1)), -DEEP, high(k + 1), { color: STONE });
+    s.wall(partOf(end, reach(at(k)), reach(at(k + 1))), -DEEP, high(k + 1), { color: STONE });
   }
 }
 
@@ -43,25 +43,25 @@ function footed(s, u, v, y0, y1) {
 /** The stand itself: podium with doors at both ends and stairs in the middle, rows of seats, white walls, and a roof of ten shallow vaults side by side. */
 function stand(s) {
   const { us: [a, b], front: f, seats, rear, wall: [w0, w1], podium, rows, top } = COVERED, step = (rear - seats) / rows;
-  s.wall(front(a, b, f), 0, podium, { color: GREY });
+  s.wall(front(a, b, f), -DEEP, podium, { color: GREY });
   for (const [from, to, posts] of [[41.7, 43.3, []], [51.8, 53.8, [52.3, 53.1]]]) {
     s.box(westFrame, [from, to], [-f, .02 - f], [0, 1.06], { color: NAVY });
     for (const u of posts) s.box(westFrame, [u - .06, u + .06], [.02 - f, .14 - f], [0, 1.12], { color: WHITE });
   }
-  for (let k = 1; k <= rows; k++) s.wall(front(a, b, seats + step * (k - 1)), seatHeight(k - 1), seatHeight(k), { color: EDGE });
+  for (let k = 1; k <= rows; k++) s.wall(front(a, b, seats + step * (k - 1)), seatHeight(k - 1) - DEEP, seatHeight(k), { color: EDGE });
 
   // One flight to each side of the landing, with a pale border along both.
   const { feet: [p, q], landing: [r, t], out, treads } = FLIGHTS, high = k => podium * k / (treads + 1);
-  s.wall(front(r, t, out), 0, podium, { color: GREY });
+  s.wall(front(r, t, out), -DEEP, podium, { color: GREY });
   for (let k = 1; k <= treads + 1; k++) {
     const u = p + (r - p) * (k - 1) / treads, w = q + (t - q) * (k - 1) / treads;
-    s.wall(south(u, out, f), high(k - 1), high(k), { color: EDGE }); s.wall(north(w, out, f), high(k - 1), high(k), { color: EDGE });
+    s.wall(south(u, out, f), high(k - 1) - DEEP, high(k), { color: EDGE }); s.wall(north(w, out, f), high(k - 1) - DEEP, high(k), { color: EDGE });
     if (k <= treads) { s.wall(front(u, u + (r - p) / treads, out), 0, high(k), { color: GREY }); s.wall(front(w + (t - q) / treads, w, out), 0, high(k), { color: GREY }); }
   }
   s.band(front(p, q, out), [[0, .16], [r - p, podium + .1], [t - p, podium + .1], [q - p, .16]], .07, [-.03, .05], { color: WHITE });
 
   // White walls at both ends above the rows; what is under the seats is open in the south.
-  const panel = [[48.3, 4.75], [48.3, 1.9], [48.7, 1.45], [w1, 2.82], [w1, 4.6]], flank = [[seats, 0], [w1, 0], [w1, top], [rear, top], [seats, podium]];
+  const panel = [[48.3, 4.75], [48.3, 1.9], [48.7, 1.45], [w1, 2.82], [w1, 4.6]], flank = [[seats, 0], [w1, 0], [w1, top], [rear - step, top], [seats, seatHeight(1)]];
   const fromRear = v => w1 - v, fromFront = v => v - f, on = (place, points) => points.map(([v, y]) => [place(v), y]);
   for (const [outer, inner, u] of [[[south(a, f, w1), fromRear], [north(a + .14, f, w1), fromFront], a], [[north(b, f, w1), fromFront], [south(b - .14, f, w1), fromRear], b - .14]]) {
     const draw = ([wall, place], points, look) => s.shape(wall, on(place, points), look);

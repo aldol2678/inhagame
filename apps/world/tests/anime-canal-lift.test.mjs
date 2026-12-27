@@ -6,8 +6,8 @@ import { nullApp } from './helpers/anime-canal-app.mjs';
 
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
-const [{ LIFT_GRID, liftedTransform, installLift }, { createLiftField, fillLeaves, packLift, unpackLift }, { cutTriangles }, { createLift, loadLiftField, ownLevel }, { LIFT_HOUSES }] =
-  await Promise.all([load('lift-shader'), load('lift-field'), load('lift-cut'), load('lift'), load('lift-data')]);
+const [{ LAYERS, LIFT_GRID, liftedTransform, installLift, SPREAD }, { createLiftField, fillLeaves, packLift, unpackLift }, { cutTriangles }, { createLift, loadLiftField, ownLevel }, { LIFT_HOUSES }, { BUILDING_CHUNKS }] =
+  await Promise.all([load('lift-shader'), load('lift-field'), load('lift-cut'), load('lift'), load('lift-data'), load('building-shader')]);
 const { simplifyLift } = await import('../scripts/anime-lift-leaves.mjs');
 const { along, joinEdges, sharesAt, straighten } = await import('../scripts/anime-lift-edges.mjs');
 const { columns, rows, minX, minZ } = LIFT_GRID;
@@ -63,6 +63,9 @@ test('the shader line is worked into the pinned engine in both languages, and sh
     assert.ok(after, language);
     assert.equal(liftedTransform(after.replace(/matrix_viewProjection \* posW;/, 'matrix_viewProjection * other;'), language), null, 'an unknown engine is left alone');
     assert.match(after, /#ifdef SHADOW_PASS\n\s*screenPos = (uniform\.)?matrix_viewProjection \* posW;\n#else/);
+    // Houses are drawn by a shader of their own. Far away their floors and steps move up just as the ground beside them does, or one would look through between the two.
+    const spread = text => [...text.matchAll(/clamp\([^;]*?, 0\.0, ([\d.]+)\) \* ([\d.]+)/g)].map(([, layers, by]) => [Number(layers), Number(by)]), house = Object.values(BUILDING_CHUNKS[language]).join('\n');
+    assert.deepEqual([spread(after), spread(house)], [[[LAYERS, SPREAD]], [[LAYERS, SPREAD]]], language);
   }
 });
 

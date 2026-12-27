@@ -45,8 +45,10 @@ fn acHeight(world: vec3f) -> f32 {
 // Paint, paving and lawns lie only 2 mm to 6 cm above each other. That is enough
 // on two huge flat triangles; on hills made of many small ones a far-away road
 // would flicker through its own markings. So the thin layers spread out a little
-// with their distance: four times as far apart at a hundred units.
-const LAYERS = .06, SPREAD = .04;
+// with their distance: four times as far apart at a hundred units. What stands
+// higher moves up as far as the uppermost layer. Houses do the same in their own
+// shader: a paved floor would part from the top of the steps before it otherwise.
+export const LAYERS = .06, SPREAD = .04;
 
 // The engine's own line that turns a place in the world into a place on the
 // screen, and ours. Shadow maps are drawn from the light on the flat plane.

@@ -2,6 +2,7 @@ import { besides, wallFrom, wallsOf } from './building-shapes.js';
 import { studentRooms } from './house-student.js';
 import { wingGallery, wingYard } from './house-student-yard.js';
 import { mix } from './library-frame.js';
+import { LEVEL } from './road-tools.js';
 import { BOLLARDS, BOX, CLOSED, COURT, COURT_STEPS, courtLine, CURVE, curveLine, DECK as TERRACE, EDGE, END_WALL, FAN, FLOOR, GLASS, GLASS_DOOR, LAMPS, LOW_WALL, PAPERED, PILLAR, PLANTER, RAIL, RAILS, RAMP, seatOf, SHOP_PIERS, SIDE_STAIR, SQUARE, STAIR, SUNK, TABLES, YARD_WALL } from './student-front.js';
 import { CORNER, PIERS, spiralAt, TIER, WALLS } from './student-hall.js';
 import { CREAM, hallKit, INSIDE, SHADED, SOFFIT, STEP, WHITE, cream, stone, white } from './student-kit.js';
@@ -89,12 +90,14 @@ function shops(s, { ringOf, line, linesOf, box }) {
   for (const [a, b] of [[CLOSED[1], CLOSED[0]], [CLOSED[0], [28.6, 11.45]], [[-31.2, -3.9], [-31.2, 3.1]], [[-29.6, -3.9], [-31.2, -3.9]]]) s.wall(line(a, b), LOW - .05, low, { color: INSIDE, open: .75 });
   for (const x of [-8, -3, 3, 8, 15, 21, 27]) box(x - .36, x + .36, 11, 11.45, LOW - .05, low, { ...stone, lid: false, open: .8 });
   s.wall(line([-4.72, 26.05], [-14.8, 25.72]), DEEP, low, YELLOWISH);
+  // Beyond the glass one sees that wall from behind as well, and its end.
+  for (const [a, b] of [[[-14.8, 25.6], [-12.4, 25.6]], [[-14.8, 25.72], [-14.8, 25.6]]]) s.wall(line(a, b), LOW - .05, low, YELLOWISH);
 }
 
 /** Every flight of steps: the curved one down to the shops, the low ones before the court, the broad stair, the fan, the stair beside the tall end. */
 function steps(s, kit) {
   const { line, flight, box } = kit, pale = { color: '#e0dccf' }, grey = { color: STEP }, { sides: [near, far], rest, head, flight: { many } } = STAIR, P = spiralAt;
-  stairsBetween(s, kit, curveLine, CURVE.many, SQ, LOW, pale);
+  stairsBetween(s, kit, curveLine, CURVE.many, SQ + LEVEL.paving, LOW, pale);                      // from the top of the band before them
   stairsBetween(s, kit, k => courtLine(k * COURT_STEPS.run), COURT_STEPS.many, YARD, SQ, grey);
   stairsBetween(s, kit, k => FAN.high.map((p, i) => p.map((v, n) => v + (FAN.low[i][n] - v) * k / (FAN.many - 1))), FAN.many, DECK, YARD, grey);
   flight([P(rest, near), P(rest, far)], [P(head, near), P(head, far)], many, YARD, DECK, grey);

@@ -3,7 +3,7 @@ import { block, Shell } from './building-shapes.js';
 import { westSide } from './house-stand.js';
 import { WHITE } from './house-kit.js';
 import { FRAMES } from './plane-avenue.js';
-import { avenueHeight, CAGE, CHEEK, climbHeight, CLIMB, footHeight, HEDGES, isOldStand, LOW_STEPS, pavedHeight, RIM, rowHeight, SLOPE_TOP, SOUTH_END, STAND, standAt, standSurface } from './north-stand.js';
+import { avenueHeight, CAGE, CHEEK, climbHeight, CLIMB, footHeight, HEDGES, isOldStand, LOW_STEPS, PAVED_TO, pavedHeight, RIM, rowHeight, SLOPE_TOP, SOUTH_END, STAND, standAt, standSurface } from './north-stand.js';
 import { BALL_NETS, CAGES, COURTS, FENCES, FLOOR, HARD_COURTS, HOUSES, inCourts, inStadium, LAWN_COURTS, PITCH, SHELTERS, side, SMALL, STAND as COVERED, TENNIS_HALF, TERRACES, TERRACE_ACROSS } from './sports-ground.js';
 import { bar, DARK, fence, floodlight, goal, lamp, panel, ridge, stake, STONE, WIRE } from './sports-kit.js';
 import { isOldWest, WEST_CAGE, WEST_FENCES, westSurface } from './stadium-west.js';
@@ -139,11 +139,12 @@ function containers(s, lift) {
 
 /** The upright parts of the stand north of the courts and of the ground beside it, whose level parts are ground (stand-plan.js), and what is left of the walls around the stadium. Heights count from the floor of the courts. */
 function northStand(s) {
-  const RISER = '#cbc4b4', KERB = '#dcd8cc', CONCRETE = '#cfcabd', at = [0, 13.6, 39.7, 40.9, 42.2, 46.24, STAND.to];
+  const RISER = '#cbc4b4', KERB = '#dcd8cc', CONCRETE = '#cfcabd', at = [0, 4.5, 9, 13.6, 20, 26, 33, 39.7, 40.9, 42.2, 46.24, 52, 58, STAND.to], DEEP = .3;     // so far walls go on below the floor before them: far away the two are not raised quite alike
   for (let k = 1; k <= STAND.rows; k++) {
     const out = STAND.foot + (k - 1) * STAND.run, wall = side(standAt(0, out), standAt(1, out));
-    for (let i = 1; i < at.length; i++) { const [a, b] = [at[i - 1], at[i]]; s.shape(wall, [[a, rowHeight(a, k - 1)], [b, rowHeight(b, k - 1)], [b, rowHeight(b, k)], [a, rowHeight(a, k)]], { color: RISER }); }
+    for (let i = 1; i < at.length; i++) { const [a, b] = [at[i - 1], at[i]]; s.shape(wall, [[a, rowHeight(a, k - 1) - DEEP], [b, rowHeight(b, k - 1) - DEEP], [b, rowHeight(b, k) + .02], [a, rowHeight(a, k) + .02]], { color: RISER }); }
   }
+  ridge(s, standAt(0, 0), standAt(0, 5.2), [[0, .05], [.7, 1.08], [1, 1.55]], -.1, .06, KERB);            // the slope beside them lies higher
   // The planes of the avenue stand in square stone frames on its upper edge.
   const upper = side(standAt(0, FRAMES.out), standAt(1, FRAMES.out));
   for (const a of FRAMES.at) {
@@ -157,7 +158,7 @@ function northStand(s) {
 
   // The slope west of it: a wall at its lower end, and bollards along its upper edge.
   const [[a0, o0], [a1, o1]] = CHEEK, end = SLOPE_TOP.at(-1);
-  ridge(s, standAt(a0, o0), standAt(a1, o1), [[0, RIM + .1], [1, RIM + .1]], 0, .08, STONE); ridge(s, standAt(a1, o1), standAt(end[0], end[1]), [[0, RIM + .1], [1, RIM + .04]], .3, .08, STONE);
+  ridge(s, standAt(a0 + .09, o0 - .13), standAt(a1, o1), [[0, RIM + .1], [1, RIM + .1]], -.1, .08, STONE); ridge(s, standAt(a1, o1), standAt(end[0], end[1]), [[0, RIM + .1], [1, RIM + .04]], .3, .08, STONE);
   for (let k = 0, left = 1.5, i = 1; k < 9 && i < SLOPE_TOP.length; k++, left += 1.42) {
     let [p, q] = [SLOPE_TOP[i - 1], SLOPE_TOP[i]], long = Math.hypot(q[0] - p[0], q[1] - p[1]);
     while (left > long && ++i < SLOPE_TOP.length) { left -= long; [p, q] = [SLOPE_TOP[i - 1], SLOPE_TOP[i]]; long = Math.hypot(q[0] - p[0], q[1] - p[1]); }
@@ -168,11 +169,12 @@ function northStand(s) {
 
   // Three low steps up to the pitches, the wall that goes down with the ground at their southern end, the kerb beside the way up to the road.
   const { at: [first, second, third], from, to } = LOW_STEPS;
-  [first, second, third].forEach((v, k) => s.wall(side(inStadium(to, -v), inStadium(from, -v)), CAGE * k / 3, CAGE * (k + 1) / 3, { color: '#a08a80' }));
+  [first, second, third].forEach((v, k) => s.wall(side(inStadium(to, -v), inStadium(from, -v)), CAGE * k / 3 - DEEP, CAGE * (k + 1) / 3, { color: '#a08a80' }));
   for (const u of [from, to]) ridge(s, inStadium(u, -.8), inStadium(u, -1.6), [[0, .06], [.18, .1], [.82, CAGE + .05], [1, CAGE + .05]], -.05, .1, KERB);
   ridge(s, inStadium(SOUTH_END, -.05), inStadium(from, -.05), [0, .2, .4, .6, .8, 1].map(t => [t, pavedHeight(SOUTH_END + (from - SOUTH_END) * t, -.05) + .1 * (1 - t)]), 0, .06, STONE);
-  const kerb = (CLIMB.from + 2.9) / (CLIMB.to + .25 + 2.9), high = climbHeight(CLIMB.us[1], CLIMB.to);
-  ridge(s, inStadium(CLIMB.us[1] + .1, -2.9), inStadium(CLIMB.us[1] + .1, CLIMB.to + .25), [[0, CAGE + .1], [kerb, CAGE + .1], [1, high + .08]], CAGE - .1, .1, KERB);
+  ridge(s, inStadium(SOUTH_END, PAVED_TO), inStadium(from, PAVED_TO), [[0, .64], [.47, .64], [.7, .37], [.86, .31], [1, .3]], 0, .06, KERB);      // the lawn beside it lies higher, then lower
+  const kerb = (CLIMB.from + 2.9) / (CLIMB.to + 2.9), high = climbHeight(CLIMB.us[1], CLIMB.to);
+  ridge(s, inStadium(CLIMB.us[1] + .1, -2.9), inStadium(CLIMB.us[1] + .1, CLIMB.to), [[0, CAGE + .1], [kerb, CAGE + .1], [1, high + .08]], CAGE - .1, .1, KERB); ridge(s, inStadium(CLIMB.us[0], CLIMB.from), inStadium(CLIMB.us[0], CLIMB.to), [[0, CAGE], [1, high + .08]], CAGE - .1, .06, KERB);
   for (const u of [78.4, 79.7]) s.post(side(inStadium(u, -25), inStadium(u + 1, -25)), 0, 0, [high - .15, high + .45], .055, { color: '#444b4f', sides: 6 });
   s.raise = CAGE * 64;
   const row = side(standAt(41.9, -3.9), standAt(43.6, -7.9));                       // yellow bicycles for hire
@@ -180,7 +182,7 @@ function northStand(s) {
   s.raise = 0;
 
   // The walls that are left, and the stairs the game has through them in the east.
-  for (const { id, polygon } of SPORTS_COLLIDERS) if (!isOldStand({ id }) && !isOldWest({ id })) s.body(polygon, 0, 1, { color: STONE, style: 'slabs', bay: 2.4 });
+  for (const { id, polygon } of SPORTS_COLLIDERS) if (!isOldStand({ id }) && !isOldWest({ id })) s.body(polygon, -DEEP, 1, { color: STONE, style: 'slabs', bay: 2.4 });
   for (const { frame, u, width, run, steps } of SPORTS_SIDE_ENTRIES.slice(0, 1)) for (let k = 0; k < steps; k++) {
     const [near, far] = [k, k + 1].map(n => -run * n / steps), half = width / 2;
     s.body([frame.at(u - half, far), frame.at(u + half, far), frame.at(u + half, near), frame.at(u - half, near)], 0, RIM * (1 - k / steps), { color: '#d9d4c7' });

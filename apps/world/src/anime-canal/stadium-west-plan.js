@@ -21,7 +21,7 @@ export function stadiumWest(s) {
   // The pitch is as low as the stadium, so today's ground gives way above it.
   const { us, vs } = WEST_CAGE;
   s.hole(box(us, [vs[0] - .05, vs[1]]));
-  s.shaped(() => 0, () => { s.area(SPORT.cage, box(us, [vs[0] - .05, vs[1]])); smallPitch(s, inStadium, us, [vs[0], vs[1]], 2.3); }, { layers: true });
+  s.shaped(() => -.034, () => { s.area(SPORT.cage, box(us, [vs[0] - .05, vs[1]])); smallPitch(s, inStadium, us, [vs[0], vs[1]], 2.3); }, { layers: true });
 
   // Six steps; the last one is the pavement.
   const { foot, run, many, parts } = WEST_STEPS, last = parts.length - 1;

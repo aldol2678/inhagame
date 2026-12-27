@@ -19,13 +19,14 @@ const SKYLINE = `
     color = mix(color, far, smoothstep(.25, .75, line.a));
   }
 `;
-/** Over the far town (far-town.js) two rows of hills close it, the farther one paler. They sink as one rises. */
+/** Over the far town (far-town.js) two rows of hills close it, the farther one paler. They sink as one rises. Farther down the sky shows only through hairlines between two pieces of ground, so it has the colour of ground there. */
 const HILLS = `
   if (elevation < 3.0) {
     vec2 ridge = texture2DLod(uAcHills, vec2(turn + .0014, .5), 0.0).rg * 1.992 - .3 - view_position.y * vec2(.0115, .0048) - elevation;
     float soft = uAcSkyLod.z * 40.0;
     color = mix(color, mix(uAcLeafDark, haze, .80), smoothstep(-soft, soft, ridge.y));
     color = mix(color, mix(uAcLeafDark, haze, .64), smoothstep(-soft, soft, ridge.x));
+    color = mix(color, mix(uAcLeafDark, uAcWallLit, .4), acFall(-9.0, -5.0, elevation));
   }
 `;
 

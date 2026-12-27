@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { STUDENT_BACK_GATE_WALK } from '../src/back-approach-layout.js';
 import { OBSTACLES } from '../src/campus-layout.js';
-import { WALK_SHAPE } from '../src/player-dimensions.js';
+import { HUMAN_HEIGHT, WALK_SHAPE } from '../src/player-dimensions.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
 import { peopleGroundHeight, roadviewGroundHeight } from '../src/roadview-layout.js';
 import { studentCampusGroundHeight, studentCampusStep } from '../src/student-center-runtime.js';
@@ -12,10 +12,10 @@ import { cameraSafeFraction, campusObstacles, canOccupy, moveAroundObstacles, re
 // 학생회관 in the look: a house, a front, stairs and a yard of its own around the rooms that people walk through in the game.
 const { pc, app } = await nullApp();
 const load = name => import(`../src/anime-canal/${name}.js`);
-const [{ hallAt, hallOf, spiralAt: P, TIER }, front, { OPENINGS, STAIR_WAY, yardSolids }, { builtSolids, createSolids, keptSolids }, { atlasLayers }, { loadLiftField }, { hillLift }, { within }, { leadAround }, { drawHouse, ON_FLAT }, { collectGround }, { ROAD_ZONES }, { Sheets }, { finish }, { CampusChunkRenderer }, { RenderChunkRegistry }] = await Promise.all([
-  load('student-hall'), load('student-front'), load('student-yard'), load('solids'), load('atlas'), load('lift'), load('raised-ground'), load('real-map'), load('people-ways'), load('building-plans'), load('ground-tiles'), load('road-plan'), load('road-tools'), load('steps'),
+const [{ hallAt, hallOf, spiralAt: P, TIER }, front, { OPENINGS, STAIR_WAY, yardSolids }, { builtSolids, createSolids, keptSolids }, { atlasLayers }, { loadLiftField }, { hillLift }, { within }, { leadAround }, { drawHouse, ON_FLAT }, { collectGround }, { layRoads }, { LEVEL }, { CampusChunkRenderer }, { RenderChunkRegistry }] = await Promise.all([
+  load('student-hall'), load('student-front'), load('student-yard'), load('solids'), load('atlas'), load('lift'), load('raised-ground'), load('real-map'), load('people-ways'), load('building-plans'), load('ground-tiles'), load('road-plan'), load('road-tools'),
   import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js')]);
-const { atHall, beforeRooms, COURT, DECK, FLOOR, FLOORS, hallGround, hallLift, isOldStudent, passage, SQUARE, studentOutline, studentSolids, SUNK } = front;
+const { atHall, beforeRooms, COURT, CURVE, DECK, FLOOR, FLOORS, hallGround, hallLift, isOldStudent, passage, SQUARE, studentOutline, studentSolids, SUNK } = front;
 const reaches = ({ polygon }, r = 66) => polygon?.some(({ x, z }) => Math.hypot(x - 150, z - 10) < r) ?? false;
 const today = OBSTACLES.filter(solid => reaches(solid)), look = [...keptSolids(OBSTACLES), ...builtSolids()].filter(solid => reaches(solid));
 
@@ -95,21 +95,28 @@ const RAMP = 'ramp_\\w+', of = (...names) => new RegExp(`^student_hall_(${names.
   wing_stair: /^student_yard_(stair_\w+|landing|side)$|^student_hall_gallery_flight_\d$/, porch: /^student_yard_(front|gallery|end|side|landing|panel|stair_\w+)$|^student_hall_(east|gallery\w*|pillar_\d)$|^student:PondLeftWingColumn/
 };
 
-test('every floor before the house is free but for what stands on it, and what is drawn is what one stands on', () => {
-  // The ground as it is drawn there, and every floor and tread of the house itself.
+let known = null;
+/** The ground as it is drawn there, above the hills, and every face of the house with its front: the three corners and the side it shows. */
+function facesThere() {
+  if (known) return known;
   const campus = new pc.Entity('CampusCoordinateFrame'); campus.setLocalScale(1, 1, -1); app.root.addChild(campus);
-  const { base } = new CampusChunkRenderer(app, campus, new RenderChunkRegistry()), ground = collectGround(base), sheets = new Sheets(ground); ROAD_ZONES.studentFront(sheets);
-  const cells = new Map(), key = (x, z) => `${Math.floor(x)} ${Math.floor(z)}`;
+  const { base } = new CampusChunkRenderer(app, campus, new RenderChunkRegistry()), { faces } = layRoads(collectGround(base)), near = (x, z) => Math.hypot(x - 145, z - 12) < 48, ground = [], house = [];
+  for (let t = 0; t < faces.count; t++) { const corners = Array.from(faces.corners.subarray(t * 9, t * 9 + 9)); if (near(corners[0], corners[2])) ground.push({ corners, normal: Array.from(faces.normals.subarray(t * 3, t * 3 + 3)) }); }
+  for (const [id, own] of [['bldg_07', FLOOR], ['bldg_07_front', 0]]) {
+    const { position: p, normal, index } = drawHouse(id);
+    for (let t = 0; t < index.length; t += 3) house.push({ corners: [0, 1, 2].flatMap(n => { const k = index[t + n] * 3; return [p[k], p[k + 1] + own, p[k + 2]]; }), normal: Array.from(normal.slice(index[t] * 3, index[t] * 3 + 3)) });
+  }
+  return known = { ground, house };
+}
+
+test('every floor before the house is free but for what stands on it, and what is drawn is what one stands on', () => {
+  const { ground, house } = facesThere(), cells = new Map(), key = (x, z) => `${Math.floor(x)} ${Math.floor(z)}`;
   const add = (corners, lifted = false) => {
     const [a, , c, d, , f, g, , i] = corners, size = (d - a) * (i - c) - (f - c) * (g - a); if (Math.abs(size) < 1e-7) return;
     for (let x = Math.floor(Math.min(a, d, g)); x <= Math.max(a, d, g); x++) for (let z = Math.floor(Math.min(c, f, i)); z <= Math.max(c, f, i); z++) { const k = `${x} ${z}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push({ corners, size, lifted }); }
   };
-  const { faces } = finish(sheets.overSteps(ground, field.heightAt)), near = (x, z) => Math.hypot(x - 145, z - 12) < 48;
-  for (let t = 0; t < faces.count; t++) { const c = Array.from(faces.corners.subarray(t * 9, t * 9 + 9)); if (near(c[0], c[2])) add(c, true); }
-  for (const [id, own] of [['bldg_07', FLOOR], ['bldg_07_front', 0]]) {
-    const { position: p, normal, index } = drawHouse(id);
-    for (let t = 0; t < index.length; t += 3) if (normal[index[t] * 3 + 1] > .8) add([0, 1, 2].flatMap(n => { const k = index[t + n] * 3; return [p[k], p[k + 1] + own, p[k + 2]]; }));
-  }
+  for (const { corners } of ground) add(corners, true);
+  for (const { corners, normal } of house) if (normal[1] > .8) add(corners);
   /** The highest thing drawn at a place up to a height. */
   const topAt = (x, z, most) => {
     const lift = field.heightAt(x, z); let best = -Infinity;
@@ -129,12 +136,57 @@ test('every floor before the house is free but for what stands on it, and what i
         for (const { id } of stop) assert.match(id, STANDS[name], `${name}: ${id} at ${u}, ${v}`);
         if (stop.length) continue;
         free++;
-        const top = topAt(x, z, high + .3);
+        const top = topAt(x, z, high + .3), over = topAt(x, z, high + HUMAN_HEIGHT);
         assert.ok(Math.abs(top - high) < .11, `${name}: feet at ${high.toFixed(2)}, drawn ${top.toFixed(2)} at ${u}, ${v}`);
+        assert.ok(over < high + .3, `${name}: feet at ${high.toFixed(2)}, and something level hangs before the knees or the head, ${over.toFixed(2)} high, at ${u}, ${v}`);
       }
       assert.ok(free > many * (['outer', 'inner', 'sill'].includes(name) ? 0 : ['turn', 'bend', 'side'].includes(name) ? .2 : .5), `${name}: ${free} of ${many} places`);
     }
   });
+  // Between the rooms of the game, the way before them and the passage no finger's breadth is without a floor.
+  for (const [[a, b], [c, d]] of [[[-14.6, 3], [-14.6, 14]], [[-8, 3], [-8, 11]], [[5, 3], [5, 11]], [[20, 3], [20, 11]], [[27, 3], [27, 11]], [[24, 10], [34, 10]], [[24, 7.6], [34, 7.6]]]) for (let k = 0, many = Math.hypot(c - a, d - b) / .02; k < many; k++) {
+    const u = a + (c - a) * k / many, v = b + (d - b) * k / many, { x, z } = hallAt(u, v), top = topAt(x, z, SUNK + .1);
+    assert.ok(Math.abs(top - SUNK) < .06, `the floor ${top.toFixed(3)} high at ${u.toFixed(2)}, ${v.toFixed(2)}`);
+  }
+});
+
+test('whoever stands on the sunken walk sees no gap between its floors, walls and steps', () => {
+  const { ground, house } = facesThere(), RAD = Math.PI / 180, eye = SUNK + .8, gaps = [];
+  const faces = [...ground.map(({ corners, normal }) => ({ corners: corners.map((v, k) => k % 3 === 1 ? v + field.heightAt(corners[k - 1], corners[k + 1]) : v), normal })), ...house];
+  for (const [u, v] of [[-14.4, 24.4], [-13.9, 21.5], [-15.3, 16.5], [-18.6, 11.4], [-24, 7.4], [-30, 5], [-33.9, 4.2], [-17.6, 24.6], [-19, 25.2], [-9.6, 9], [12, 9]]) {
+    const { x, z } = hallAt(u, v);
+    for (let turn = .4; turn < 360; turn += 3) {
+      // Everything along one direction, as lines on the upright plane through it: how far away and how high they begin and end.
+      const dx = Math.sin(turn * RAD), dz = Math.cos(turn * RAD), lines = [];
+      for (const { corners, normal } of faces) {
+        const off = [0, 3, 6].map(k => (corners[k] - x) * dz - (corners[k + 2] - z) * dx);
+        if (off[0] < 0 === off[1] < 0 && off[1] < 0 === off[2] < 0) continue;
+        const ends = [0, 1, 2].flatMap(k => {
+          const n = (k + 1) % 3; if (off[k] < 0 === off[n] < 0) return [];
+          const t = off[k] / (off[k] - off[n]), [px, py, pz] = [0, 1, 2].map(m => corners[k * 3 + m] + (corners[n * 3 + m] - corners[k * 3 + m]) * t);
+          return [[(px - x) * dx + (pz - z) * dz, py - eye]];
+        });
+        if (ends.length === 2 && Math.max(ends[0][0], ends[1][0]) > 0) lines.push({ ends, level: normal[1], facing: normal[0] * dx + normal[2] * dz });
+      }
+      for (let down = 2.5; down < 60; down += down < 20 ? .5 : 2) {
+        const fall = Math.tan(down * RAD), seen = lines.some(({ ends: [[a, p], [b, q]], level, facing }) => {
+          const above = p + a * fall, below = q + b * fall;
+          return facing < level * fall && above > -1e-6 !== below > 1e-6 && a + (b - a) * above / (above - below) > 0;
+        });
+        if (!seen) gaps.push(`from ${u}, ${v} towards ${[1, 2, 4].map(d => { const at = hallOf(x + dx * d, z + dz * d); return at.map(n => n.toFixed(1)).join(', '); }).join(' / ')}, ${down} degrees down`);
+      }
+    }
+  }
+  assert.deepEqual(gaps, []);
+});
+
+test('the uppermost of the curved steps ends at the band before them, not below it', () => {
+  const { position: p } = drawHouse('bldg_07_front');
+  for (const place of CURVE.high) {
+    const { x, z } = hallAt(...place); let top = -Infinity;
+    for (let k = 0; k < p.length; k += 3) if (Math.hypot(p[k] - x, p[k + 2] - z) < .01 && p[k + 1] < SQUARE + .2) top = Math.max(top, p[k + 1]);
+    assert.ok(Math.abs(top - field.heightAt(x, z) - LEVEL.paving) < .003, `${top - field.heightAt(x, z)} above the hills at ${place}`);
+  }
 });
 
 test('the walls that are drawn beside these floors are walls', () => shown(() => {

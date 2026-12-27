@@ -106,7 +106,7 @@ const within = (at, [low, high]) => at >= low && at <= high, slope = ([from, hig
 /** Steps are walked as slopes; what is drawn has the slope in the middle of every tread. */
 export const stairLevel = (u, b) => slope([CLIMB.top, FLOOR], [CLIMB.foot, lowerRoad(u)], b);
 export const bridgeLevel = (u, b) => slope([BRIDGE.end, BRIDGE.deck], [within(u, BRIDGE.ramp) ? BRIDGE.out : BRIDGE.head, SQUARE], b);
-export const gardenStairs = (u, b) => slope([PATH.foot, PATH.low], [PATH.head, lowerRoad(u)], b);
+export const gardenStairs = (u, b) => slope([PATH.foot, PATH.low + .13], [PATH.head, lowerRoad(u) - .08], b);
 const onBridge = (u, b) => within(u, BRIDGE.sides) && b > BRIDGE.house && b < (within(u, BRIDGE.ramp) ? BRIDGE.out : BRIDGE.head);
 const STEP = .6;                       // whoever stands this little below the bridge stands on it
 /** The height of whatever is raised above the hills, or null. Below the bridge people walk on the ground: `feet()` tells how high they are. */

@@ -50,6 +50,14 @@ export const curve = ([x, z], radius, from, to, steps = 8) => Array.from({ lengt
   return [x + Math.cos(a) * radius, z + Math.sin(a) * radius];
 });
 
+/** A simple ring as triangles. */
+const cutUp = ring => { const corners = triangulatePolygon(ring.map(point)).map(k => ring[k]); return corners.flatMap((_, k) => k % 3 ? [] : [corners.slice(k, k + 3)]); };
+/** A simple ring as convex ones, which is all that `parted` knows: itself if it turns to the same side at every corner, else triangles. */
+const convex = ring => {
+  const turns = ring.map((p, i) => { const [q, r] = [1, 2].map(k => ring[(i + k) % ring.length]); return (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]); });
+  return Math.min(...turns) > -1e-6 || Math.max(...turns) < 1e-6 ? [ring] : cutUp(ring);
+};
+
 const RINGS = new WeakMap();
 /** What `parted` asks a ring again and again: which way it turns and the box around it. */
 function knownRing(ring) {
@@ -271,19 +279,19 @@ export class Sheets {
     return this.rows.get(key);
   }
 
-  /** Leaves the ground out inside a convex ring, today's and the sheets, because something else is drawn there. */
-  hole(ring) { this.holes.push({ ring }); }
+  /** Leaves the ground out inside a simple ring, today's and the sheets, because something else is drawn there. */
+  hole(ring) { for (const piece of convex(ring)) this.holes.push({ ring: piece }); }
 
   /** Gives ground of one paint, today's and sheets that lie as deep, another one inside a simple ring. */
   repaint(ring, from, to) {
-    const corners = triangulatePolygon(ring.map(point)).map(k => ring[k]), was = this.row(from), will = this.row(to);
-    for (let k = 0; k < corners.length; k += 3) this.holes.push({ ring: corners.slice(k, k + 3), was, will });
+    const was = this.row(from), will = this.row(to);
+    for (const piece of cutUp(ring)) this.holes.push({ ring: piece, was, will });
   }
 
   /** Takes the same ground of some paints away inside a simple ring, because it is laid anew elsewhere or not there at all. */
   clear(ring, paints) {
-    const corners = triangulatePolygon(ring.map(point)).map(k => ring[k]);
-    for (const was of paints.map(paint => this.row(paint))) for (let k = 0; k < corners.length; k += 3) this.holes.push({ ring: corners.slice(k, k + 3), was, will: null });
+    const pieces = cutUp(ring);
+    for (const was of paints.map(paint => this.row(paint))) for (const piece of pieces) this.holes.push({ ring: piece, was, will: null });
   }
 
   /** The ground between two rings with the same number of corners. */

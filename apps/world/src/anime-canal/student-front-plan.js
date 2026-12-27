@@ -36,14 +36,16 @@ function walk(s) {
     [[-15.6, 23.3], [-11.7, 23.3], [-11.7, 25.75], [-15.6, 25.75]], [[-15.6, 23.45], [-15.6, 25.75], [-18.3, 25.75], [-18.3, 27.4], [-19.5, 26.8], [-20.1, 25.4], [-19.6, 24], [-18.3, 23.45]],
     [[-18.3, 25.75], [-18.3, 29.2], [-9.4, 29.1], [-9.4, 25.75]], [[-9.4, 25.75], [-9.4, 29.1], [-5.5, 25.8]],
     // The way before the rooms: beyond its wall the hills already rise to the square.
-    [[-13.2, 12.3], [-13.2, 6.6], [28.6, 6.6], [28.6, 12.3]]
+    [[-13.2, 12.3], [-13.2, 6.6], [27.9, 6.6], [27.9, 12.3]]
   ]) s.hole(field(ring));
   // The band at the edge of the square, with yellow strips near the ramp.
   s.area(BANDED, field([...BAND, ...[...high].reverse()]), LEVEL.paving);
   for (const line of [beside(high.slice(0, 5), .55), beside(high.slice(0, 5), 1.45), beside(BAND.slice(0, 4), .6)]) s.line(field(line), YELLOW);
   on(s, 'sunk', () => {
-    s.area(WALK, field([[-15.6, 25.75], [-15.6, 23.3], ...low, ...[...DRIP].reverse()]));
-    s.area(SHADED, field([...DRIP, ...[...back].reverse(), [-11.7, 25.75]])); s.area(SHADED, field([[-12.3, 13.9], [-13.3, 11.8], [-17.7, 6.1], [-17.7, 5.9], [-15.2, 6.55], [9.45, 6.55], [9.45, 4.55], [28.6, 4.55], [28.6, 11.6], [-12.3, 11.6]]));
+    s.area(SHADED, field([[-15.6, 25.75], [-15.6, 23.3], ...low, ...[...back].reverse(), [-11.7, 25.75]]));
+    s.area(WALK, field([[-15.6, 25.75], [-15.6, 23.3], ...low, ...[...DRIP].reverse()]), LEVEL.lot);
+    // It lies a finger higher than the floors of the rooms and reaches over their edges, so that nobody looks through under it.
+    s.area(SHADED, field([[-12.3, 13.9], [-13.3, 11.8], [-17.7, 6.1], [-17.7, 5.4], [-15.2, 6], [9, 6], [9, 4], [28.6, 4], [28.6, 11.6], [-12.3, 11.6]]));
     s.line(field(beside(low.slice(2, 9), -.55)), YELLOW);
   }, { sink: LEVEL.road - .005 });
   for (const name of ['outer', 'turn', 'inner', 'bend']) on(s, name, () => s.area(PAINT.slab, field(FLOORS[name].ring)), { fold: false });
@@ -86,7 +88,7 @@ function stairs(s) {
  * Along the lane the bank behind the rooms lies under leaves.
  */
 function yard(s) {
-  s.area(PAINT.concrete, field([[28.7, 15.6], [38.4, 15.6], [38.4, 1.4], [41.7, 1.4], [41.7, -4.9], [30.7, -4.9], [30.7, -23.4], [29.3, -25.1], [.6, -25.1], [.6, -22.4], [28.7, -22.4]]), LEVEL.paving);
+  s.area(PAINT.concrete, field([[28, 15.6], [38.4, 15.6], [38.4, 1.4], [41.7, 1.4], [41.7, -4.9], [30.7, -4.9], [30.7, -23.4], [29.3, -25.1], [.6, -25.1], [.6, -22.4], [28, -22.4]]), LEVEL.paving);
   s.area(PAINT.lot, field(BEHIND_WING), LEVEL.lot); s.area(PAINT.lane, field([[29.6, -25], [30.6, -33.6], [23.3, -33.2], [23.3, -25]]), LEVEL.lot);
   s.area(PAINT.leaves, field([[-28.3, -28.4], [-28.3, -29.9], [23.3, -33.3], [23.3, -28.9], [-19.8, -28.9], [-20.6, -28.4]]), LEVEL.paving);
   const wall = along(at([29.3, -24.2]), at([44.4, -6.5]));

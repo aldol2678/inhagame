@@ -82,7 +82,7 @@ export const RAMP = Object.freeze({
 /** Where the ramp lies half way: at the end of the outer lane, and of the inner one. */
 const TURN = 3.07, BEND = 2.9;
 /** The glass of the shops with the door between its second and third place, in the middle of two of the piers before it. */
-export const GLASS = freeze([[-12.5, 25.6], [-12.35, 17.8], [-15.66, 11.7], [-16.77, 9.64], [-17.5, 8.3], [-27.5, 3.65], [-35, 2.8]]), GLASS_DOOR = 2;
+export const GLASS = freeze([[-12.5, 25.6], [-12.35, 17.8], [-15.66, 11.7], [-16.77, 9.64], [-17.5, 8.3], [-27.5, 3.65], [-35.25, 2.77]]), GLASS_DOOR = 2;
 export const SHOP_PIERS = freeze([[-13.1, 21.7], [-13.7, 17.3], [-16.2, 13.3], [-19.1, 9.6], [-22.4, 6.8], [-26.6, 4.9], [-31, 3.9]]);
 /** Under the round part of the terrace the ground is closed. */
 export const CLOSED = [[-12.35, 11.45], [-12.35, 17.8], [-12.5, 25.6], P(8.6, 8.4), P(1.2, 8.4), P(1.2, .3), P(-12.6, .3), [16, 11.45]];
@@ -149,7 +149,7 @@ export const FLOORS = floors({
   outer: [[[-18.3, 27.4], [-18.3, 29.2], [-9.4, 29.1], [-10.4, 27.6]], x => mix(SQUARE, TURN, clamp((x + 18.3) / 7.9))],
   turn: [[[-10.4, 25.7], [-10.4, 27.6], [-9.4, 29.1], [-5.5, 25.8]], () => TURN],
   inner: [[[-10.4, 25.7], [-10.4, 27.6], [-18, 27.4], [-18, 25.7]], x => mix(BEND, TURN, clamp((x + 18) / 7.6))],
-  bend: [[[-18, 27.4], [-19.5, 26.8], [-20.1, 25.4], [-19.6, 24], [-18.3, 23.4], [-15.5, 23.4], [-15.5, 25.7], [-18, 25.7]], x => mix(SUNK, BEND, clamp((-15.5 - x) / 3.5))],
+  bend: [[[-18, 27.4], [-19.5, 26.8], [-20.1, 25.4], [-19.6, 24], [-18.3, 23.4], [-15.5, 23.4], [-15.5, 25.7], [-18, 25.7]], x => mix(SUNK, BEND, clamp((-15.5 - x) / 2.5))],
   court: [[P(LOW, far), P(LOW, near), ...COURT_EDGE.slice(2), [38.2, 26.8], [28.6, 26.8], [28.6, 24], [23.7, 24], ...[...FAN.low].reverse(), P(.6, -.4), P(rest, -.4), P(rest, near), P(rest, far)], () => COURT],
   courtSteps: [[...COURT_EDGE, ...courtLine(REACH).reverse()], (x, z) => climb(awayFrom(COURT_EDGE, x, z), COURT_STEPS, COURT, SQUARE)],
   stair: [[P(rest, far), P(rest, near), P(head, near), P(head, far)], (x, z) => climb(rest - spiralOf(x, z)[0], STAIR.flight, COURT, DECK)],

@@ -78,7 +78,7 @@ export function hallTerraces(s) {
   s.shape(mark, Array.from({ length: 14 }, (_, k) => [mark.length / 2 + Math.cos(k * Math.PI / 7) * .27, deck + 1.35 + Math.sin(k * Math.PI / 7) * .27]), { color: WHITE, out: .03 });
 
   // The stair at the end of the path beside the house.
-  climb(PATH.sides, PATH.foot, PATH.head, PATH.steps, gardenStairs, PATH.low - .2);
+  climb(PATH.sides, PATH.foot, PATH.head, PATH.steps, (u, b) => gardenStairs(u, b) + (b < PATH.head ? 0 : .12), PATH.low - .2);
   for (const u of PATH.sides) { const line = spread([[u, PATH.foot - .1], [u, PATH.head + .05]], .6), rim = (_, b) => gardenStairs(u, b) + .13; slab(line, .11, buried, rim, { color: PALE }); rail(line, rim, .42); }
 
   // On the terraces: pergolas with seats, round white tables, benches, a pyramid of glass and a block of stone.

@@ -1,4 +1,4 @@
-import { LIFT_GLSL, LIFT_WGSL } from './lift-shader.js';
+import { LAYERS, LIFT_GLSL, LIFT_WGSL, SPREAD } from './lift-shader.js';
 import { ANIME_CANAL_SURFACES as C } from './palette.js';
 import {
   glColor, LIT_AMBIENT_GLSL, LIT_AMBIENT_WGSL, LIT_DIFFUSE_GLSL, LIT_DIFFUSE_WGSL, LIT_GLSL, LIT_WGSL, wgColor, wgTexture
@@ -16,6 +16,9 @@ import {
 // smaller than a pixel turns into its mean colour, so nothing flickers far away.
 
 const MAKES = [0, 1, 2, 3, 4, 5];
+// Corners lower than this above the floor of their house look up how high the ground lies under them; what stands higher is
+// above the layers of the ground in any case (see SPREAD in lift-shader.js).
+const LOW = '1.0';
 
 const VERTEX_GLSL = Object.freeze({
   litUserDeclarationVS: `
@@ -33,12 +36,17 @@ vec4 getPosition() {
   dModelMatrix = getModelMatrix();
   vec3 world = (dModelMatrix * vec4(getLocalPosition(vertex_position.xyz), 1.0)).xyz;
   dPositionW = world;
-#ifndef SHADOW_PASS
-  float acLevel = uAcLevel + floor((aAcSpan.z + .5) / 64.0) / 64.0;
-  if (uAcFollow > .5) { acLevel = acHeight(world); }
-  world.y += uAcLift.x * (acLevel - uAcLift.y);
-#endif
+#ifdef SHADOW_PASS
   return matrix_viewProjection * vec4(world, 1.0);
+#else
+  float acLevel = uAcLevel + floor((aAcSpan.z + .5) / 64.0) / 64.0, acGround = acLevel;
+  if (uAcFollow > .5 || world.y < ${LOW}) { acGround = acHeight(world); }
+  if (uAcFollow > .5) { acLevel = acGround; }
+  float acSpread = clamp(world.y + acLevel - acGround, 0.0, ${LAYERS}) * ${SPREAD};
+  world.y += uAcLift.x * (acLevel - uAcLift.y);
+  vec4 acPlace = matrix_viewProjection * vec4(world, 1.0);
+  return acPlace + matrix_viewProjection[1] * (uAcLift.x * acSpread * acPlace.w);
+#endif
 }
 vec3 getWorldPosition() { return dPositionW; }
 `,
@@ -67,12 +75,18 @@ fn getPosition() -> vec4f {
   dModelMatrix = getModelMatrix();
   var world = (dModelMatrix * vec4f(getLocalPosition(vertex_position.xyz), 1.0)).xyz;
   dPositionW = world;
-#ifndef SHADOW_PASS
-  var acLevel = uniform.uAcLevel + floor((aAcSpan.z + .5) / 64.0) / 64.0;
-  if (uniform.uAcFollow > .5) { acLevel = acHeight(world); }
-  world.y = world.y + uniform.uAcLift.x * (acLevel - uniform.uAcLift.y);
-#endif
+#ifdef SHADOW_PASS
   return uniform.matrix_viewProjection * vec4f(world, 1.0);
+#else
+  var acLevel = uniform.uAcLevel + floor((aAcSpan.z + .5) / 64.0) / 64.0;
+  var acGround = acLevel;
+  if (uniform.uAcFollow > .5 || world.y < ${LOW}) { acGround = acHeight(world); }
+  if (uniform.uAcFollow > .5) { acLevel = acGround; }
+  let acSpread = clamp(world.y + acLevel - acGround, 0.0, ${LAYERS}) * ${SPREAD};
+  world.y = world.y + uniform.uAcLift.x * (acLevel - uniform.uAcLift.y);
+  let acPlace = uniform.matrix_viewProjection * vec4f(world, 1.0);
+  return acPlace + uniform.matrix_viewProjection[1] * (uniform.uAcLift.x * acSpread * acPlace.w);
+#endif
 }
 fn getWorldPosition() -> vec3f { return dPositionW; }
 `,

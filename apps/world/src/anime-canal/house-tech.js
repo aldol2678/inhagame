@@ -1,6 +1,6 @@
 import { block, wallFrom } from './building-shapes.js';
 import { hillWalls } from './hill-walls.js';
-import { BENCH, BENCHES, COURT, FIGURE, FLAGPOLE, FLOOR, LOWER, PARAPET, PARAPET_TOP, ROOFS, ROUND_BED, TECH_LINE, TUB, TUBS } from './tech-square.js';
+import { BENCH, BENCHES, COURT, DECK, FIGURE, FLAGPOLE, FLOOR, LOWER, PARAPET, PARAPET_TOP, ROOFS, ROUND_BED, TECH_LINE, TUB, TUBS } from './tech-square.js';
 import { fir } from './houses-east.js';
 
 // What stands on the square before 하이테크센터 and on the court below it: the wall that
@@ -14,7 +14,7 @@ export function techTerrace(s) {
   const L = TECH_LINE, { slab } = hillWalls(s, L), under = FLOOR - .42, foot = COURT - .3, band = { color: PALE };
   const [west, corner, east, end] = [PARAPET.slice(0, 3), PARAPET[2], PARAPET[3], PARAPET.slice(3)];
   slab(west, .17, () => foot, () => PARAPET_TOP, band); slab(end, .17, () => LOWER - .3, () => PARAPET_TOP, band);
-  slab([corner, east], .17, () => under, () => PARAPET_TOP, band);
+  slab([corner, east], .17, () => under, () => PARAPET_TOP, band); slab(DECK.slice(6, 9), .1, () => foot, () => FLOOR + .04, band);   // a kerb where the slabs end in the west
   // Under it the lower floor: a row of small windows, and glass doors where the path arrives.
   const wall = wallFrom(L.at(...corner), L.at(...east)), doors = [11.35, 13.45], deep = -1.1;
   s.front(wall, [under, under, foot], { color: WALL }, [[1.2], [10.6, [[5.72, {}], [6.5, { style: 'tech_low', bays: 9, floors: 1 }]]], [doors[0]], [doors[1], [[under, { color: '#e7e3da', style: 'tech_strip', bays: 3, floors: 1 }]], deep], [0]]);

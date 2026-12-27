@@ -26,7 +26,7 @@ export const PARTS = Object.freeze([[.02, HEDGES[1] - .28], [HEDGES[1] + .28, HE
 /** Seventeen rows of long blocks, up a pale line in the middle of every part where most people climb. */
 function rows(s) {
   s.hole(stand(ROWS_RING));
-  level(s, a => footHeight(a), () => { for (const [from, to] of [[0, 39.6], [39.6, 43], [43, STAND.to]]) s.area(PAINT.concrete, box([from, to], [0, STAND.foot]), 0); });
+  level(s, a => footHeight(a) - .01, () => { for (const [from, to] of [[0, 39.6], [39.6, 43], [43, STAND.to + .2]]) s.area(PAINT.concrete, box([from, to], [-.1, STAND.foot]), 0); });
   for (let k = 1; k <= STAND.rows; k++) {
     const near = STAND.foot + (k - 1) * STAND.run, far = near + STAND.run;
     level(s, a => rowHeight(a, k), () => {
@@ -51,14 +51,14 @@ function slope(s) {
   const top = t => { let left = t * all, i = 0; while (i < long.length - 1 && left > long[i]) left -= long[i++]; return [0, 1].map(n => mix(SLOPE_TOP[i][n], SLOPE_TOP[i + 1][n], left / long[i])); };
   const place = (t, w) => [0, 1].map(n => mix(mix(SLOPE_FOOT[0][n], SLOPE_FOOT[1][n], t), top(t)[n], w)), many = 14, bends = [long[0] / all, (long[0] + long[1]) / all];
   s.hole(stand(SLOPE_RING));
-  level(s, slopeHeight, () => {
+  level(s, (a, out) => slopeHeight(a, out) * 1.015 - .02, () => {
     for (let k = 0; k < many; k++) {
       const cuts = [0, ...bends, 1];
       for (let i = 1; i < cuts.length; i++) {
         const parts = Math.max(1, Math.round((cuts[i] - cuts[i - 1]) * 9));
         for (let n = 0; n < parts; n++) {
           const [t0, t1] = [n, n + 1].map(m => mix(cuts[i - 1], cuts[i], m / parts)), at = 700 + i * 10 + n;
-          s.area(any(k + 40, at) < .05 ? STONES[3] : STONES[[0, 2, 4, 2, 1][Math.floor(any(k + 80, at) * STONES.length)]], stand([place(t0, k / many), place(t1, k / many), place(t1, (k + 1) / many), place(t0, (k + 1) / many)]), 0);
+          s.area(any(k + 40, at) < .05 ? STONES[3] : STONES[[0, 2, 4, 2, 1][Math.floor(any(k + 80, at) * STONES.length)]], stand([place(t0, (k || t0 / 5 - .2) / many), place(t1, (k || t1 / 5 - .2) / many), place(t1, (k + 1) / many), place(t0, (k + 1) / many)]), 0);
         }
       }
     }
@@ -90,7 +90,7 @@ function pitches(s) {
   s.area(SPORT.rim, field([[long.along[1], PAVED_TO], [long.along[1] + .5, PAVED_TO], [long.along[1] + .5, -12.4], [long.along[1], -12.4]])); s.area(SPORT.mauve, field([[36.4, long.across[1]], [CLIMB.us[0], long.across[1]], [CLIMB.us[0], long.across[1] - 1.9], [36.4, long.across[1] - 1.9]]));
   s.area(PAINT.litter, [inStadium(88.75, PAVED_TO), inStadium(92.23, PAVED_TO), standAt(bankSide(0), 0), standAt(bankSide(-3.35), -3.35), inStadium(short.along[1], short.across[0])]);
   s.hole(field(CLIMB_RING));
-  levelIn(s, climbHeight, () => s.area(SPORT.mauve, field(CLIMB_RING), 0));
+  levelIn(s, (u, v) => climbHeight(u, v) * 1.07 - .02, () => s.area(SPORT.mauve, field(CLIMB_RING.map(([u, v]) => [u, v < -25 ? -25.5 : v])), 0));
   const outs = [BANK.from, -9.5, -6.5, -3.35, -.05], ring = [...outs.map(out => [bankSide(out), out]), ...[...outs].reverse().map(out => [roadEdge(out), out])], upper = [[STAND.to, 0], [STAND.to, BANK.to], [roadEdge(BANK.to), BANK.to], [roadEdge(0), 0]];
   for (const part of [ring, upper]) s.hole(stand(part));
   level(s, bankSurface, () => { s.area(PAINT.litter, stand(ring), 0); s.area(PAINT.litter, stand([[bankSide(-.05), -.05], [STAND.to, 0], ...upper.slice(1), [roadEdge(-.05), -.05]]), 0); });
