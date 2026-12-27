@@ -95,7 +95,7 @@ export async function startAnimeCanal({
     advance(LOADED);
     stage = 'making';
     look = await createAnimeCanal({
-      app, isOutdoors, ...parts, tiers, spent, getGraphicsTier, wanted, covered, tell: part => advance(LOADED + (MADE - LOADED) * part), getPlayerPosition: () => player.getLocalPosition()
+      app, isOutdoors, ...parts, tiers, spent, getGraphicsTier, wanted, covered, tell: part => advance(LOADED + (MADE - LOADED) * part), getPlayerPosition: () => player.getLocalPosition(), setPlayerPosition: (...at) => player.setLocalPosition(...at)
     });
     stage = look ? 'made' : 'not started';
     look?.setEnabled(requested);

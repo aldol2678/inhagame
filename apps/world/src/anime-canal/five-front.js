@@ -1,11 +1,9 @@
 import { FACILITIES } from '../campus-facilities.js';
 
-// 5호관 and the lane before it, read off six aerial photographs of 2026 that were laid
-// flat on the plan. Everything lies in the frame of its street front: `u` runs along
-// the front to the south-east, `v` into the house, so what stands before it has a
-// negative v. In the photographs the whole group, the café beside it included, lies
-// about five metres farther from the avenue than in the open map; the game's house
-// stays where it is, and the lane keeps its distance to the house.
+// 5호관 and the lane before it, read off six aerial photographs of 2026. Everything lies in the frame of its street front: `u`
+// runs along the front to the south-east, `v` into the house. In the photographs the whole group, the café beside it included,
+// lies about five metres farther from the avenue than in the open map; the game's house stays where it is, and the lane keeps
+// its distance to the house.
 
 const own = FACILITIES.find(({ id }) => id === 'bldg_05').rings, [O, E] = [own[0][6], own[0][8]], LONG = Math.hypot(E.x - O.x, E.z - O.z), A = [(E.x - O.x) / LONG, (E.z - O.z) / LONG];
 /** A place in this frame as [x, z] of the campus, and the way back. */

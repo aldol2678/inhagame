@@ -3,14 +3,10 @@ import { polygonOverlap } from '../polygon-collision.js';
 import { wallFrom } from './building-shapes.js';
 import { PAVILION } from './pond-frame.js';
 
-// The pavilion in 인경호. An aerial photograph shows it from the hall side: six sides,
-// a roof of dark grey tiles with pale ridges and corners that turn up, a pale knob on
-// top, dark posts and a brown railing, short pale legs in the water. The game has an
-// eight-sided red one that is a quarter wider. While the look is shown the real one
-// stands in its place, turned so that one side faces the shore, where the game lets
-// people in; in the photograph a corner points there. How it is reached in reality no
-// photograph shows: the small bridge follows the steps that people walk on in the game.
-// Heights count from the water.
+// The pavilion in 인경호. An aerial photograph shows it from the hall side: six sides, a roof of dark grey tiles with pale ridges,
+// upturned corners and a pale knob, dark posts, a brown railing, short pale legs in the water. The game has an eight-sided red
+// one, a quarter wider. The real one stands in its place, with one side to the shore, where the game lets people in; in the
+// photograph a corner points there. The small bridge follows the steps of the game. Heights count from the water.
 
 const { x: X, z: Z, posts: POSTS, ledge: LEDGE, eaves: EAVES, floor: FLOOR, eave: EAVE, top: TOP } = PAVILION;
 const SIDES = 6, OPEN = 2;                                 // the side towards the shore
@@ -23,7 +19,7 @@ const FLOOR_RING = ringOf(LEDGE);
 /** The height of the tiles: `t` from the knob to the eaves, `s` from one ridge (-1) to the next (1). Steep above, flat below, the corners turned up. */
 const tilesAt = (t, s) => EAVE + (TOP - EAVE) * (.35 * (1 - t) + .65 * (1 - t) ** 1.9) + .2 * t ** 3 * Math.abs(s) ** 2.4;
 
-/** Where the game's eight small lights under the roof hang while the look is shown: together in one square lantern, two layers of four, because its posts and its roof are elsewhere. */
+/** Where the game's eight small lights under the roof hang while the look is shown: in one square lantern, two layers of four. */
 export const LANTERN = Object.freeze({ y: 2.02, half: .06, layer: .026 });
 export const lanternPlace = k => ({ x: X + (k & 1 ? 1 : -1) * LANTERN.half, y: LANTERN.y + (k & 4 ? 1 : -1) * LANTERN.layer, z: Z + (k & 2 ? 1 : -1) * LANTERN.half });
 

@@ -9,13 +9,17 @@ const V = 2.7;
 const WIDTH = 0.95;
 const DEPTH = 0.75;
 const center = GATE_FRAME.at(U, V);
+// While the campus is shown in its new look, the stand is moved to where the canal begins, and the
+// place where the book can be opened goes along. What is recorded here stays the game's own.
+let moved = [0, 0];
+export function setShownGuestbook(move = null) { moved = move ?? [0, 0]; }
 
 export const MAIN_GATE_GUESTBOOK = Object.freeze({
   id: "main_gate_guestbook",
   locationKey: "main_gate",
-  x: center.x,
+  get x() { return center.x + moved[0]; },
   y: 0,
-  z: center.z,
+  get z() { return center.z + moved[1]; },
   yaw: GATE_FRAME.yaw,
   u: U,
   v: V,

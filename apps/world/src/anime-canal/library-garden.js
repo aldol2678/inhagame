@@ -1,18 +1,14 @@
-import { BED, frontAt, frontGround, PODIUM, PODIUM_END, podiumEdge, stripEdge, WAY } from './library-front.js';
+import { BED, frontAt, frontGround, PODIUM_END, podiumEdge, stripEdge, WAY } from './library-front.js';
 
-// The garden south of 정석학술정보관 as it really lies, measured in two aerial
-// photographs whose cameras were solved: a pale plinth with twelve drops of mirror
-// steel, two rings of low stone walls, a square court with benches, slab paths in
-// the lawn, and the yard at the end of the basement. Where the open map has the
-// house, its basement stands `PODIUM` further out than in reality and two degrees
-// askew, and the garden moves along with it. Everything here is in the frame of
-// library-front.js; the measured places are written down as they are, and `measured`
-// carries them from the real corner of the basement to the one that is drawn.
+// The garden south of 정석학술정보관, measured in aerial photographs: a pale plinth with twelve drops of mirror steel, two rings of low
+// stone walls, a square court with benches, slab paths in the lawn, and the yard behind the basement. Everything is in the frame of
+// library-front.js; the first two photographs had the basement further north and two degrees askew, and `measured` carries their
+// places to where it stands.
 
 const freeze = list => Object.freeze(list.map(Object.freeze));
 const ASKEW = .0344, CORNER = [-.13, .41];
 /** Measured places as they are drawn. */
-export const measured = points => freeze(points.map(([u, v]) => { const a = u - CORNER[0], b = v - CORNER[1]; return [a + b * ASKEW - PODIUM, b - a * ASKEW + .05]; }));
+export const measured = points => freeze(points.map(([u, v]) => { const a = u - CORNER[0], b = v - CORNER[1]; return [a + b * ASKEW + .45, b - a * ASKEW - .55]; }));
 const box = ([u0, u1], [v0, v1]) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
 /** Points on a circle in the frame, angles in degrees from the direction of the house towards the road. */
 export const turn = ([u, v], radius, from, to, steps) => Array.from({ length: steps + 1 }, (_, k) => { const a = (from + (to - from) * k / steps) * Math.PI / 180; return [u + Math.cos(a) * radius, v + Math.sin(a) * radius]; });
@@ -63,16 +59,14 @@ export const STONES = Object.freeze([
 
 /** The paved field between the beds and the red strip, a low bed with one tree in it, a small lot, and a path of blocks over the last corner of lawn. */
 export const FIELD = freeze([[-22.6, WAY.to - .02], [BED.middle - .04, WAY.to - .02], [BED.middle - .04, BED.inner - .08], [BED.south - .06, BED.inner - .08], [BED.south - .06, 6.95], [-17.3, 7.1], [-18.6, 6.6], [-21, 4.6]]);
-export const LOW_BED = Object.freeze({ ring: freeze([[-17.2, 4.05], [-20.35, 4.3], [-20.15, 5.75], [-17.3, 6.05]]), high: .42, half: .14 });
-export const SMALL_LOT = freeze([[-15.5, 7.15], [-18.35, 7.2], [-18.55, stripEdge(-18.55) + .04], [-15.5, stripEdge(-15.5) + .04]]);
+export const LOW_BED = Object.freeze({ ring: freeze([[-13.45, 3.9], [-16.65, 4.1], [-16.5, 5.55], [-13.55, 5.85]]), high: .42, half: .14 });
+export const SMALL_LOT = freeze([[-14.45, 7.15], [-18.35, 7.2], [-18.55, stripEdge(-18.55) + .04], [-14.45, stripEdge(-14.45) + .04]]);
 export const BLOCK_PATH = freeze([[-18.4, 7.15], [-18.75, 7.75], [-22.75, 5.2], [-23.95, 5.2], [-23.95, 4.35], [-22.4, 4.4]]);
 
 // ------------------------------------------------------------------- the yard --
 
-/** Asphalt between the end of the basement and the road to the stadium, an island in its mouth, and a few places for cars. */
-export const YARD = freeze([[4.8, -21.1], [podiumEdge(PODIUM_END), PODIUM_END - .02], ...measured([[-.24, -21.6], [-.24, -22.2], [-1.22, -22.04], [-2.55, -22.6], [-3.68, -23.43], [-4.35, -24.04], [-5.5, -25.7], [-6.2, -26.9], [-6.8, -28.6]]), [-12.4, -31.3], [6.9, -31.3], [6.9, -25.5], [4.75, -25.45]]);
-export const ISLAND = freeze([[-2.6, -30.6], [-5.3, -30.4], [-5.5, -28.3], [-4.8, -26.9], [-3.6, -26], [-.2, -26], [-1.4, -28.4]]);
-export const YARD_BAYS = Object.freeze({ from: [6.7, -27.3], to: [.7, -27.3], deep: 2.6, pitch: 1.5, lean: 1.1 });
+/** Asphalt before the rear door, up to the road to the stadium; the island in its mouth lies on it (stadium-road.js). */
+export const YARD = freeze([[9.4, -22.4], [podiumEdge(PODIUM_END), PODIUM_END - .02], ...measured([[-.24, -21.6], [-.24, -22.2], [-1.22, -22.04], [-2.55, -22.6], [-3.68, -23.43], [-4.35, -24.04], [-5.5, -25.7], [-6.2, -26.9], [-6.8, -28.6]]), [-7.6, -30.6], [1.7, -30.6], [1.7, -27], [9.36, -26.8]]);
 
 // ---------------------------------------------------- what nobody walks through --
 

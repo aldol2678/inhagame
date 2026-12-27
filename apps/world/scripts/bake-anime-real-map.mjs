@@ -19,10 +19,10 @@ const load = async names => Object.assign({}, ...await Promise.all(names.map(nam
 const {
   geoToWorld, BUILDINGS, FACILITIES, OBSTACLES, WORLD_BOUNDS, campusNavPolylines, CAMPUS_ROADS, SITE_FEATURES, CAMPUS_PATH_WIDTHS, BACK_ROADS, BACK_APPROACH_ROADS, SHUTTLE_ROUTE,
   MARKET_BUILDINGS, CULTURE_BUILDINGS, BACK_ALLEY_BLOCKS, INTERIOR_BUILDINGS, INTERIOR_PATHS, BACK_WEST_BUILDINGS, BACKGATE_TRANSIT_CONNECTOR, CAMPUS_HELICOPTER_PAD, POND_RING, CAMPUS_FRAME, CAMPUS_MAP, surfaceSteps,
-  CampusChunkRenderer, RenderChunkRegistry, KIND, collectGround, layRoads, rightWay, eastWay, fiveWay, YARDS, NEIGHBOUR
+  CampusChunkRenderer, RenderChunkRegistry, KIND, collectGround, layRoads, rightWay, eastWay, fiveWay, lotWay, sideWay, YARDS, NEIGHBOUR
 } = await load(['geo-coordinates', 'basic-campus', 'campus-facilities', 'campus-layout', 'navigation/campus-navigation', 'campus-road-layout', 'back-gate-layout', 'back-approach-layout', 'mobility/transit-runtime',
   'back-market-layout', 'culture-street-layout', 'back-alley-layout', 'market-interior-layout', 'market-interior-plan', 'back-west-layout', 'transit/backgate-transit-layout', 'mounts/campus-helicopter-world', 'roadview-layout', 'anime-canal/campus-map',
-  'campus-chunk-renderer', 'render-chunk-registry', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/hall-back', 'anime-canal/gate-front', 'anime-canal/five-front']);
+  'campus-chunk-renderer', 'render-chunk-registry', 'anime-canal/ground-tiles', 'anime-canal/road-plan', 'anime-canal/hall-back', 'anime-canal/gate-front', 'anime-canal/five-front', 'anime-canal/plane-avenue', 'anime-canal/side-lane']);
 const OUT = new URL('../src/anime-canal/real-map-data.js', import.meta.url);
 const source = JSON.parse(readFileSync(new URL('../data/reality/evidence/surroundings/source.json', import.meta.url), 'utf8'));
 
@@ -105,7 +105,7 @@ function known(points, reach) {
   for (let i = 1; i < points.length; i++) { const long = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]), n = Math.max(1, Math.round(long / 2)); for (let k = 0; k <= n; k++) { all++; const p = mix(points[i - 1], points[i], k / n); if (own.some(line => toLine(p, line) < reach)) hit++; } }
   return hit / all > .85;
 }
-const joined = joinStreets(source.streets.map(streetOf).filter(Boolean)).flatMap(s => clipLine(s.points, RING).map(points => ({ ...s, points: fiveWay(eastWay(rightWay(points))).map(p => p.map(round)) }))).filter(({ points }) => lengthOf(points) > 1.5);
+const joined = joinStreets(source.streets.map(streetOf).filter(Boolean)).flatMap(s => clipLine(s.points, RING).map(points => ({ ...s, points: sideWay(lotWay(fiveWay(eastWay(rightWay(points))))).map(p => p.map(round)) }))).filter(({ points }) => lengthOf(points) > 1.5);
 // Points where streets meet stay in both lines; the others go where the line is straight without them.
 const meets = new Map();
 for (const { points } of joined) for (const key of new Set(points.map(String))) meets.set(key, (meets.get(key) ?? 0) + 1);
@@ -168,7 +168,8 @@ const grown = (ring, by) => { const [x, z] = centre(ring); return ring.map(p => 
 
 // ------------------------------------------------------------------- houses --
 
-const LOOKS = ['villa', 'block', 'school', 'flats', 'tower', 'hall', 'church', 'shed', 'market', 'cafe', 'office', 'strips', 'grey', 'glass'];
+const LOOKS = ['villa', 'block', 'school', 'flats', 'tower', 'hall', 'church', 'shed', 'market', 'cafe', 'office', 'strips', 'grey', 'glass', 'bricks',
+  'college_main', 'college_1', 'college_2', 'college_3', 'college_4', 'college_5', 'college_6', 'college_7', 'college_10', 'college_slab', 'aviation_school'];
 const areas = source.areas.map(({ use, name = '', ring }) => ({ use, name, ring: ring.map(at) }));
 const campus = areas.find(({ name, use }) => name === '인하대학교' && use === 'university').ring;
 const withinArea = (p, test) => areas.some(a => test(a) && inside(p, a.ring));
@@ -177,17 +178,19 @@ const greenAt = ([x, z]) => { const i = Math.floor((x - west) / CELL), j = Math.
 
 // Floors of large houses next to the campus that the source does not name, counted in aerial photographs; and houses on the campus that the game lacks.
 const COUNTED = {
-  w218017288: ['school', 4], w218017289: ['school', 5], w218036943: ['school', 5], w568420967: ['school', 5], w218036946: ['school', 4], w218018325: ['school', 4], w218040150: ['school', 5], w218040082: ['school', 4],
-  w218041095: ['school', 5], w218041096: ['school', 4], w218018326: ['school', 4], w568420973: ['school', 3], w218186243: ['school', 4], w218086165: ['hall', 2], w218041568: ['school', 4], w218041567: ['school', 4],
+  w218017288: ['college_5', 5], w218017289: ['college_main', 5], w218036943: ['college_3', 5], w568420967: ['college_1', 4], w218036946: ['college_2', 4], w218018325: ['college_4', 6], w218040150: ['college_6', 2], w218040082: ['college_7', 4],
+  w218041095: ['school', 5], w218041096: ['school', 4], w218018326: ['college_10', 4], w568420973: ['school', 3], w218186243: ['hall', 1], w218086165: ['hall', 2], w218041568: ['aviation_school', 3], w218041567: ['bricks', 4],
   w218042319: ['school', 4], w218085342: ['hall', 2], w528022022: ['church', 3], w905755439: ['block', 3], w475562025: ['church', 3], w217947345: ['market', 4], w1534982816: ['glass', 9], w782271763: ['hall', 2],
   w1098546963: ['strips', 14]
 };
 const MISSING = { w575176169: ['cafe', 3, 2], w219982954: ['office', 2], w797050851: ['hall', 2] };
+/** The same for a house without a number, by its place. */
+const SEEN = [[205, -127, ['college_slab', 6]]];
 const HOMES = new Set(['apartments', 'residential']);
 
 /** What a house is and how many floors it has, as far as the source does not say. */
 function kindOf({ osm, use, floors }, ring, [x, z]) {
-  const size = area(ring), chance = dice(x, z), counted = COUNTED[osm] ?? MISSING[osm];
+  const size = area(ring), chance = dice(x, z), counted = COUNTED[osm] ?? MISSING[osm] ?? SEEN.find(([a, b]) => Math.hypot(a - x, b - z) < 5)?.[2];
   if (counted) return [counted[0], floors ?? counted[1]];
   if (floors > 8) return ['tower', floors];
   if (use === 'apartments') return ['flats', floors ?? (size > 70 ? 5 : 4)];           // 장미아파트: rows only 24 m apart, so five floors
@@ -318,43 +321,38 @@ const half = Array.from({ length: cells.length / 2 }, (_, j) => Array.from({ len
 
 const names = [...new Set(streets.map(({ name }) => name))].sort((a, b) => a.localeCompare(b, 'ko'));
 const steps = points => { let [x, z] = [0, 0]; return points.flatMap(p => { const [u, v] = [Math.round(p[0] * 10), Math.round(p[1] * 10)], out = [u - x, v - z]; [x, z] = [u, v]; return out; }); };
-const rowsOf = list => list.map(row => `[${row.join()}]`).join(',\n    ');
+// Whole numbers as words of letters, five bits each, the lowest first: the sixth bit tells that the number goes on, its last bit is the sign.
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const wordOf = n => { let rest = n < 0 ? 1 - 2 * n : 2 * n, word = ''; do { word += LETTERS[rest & 31 | (rest > 31 ? 32 : 0)]; rest >>>= 5; } while (rest); return word; };
+/** Rows of numbers as text; the place in column `at` counts from the one in the row before. */
+const rowsOf = (list, at = -1) => {
+  let from = [0, 0];
+  return `'${list.map(row => { const place = [row[at], row[at + 1]], own = at < 0 ? row : row.with(at, place[0] - from[0]).with(at + 1, place[1] - from[1]); from = place; if (!own.every(Number.isInteger)) throw new Error(`${row}: whole numbers only`); return own.map(wordOf).join(''); }).join(' ')}'`;
+};
 const used = [...new Set(grounds.map(({ use }) => use))];
 const text = `// Written by scripts/bake-anime-real-map.mjs from data/reality/evidence/surroundings/source.json; do not edit by hand.
 // Streets, areas and named houses © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright), by way of Overture Maps ${/release (\S+)/.exec(source.source)[1]}.
 // Other house outlines: East Asian building dataset, Shi et al., CC BY 4.0 (https://doi.org/10.5281/zenodo.8174931).
 // Greens: contains modified Copernicus Sentinel data 2026. Widths, most floors and rows with a 1 behind the floors are estimates.
-// Lines are tenths of a campus unit, every point counted from the one before it.
+// Lines are tenths of a campus unit, every point counted from the one before it. The rows are whole numbers in letters: see real-map.js.
 export const REAL_MAP = Object.freeze({
   names: ${JSON.stringify(names)},
   kinds: ${JSON.stringify(KINDS)},
   looks: ${JSON.stringify(LOOKS)},
   uses: ${JSON.stringify(used)},
   // name, kind, width and pavement in tenths, 1 where the game has the street already; how many stretches the look lays, from and to; the line
-  streets: [
-    ${rowsOf(streets.map(s => [names.indexOf(s.name), KINDS.indexOf(s.look), Math.round(s.wide * 10), Math.round(s.walk * 10), +s.own, s.open.length, ...s.open.flat().map(d => Math.round(d * 10)), ...steps(s.points)]))}
-  ],
+  streets: ${rowsOf(streets.map(s => [names.indexOf(s.name), KINDS.indexOf(s.look), Math.round(s.wide * 10), Math.round(s.walk * 10), +s.own, s.open.length, ...s.open.flat().map(d => Math.round(d * 10)), ...steps(s.points)]))},
   // look, floors, height in metres where it is known, 1 where it is made up, the side that faces the street, 1 where many people pass it; the outline
-  houses: [
-    ${rowsOf(houses.filter(({ near }) => near).map(h => [LOOKS.indexOf(h.look), h.floors, h.high, +h.made, h.front, +h.busy, ...steps(h.ring)]))}
-  ],
+  houses: ${rowsOf(houses.filter(({ near }) => near).map(h => [LOOKS.indexOf(h.look), h.floors, h.high, +h.made, h.front, +h.busy, ...steps(h.ring)]), 6)},
   // look, floors, height, made up; middle, sizes in tenths, direction of the longer side in degrees
-  town: [
-    ${rowsOf(town.map(t => [LOOKS.indexOf(t.look), t.floors, t.high, +t.made, Math.round(t.x * 10), Math.round(t.z * 10), Math.round(t.wide * 10), Math.round(t.deep * 10), Math.round((Math.atan2(t.along[1], t.along[0]) * 180 / Math.PI + 360) % 180)]))}
-  ],
+  town: ${rowsOf(town.map(t => [LOOKS.indexOf(t.look), t.floors, t.high, +t.made, Math.round(t.x * 10), Math.round(t.z * 10), Math.round(t.wide * 10), Math.round(t.deep * 10), Math.round((Math.atan2(t.along[1], t.along[0]) * 180 / Math.PI + 360) % 180)]), 4)},
   // how dense in hundredths; the outline
-  greens: [
-    ${rowsOf(greens.map(({ ring, dense }) => [Math.round(dense * 100), ...steps(ring)]))}
-  ],
+  greens: ${rowsOf(greens.map(({ ring, dense }) => [Math.round(dense * 100), ...steps(ring)]), 1)},
   treeKinds: ${JSON.stringify(TREES)},
   // trees beyond the frame: kind and place
-  trees: [
-    ${rowsOf(trees)}
-  ],
+  trees: ${rowsOf(trees, 1)},
   // use; the outline
-  grounds: [
-    ${rowsOf(grounds.map(({ use, ring }) => [used.indexOf(use), ...steps(ring)]))}
-  ],
+  grounds: ${rowsOf(grounds.map(({ use, ring }) => [used.indexOf(use), ...steps(ring)]), 1)},
   // greenness of the land, one hexadecimal digit per cell from .15 to .70
   green: { west: ${west}, south: ${south}, step: ${CELL * 2}, columns: ${columns / 2}, rows: ${JSON.stringify(half)} }
 });

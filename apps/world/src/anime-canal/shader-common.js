@@ -16,6 +16,32 @@ export const glNumber = number;
 /** One `var` line for the texture and one for its sampler, as the engine expects. */
 export const wgTexture = name => `var ${name}: texture_2d<f32>;\nvar ${name}Sampler: sampler;\n`;
 
+const TYPES = { float: 'f32', int: 'i32', bool: 'bool', vec2: 'vec2f', vec3: 'vec3f', vec4: 'vec4f', mat4: 'mat4x4f' }, KNOWN = Object.keys(TYPES).join('|'), PICTURES = 'Paint|Town|Hills|Clouds|Skyline';
+const typed = list => list.replace(new RegExp(`(${KNOWN}) (\\w+)`, 'g'), (_, type, name) => `${name}: ${TYPES[type]}`);
+const inside = code => code
+  .replace(/texture2DLod\((\w+), /g, 'textureSampleLevel($1, $1Sampler, ')
+  .replace(/const int (\w+)/g, 'const $1').replace(new RegExp(`\\b(${KNOWN}) (\\w+) = `, 'g'), 'var $2 = ')
+  .replace(/\b(vec[234]|mat4)\(/g, (_, type) => `${TYPES[type]}(`).replaceAll('inversesqrt', 'inverseSqrt').replace(/\batan\(/g, 'atan2(').replace(/^( *)(vAc\w+) = /gm, '$1output.$2 = ')
+  .replace(new RegExp(`\\b(uAc(?!(${PICTURES})(Sampler)?\\b)\\w+|view_position|matrix_\\w+)\\b`, 'g'), 'uniform.$1');
+/**
+ * The WebGPU text of a shader part written once, in WebGL's language but plainly: one
+ * name a declaration, braces after every `if`, no `? :`, no `mod`, and no number
+ * where a vector is due.
+ */
+export const wgslOf = text => text.split('\n').map(line => {
+  const [, kind, type, name] = /^(uniform|varying|attribute) (\w+) (\w+);/.exec(line) ?? [];
+  if (kind) return type === 'sampler2D' ? wgTexture(name) : `${kind} ${name}: ${TYPES[type]};`;
+  const [head, back, call, list] = /^(\w+) (\w+)\((.*?)\) \{/.exec(line) ?? [];
+  if (head) return `fn ${call}(${typed(list)})${TYPES[back] ? ` -> ${TYPES[back]}` : ''} {${inside(line.slice(head.length))}`;
+  return inside(line).replace(/^var (\w+) = (.*)$/, (_, own, value) => `var<private> ${own}: ${TYPES[line.split(' ')[0]]} = ${value}`);
+}).join('\n');
+
+/** The chunks of a lit material in both languages from parts written once; `glsl` and `wgsl` are helpers that exist in both already. */
+export const litChunks = ({ litUserDeclarationPS = '', ...parts }, { glsl = '', wgsl = '' } = {}) => Object.freeze({
+  glsl: { ...parts, litUserDeclarationPS: LIT_GLSL + glsl + litUserDeclarationPS, ambientPS: LIT_AMBIENT_GLSL, lightDiffuseLambertPS: LIT_DIFFUSE_GLSL },
+  wgsl: { ...Object.fromEntries(Object.entries(parts).map(([name, text]) => [name, wgslOf(text)])), litUserDeclarationPS: LIT_WGSL + wgsl + wgslOf(litUserDeclarationPS), ambientPS: LIT_AMBIENT_WGSL, lightDiffuseLambertPS: LIT_DIFFUSE_WGSL }
+});
+
 /** Installs our shader chunks in both languages. */
 export function addChunks(material, { glsl, wgsl }) {
   material.getShaderChunks(pc.SHADERLANGUAGE_GLSL).add(glsl);
