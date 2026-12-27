@@ -8,9 +8,9 @@ import { kartPane, kartShape, KART_STEERING } from '../src/mounts/campus-kart-sh
 import { kickboardShape, KICKBOARD_DECK_Y, KICKBOARD_GRIP, KICKBOARD_RIDER } from '../src/mounts/campus-kickboard-shape.js';
 import { BALLOON_GRIP, BALLOON_RIDER, balloonShape, BASKET_FLOOR_Y } from '../src/mounts/campus-balloon-shape.js';
 import { HELICOPTER_GRIP, helicopterPane, helicopterShape, HELICOPTER_PIVOT, rotorBladesShape, tailRotorShape } from '../src/mounts/campus-helicopter-shape.js';
-import { BOAT_RIDER, BOAT_STEERING, boatPedals, boatPedalShape, duckBoatShape } from '../src/mounts/duck-boat-shape.js';
+import { BOAT_RIDER, BOAT_STEERING, BOAT_WING, boatPedals, boatPedalShape, duckBoatShape } from '../src/mounts/duck-boat-shape.js';
 import { getMobilityDefinition } from '../src/mobility/mobility-registry.js';
-import { VehicleShape } from '../src/mounts/vehicle-shape.js';
+import { PAINT, VehicleShape } from '../src/mounts/vehicle-shape.js';
 
 const shapes = {
   'kickboard, parked': [kickboardShape({ parked: true }), 1700],
@@ -130,4 +130,19 @@ test('parts that turn stay centred on their axle, so photo mode does not take a 
   centred('rotor blades', [0, 2]); centred('tail rotor', [1, 2]); centred('duck boat pedals', [1, 2]);
   const across = box(shapes['rotor blades'][0])[2];
   assert.ok(across[1] - across[0] < .4, 'a pair of blades has a narrow box, which an upright phone can frame');
+});
+
+test('the roof posts of the kart stand in its body', () => {
+  // The flank is .53 wide. The lowest ring of every post has to lie inside it, below the top of the cowl and the boot.
+  const kart = corners(shapes.kart[0]);
+  for (const [z, y] of [[.73, .52], [-.8, .44]]) for (const side of [-1, 1]) {
+    const foot = kart.filter(p => Math.hypot(p[0] - side * .49, p[1] - y, p[2] - z) < .03 && Math.abs(p[0]) < .52);
+    assert.ok(foot.length >= 7, `${foot.length} corners of a post at ${side * .49}, ${y}, ${z}`);
+  }
+});
+
+test('the wings of the duck boat stand out from the hull', () => {
+  const light = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const contrast = (light(PAINT.white) + .05) / (light(BOAT_WING) + .05);
+  assert.ok(contrast > 1.4 && contrast < 2, `${contrast.toFixed(2)} to 1; it was 1.09`);
 });

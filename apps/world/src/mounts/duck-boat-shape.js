@@ -20,6 +20,10 @@ export const BOAT_RIDER = Object.freeze({
   feet: turn => boatPedals(turn).map(([x, y, z]) => [x, y + 0.012, z])
 });
 
+// The wings are a warm shade, so that they are seen against the white hull; paint like the cream of the deck is not.
+export const BOAT_WING = '#e2c084';
+const FEATHERS = '#efdcb6';
+
 // Along the hull from tail to breast: [z, half width, height of the rim, lowest point].
 const HULL = [[-1.06, .05, .66, .5], [-.98, .22, .6, .2], [-.82, .44, .53, -.02], [-.6, .61, .46, -.1], [-.42, .67, .43, -.13], [-.1, .7, .41, -.14], [.2, .69, .41, -.14], [.42, .66, .43, -.13], [.62, .58, .46, -.1], [.8, .43, .49, -.02], [.92, .24, .5, .1], [.98, .06, .47, .26]];
 const COCKPIT = [4, 7]; // the open part, in stations
@@ -30,6 +34,21 @@ const under = ([z, w, rim, low], inset = 0, floor = -1) => Array.from({ length: 
 });
 /** The deck over a closed station, `high` above the rim in the middle. */
 const over = ([z, w, rim], high) => Array.from({ length: 9 }, (_, k) => { const t = k / 4 - 1; return [t * w, rim + high * (1 - t * t), z]; });
+
+/** How far out the hull is at a height and a depth. */
+function hullSide(y, z) {
+  const i = Math.max(1, HULL.findIndex(station => station[0] >= z)), [a, b] = [HULL[i - 1], HULL[i]], t = (z - a[0]) / (b[0] - a[0]);
+  const [, w, rim, low] = a.map((v, k) => v + (b[k] - v) * t), s = Math.min(1, Math.max(0, (rim - y) / (rim - low)) ** (1 / .7));
+  return w * Math.sqrt(1 - s * s) ** .6;
+}
+/** A wing that lies on the outside of the hull: a low dome whose edge follows it, so nothing comes through the wall. */
+function feathers(shape, side, { y, z, high, long, thick }, color) {
+  const rows = [0, .4, .7, .9, 1].map(r => Array.from({ length: 14 }, (_, k) => {
+    const a = k / 14 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), py = y + s * r * high, pz = z + c * r * long;
+    return [[side * (hullSide(py, pz) + thick * Math.sqrt(1 - r * r) - .003), py, pz], [side, s * r * r * 1.1 - .15, c * r * r * .5]];
+  }));
+  shape.weave(rows, color);
+}
 
 export function duckBoatShape() {
   const shape = new VehicleShape(), [aft, fore] = COCKPIT, open = HULL.slice(aft, fore + 1);
@@ -52,9 +71,9 @@ export function duckBoatShape() {
 
   // Wings folded along the sides, and tail feathers.
   both(side => {
-    shape.ball([side * .665, .27, -.16], [.075, .165, .43], PAINT.cream, { sides: 12, rows: 6 });
-    shape.ball([side * .7, .235, -.3], [.06, .1, .33], PAINT.white, { sides: 10, rows: 5 });
-    shape.tube([[side * .1, .61, -.9], [side * .15, .7, -1.04]], [.075, .02], PAINT.cream, 6);
+    feathers(shape, side, { y: .25, z: -.16, high: .145, long: .43, thick: .055 }, BOAT_WING);
+    feathers(shape, side, { y: .225, z: -.28, high: .095, long: .3, thick: .085 }, FEATHERS);
+    shape.tube([[side * .1, .61, -.9], [side * .15, .7, -1.04]], [.075, .02], BOAT_WING, 6);
   });
   shape.tube([[0, .62, -.9], [0, .78, -1.09]], [.085, .02], PAINT.white, 6);
 
