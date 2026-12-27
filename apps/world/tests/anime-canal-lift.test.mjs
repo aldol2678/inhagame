@@ -63,7 +63,7 @@ test('the shader line is worked into the pinned engine in both languages, and sh
     const before = engine.get('transformVS'), after = liftedTransform(before, language);
     assert.ok(after, language);
     assert.equal(liftedTransform(after.replace(/matrix_viewProjection \* posW;/, 'matrix_viewProjection * other;'), language), null, 'an unknown engine is left alone');
-    assert.match(after, /#ifdef SHADOW_PASS\n\s*screenPos = (uniform\.)?matrix_viewProjection \* posW;\n#else/);
+    assert.match(after, /#if defined\(SHADOW_PASS\) \|\| defined\(AC_FLAT_STAGE\)\n\s*screenPos = (uniform\.)?matrix_viewProjection \* posW;\n#else/);
     // Houses are drawn by a shader of their own. Far away their floors and steps move up just as the ground beside them does, or one would look through between the two.
     const spread = text => [...text.matchAll(/clamp\([^;]*?, 0\.0, ([\d.]+)\) \* ([\d.]+)/g)].map(([, layers, by]) => [Number(layers), Number(by)]), house = Object.values(BUILDING_CHUNKS[language]).join('\n');
     assert.deepEqual([spread(after), spread(house)], [[[LAYERS, SPREAD]], [[LAYERS, SPREAD]]], language);

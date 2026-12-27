@@ -12,6 +12,7 @@ import { CHAT_RATE_LIMIT_COUNT, CHAT_RATE_LIMIT_WINDOW_MS, CHAT_REPEAT_LIMIT, CH
 import { CloseCode } from "../../src/network/live-wire.js";
 import { MAX_BLOCKS } from "./identity.js";
 import { WinterRoom } from "./winter-room.js";
+import { isMatchCommand, WinterMatch } from "./winter-match.js";
 
 export const MAX_ROOM_SOCKETS = 80;
 export const MAX_USER_SOCKETS = 4;
@@ -35,6 +36,7 @@ const LIMITS = Object.freeze({
   pose: { count: 12, windowMs: 2000 },
   action: { count: 12, windowMs: 5000 },
   winter: { count: 12, windowMs: 5000 },
+  move: { count: 20, windowMs: 2000 },
   presence: { count: 10, windowMs: 10_000 }
 });
 
@@ -49,8 +51,8 @@ class RateWindow {
 }
 
 export class ZoneRoomCore {
-  constructor({ sockets, lastPingAt = () => 0, now = () => Date.now(), randomId = () => crypto.randomUUID(), winterStore }) {
-    Object.assign(this, { sockets, lastPingAt, now, randomId, winterStore });
+  constructor({ sockets, lastPingAt = () => 0, now = () => Date.now(), randomId = () => crypto.randomUUID(), winterStore, schedule }) {
+    Object.assign(this, { sockets, lastPingAt, now, randomId, winterStore, schedule });
     // Rebuilt from the attachments after hibernation. Rate windows may be lost then, which is fine:
     // a room only sleeps after 10 s of silence and no window that matters is longer.
     this.members = new Map();
@@ -65,14 +67,14 @@ export class ZoneRoomCore {
   }
 
   #loadWinter() {
-    this.winter ??= new WinterRoom({
-      store: this.winterStore, randomId: this.randomId,
-      // Shared objects need server confirmation on the sender's own screen too.
-      broadcast: message => {
-        const text = JSON.stringify(message);
-        for (const [ws, member] of this.members) if (member.winter) this.#send(ws, text);
-      }
-    });
+    if (this.winter) return;
+    // Both shared objects and matches need confirmation on the sender's own screen.
+    const broadcast = message => {
+      const text = JSON.stringify(message);
+      for (const [ws, member] of this.members) if (member.winter) this.#send(ws, text);
+    };
+    this.winter = new WinterRoom({ store: this.winterStore, randomId: this.randomId, broadcast });
+    this.match = new WinterMatch({ now: this.now, schedule: this.schedule, randomId: this.randomId, broadcast });
   }
 
   get alarmDelay() {
@@ -121,6 +123,7 @@ export class ZoneRoomCore {
       poses: others.filter((other) => other.pose).map((other) => ({ sid: other.sid, p: poseForWire(other.pose) }))
     });
     if (winter) this.#send(ws, this.winter.snapshot(now));
+    if (winter && this.match.phase !== "idle") this.#send(ws, this.match.snapshot(now));
     this.#broadcast(member, { t: "join", m: this.#presence(member) });
   }
 
@@ -133,7 +136,10 @@ export class ZoneRoomCore {
     // A closing socket can still be listed when the room wakes up again.
     try { ws.serializeAttachment({ gone: true }); } catch { /* already gone */ }
     this.#broadcast(member, { t: "leave", sid: member.sid });
-    if (member.winter) this.winter.release(member.sid, this.now());
+    if (member.winter) {
+      this.winter.release(member.sid, this.now());
+      this.match.disconnect(member.sid, this.now());
+    }
   }
 
   #close(ws, code) {
@@ -160,6 +166,7 @@ export class ZoneRoomCore {
   }
 
   closeAll(code) {
+    this.match?.stop();
     for (const ws of [...this.members.keys()]) this.#close(ws, code);
   }
 
@@ -189,8 +196,9 @@ export class ZoneRoomCore {
     if (message?.t === "pose") this.#pose(ws, member, message.p, now, rates);
     else if (message?.t === "act") this.#action(ws, member, message.p, now, rates);
     else if (message?.t === "winter" && member.winter) {
-      const allowed = (rates.winter ??= new RateWindow()).take(now, LIMITS.winter);
-      const reason = allowed ? this.winter.command(member, message, now) : "잠시 후 다시 시도해 주세요.";
+      const key = message.op === "move" ? "move" : "winter";
+      const allowed = message.op === "leave" || (rates[key] ??= new RateWindow()).take(now, LIMITS[key]);
+      const reason = allowed ? this.#winterCommand(member, message, now) : "잠시 후 다시 시도해 주세요.";
       if (reason) this.#send(ws, { t: "winter-deny", reason });
     } else if (message?.t === "pres" && rates.presence.take(now, LIMITS.presence)) {
       this.#save(ws, { ...member, equipment: sanitizeEquipment(message.equipment), npcTalk: sanitizeNpcTalk(message.npcTalk) });
@@ -199,6 +207,17 @@ export class ZoneRoomCore {
       // Only mutes traffic between the sender and that user, in this connection.
       this.#save(ws, { ...member, blocks: [message.u, ...member.blocks].slice(0, MAX_BLOCKS) });
     }
+  }
+
+  #winterCommand(member, message, now) {
+    if (isMatchCommand(message.op)) {
+      if (message.op === "join" && this.winter.objects.some(o => o.holder === member.sid && o.expiresAt > now)) {
+        return "먼저 눈덩이를 내려놓아 주세요.";
+      }
+      return this.match.command(member, message, now);
+    }
+    if (this.match.playing(member.sid)) return "경기를 나간 뒤 눈을 뭉쳐 주세요.";
+    return this.winter.command(member, message, now);
   }
 
   #pose(ws, member, packet, now, rates) {

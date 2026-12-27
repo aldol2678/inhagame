@@ -29,11 +29,16 @@ async function client(nickname, mobile) {
     <script type="importmap">{"imports":{"playcanvas":"/vendor/playcanvas/2.22.4/playcanvas.min.mjs"}}</script>
     <canvas id="application" width="480" height="320"></canvas></html>`);
   await page.evaluate(async ({ id, userId }) => {
+    const { createInputFocusManager } = await import('/src/input/input-focus-manager.js');
     const pc = await import('playcanvas');
     const { bindWinterPlay } = await import('/src/winter/play.js');
     const { CloudflareLiveTransport } = await import('/src/network/cloudflare-live-transport.js');
     const { encodePose } = await import('/src/network/protocol.js');
     const app = new pc.Application(document.querySelector('canvas'));
+    const resize = () => app.resizeCanvas(innerWidth, innerHeight);
+    app.setCanvasResolution(pc.RESOLUTION_AUTO);
+    window.addEventListener('resize', resize);
+    resize();
     const player = new pc.Entity('Player');
     player.setLocalPosition(0, 1.15, 0);
     app.root.addChild(player);
@@ -53,8 +58,17 @@ async function client(nickname, mobile) {
     transport.subscribePresence(m => { if (m.type === 'sync') window.move(0); });
     transport.joinPlaceZone(zone, { userId });
     const online = { transport, channel: 'winter', switchChannel() {} };
-    window.fixture = { app, online };
-    bindWinterPlay({ app, root: app.root, online, player, controller: { grounded: true },
+    const inputFocus = createInputFocusManager();
+    const controller = {
+      grounded: true, keys: new Set(), touchVector: { x: 0, y: 0 },
+      setGroundMovementLock(_, on) { this.locked = on; },
+      setTransportLock(_, on) { this.blockMount = on; },
+      setInputEnabled(on) { if (!on) this.keys.clear(); }
+    };
+    window.addEventListener('keydown', event => controller.keys.add(event.code));
+    window.addEventListener('keyup', event => controller.keys.delete(event.code));
+    window.fixture = { app, online, inputFocus, controller };
+    bindWinterPlay({ app, root: app.root, online, player, controller, inputFocus,
       doc: document, outside: () => true, available: () => true });
     app.start();
   }, { id, userId });
@@ -95,6 +109,36 @@ try {
     assert.equal(await page.evaluate(() => window.fixture.app.root.findByName('WinterSnowObjects').children.length), 1);
   }
   console.log('ok - PC, portrait, landscape, rolling, late join and shared snowman');
+  for (const c of [a, b]) await c.tap('[data-tab=match]');
+  await a.tap('[data-mode=team]');
+  await a.page.waitForSelector('[data-op=start]:disabled');
+  assert.equal(await b.page.locator('#winter-match').count(), 0);
+  await b.tap('[data-op=watch]');
+  await b.page.waitForSelector('body[data-winter-match=watch]');
+  assert.equal(await b.page.locator('[data-op=throw]').isVisible(), false);
+  await b.op('leave');
+  await b.tap('[data-mode=team]');
+  await a.page.waitForSelector('[data-op=start]:enabled');
+  await a.op('start');
+  const phase = async (client, state) => client.page.waitForFunction(
+    wanted => window.fixture.online.transport.winter.match.phase === wanted, state);
+  await phase(b, 'playing');
+  await a.page.keyboard.down('KeyD');
+  await a.page.waitForFunction(() => window.fixture.online.transport.winter.match.players[0].x > -3.8);
+  await a.page.keyboard.up('KeyD');
+  await a.page.waitForTimeout(500);
+  for (let i = 1; i <= 5; i++) {
+    await a.op('throw');
+    await b.page.waitForFunction(score => window.fixture.online.transport.winter.match.teamScores.red === score, i);
+  }
+  await phase(b, 'result');
+  assert.ok(await b.page.locator('.match-status').innerText());
+  for (const c of [a, b]) {
+    await c.op('leave');
+    await c.page.waitForFunction(() => !window.fixture.controller.locked &&
+      !window.fixture.controller.blockMount && !window.fixture.inputFocus.snapshot().activeClaimCount);
+  }
+  console.log('ok - opt in, spectate, start, WASD, throw, five hits, team result and return');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

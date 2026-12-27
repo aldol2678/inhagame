@@ -1,10 +1,18 @@
 import { yawFromQuaternion } from '../online/pose-source.js';
+import { enterMatch, matchMenu } from './matches.js';
 import { craftingMenu } from './crafting.js';
 import { createSnowModels } from './snow-models.js';
 
-export function bindWinterPlay({ app, root, online, player, controller, doc, outside, available }) {
+export function bindWinterPlay({ app, root, online, player, controller, inputFocus, doc, outside, available }) {
   if (!online?.switchChannel) return;
   let view, models, session, open = false, menuKey = '';
+  let tab = 'craft', matchView, joining = false;
+  function leave() {
+    if (joining || (matchView && !matchView.watching)) online.transport?.sendWinter?.(session, { op: 'leave' });
+    matchView?.destroy();
+    matchView = null;
+    joining = false;
+  }
   function button(label, action) {
     const b = doc.createElement('button');
     b.type = 'button';
@@ -15,7 +23,7 @@ export function bindWinterPlay({ app, root, online, player, controller, doc, out
   function mount() {
     const css = doc.createElement('link');
     css.rel = 'stylesheet';
-    css.href = new URL('./play.css?v=1', import.meta.url).href;
+    css.href = new URL('./play.css?v=2', import.meta.url).href;
     doc.head.append(css);
     const hud = doc.createElement('section');
     hud.id = 'winter-play';
@@ -24,20 +32,29 @@ export function bindWinterPlay({ app, root, online, player, controller, doc, out
     toggle.setAttribute('aria-controls', 'winter-panel');
     const panel = doc.createElement('div');
     panel.id = 'winter-panel';
+    const tabs = doc.createElement('div');
+    tabs.className = 'winter-tabs';
+    for (const [key, label] of [['craft', '눈사람'], ['match', '눈싸움']]) {
+      const b = button(label, () => { tab = key; });
+      b.dataset.tab = key;
+      tabs.append(b);
+    }
     const hint = doc.createElement('div');
     hint.setAttribute('role', 'status');
     const actions = doc.createElement('div');
     actions.className = 'winter-actions';
-    panel.append(hint, actions);
+    panel.append(tabs, hint, actions);
     hud.append(panel, toggle);
     for (const event of ['pointerdown', 'touchstart', 'click', 'wheel']) {
       hud.addEventListener(event, e => e.stopPropagation());
     }
     doc.body.append(hud);
-    return { hud, toggle, panel, hint, actions, css };
+    return { hud, toggle, panel, tabs, hint, actions, css };
   }
 
   function clear() {
+    leave();
+    tab = 'craft';
     models?.destroy();
     models = null;
     open = false;
@@ -66,18 +83,37 @@ export function bindWinterPlay({ app, root, online, player, controller, doc, out
     models?.update(objects, dt, local);
 
     view ??= mount();
+    const denial = session?.denial;
+    const error = denial && now - denial.at < 2200 ? denial.text : '';
+    const startView = watching => {
+      const target = session;
+      view.hud.hidden = true;
+      matchView = enterMatch({ app, doc, controller, inputFocus, sid: session.sid, watching, exit: leave,
+        send: input => transport.sendWinter(target, input) });
+    };
+    if (joining && session?.match?.players?.some(p => p.sid === session.sid)) {
+      joining = false;
+      if (available() && !controller.mounted) startView(false);
+      else transport.sendWinter(session, { op: 'leave' });
+    }
+    if (matchView) {
+      matchView.update(session.match, dt, error, now - session.matchReceived);
+      return;
+    }
     const show = available() && !controller.mounted;
     view.hud.hidden = !show;
     if (!show) return;
     view.panel.hidden = !open;
     view.toggle.setAttribute('aria-expanded', String(open));
     if (!open) return;
+    for (const b of view.tabs.children) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
     const waiting = online.isGuest ? '로그인하면 눈놀이에 참여할 수 있어요.' :
       !scene ? '겨울 채널 연결을 기다리고 있어요.' :
       !controller.grounded ? '땅에 내려오면 눈을 뭉칠 수 있어요.' : '';
-    const { hint, actions } = waiting ? { hint: waiting, actions: [] } : craftingMenu(objects, local);
-    const denial = session?.denial;
-    const text = denial && now - denial.at < 2200 ? denial.text : hint;
+    const { hint, actions } = waiting ? { hint: waiting, actions: [] } :
+      tab === 'match' ? matchMenu(session.match, objects.some(o => o.holder === session.sid)) :
+      craftingMenu(objects, local);
+    const text = error || hint;
     if (view.hint.textContent !== text) view.hint.textContent = text;
     const key = JSON.stringify(actions);
     if (menuKey === key) return;
@@ -87,9 +123,15 @@ export function bindWinterPlay({ app, root, online, player, controller, doc, out
       const b = button(label, () => {
         if (!open || !outside() || !available() || controller.mounted || !controller.grounded ||
             target !== online.transport?.winter || key !== menuKey) return;
+        if (input.op === 'watch') {
+          if (joining) leave();
+          return startView(true);
+        }
+        if (input.op === 'join') joining = true;
         transport.sendWinter(target, input);
       });
       b.dataset.op = input.op;
+      if (input.mode) b.dataset.mode = input.mode;
       if (input.style) {
         b.dataset.style = input.style;
         b.setAttribute('aria-pressed', String(selected));
