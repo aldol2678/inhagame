@@ -233,3 +233,33 @@ test("winter sculptures are authoritative, shared, isolated, and released for a 
   assert.deepEqual((await connect(login(), "AREA_DORM_SOUTH")).items(), []);
   assert.equal(n.of("winter").length + n.of("winter-deny").length, 0);
 });
+
+test("winter fight timer advances without client poses, late visitors watch, returning players consent again", async t => {
+  const connect = async (session = login()) => {
+    const c = open({ path: WINTER_LIVE_PATH + "AREA_BACK_GATE", protocols: sessionProtocols(session) });
+    t.after(() => c.ws.close());
+    c.game = () => c.of("match").at(-1);
+    c.act = (op, extra = {}) => c.send({ t: "winter", op, ...extra });
+    return c.until(x => x.of("winter").length, "snow");
+  };
+  const sb = login(), a = await connect(), b = await connect(sb);
+  for (const c of [a, b]) c.act("join", { mode: "solo" });
+  await a.until(c => c.game()?.players.length === 2);
+  a.act("start");
+  await b.until(c => c.game()?.phase === "playing", "server countdown");
+  const visitor = await connect();
+  await visitor.until(c => c.game()?.phase === "playing");
+  visitor.act("throw");
+  await visitor.until(c => c.of("winter-deny").length);
+  a.act("throw");
+  await b.until(c => c.game().players.some(p => p.score === 1));
+  b.ws.close();
+  await a.until(c => c.game().players.some(p => p.offlineUntil > 0));
+  const returning = await connect(sb);
+  await returning.until(c => c.game()?.players.some(p => p.offlineUntil > 0));
+  returning.act("join", { mode: "solo" });
+  await a.until(c => c.game().players.some(p => p.sid === returning.of("welcome")[0].self.sessionId));
+  returning.act("leave");
+  await a.until(c => c.game().phase === "result");
+  assert.match(a.game().result, /승리/);
+});

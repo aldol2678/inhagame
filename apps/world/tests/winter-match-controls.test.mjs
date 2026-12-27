@@ -1,0 +1,25 @@
+import './helpers/use-vendored-playcanvas.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const { matchMenu, readDirection } = await import('../src/winter/matches.js');
+
+test('match menu never enters a game by proximity or lists an ordinary join during play', () => {
+  const choices = (state, holding = false) => matchMenu(state, holding).actions.map(([, input]) => input);
+  const waiting = { mode: 'team', phase: 'waiting', now: 100, players: [{ offlineUntil: 0 }] };
+  assert.equal(choices(undefined, true).length, 0);
+  assert.deepEqual(choices(waiting), [{ op: 'join', mode: 'team' }, { op: 'watch' }]);
+  const play = { ...waiting, phase: 'playing' };
+  assert.deepEqual(choices(play), [{ op: 'watch' }]);
+  assert.equal(choices({ ...play, players: [{ offlineUntil: 500 }] })[1].op, 'join');
+  assert.deepEqual(choices({ ...play, phase: 'result' }), [{ op: 'watch' }]);
+});
+
+test('joystick, arrow keys and WASD resolve to bounded axes without editing the controller', () => {
+  const controller = { keys: new Set(['KeyD', 'ArrowRight']), touchVector: { x: 0, y: -1 } };
+  const { x, z } = readDirection(controller);
+  assert.equal(x, z);
+  assert.ok(Math.abs(Math.hypot(x, z) - 1) < .001);
+  controller.keys.add('KeyA');
+  assert.deepEqual(readDirection(controller), { x: 0, z: 1 });
+  assert.equal(controller.keys.size, 3);
+});

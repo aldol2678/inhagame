@@ -61,6 +61,10 @@ export class ZoneRoom extends DurableObject {
     this.core = new ZoneRoomCore({
       sockets: () => ctx.getWebSockets(),
       winterStore: ctx.storage.kv,
+      schedule(callback, delay) {
+        const timer = setTimeout(callback, delay);
+        return () => clearTimeout(timer);
+      },
       lastPingAt: (ws) => ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));

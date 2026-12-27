@@ -53,9 +53,67 @@ html:not([data-world-channel=winter]) #winter-play,
 #winter-panel button[data-style=pine]::before { background:#73dfb7 }
 #winter-panel button[data-style=sky]::before { background:#83ccff }
 #winter-panel button[aria-pressed=true] { border:2px solid #ffdb70 }
-@media (max-width: 680px) and (orientation: portrait) {
-  #winter-panel { margin-bottom: 194px }
-}
 @media (pointer:fine) {
   body:has(> #pointer-lock-hint:not([hidden])) #winter-play { bottom: 61px }
+}
+.winter-tabs { display:flex; gap:4px; margin-bottom:7px }
+#winter-panel .winter-tabs button { background:transparent; border:none; color:#d0edff; box-shadow:none }
+#winter-panel .winter-tabs button[aria-pressed=true] { background:#cfedff; color:#153854 }
+body[data-winter-match] > :not(#application,#joystick,#winter-match),
+body[data-winter-match=watch] > #joystick { visibility:hidden!important }
+body[data-winter-match=play] #joystick { z-index:102; visibility:visible }
+#winter-match {
+  position:fixed; inset:0; z-index:101; pointer-events:none;
+  font:700 14px/1.4 system-ui,sans-serif; color:white;
+  --side:max(12px,env(safe-area-inset-right),env(safe-area-inset-left));
+  --bottom:max(14px,env(safe-area-inset-bottom));
+}
+#winter-match button {
+  pointer-events:auto; min-height:44px; padding:6px 14px; cursor:pointer;
+  border-radius:14px; background:#ffdb70; color:#112e46; border:1px solid #fff9;
+  font:800 15px/1 system-ui,sans-serif;
+}
+#winter-match button:disabled { background:#a8bfcd; cursor:default }
+#winter-match [hidden] { display:none }
+.match-header, .match-footer, .match-scores {
+  position:absolute; left:50%; transform:translateX(-50%);
+  max-width:calc(100vw - 2 * var(--side)); width:max-content;
+  border-radius:16px; background:#112e46ed; border:1px solid #d2edff75;
+  padding:5px 6px 5px 13px; text-align:center;
+}
+.match-header,.match-footer { display:flex; align-items:center; gap:10px }
+.match-header { top:max(8px,env(safe-area-inset-top)) }
+.match-scores {
+  top:calc(max(8px,env(safe-area-inset-top)) + 60px);
+  max-height:3.5em; overflow:auto; padding:4px 12px; font-size:13px;
+  pointer-events:auto; overflow-wrap:anywhere;
+}
+.match-footer { bottom:var(--bottom); padding:6px 10px }
+.match-leave { white-space:nowrap }
+#winter-match .match-throw {
+  position:absolute; right:calc(var(--side) + 16px); bottom:calc(var(--bottom) + 28px);
+  width:80px; height:80px; border-radius:50%; padding:3px; font-size:17px;
+  box-shadow:0 5px 10px #162f4c44;
+}
+.joystick-right #winter-match .match-throw { left:calc(var(--side) + 16px); right:auto }
+@media (pointer:fine) {
+  .match-throw::after { content:'Space'; display:block; font-size:12px; margin-top:5px }
+}
+@media (max-height:510px) {
+  .match-header { top:4px; left:var(--side); transform:none; max-width:48vw; font-size:12px }
+  .match-scores { top:6px; left:auto; right:var(--side); transform:none; max-width:44vw }
+  .match-footer { bottom:5px; max-width:48vw; font-size:12px }
+}
+@media (max-width:580px) and (orientation:portrait) {
+  .match-footer { bottom:calc(var(--bottom) + 148px); max-width:94vw; font-size:12px }
+  .match-header { font-size:13px }
+}
+/* Keep the centre of the camera clear when a second toolbar is present. */
+@media (max-width:680px) and (orientation:portrait) {
+  #winter-play { bottom:max(24px,env(safe-area-inset-bottom)) }
+  #winter-panel { position:absolute; bottom:calc(64dvh - 60px); max-height:30dvh; margin:0 }
+}
+@media (orientation:landscape) and (max-height:510px) {
+  #winter-panel { width:min(365px,calc(100vw - 312px)); max-height:52dvh }
+  #winter-panel .winter-tabs { gap:1px; margin-bottom:4px }
 }
