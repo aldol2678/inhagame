@@ -1,3 +1,6 @@
+import { readFileSync as readNpcStartupFile } from "node:fs";
+const npcStartupSource = readNpcStartupFile(new URL("../src/runtime/world-npc-startup.ts", import.meta.url), "utf8");
+const npcStartupBody = npcStartupSource.slice(npcStartupSource.indexOf("export async function loadWorldNpcRuntime")).replace(/\(0, d\.(\w+)\)/g, "$1").replace(/\bd\./g, "").replace("worldClock: worldClock,", "worldClock,");
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -245,8 +248,8 @@ test('P9 production wiring enables memory-only shadow and feeds existing economi
   assert.match(runtime, /observeTmlShadowEconomicState: snapshot =>/);
   assert.match(runtime, /tml_main2_shadow: tmlMain2Shadow\.status\(\)/);
 
-  assert.match(main, /tmlShadowEnabled: true/);
-  assert.match(main, /getTmlShadowEconomicState: \(\) => \(\{[\s\S]*?walletBalance: wallet\.balance\(\)[\s\S]*?totalExp: progression\.snapshot\?\.totalExp/);
+  assert.match(npcStartupBody, /tmlShadowEnabled: true/);
+  assert.match(npcStartupBody, /getTmlShadowEconomicState: \(\) => \(\{[\s\S]*?walletBalance: wallet\.balance\(\)[\s\S]*?totalExp: progression\.snapshot\?\.totalExp/);
   assert.match(main, /progression\.onChange\([\s\S]*?observeTmlShadowEconomicState/);
   assert.match(main, /wallet\.onChange\([\s\S]*?observeTmlShadowEconomicState/);
   assert.doesNotMatch(runtime, /log_.*tml|fetch\([^)]*tml|rpc\([^)]*tml/i);

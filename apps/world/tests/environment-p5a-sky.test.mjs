@@ -177,7 +177,9 @@ test('sky runtime binds the visible sun to the live directional-light axis, not 
 
   assert.match(skyVisuals, /writeSunSourceDirection\(sunDirection, lightEntity\?\.up\)/);
   assert.doesNotMatch(skyVisuals, /writeSunDirection\(sunDirection, skyState\.sunEuler\)/);
-  assert.match(main, /createSkyVisuals\(\{[\s\S]*?lightEntity: light,/);
+  const presentation = await readFile(new URL('../src/environment/world-environment-scene.js', import.meta.url), 'utf8');
+  assert.match(main, /bindWorldEnvironmentPresentation\(\{[\s\S]*?app, camera, light, graphics,[\s\S]*?createSkyVisuals/);
+  assert.match(presentation, /createSkyVisuals\(\{[\s\S]*?lightEntity: light,/);
 });
 
 
