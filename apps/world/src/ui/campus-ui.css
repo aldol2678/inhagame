@@ -272,3 +272,361 @@ body[data-campus-ui] .guestbook-world-marker-pointer { translate: var(--campus-t
 body[data-campus-ui]:has(> #nav-guidance:not([hidden])) .guestbook-world-label:not(.is-near) {
   visibility: hidden;
 }
+
+/* Walk preview. Keep the existing tabs and the student card in the same grid cell. */
+.campus-launcher .campus-walk-stack {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  grid-area: 1 / 1;
+}
+#world-smartphone.campus-launcher .campus-walk-stack .campus-id {
+  min-height: 48px;
+  padding: 8px 12px;
+  grid-template-columns: 34px minmax(0,1fr) auto;
+  border-radius: 14px;
+}
+#world-smartphone .campus-walk-stack .campus-id img { width: 34px; }
+.campus-walk-stack .campus-id strong { font-size: 16px; }
+.campus-launcher button.campus-walk-link {
+  display: grid;
+  grid-template-columns: 34px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 13px;
+  background: #ffdf80;
+  color: #112f45;
+  border: 1px solid #edc255;
+  border-radius: 14px;
+  text-align: left;
+}
+.campus-walk-link img { width: 32px; }
+.campus-walk-link small { font: 700 11px/1.35 system-ui,sans-serif; }
+.campus-walk-link strong { display:block; font:800 14px/1.35 system-ui,sans-serif; overflow-wrap:anywhere; }
+.campus-walk-link span:last-child { font:800 18px/1 system-ui,sans-serif; }
+@media (orientation:landscape) and (max-height:500px) {
+  .campus-launcher .smartphone-content:has(.campus-walk-stack) {
+    grid-template-rows: auto auto auto auto;
+  }
+  .campus-launcher .campus-walk-stack { display:contents }
+  .campus-launcher .campus-walk-link { grid-area:2 / 1 }
+  .campus-launcher .campus-walk-stack ~ .campus-tools { grid-area:3 / 1 }
+  .campus-launcher .campus-walk-stack ~ .campus-compare { grid-area:4 / 1 }
+  .campus-launcher .campus-walk-stack ~ .campus-grid { grid-area:2 / 2 / 5 }
+  #world-smartphone.campus-launcher .campus-walk-stack .campus-id,
+  .campus-launcher button.campus-walk-link {padding:4px 6px;gap:4px;min-height:44px}
+  .campus-walk-stack .campus-id small {display:none}
+  .campus-walk-link strong {font-size:13px}
+}
+
+body[data-campus-ui] #auto-move-hud[data-walk-joined] {display:none}
+body[data-campus-ui] #nav-guidance[data-walk-action] {gap:4px;padding-left:5px}
+#campus-walk-action:not([hidden]) {
+  pointer-events: auto;
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 6px;
+  font:800 12px/1.2 system-ui,sans-serif;
+  border:0;
+  border-radius:12px;
+  background: #ffdb70;
+  color:#102e43;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#nav-guidance[data-walk-action=pause] #campus-walk-action {background:#97efdc}
+#nav-guidance[data-walk-action=resume] #campus-walk-action {background:#ffdf80}
+body[data-campus-ui] #nav-guidance[data-walk-action] .nav-guidance-arrow {
+  width:22px; height:22px; flex-basis:22px; font-size:16px;
+}
+body[data-campus-ui] #nav-guidance[data-walk-action] .nav-guidance-text strong {font-size:13px}
+body[data-campus-ui] #nav-guidance[data-walk-action=retry] #nav-guidance-detail {font-size:0}
+body[data-campus-ui] #nav-guidance[data-walk-action=retry] #nav-guidance-detail::after {content:"경로 없음";font-size:12px}
+
+@media (max-width:370px) {
+  body[data-campus-ui] #nav-guidance[data-walk-action] { gap:2px; padding-left:3px }
+  body[data-campus-ui] #nav-guidance[data-walk-action] .nav-guidance-arrow {
+    width:18px; height:18px; flex-basis:18px; font-size:14px;
+  }
+  #campus-walk-action:not([hidden]) {
+    min-width:44px; width:44px; padding:0 8px; white-space:normal; word-break:break-all;
+  }
+}
+
+/* UI 19–21. The registered arrival and room exit share the navigation slot.
+   Neither of them covers the separate F interaction or claims the joystick. */
+html[data-campus-walk] body[data-campus-ui] {
+  --walk-rail-width: min(245px, calc(100vw - var(--world-right-rail-map-size) - 36px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+}
+html[data-campus-walk] body[data-campus-ui] :is(#campus-arrival,#campus-exit) {
+  position: fixed;
+  top:var(--world-right-rail-top);
+  left:max(12px,env(safe-area-inset-left));
+  width:var(--walk-rail-width);
+  box-sizing:border-box;
+  z-index:12;
+}
+html[data-campus-walk] body[data-campus-ui] #campus-exit:not([hidden]) {
+  display:block;
+  padding:7px 6px 7px 33px;
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+  font-size:12px;
+  line-height:1.36;
+  background-position:7px center;
+}
+html[data-campus-walk] #campus-exit::first-line {color:#98f1de;font-size:11px}
+html[data-campus-walk] body:has(> :is(#campus-arrival,#campus-exit):not([hidden])) > :is(#nav-guidance,#auto-move-hud,#quest-hud,#tour),
+html[data-campus-walk][data-walk-covered] body > :is(#campus-exit,#campus-arrival,#jeongseok-gate,#nav-guidance,#auto-move-hud),
+#campus-arrival[hidden],html:not([data-campus-walk]) #campus-arrival {display:none !important}
+html[data-campus-walk] body[data-campus-ui] #jeongseok-gate {
+  top:calc(var(--world-right-rail-top) + 67px);
+  left:max(12px,env(safe-area-inset-left)); transform:none;
+  width:var(--walk-rail-width);
+  padding:8px 10px; grid-template-columns:1fr; gap:3px;
+  pointer-events:none;
+}
+html[data-campus-walk] #jeongseok-gate .jeongseok-gate-reader {display:none}
+html[data-campus-walk] #jeongseok-gate :is(strong,p) {font-size:12px;word-break:keep-all}
+#campus-arrival {
+  display:flex; align-items:center; padding:2px;
+  background:#10364c; color:white; border:1px solid #ffe1a0; border-radius:16px;
+  box-shadow:0 4px 16px #102b4245;
+}
+:where(#campus-arrival,.walk-postcard) button {
+  border:0; cursor:pointer; touch-action:manipulation;
+  color:inherit; background:transparent; font:800 14px/1.3 system-ui,sans-serif;
+  min-height:44px; min-width:44px; padding:0; border-radius:13px;
+}
+#campus-arrival .walk-reveal { display:flex;align-items:center;gap:8px;flex:1;padding-left:3px;text-align:left }
+.walk-thumb { width:42px;height:38px;border-radius:10px;object-fit:cover }
+.walk-caption { display:grid;gap:2px;font-size:13px }
+.walk-caption small {color:#ffdb70;font-size:12px}
+:where(#campus-arrival,.walk-postcard) .walk-dismiss {font:500 24px/1 system-ui,sans-serif}
+.walk-postcard {
+  position:fixed; margin:auto; padding:0; width:min(348px, calc(100vw - 28px));
+  max-height:calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow:auto;
+  box-sizing:border-box; color:#103249; background:#fffcf4;
+  border:4px solid #fffcf4; border-radius:23px; box-shadow:0 14px 50px #06233961;
+  font-family:system-ui,sans-serif; text-align:left;
+}
+.walk-postcard::backdrop {background:#061f36a3}
+.walk-postcard .walk-scene {display:block;object-fit:cover;aspect-ratio:1.85;width:100%;border-radius:18px 18px 4px 4px}
+.walk-postcard .walk-dismiss {position:absolute;top:7px;right:7px;background:#102e43ee;color:#fff;border:1px solid #ffffff73}
+.walk-copy {padding:17px 14px 12px}
+.walk-stamp {font-size:11px;letter-spacing:.09em;font-weight:850;color:#146361}
+.walk-copy h2 {margin:5px 0;font-size:25px;line-height:1.2;font-weight:900}
+.walk-copy p {margin:6px 0 17px;word-break:keep-all;font-size:14px;line-height:1.5;color:#425b67}
+.walk-options {display:flex;gap:7px;flex-wrap:wrap}
+.walk-options .walk-camera {flex:1;background:#d4eee9;color:#104650}
+.walk-options .walk-next {flex:1.3;background:#ffdb70;color:#103249}
+.walk-options button {white-space:nowrap;padding:0 7px;border:1px solid #1032491c}
+.walk-options button:active {transform:translateY(1px);filter:brightness(.92)}
+@media (orientation:landscape) and (max-height:500px) {
+  .walk-postcard[open] {display:grid;grid-template-columns:36% 1fr;width:min(540px,calc(100vw - 28px))}
+  .walk-postcard .walk-scene {height:100%;border-radius:18px 4px 4px 18px}
+  .walk-postcard .walk-dismiss {left:6px;right:auto}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
+  html[data-campus-walk] body[data-campus-ui] {--walk-rail-width:min(220px,calc(100vw - var(--ls-chip-right) - 185px))}
+  html[data-campus-walk] body[data-campus-ui] :is(#campus-exit,#jeongseok-gate,#campus-arrival) {left:auto;right:var(--ls-chip-right)}
+  html[data-campus-walk] body[data-campus-ui] #jeongseok-gate {top:calc(var(--world-right-rail-top) + 56px)}
+  html[data-campus-walk] #jeongseok-gate small {display:none}
+}
+
+/* UI 25–27: temporary pages inside the existing phone input owner. */
+#world-smartphone .explore-open { background:#d3f2e5; color:#104a45; width:100%; }
+#world-smartphone .smartphone-content:has(> .explore-panel) {
+  display:block; overflow-y:auto; overscroll-behavior:contain; padding:8px 14px 16px;
+}
+#world-smartphone .explore-panel {
+  --explore-font: 1;
+  display:grid; gap:12px; color:#12344e; line-height:1.45;
+  text-align:left; word-break:keep-all; overflow-wrap:anywhere;
+}
+html[data-walk-text] #world-smartphone .explore-panel { --explore-font:1.2; }
+#world-smartphone .explore-panel :is(p,h3,small) { margin:0; }
+#world-smartphone .explore-panel h3 { font-size:calc(21px * var(--explore-font)); line-height:1.28; color:#12344e; }
+#world-smartphone .explore-panel small { color:#456070; font-size:calc(12px * var(--explore-font)); }
+#world-smartphone .explore-panel .explore-label { color:#006b61; font-weight:800; }
+.explore-cards,.explore-actions,.explore-info { display:grid; gap:9px; min-width:0; align-content:start; }
+#world-smartphone .explore-cards button {
+  display:grid; grid-template-columns:30% 1fr 14px; gap:11px; align-items:center;
+  padding:8px; border:1px solid #ccdcdb; border-radius:16px;
+  color:#143850; background:#fff; min-height:80px; font-size:18px; text-align:left;
+}
+.explore-cards img { width:100%; height:68px; border-radius:10px; object-fit:cover; }
+.explore-cards strong { display:block; font-size:calc(16px * var(--explore-font)); }
+.explore-cards small { display:block; }
+.explore-map { position:relative; border-radius:15px; overflow:hidden; }
+.explore-map canvas,.explore-map img,.explore-photo { display:block; width:100%; aspect-ratio:640/304; object-fit:cover; border-radius:15px; }
+#world-smartphone .explore-map small { position:absolute; right:0; bottom:0; padding:1px 6px; background:#fffffff2; color:#193d4b; font:11px/1.4 system-ui,sans-serif; }
+.explore-metric { padding:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; background:#dff2ed; color:#075f58; border-radius:11px; font-size:calc(14px * var(--explore-font)); }
+#world-smartphone .explore-tip,#world-smartphone .explore-notice { color:#39586b; font-size:calc(13px * var(--explore-font,1)); line-height:1.55; }
+#world-smartphone .explore-actions button { padding:9px; border-radius:13px; min-height:46px; font-size:calc(15px * var(--explore-font)); color:#11384c; background:#deeee9; font-weight:800; }
+#world-smartphone .explore-actions .explore-guide { background:#ffdb83; }
+#world-smartphone .explore-panel button:focus-visible { outline:3px solid #026e64; outline-offset:1px; }
+@media (max-height:500px) and (orientation:landscape) {
+  #world-smartphone [data-explore-open="alternate"] { grid-column:1; grid-row:4; }
+  #world-smartphone .explore-panel { gap:6px; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; }
+  .explore-panel[data-explore=list] > :is(h3,small) { align-self:center; }
+  #world-smartphone .explore-panel h3 { font-size:calc(16px * var(--explore-font)); }
+  .explore-cards { grid-column:1/-1; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:6px; }
+  #world-smartphone .explore-cards button { display:block; min-height:104px; padding:4px 6px; text-align:center; }
+  .explore-cards img { height:36px; }
+  .explore-cards button > span:last-child { display:none; }
+  .explore-actions { grid-column:1/-1; grid-template-columns:1fr 1fr; }
+  .explore-panel > .explore-tip { grid-column:1/-1; }
+  .explore-info { gap:3px; }
+  .explore-metric { padding:5px; }
+  .explore-info > .explore-label { display:none; }
+}
+
+/* UI 28–30. A single entry in the phone header, no new world HUD. */
+body[data-campus-ui=phone] #world-smartphone .smartphone-header:has(.find-trigger:not([hidden])) {
+  display:grid;grid-template-columns:44px 1fr 44px 44px;gap:6px;
+}
+body[data-campus-ui=phone] #world-smartphone .smartphone-header button.find-trigger {
+  background:#17465b;position:relative;justify-self:end;
+}
+.find-trigger::before,.find-trigger::after {content:"";position:absolute;color:#b7ffeb}
+.find-trigger::before {border:2px solid;border-radius:50%;height:13px;width:13px;left:10px;top:10px}
+.find-trigger::after {width:10px;height:2px;transform:rotate(45deg);background:currentColor;left:23px;top:26px}
+#world-smartphone .find-trigger[hidden],#world-smartphone.finding [hidden]{display:none}
+#world-smartphone.finding {bottom:var(--find-lift,0px);}
+#world-smartphone.finding .smartphone-frame {
+  height:min(685px,var(--find-height,calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))));
+  max-height:100%; color:#13374b;
+}
+#world-smartphone.finding .smartphone-content {
+  padding:12px; display:flex;flex-direction:column;gap:9px; min-height:0; overflow:hidden;
+  font:500 15px/1.45 system-ui,sans-serif; color:#143c4c;text-align:left;word-break:keep-all;overflow-wrap:anywhere;
+}
+html[data-walk-text] #world-smartphone.finding .smartphone-content {font-size:18px}
+#world-smartphone.finding .smartphone-content > * {margin:0;width:100%;min-width:0}
+#world-smartphone.finding .smartphone-content :is(h3,p) {margin:0;color:inherit}
+#world-smartphone.finding .smartphone-content button {
+  cursor:pointer; min-width:44px;min-height:44px; height:auto; width:auto; padding:6px 10px;
+  border:1px solid #c5d9dc;border-radius:13px;color:#13384e;background:white;
+  font:700 1em/1.3 system-ui,sans-serif;
+}
+#world-smartphone.finding .smartphone-content :is(button,input):focus-visible {outline:3px solid #007568;outline-offset:-3px}
+#world-smartphone.finding .smartphone-content button:disabled{opacity:.6;cursor:default}
+.find-field {display:flex;align-items:center;border-radius:15px;border:1px solid #adcacf;background:white;height:50px;flex:none}
+#world-smartphone .find-field input {
+  width:100%;min-width:0;height:46px;border:0;background:transparent;color:#102d43;padding:0 14px;
+  font:550 max(16px,1em)/1.2 system-ui,sans-serif;border-radius:14px;user-select:text;touch-action:auto;
+}
+#world-smartphone .find-field input::placeholder{color:#57707d}
+#world-smartphone.finding .smartphone-content .find-field button {font-size:22px;background:none;border:none}
+.find-tabs,.find-samples {display:flex; gap:5px;flex:none}
+#world-smartphone.finding .smartphone-content .find-tabs button {flex:1 1 auto; padding:5px 4px;font-size:.93em}
+#world-smartphone.finding .smartphone-content .find-tabs [aria-pressed=true] {background:#13566a;color:#fff;border-color:#13566a}
+#world-smartphone.finding .smartphone-content .find-samples button {color:#006153;background:#dbf1e9;border:none;padding-inline:13px;font-size:.9em}
+.find-list {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+.find-list:empty {flex:none}
+#world-smartphone.finding .smartphone-content .find-notice,.find-status {padding:10px;border-radius:12px;background:#ffefc3;font-size:.92em}
+#world-smartphone.finding .smartphone-content .find-group h3 {font-size:.92em;padding:10px 2px 5px;color:#14635c}
+#world-smartphone.finding .smartphone-content .find-group button {
+  display:grid;grid-template-columns:32px 1fr 22px;align-items:center;gap:11px;width:100%;padding:9px 12px;
+  margin-bottom:5px;min-height:54px;text-align:left;
+}
+.find-group img{width:30px;height:30px}
+.find-group button span:last-child {font-size:20px;color:#007164;text-align:center}
+#world-smartphone.finding .smartphone-content .find-group button[data-picked] {border-color:#188477;background:#e1f6ed}
+#world-smartphone.finding .smartphone-content .find-place {display:flex;flex-direction:column;flex:1;min-height:0;gap:9px;overflow:auto;overscroll-behavior:contain}
+.find-graphic {display:flex;flex-flow:row wrap;align-items:center;gap:4px;justify-content:space-between;min-height:0;flex:1 1 260px;min-block-size:134px;align-content:stretch}
+.find-picture {width:100%;flex-basis:100%;min-height:80px;height:calc(100% - 50px);background:#e6eddb;overflow:hidden;border-radius:16px}
+.find-picture canvas {width:100%;height:100%;display:block;object-fit:contain}
+.find-zoom {display:flex;align-items:center;gap:6px}
+#world-smartphone.finding .smartphone-content .find-zoom button {font-size:20px;padding:0}
+.find-zoom span {font-size:.83em;min-width:18px;text-align:center}
+.find-graphic small {font:10px/1.3 system-ui,sans-serif;color:#284355}
+.find-info {flex:none;display:grid;gap:8px;padding:11px;border-radius:19px;background:#fff;border:1px solid #c4dbdf;align-content:start}
+.find-heading {display:flex;align-items:center;justify-content:space-between;gap:6px}
+#world-smartphone.finding .smartphone-content .find-heading h3 {font-size:1.24em;line-height:1.3}
+#world-smartphone.finding .smartphone-content :is(.find-more,.find-star) {color:#075e57;background:#dff4ed;border:0;font-size:.92em}
+#world-smartphone.finding .smartphone-content .find-star[aria-pressed=true] {color:#704207;background:#fff1cf}
+#world-smartphone.finding .smartphone-content .find-metric {font-size:.9em;font-weight:750;color:#126761}
+#world-smartphone.finding .smartphone-content .find-note {font-size:.9em;color:#435e6d}
+.find-choices {display:grid;gap:6px}
+.find-choices:empty {display:none}
+#world-smartphone.finding .smartphone-content .find-guide {color:#18364b;background:#ffdb7a;border:none;min-height:46px}
+@media (max-width:350px) {
+  #world-smartphone.finding .smartphone-content {padding:8px;gap:6px}
+  .find-graphic small {max-width:115px}
+  .find-info {padding:8px;gap:5px}
+}
+@media (orientation:landscape) and (max-height:530px), (min-width:950px) {
+  #world-smartphone.finding .smartphone-frame {width:min(730px,calc(100vw - 16px));max-width:none;height:min(550px,var(--find-height,calc(100dvh - 10px)))}
+  #world-smartphone.finding .smartphone-content {padding:8px 12px;gap:6px}
+  #world-smartphone.finding .smartphone-content .find-place {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);overflow:hidden}
+  .find-info {min-height:0;overflow:auto;align-self:center;max-height:100%;padding:8px;gap:6px}
+  .find-graphic {min-block-size:0;height:100%;align-self:center}
+  .find-graphic small {max-width:112px}
+  .find-list .find-group {display:grid;grid-template-columns:1fr 1fr;column-gap:6px}
+  .find-list .find-group h3 {grid-column:1/-1}
+}
+@media(max-height:365px) {
+  #world-smartphone.finding .smartphone-content:has(.find-field) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);grid-template-rows:auto minmax(0,1fr)}
+  .find-field {height:46px}
+  .find-list,.find-status {grid-column:1/-1}
+  .find-status {grid-row:2}
+  #world-smartphone.finding .smartphone-content .find-note {font-size:.82em}
+}
+
+/* UI 31–33. A visited place unlocks one tile without displacing primary actions. */
+#world-smartphone .campus-grid .journal-tile {background:#fff0c8;color:#65380f;border-color:#eed396}
+.journal-tile b {
+  display:grid;place-items:center;min-width:37px;min-height:29px;transform:rotate(-5deg);
+  border:2px dashed #983e22;color:#983e22;background:#fffae9;border-radius:5px
+}
+#world-smartphone.campus-launcher .smartphone-content:has(>.journal-panel) {
+  display:block;padding:8px 14px 12px;color:#12384a;font:500 15px/1.4 system-ui,sans-serif;
+  text-align:left;word-break:keep-all;overflow-wrap:anywhere;overflow-y:auto;overscroll-behavior:contain
+}
+html[data-walk-text] #world-smartphone.campus-launcher .smartphone-content:has(>.journal-panel) {font-size:18px}
+#world-smartphone .journal-panel {display:grid;align-items:center;gap:14px;margin:0;width:100%;min-width:0}
+.journal-paper {
+  width:min(100%,275px,37dvh);justify-self:center;align-self:center;box-shadow:0 4px 13px #29474c26;
+  background:#fff8e6;outline:1px solid #122e4114
+}
+.journal-paper canvas {width:100%;height:auto;display:block}
+#world-smartphone .journal-actions {display:grid;gap:9px;min-width:0}
+#world-smartphone .journal-actions :is(h3,p) {margin:0;line-height:1.4}
+#world-smartphone .journal-actions h3 {font-size:1.13em}
+#world-smartphone .journal-actions p {font-size:.92em;color:#365365}
+#world-smartphone .journal-actions button {
+  min-width:44px;min-height:46px;border:1px solid #c4dbdb;border-radius:13px;padding:7px;
+  background:white;color:#103949;font:720 1em/1.3 system-ui,sans-serif;touch-action:manipulation;
+  white-space:normal;word-break:keep-all;overflow-wrap:anywhere
+}
+#world-smartphone .journal-actions button:focus-visible {outline:3px solid #d76726;outline-offset:-3px}
+#world-smartphone .journal-actions :is(.journal-save,.journal-preview) {color:white;background:#125969;border-color:#125969}
+#world-smartphone .journal-actions button:disabled {background:#d8e8e5;color:#265261;border-color:transparent}
+.journal-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#world-smartphone .journal-actions .journal-place {display:flex;align-items:center;gap:7px;font-size:.95em;text-align:left}
+.journal-place b {border-radius:50%;background:#dfebe4;min-width:23px;line-height:23px;text-align:center}
+#world-smartphone .journal-place[aria-pressed=true] {background:#fff1ca;border-color:#bc5d2d;color:#693014}
+.journal-place[aria-pressed=true] b {background:#a64120;color:white}
+.journal-info {display:flex;gap:8px;align-items:center;color:#425f69;font-size:.82em}
+#world-smartphone .journal-actions .journal-empty {flex:none;border:0;background:none;text-decoration:underline}
+#world-smartphone .journal-actions :is(.journal-empty,.journal-confirm) {color:#982e16}
+@media (max-height:650px) and (orientation:portrait) {
+  #world-smartphone .journal-panel {gap:9px}
+  #world-smartphone .journal-actions {gap:6px}
+  .journal-paper {width:min(100%,32dvh)}
+}
+@media (orientation:landscape) and (max-height:530px), (min-width:950px) {
+  #world-smartphone.campus-launcher .smartphone-frame:has(.journal-panel) {width:min(704px,calc(100vw - 16px));max-width:none}
+  #world-smartphone .journal-panel {grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+  .journal-paper {width:min(100%,320px,calc((100dvh - 100px)*.8))}
+}
+@media (max-height:370px) and (orientation:landscape) {
+  #world-smartphone .journal-actions {gap:5px}
+  #world-smartphone .journal-actions button {min-height:44px}
+  #world-smartphone .journal-paper {align-self:start;position:sticky;top:0}
+}

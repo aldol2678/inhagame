@@ -19,7 +19,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   getProgression, getCaptureContext, canOpen, beforeOpen, getClock = () => '', onAlbumViewed = () => {},
   toggle, mapElement, settingsElement, dailyQuizElement, attendanceElement,
   getDailyQuizPanel = () => null, getAttendancePanel = () => null,
-  getDailyQuiz = () => null, getAttendance = () => null,
+  getDailyQuiz = () => null, getAttendance = () => null, campusWalk = null,
   getSocial = () => null, onOpenFriends = () => false,
   onWarning = () => {}, learning = null, jeongseok = null, doc = globalThis.document, win = globalThis.window }) {
   const el = (tag, cls = '', text = '') => { const n=doc.createElement(tag); n.className=cls; n.textContent=text; return n; };
@@ -475,11 +475,12 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   let pointer=null,holdTimer=null,suppressClick=false,clickResetTimer=null,gesture=null,freeTap=null;
   const notificationHandle=btn('⌄',()=>{if(shell.state==='HOME')launch('notifications');},'알림센터 열기');
   notificationHandle.className='smartphone-notification-handle';notificationHandle.dataset.notificationHandle='open';statusBar.append(notificationHandle);
-  shell=createPhoneShell({inputFocus,registry,canOpen,beforeOpen:()=>{savedFocus=doc.activeElement;beforeOpen?.();},onChange:()=>render(),onError:()=>warn('앱을 열지 못했어요. 홈이나 닫기로 돌아갈 수 있어요.')});
+  shell=createPhoneShell({inputFocus,registry,canOpen,guardCamera:campusWalk?.guardCamera,beforeOpen:()=>{savedFocus=doc.activeElement;beforeOpen?.();},onChange:()=>render(),onError:()=>warn('앱을 열지 못했어요. 홈이나 닫기로 돌아갈 수 있어요.')});
   campusUi = createCampusUi({
     doc, win, shell, registry, launch, redraw: () => render(true), btn, el,
     root, content, title, home, getName: () => student.snapshot().nickname,
-    mapSource: () => getMap()?.status().mapSourceId,
+    mapHistory:history, hiddenApps:()=>preferences.snapshot().hiddenApps,
+    campusWalk, mapSource: () => getMap()?.status().mapSourceId,
     unread: () => {
       const count = notifications.snapshot().unreadCount || 0;
       return { messages: messageUnread, notifications: count, total: count };
@@ -489,6 +490,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   function open() {return shell.open();}
   const toggleClick=()=>shell.state==='CLOSED'?open():shell.close();toggle?.addEventListener('click',toggleClick);
   function keyboard(event) {
+    if(campusUi?.composing?.(event))return;
     if(event.isComposing||event.keyCode===229)return;
     const typing=event.target?.closest?.('input,textarea,select,[contenteditable="true"]');
     if(hidePrompt&&!['Escape','Tab','Enter','Space'].includes(event.code)){event.stopImmediatePropagation();return;}
@@ -496,7 +498,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
     if(!shell.ownsInput)return;
     if(hidePrompt&&!hidePrompt.contains(doc.activeElement)&&['Enter','Space'].includes(event.code)){event.preventDefault();event.stopImmediatePropagation();hidePrompt.querySelector('button')?.focus();return;}
     if(event.code==='Escape'&&hidePrompt){event.preventDefault();event.stopImmediatePropagation();dismissHide();back.focus?.();return;}
-    if(event.code==='Escape'){event.preventDefault();event.stopImmediatePropagation();preferences.save();if(!campusUi?.backToLauncher())shell.back();return;}
+    if(event.code==='Escape'||event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();if(event.repeat)return;preferences.save();if(!campusUi?.backToLauncher())shell.back();return;}
     if(event.code==='Tab'){
       const items=[...(hidePrompt||root).querySelectorAll('button,input,textarea,select,a[href],summary')].filter(n=>!n.disabled&&n.getClientRects().length),index=items.indexOf(doc.activeElement);
       if(index<0||event.shiftKey&&index===0||!event.shiftKey&&index===items.length-1){event.preventDefault();items[event.shiftKey?items.length-1:0]?.focus();}
