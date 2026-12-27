@@ -483,6 +483,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   campusUi = createCampusUi({
     doc, win, shell, registry, launch, redraw: () => render(true), btn, el,
     root, content, title, home, getName: () => student.snapshot().nickname,
+    mapHistory:history, hiddenApps:()=>preferences.snapshot().hiddenApps,
     campusWalk, mapSource: () => getMap()?.status().mapSourceId,
     unread: () => {
       const count = notifications.snapshot().unreadCount || 0;
@@ -493,6 +494,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
   function open() {return shell.open();}
   const toggleClick=()=>shell.state==='CLOSED'?open():shell.close();toggle?.addEventListener('click',toggleClick);
   function keyboard(event) {
+    if(campusUi?.composing?.(event))return;
     if(event.isComposing||event.keyCode===229)return;
     const typing=event.target?.closest?.('input,textarea,select,[contenteditable="true"]');
     if(hidePrompt&&!['Escape','Tab','Enter','Space'].includes(event.code)){event.stopImmediatePropagation();return;}
@@ -500,7 +502,7 @@ export function createSmartphone({ inputFocus, photoMode, getMap, getSettings, g
     if(!shell.ownsInput)return;
     if(hidePrompt&&!hidePrompt.contains(doc.activeElement)&&['Enter','Space'].includes(event.code)){event.preventDefault();event.stopImmediatePropagation();hidePrompt.querySelector('button')?.focus();return;}
     if(event.code==='Escape'&&hidePrompt){event.preventDefault();event.stopImmediatePropagation();dismissHide();back.focus?.();return;}
-    if(event.code==='Escape'){event.preventDefault();event.stopImmediatePropagation();preferences.save();if(!campusUi?.backToLauncher())shell.back();return;}
+    if(event.code==='Escape'||event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();if(event.repeat)return;preferences.save();if(!campusUi?.backToLauncher())shell.back();return;}
     if(event.code==='Tab'){
       const items=[...(hidePrompt||root).querySelectorAll('button,input,textarea,select,a[href],summary')].filter(n=>!n.disabled&&n.getClientRects().length),index=items.indexOf(doc.activeElement);
       if(index<0||event.shiftKey&&index===0||!event.shiftKey&&index===items.length-1){event.preventDefault();items[event.shiftKey?items.length-1:0]?.focus();}
