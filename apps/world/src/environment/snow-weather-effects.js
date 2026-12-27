@@ -360,6 +360,8 @@ export function createSnowWeatherEffects({
   let tier = null;
   let intensity = -1;
   let accumulation = 0;
+  let winter = false;
+  let normalAccumulation = 0;
   let appliedAccumulation = -1;
   let phase = 0;
   let driftPhase = 0;
@@ -492,13 +494,27 @@ export function createSnowWeatherEffects({
     }
   }
 
+  function setWinterChannel(active) {
+    if (destroyed || active === winter) return;
+    if (active) normalAccumulation = accumulation;
+    winter = active;
+    accumulation = winter ? 1 : normalAccumulation;
+    // Ground and local trails never travel across channels.
+    footprints = [];
+    footprintTrail.clear();
+    resetFootprintSampling();
+    footprintSide = -1;
+    applyGround(true);
+    update(0);
+  }
+
   function update(dt) {
     if (destroyed) return;
     applyTier(getGraphicsTier?.() ?? 'medium');
     applyIntensity(getSnowIntensity?.() ?? 0);
 
     const safeDt = Math.max(0, Number.isFinite(dt) ? dt : 0);
-    const nextAccumulation = stepSnowAccumulation(accumulation, Math.max(0, intensity), safeDt);
+    const nextAccumulation = winter ? 1 : stepSnowAccumulation(accumulation, Math.max(0, intensity), safeDt);
     if (Math.abs(nextAccumulation - accumulation) > 1e-9) accumulation = nextAccumulation;
     applyGround();
 
@@ -575,5 +591,5 @@ export function createSnowWeatherEffects({
     footprintMaterial.destroy();
   }
 
-  return Object.freeze({ update, status, getAccumulation: () => Math.max(0, accumulation), destroy });
+  return Object.freeze({ update, status, setWinterChannel, getAccumulation: () => Math.max(0, accumulation), destroy });
 }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { WebSocket } from "ws";
-import { CloseCode, LIVE_PATH, LIVE_SUBPROTOCOL, sessionProtocols } from "../../../src/network/live-wire.js";
+import { CloseCode, LIVE_PATH, WINTER_LIVE_PATH, LIVE_SUBPROTOCOL, sessionProtocols } from "../../../src/network/live-wire.js";
 import { startLocalStack } from "../../tools/local-stack.mjs";
 import { chat, pose } from "../support.mjs";
 
@@ -110,6 +110,42 @@ test("blocks read at join hold in both directions", async () => {
   await c.until((x) => x.of("act").length === 2);
   assert.equal(a.of("act").length + b.of("act").length, 0);
   for (const x of [a, b, c]) x.ws.close();
+});
+
+test("same zone, independent channels: no cross joins, poses, chat, snapshots or leaves", async t => {
+  const zone = "AREA_SPORTS";
+  const connect = async (winter, session = login()) => {
+    const c = open({ path: (winter ? WINTER_LIVE_PATH : LIVE_PATH) + zone, protocols: sessionProtocols(session) });
+    t.after(() => c.ws.close());
+    return c.until(x => x.of("welcome").length);
+  };
+  const a = await connect(false), b = await connect(true), c = await connect(false), d = await connect(true);
+  for (const client of [a,b,c,d]) client.send({ t: "pose", p: pose(1) });
+  for (const client of [a,b,c,d]) await client.until(x => x.of("pose").length);
+  a.send({ t: "act", p: chat(1, "일반") });
+  b.send({ t: "act", p: chat(1, "겨울") });
+  for (const client of [c,d]) await client.until(x => x.of("act").length);
+  const sid = x => x.of("welcome")[0].self.sessionId;
+  const late = await connect(true);
+  const snapshot = late.of("welcome")[0];
+  assert.deepEqual(snapshot.members.map(m => m.sessionId).sort(), [sid(b),sid(d)].sort());
+  assert.deepEqual(snapshot.poses.map(m => m.sid).sort(), [sid(b),sid(d)].sort());
+  assert.equal(snapshot.self.placeZoneId, zone);
+  late.ws.close();
+  await b.until(x => x.of("leave").length);
+  assert.deepEqual([a,b,c,d].map(x => x.of("pose").map(m => m.sid)), [[sid(c)], [sid(d)], [sid(a)], [sid(b)]]);
+  assert.deepEqual([c,d].map(x => x.of("act").map(m => m.p.payload.text)), [["일반"], ["겨울"]]);
+  assert.deepEqual(a.of("join").map(m => m.m.sessionId), [sid(c)]);
+  assert.equal(a.of("leave").length, 0);
+});
+
+test("winter keeps origin, auth, query, channel and zone restrictions", async () => {
+  const path = WINTER_LIVE_PATH + ZONE, protocols = sessionProtocols(login());
+  assert.equal((await refusal({ path, protocols, origin: "https://other.test" })).status, 403);
+  assert.equal((await refusal({ path, protocols: sessionProtocols(login({ guest: true })) })).code, CloseCode.UNAUTHENTICATED);
+  assert.equal((await refusal({ path: path + "?channel=normal", protocols })).status, 404);
+  assert.equal((await refusal({ path: path.replace("winter", "other"), protocols })).status, 404);
+  assert.equal((await refusal({ path: WINTER_LIVE_PATH + "AREA_UNKNOWN", protocols })).code, CloseCode.UNKNOWN_ZONE);
 });
 
 test("the switch turns everyone away, and back on", async () => {

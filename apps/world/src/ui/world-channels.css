@@ -1,0 +1,53 @@
+.world-channels {
+  display:grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 15px;
+  background: #102e3af2;
+  border: 1px solid #c1eaff59;
+  color: #fff;
+  text-align: center;
+}
+#hud-menu .world-channels { margin: 8px 0; }
+.campus-grid .world-channels { grid-column: 1 / -1; align-self: start; }
+:is(#world-lobby,#world-smartphone,#hud-menu) .world-channels button {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #ffffff14;
+  color: #ecf7ff;
+  font: 750 14px/1.25 system-ui,sans-serif;
+  cursor: pointer;
+}
+:is(#world-lobby,#world-smartphone,#hud-menu) .world-channels button[aria-pressed=true] {
+  background: #ffe09e;
+  color: #133443;
+}
+:is(#world-lobby,#world-smartphone,#hud-menu) .world-channels [data-world-channel=winter][aria-pressed=true] {
+  background: #bceaff;
+  color: #073d61;
+}
+.world-channels button[aria-pressed=true]::before { content: "✓"; }
+.world-channels button[data-world-channel=winter]::after { content: "❄"; font-size: 17px; }
+.world-channels button:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+.world-channels small {
+  grid-column: 1 / -1;
+  padding: 0 3px 2px;
+  font: 550 12px/1.4 system-ui,sans-serif;
+  color:#d5edfb;
+  word-break:keep-all;
+}
+html[data-world-channel=winter] .location-chip #zone::before {
+  content: "❄ 겨울 · ";
+  color: #bceaff;
+}

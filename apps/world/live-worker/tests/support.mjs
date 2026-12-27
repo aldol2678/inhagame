@@ -2,7 +2,7 @@
 // WebSocket whose other end is that room. Synthetic ids and names only.
 
 import { ZoneRoomCore } from "../src/room-core.js";
-import { PING, PONG, readSessionProtocol } from "../../src/network/live-wire.js";
+import { PING, PONG, WINTER_LIVE_PATH, readSessionProtocol } from "../../src/network/live-wire.js";
 import { encodeAction, encodePose } from "../../src/network/protocol.js";
 
 export const ZONE = "AREA_MAIN_HALL";
@@ -46,7 +46,7 @@ export function createFakeNetwork({ clock = { t: 1_000_000 }, login } = {}) {
   const rooms = new Map();
   const net = {
     clock, rooms, down: false, silent: false, opened: [],
-    room: (zone) => rooms.get(zone) ?? rooms.set(zone, new TestRoom({ clock, zone })).get(zone)
+    room: (zone, key = zone) => rooms.get(key) ?? rooms.set(key, new TestRoom({ clock, zone })).get(key)
   };
   net.WebSocket = class {
     constructor(url, protocols) {
@@ -61,7 +61,9 @@ export function createFakeNetwork({ clock = { t: 1_000_000 }, login } = {}) {
         const ws = this.server = new RoomSocket(clock);
         ws.onsend = (text) => setTimeout(() => { if (this.readyState === 1 && !net.silent) this.onmessage?.({ data: text }); }, 1);
         ws.onclosed = (code) => setTimeout(() => this.#closed(code), 1);
-        net.room(url.split("/").at(-1)).join(identity.userId, { ...identity, ws });
+        const zone = url.split("/").at(-1);
+        this.room = net.room(zone, new URL(url).pathname.startsWith(WINTER_LIVE_PATH) ? "winter:" + zone : zone);
+        this.room.join(identity.userId, { ...identity, ws });
       }, 1);
     }
     #closed(code) { if (this.readyState === 3) return; this.readyState = 3; this.onclose?.({ code }); }
@@ -69,14 +71,14 @@ export function createFakeNetwork({ clock = { t: 1_000_000 }, login } = {}) {
       if (net.silent) return;
       if (data === PING) { this.server.pingAt = clock.t; setTimeout(() => this.onmessage?.({ data: PONG }), 1); return; }
       const { server } = this;
-      setTimeout(() => { if (server.closed === null) net.room(this.url.split("/").at(-1)).say(server, data); }, 1);
+      setTimeout(() => { if (server.closed === null) this.room.say(server, data); }, 1);
     }
     close(code) {
       const { server } = this;
       this.readyState = 3;
       if (!server || server.closed !== null) return;
       server.closed = code;
-      net.room(this.url.split("/").at(-1)).core.left(server);
+      this.room.core.left(server);
     }
   };
   return net;

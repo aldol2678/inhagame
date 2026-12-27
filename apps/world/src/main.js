@@ -1,3 +1,4 @@
+import { bindWorldChannels } from './ui/world-channels.js';
 import { loadWorldNpcRuntime } from "./runtime/world-npc-startup.js";
 import { updateWorldContextActions, updateWorldFrameReadbacks } from "./runtime/world-frame-readbacks.js";
 import { createWorldDebugStatus } from './runtime/world-debug-status.js';
@@ -3080,6 +3081,24 @@ try {
 } catch (error) {
   console.warn("INHAGAME Campus online layer unavailable; continuing offline:", error);
 }
+
+bindWorldChannels({
+  doc: document, win: window, online, environmentWorldTime, snowWeatherEffects,
+  unavailable: () => {
+    if (lobbyTransition.active) return '입장이 끝나면 채널을 옮길 수 있어요.';
+    if (online.campusPaused || rooms.insideRoom || !biryongRealm?.inCampus)
+      return '캠퍼스 밖에서는 채널을 옮길 수 없어요.';
+    if (accompany.session) return '동행을 마친 뒤 채널을 옮겨 주세요.';
+    return '';
+  },
+  clearSocial: () => {
+    chatPanel.clearDraft();
+    playerCard.close();
+    nearbyPanel.setOpen(false);
+    follow.stop(FollowStopReason.OFFLINE);
+    lobbyPresenceSummary.update();
+  }
+});
 
 // World-wide population telemetry is independent from signed-in Realtime Presence so guests count too.
 // It never affects gameplay; if telemetry is unavailable the World continues normally.

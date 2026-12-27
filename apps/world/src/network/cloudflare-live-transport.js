@@ -7,7 +7,7 @@
 
 import { TransportStatus } from "./transport.js";
 import { placeZoneTopic } from "./protocol.js";
-import { CloseCode, FINAL_CLOSE_CODES, LIVE_PATH, PING, PONG, isDeviceSessionId, sessionProtocols } from "./live-wire.js";
+import { CloseCode, FINAL_CLOSE_CODES, LIVE_PATH, WINTER_LIVE_PATH, isWorldChannel, PING, PONG, isDeviceSessionId, sessionProtocols } from "./live-wire.js";
 
 export const LIVE_TRANSPORT_DEFAULTS = Object.freeze({
   // From opening the socket to the server's welcome, login check included.
@@ -24,20 +24,22 @@ export const LIVE_TRANSPORT_DEFAULTS = Object.freeze({
 const FINAL = new Set(FINAL_CLOSE_CODES);
 const REASONS = Object.fromEntries(Object.entries(CloseCode).map(([name, code]) => [code, name.toLowerCase()]));
 
-function liveUrl(placeZoneId, location) {
+function liveUrl(placeZoneId, location, channel) {
   placeZoneTopic(placeZoneId); // Only AREA_* campus zones ever become a URL.
-  const url = new URL(LIVE_PATH + placeZoneId, location.href);
+  if (!isWorldChannel(channel)) throw new TypeError("Invalid campus channel");
+  const path = channel === "winter" ? WINTER_LIVE_PATH : LIVE_PATH;
+  const url = new URL(path + placeZoneId, location.href);
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
   return url.href;
 }
 
 export class CloudflareLiveTransport {
   constructor({
-    getSessionId, windowTarget = globalThis.window, WebSocketImpl = globalThis.WebSocket,
+    getSessionId, getChannel = () => "normal", windowTarget = globalThis.window, WebSocketImpl = globalThis.WebSocket,
     now = () => Date.now(), random = Math.random, config = {}
   } = {}) {
     if (typeof getSessionId !== "function") throw new TypeError("CloudflareLiveTransport needs getSessionId");
-    Object.assign(this, { getSessionId, windowTarget, WebSocketImpl, now, random });
+    Object.assign(this, { getSessionId, getChannel, windowTarget, WebSocketImpl, now, random });
     this.config = { ...LIVE_TRANSPORT_DEFAULTS, ...config };
     this.handlers = { status: new Set(), presence: new Set(), pose: new Set(), action: new Set() };
     this.room = null; // { ws, placeZoneId, userId, welcomed, others: Set<sid>, equipment, npcTalk, timers }
@@ -116,7 +118,7 @@ export class CloudflareLiveTransport {
 
   joinPlaceZone(placeZoneId, presence) {
     this.#closeRoom();
-    const ws = new this.WebSocketImpl(liveUrl(placeZoneId, this.windowTarget.location), sessionProtocols(this.getSessionId()));
+    const ws = new this.WebSocketImpl(liveUrl(placeZoneId, this.windowTarget.location, this.getChannel()), sessionProtocols(this.getSessionId()));
     this.stats.opened += 1;
     const room = this.room = {
       ws, placeZoneId, userId: presence.userId, welcomed: false, others: new Set(),

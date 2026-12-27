@@ -1,3 +1,4 @@
+import { appendChannelPicker } from './world-channels.js';
 import { createJournalView } from './campus-journal-view.js';
 import { createCampusFind } from './campus-find-view.js';
 import { createExploreView } from './campus-explore-view.js';
@@ -222,6 +223,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
       }
       tabs.append(b);
     });
+    if (tab === 1) appendChannelPicker(grid);
     for (const item of TABS[tab][1]) {
       const b = action(item);
       if (b) grid.append(b);

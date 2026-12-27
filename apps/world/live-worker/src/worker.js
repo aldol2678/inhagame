@@ -2,7 +2,7 @@
 //   GET /api/world-live/zones/<AREA_ID>   WebSocket upgrade
 
 import { DurableObject } from "cloudflare:workers";
-import { CloseCode, LIVE_PATH, LIVE_SUBPROTOCOL, PING, PONG, readSessionProtocol } from "../../src/network/live-wire.js";
+import { CloseCode, LIVE_PATH, WINTER_LIVE_PATH, LIVE_SUBPROTOCOL, PING, PONG, readSessionProtocol } from "../../src/network/live-wire.js";
 import { IdentityCache } from "./identity.js";
 import { SWEEP_INTERVAL_MS, ZoneRoomCore } from "./room-core.js";
 import { isLiveZone } from "./zones.js";
@@ -22,7 +22,9 @@ function refuse(code) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const zone = url.pathname.startsWith(LIVE_PATH) ? url.pathname.slice(LIVE_PATH.length) : null;
+    const winter = url.pathname.startsWith(WINTER_LIVE_PATH);
+    const prefix = winter ? WINTER_LIVE_PATH : LIVE_PATH;
+    const zone = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : null;
     if (zone === null || url.search) return new Response(null, { status: 404 });
     if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response(null, { status: 426, headers: { Upgrade: "websocket" } });
@@ -41,14 +43,17 @@ export default {
     if (!verified.ok) return refuse(verified.code);
 
     // Rooms are reachable only through this binding, so the room trusts this header.
-    const room = env.ROOMS.get(env.ROOMS.idFromName(zone), { locationHint: "apac" });
+    // Partition membership, snapshots and broadcasts before accepting a socket.
+    // The canonical zone inside the room remains AREA_* for protocol v1.
+    const roomId = winter ? "winter:" + zone : zone;
+    const room = env.ROOMS.get(env.ROOMS.idFromName(roomId), { locationHint: "apac" });
     return room.fetch("https://room.internal/join", {
       headers: { Upgrade: "websocket", "X-Live-Join": encodeURIComponent(JSON.stringify({ zone, ...verified.identity })) }
     });
   }
 };
 
-// One room per Place Zone. All state lives with the sockets, so an idle room can hibernate.
+// One room per channel and Place Zone. All state lives with the sockets, so an idle room can hibernate.
 // Storage holds nothing but the sweep alarm.
 export class ZoneRoom extends DurableObject {
   constructor(ctx, env) {
