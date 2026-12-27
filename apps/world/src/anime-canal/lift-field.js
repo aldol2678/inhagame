@@ -10,8 +10,8 @@ export const LIFT_STEP = 1 / 256;
 const BLOCKS_X = Math.ceil((columns - 1) / LIFT_BLOCK), BLOCKS_Z = Math.ceil((rows - 1) / LIFT_BLOCK);
 
 /**
- * Visits the leaves of the height tree in storage order. `isLeaf(i, j, size)` is
- * asked for every square larger than one unit; smaller squares are always leaves.
+ * Visits the leaves of the height tree in storage order. `isLeaf(i, j, size)` is asked for every square larger than one unit;
+ * smaller squares are always leaves.
  */
 export function walkLeaves(isLeaf, visit) {
   const step = (i, j, size) => {
@@ -24,13 +24,12 @@ export function walkLeaves(isLeaf, visit) {
 }
 
 /** Heights at the four corners of a square: low, along x, along z, high. */
-const cornersOf = (i, j, size) => [[i, j], [i + size, j], [i, j + size], [i + size, j + size]]
+export const cornersOf = (i, j, size) => [[i, j], [i + size, j], [i, j + size], [i + size, j + size]]
   .map(([a, b]) => Math.min(b, rows - 1) * columns + Math.min(a, columns - 1));
 
 /**
- * Fills every point from the corners of its leaf, large leaves first, so that a
- * small leaf beside a large one takes its corners from the large one's edge and
- * the surface has no gaps.
+ * Fills every point from the corners of its leaf, large leaves first, so that a small leaf beside a large one takes its corners
+ * from the large one's edge and the surface has no gaps.
  */
 export function* fillSteps(heights, leaves) {
   for (let size = LIFT_BLOCK; size >= 1; size /= 2) {
@@ -49,21 +48,7 @@ export function* fillSteps(heights, leaves) {
 }
 export const fillLeaves = (heights, leaves) => finish(fillSteps(heights, leaves));
 
-/** Packs a filled height field: one bit per square of the tree, then each new corner once. */
-export function packLift(heights, leaves) {
-  const wanted = new Set(leaves.map(([i, j, size]) => `${i},${j},${size}`));
-  const bits = [], corners = [], seen = new Set();
-  walkLeaves((i, j, size) => { const leaf = wanted.has(`${i},${j},${size}`); bits.push(leaf ? 1 : 0); return leaf; }, (i, j, size) => {
-    for (const at of cornersOf(i, j, size)) if (!seen.has(at)) { seen.add(at); corners.push(Math.round(heights[at] / LIFT_STEP)); }
-  });
-  const bytes = new Uint8Array(4 + Math.ceil(bits.length / 8) + corners.length * 2), view = new DataView(bytes.buffer);
-  view.setUint32(0, bits.length, true);
-  bits.forEach((bit, k) => { if (bit) bytes[4 + (k >> 3)] |= 1 << (k & 7); });
-  corners.forEach((value, k) => view.setInt16(4 + Math.ceil(bits.length / 8) + k * 2, value, true));
-  return bytes;
-}
-
-/** The reverse of packLift(). */
+/** One bit per square of the tree, then each new corner once: the reverse of packLift() in scripts/anime-packing.mjs. */
 export function* unpackSteps(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), count = view.getUint32(0, true);
   const heights = new Float32Array(columns * rows), leaves = [], known = new Uint8Array(columns * rows);
@@ -78,8 +63,7 @@ export function* unpackSteps(bytes) {
 export const unpackLift = bytes => finish(unpackSteps(bytes));
 
 /**
- * The height of the ground above today's flat campus, made of flat faces.
- * `heightAt` is the exact twin of acHeight() in the shader.
+ * The height of the ground above today's flat campus, made of flat faces. `heightAt` is the exact twin of acHeight() in the shader.
  */
 export function* liftFieldSteps({ heights, leaves }) {
   const cells = columns * rows;

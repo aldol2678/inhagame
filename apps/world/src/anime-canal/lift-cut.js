@@ -114,9 +114,10 @@ function weld(data, stride, count) {
  * `streams` are vertex attributes ({ data, size }); `places` holds campus x and z
  * of every vertex. Triangles smaller than `small` are left alone: over so short a
  * way a crease makes no difference that could be seen. Returns null when nothing
- * had to be cut, so the caller can keep what it has.
+ * had to be cut, so the caller can keep what it has. Equal vertices are joined;
+ * whoever joins them later asks for a single stream `loose`.
  */
-export function cutTriangles({ streams, indices, places }, field, { small = .12 } = {}) {
+export function cutTriangles({ streams, indices, places }, field, { small = .12, loose = false } = {}) {
   const total = indices.length, stride = streams.reduce((sum, s) => sum + s.size, 0);
   const cut = [];
   for (let t = 0; t < total; t += 3) {
@@ -157,6 +158,11 @@ export function cutTriangles({ streams, indices, places }, field, { small = .12 
     cutter(start, 3);
   }
 
+  if (loose) {
+    const bits = new Uint32Array(out.buffer), solid = [], same = (a, b) => { for (let n = 0; n < stride; n++) if (bits[a * stride + n] !== bits[b * stride + n]) return false; return true; };
+    for (let k = 0; k < count; k += 3) if (!same(k, k + 1) && !same(k + 1, k + 2) && !same(k, k + 2)) solid.push(k, k + 1, k + 2);
+    return { streams: [{ ...streams[0], data: out }], indices: solid, cut: cut.length };
+  }
   const { order, kept } = weld(out, stride, count);
   let skip = 0;
   const cutStreams = streams.map(({ size, ...rest }) => {

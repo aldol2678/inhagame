@@ -1,22 +1,13 @@
 import { MAIN_HALL_APPROACH, hallPoint } from '../main-hall-approach.js';
 import { between, ease, facetted, mix, thick } from './library-frame.js';
 
-// The ground behind 본관 as it really lies, read from aerial photographs. A road
-// runs along the foot of a bank, with cars on both sides. Between it and the house
-// lie two paved terraces half a floor above the road; between these the great hall
-// stands out to the rear. A bridge leads from the square before 2호관 into the upper
-// floor of that hall, and below the bridge people walk through. On the western side
-// a lane with parked cars goes down beside the house, on the eastern one a path,
-// which climbs back to the road over a stair beside the lawn of 우남호 (aircraft.js).
-// The house is a little deeper in the open map than in the photographs, so the
-// terraces begin further back here and are not quite as wide.
+// The ground behind 본관, read from aerial photographs: a road with cars on both sides at the foot of a bank; two paved terraces half
+// a floor higher, parted by the great hall; a bridge from the square before 2호관 into the upper floor of that hall; a lane with
+// parked cars west of the house, a path and a stair east of it, beside the lawn of 우남호 (aircraft.js). The house is a little
+// deeper in the open map, so the terraces begin further back here and are not quite as wide.
 //
-// `u` runs along the front of the house from its middle, `b` backwards from it.
-// Heights count from the lawns beside the canal. One unit is about two metres.
-//
-// In the flat game all of this is one plane. This module gives the hills (backLift,
-// baked by scripts/bake-anime-lift.mjs) and how high people walk above them
-// (backWalk) while the look is shown; the two together are the terraces.
+// `u` runs along the front of the house from its middle, `b` backwards from it. Heights count from the lawns beside the canal. This
+// gives the hills (backLift) and how high people walk above them (backWalk); the two together are the terraces.
 
 const { frame } = MAIN_HALL_APPROACH;
 export const backAt = (u, b) => hallPoint(u, -b);
@@ -51,7 +42,7 @@ export const PITS = Object.freeze([
   [[14.76, 11.66], [EAST.side - .08, 11.66], [EAST.side - .08, EAST.pit - .08], [14.76, EAST.pit - .08]], [[REAR.sides[1] - .1, 9.69], [14.8, 9.69], [14.8, EAST.recess - .08], [REAR.sides[1] - .1, EAST.recess - .08]]
 ].map(Object.freeze));
 
-/** The bridge: its sides, the height of its floor, its underside and its walls; where it leaves the house, comes to rest, ends and meets the square; the sunken ramp between its last steps. */
+/** The bridge: sides, height of the floor, underside, walls; where it leaves the house, comes to rest, ends and meets the square; the sunken ramp. */
 export const BRIDGE = Object.freeze({ sides: Object.freeze([-4, 1.46]), deck: 4.85, under: 4.5, top: 5.22, house: 21, pier: 28.6, end: 32, head: 33.1, steps: 6, ramp: Object.freeze([-1.7, -.1]), out: 36.3 });
 /** Four pillars carry the roof over its doors. */
 export const PILLARS = Object.freeze({ at: Object.freeze([-7.44, -3.55, .35, 4.24]), b: 22.49, half: .36 });
@@ -106,7 +97,7 @@ const within = (at, [low, high]) => at >= low && at <= high, slope = ([from, hig
 /** Steps are walked as slopes; what is drawn has the slope in the middle of every tread. */
 export const stairLevel = (u, b) => slope([CLIMB.top, FLOOR], [CLIMB.foot, lowerRoad(u)], b);
 export const bridgeLevel = (u, b) => slope([BRIDGE.end, BRIDGE.deck], [within(u, BRIDGE.ramp) ? BRIDGE.out : BRIDGE.head, SQUARE], b);
-export const gardenStairs = (u, b) => slope([PATH.foot, PATH.low], [PATH.head, lowerRoad(u)], b);
+export const gardenStairs = (u, b) => slope([PATH.foot, PATH.low + .13], [PATH.head, lowerRoad(u) - .08], b);
 const onBridge = (u, b) => within(u, BRIDGE.sides) && b > BRIDGE.house && b < (within(u, BRIDGE.ramp) ? BRIDGE.out : BRIDGE.head);
 const STEP = .6;                       // whoever stands this little below the bridge stands on it
 /** The height of whatever is raised above the hills, or null. Below the bridge people walk on the ground: `feet()` tells how high they are. */

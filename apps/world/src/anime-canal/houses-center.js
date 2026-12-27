@@ -103,7 +103,7 @@ export function mainHallFront(s, { vertices: ring }) {
   const climb = (u0, u1, start, end, count, heightAt, low) => {
     let below = low;
     for (let k = 0; k < count; k++) {
-      const a = start + (end - start) * k / count, b = start + (end - start) * (k + 1) / count, y = heightAt((a + b) / 2);
+      const a = start + (end - start) * k / count, b = start + (end - start) * (k + 1) / count, y = Math.max(.59 + k * .02, heightAt((a + b) / 2));
       along(u0, u1, [[a, below], [a, y]], [front.out.x, 0, front.out.z], { color: rise, open: .82 });
       along(u0, u1, [[a, y], [b, y]], [0, 1, 0], { color: pale });
       below = y;
@@ -128,8 +128,7 @@ export function mainHallFront(s, { vertices: ring }) {
       s.post(front, u, crown - .8, [road, road + .36], .22, { color: '#a98a72', sides: 8, lid: '#6d5a48' });
       s.bush(front.at(u, crown - .8), road + .34, .3, '#6f9147');
     }
-    s.level([block(front, [u0 - .24, u1 + .24], [crown - .45, crown])], road + .04, { color: pale });
-    along(u0 - .24, u1 + .24, [[crown, road - .4], [crown, road + .04]], [front.out.x, 0, front.out.z], { color: rise, open: .82 });
+    s.box(front, [u0 - .24, u1 + .24], [crown - .45, crown], [road - .4, road + .04], { color: rise, open: .82, lid: { color: pale } });
   }
 
   // Two walls of boulders, and dark earth between the stones.
@@ -148,10 +147,10 @@ export function mainHallFront(s, { vertices: ring }) {
   // The porch, its steps, and pale slabs before them.
   climb(-half, half, from, to, HALL_PORCH.steps, porchHeight, road - .2);
   along(-half, half, [[to, floor - .2], [to, floor + .012]], [front.out.x, 0, front.out.z], { color: rise, open: .82 });
-  s.level([block(front, [-half, half], [from, from + .95])], road + .036, { color: '#d6d2c7' });
-  along(-half, half, [[from + .95, road - .3], [from + .95, road + .036]], [front.out.x, 0, front.out.z], { color: rise, open: .82 });
+  s.level([block(front, [-half, half], [from, from + .95])], road + .05, { color: '#d6d2c7' });
+  along(-half, half, [[from + .95, road - .3], [from + .95, road + .05]], [front.out.x, 0, front.out.z], { color: rise, open: .82 });
   s.level([block(front, [-half, half], [.02, to])], floor + .012, { color: '#d6d1c6' });
-  for (const [u, side] of [[-half, -1], [half, 1]]) s.face([place(u, road - .2, 0), place(u, road - .2, to), place(u, floor + .012, to), place(u, floor + .012, 0)], [front.along.x * side, 0, front.along.z * side], { color: stone });
+  for (const u of [-half, half]) for (const side of [-1, 1]) s.face([place(u, road - .2, 0), place(u, road - .2, from + .95), place(u, road + .1, from + .95), place(u, road + .11, from), place(u, floor + .02, to), place(u, floor + .012, 0)], [front.along.x * side, 0, front.along.z * side], { color: pale });
   for (let k = 0; k < 8; k++) { const u = (k - 3.5) * 3.45; s.level([block(front, [u - .75, u + .75], [1.7, 2.75])], floor + .02, { color: '#efece3' }); }
 
   // The foundation goes down to wherever the ground lies.

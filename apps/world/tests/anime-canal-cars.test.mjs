@@ -6,17 +6,17 @@ import { polygonOverlap } from '../src/polygon-collision.js';
 
 // Parked cars: where they stand, and that they come and go with the look.
 const { pc, app } = await nullApp();
-const [{ CAR_COLOURS, CAR_KINDS, carSolids, footOf, kindOf, packCars, parkedCars, unpackCars }, { carMesh, carRows, createParkedCars }, { createLeafMaterial }, { viewOf }] = await Promise.all([
+const [{ CAR_COLOURS, CAR_KINDS, carSolids, footOf, kindOf, parkedCars, unpackCars }, { carMesh, carRows, createParkedCars }, { createLeafMaterial }, { viewOf }] = await Promise.all([
   'car-list', 'cars', 'trees', 'view-cull'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
-const cars = parkedCars();
+const { packCars } = await import('../scripts/anime-packing.mjs'), cars = parkedCars();
 
 test('the cars stand where the script parks them', () => {
   assert.doesNotThrow(() => execFileSync(process.execPath, [new URL('../scripts/bake-anime-cars.mjs', import.meta.url).pathname, '--check'], { stdio: 'pipe' }));
 });
 
 test('they are of the listed kinds and colours, and no two share a place', () => {
-  assert.ok(cars.length > 700 && cars.filter(({ kind }) => kind === 'coach').length === 3, `${cars.length} cars`);
+  assert.ok(cars.length > 700 && cars.filter(({ kind }) => kind === 'coach').length === 5, `${cars.length} cars`);
   assert.deepEqual(unpackCars(packCars(cars)), cars);
   for (const { name } of CAR_KINDS) assert.ok(cars.some(({ kind }) => kind === name), name);
   assert.ok(cars.every(({ colour }) => CAR_COLOURS.includes(colour)));

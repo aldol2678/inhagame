@@ -5,6 +5,9 @@ import { CORE, realMap, sosungWestTransition, stretch, within } from './real-map
 import { FLAT_GROUND_Y as G } from '../flat-ground-surface.js';
 import { groundPaint } from './ground-kinds.js';
 import { along, PAINT, parted } from './road-tools.js';
+import { wingGround } from './student-front-plan.js';
+import { hallAt } from './student-hall.js';
+import { DECK, techRing } from './tech-square.js';
 
 // The ground around the middle of the campus as the open map has it: paved
 // quarters, greens as satellites see them, and every street in its real place and
@@ -48,9 +51,11 @@ function* quarters(s) {
 function* yards(s) { for (const { polygon } of INTERIOR_GROUNDS) s.repaint(polygon.map(({ x, z }) => [x, z]), PAINT.road, PAINT.tiles); }
 
 const GROUNDS = Object.freeze({ pitch: PAINT.sand, parking: PAINT.lot, construction: PAINT.soil, playground: PAINT.rose });
-/** Greens, sports grounds, car parks and building sites. */
-function* greens(s) {
-  const { greens: list, grounds } = realMap(), core = trianglesOf(CORE);
+/** The rooms of 학생회관 and what lies behind them up to the lane, and the leaves under the planes beside its brick walk: the wood of the open map reaches in there. */
+const [HALL_BACK, HALL_WALK] = [[[8, -15], [31, -15], [31, -33.6], [8, -33.6]], [[13, 35.7], [37.4, 35.7], [37.4, 39.3], [42.5, 41.7], [36, 41.4], [13, 37]]].map(ring => ring.map(place => { const { x, z } = hallAt(...place); return [x, z]; }));
+/** Greens, sports grounds, car parks and building sites; with the hills there are none below the slabs before 하이테크센터 and round the wing of 학생회관. */
+function* greens(s, { hills = true } = {}) {
+  const { greens: list, grounds } = realMap(), core = [CORE, HALL_BACK, HALL_WALK, ...hills ? [techRing(DECK), ...wingGround()] : []].flatMap(trianglesOf);
   for (const { use, ring } of grounds) if (GROUNDS[use]) layIn(s, GROUNDS[use], ring, LOW.ground);
   for (const { dense, ring } of list) { yield; layIn(s, dense > .58 ? PAINT.wild : PAINT.lawn, ring, LOW.green, core); }
 }

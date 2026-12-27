@@ -287,7 +287,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
       guide.disabled = !atCampus;
       const copy = el('span');
       copy.append(el('strong','','정문 방명록'), el('small','', atCampus ?
-        '정문 옆 방명록에서 로그인 후 글을 남겨요.' : '캠퍼스로 돌아와 정문을 찾아가세요.'));
+        '정문 안 방명록에서 로그인 후 글을 남겨요.' : '캠퍼스로 돌아와 정문을 찾아가세요.'));
       guide.append(copy,el('span','',atCampus ? '지도 보기' : '실외 전용'));
       content.append(guide);
     }

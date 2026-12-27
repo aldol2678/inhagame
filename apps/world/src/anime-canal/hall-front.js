@@ -1,14 +1,11 @@
 import { hallPoint } from '../main-hall-approach.js';
 
-// The ground before 본관 as it really lies, read from aerial photographs: its road
-// runs along the top of a bank. Two wide flights of stairs climb the bank from the
-// ends of the canal roads, with two walls of boulders between them, and a few low
-// steps lead from the road into the porch. In today's flat game the great stairs
-// lie between the road and the house. People go on walking where they do now; only
-// the ground under them rises and falls in other places.
+// The ground before 본관, read from aerial photographs: its road runs along the top of a bank. Two wide flights of stairs
+// climb it from the ends of the canal roads, with two walls of boulders between them, and a few low steps lead from the road
+// into the porch. In the flat game the great stairs lie between the road and the house. People go on walking where they do
+// now; only the ground under them rises and falls in other places.
 //
-// `u` runs along the front from its middle, `out` away from the house. Heights
-// count from the lawns beside the canal. One unit is about two metres.
+// `u` runs along the front from its middle, `out` away from the house. Heights count from the lawns beside the canal.
 
 /** The bank: its crown at the road, its foot, and the two flights from side to side. */
 export const HALL_BANK = Object.freeze({
@@ -31,10 +28,7 @@ export const flightHeight = out => slope(out, { foot: HALL_BANK.toe, crown: HALL
 /** The ground from the road into the porch. */
 export const porchHeight = out => slope(out, { foot: HALL_PORCH.from, crown: HALL_PORCH.to, low: HALL_BANK.road, high: HALL_PORCH.floor, round: .5 });
 
-/**
- * The lawns of the bank begin a little farther out than the flights: the kerb of the road
- * lies at 11.2, and it runs straight only if the ground stays level a cell and a half beyond.
- */
+/** The lawns of the bank begin a little beyond the kerb of the road at 11.2, which runs straight only if the ground beside it stays level. */
 const SHOULDER = 12.6, LAWN = [[SHOULDER, 3.3], [HALL_BANK.toe, .35]];
 /** Between the flights: a sloping lawn, boulders, a narrow green shelf, boulders again. */
 const BANK = [[SHOULDER, 3.3], [13.6, 2.5], [14.1, 1.6], [14.9, 1.5], [15.25, .35]];
