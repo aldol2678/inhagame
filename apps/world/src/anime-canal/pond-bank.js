@@ -1,17 +1,15 @@
 import { edgeFrame, POND_RING } from '../roadview-layout.js';
 import { POND_LEVEL, POND_WATER_Y } from './pond-frame.js';
 
-// The bank round 인경호. The hills know one height for every two metres, too few
-// for the edge of a pond: a drop as short as this one would come out as a row of
-// teeth. So the hills only lean towards the water, and the last step down to it is
-// a sheet with a shape of its own (Sheets.shaped, laid in pond-plan.js). It begins
-// where nobody can walk any more and ends below the water.
+// The bank round 인경호. The hills know one height for every two metres, too few for a drop as short as this one: it would come
+// out as a row of teeth. So they only lean towards the water, and the last step down to it is a sheet with a shape of its own
+// (Sheets.shaped, laid in pond-plan.js). It begins where nobody can walk any more and ends below the water.
 
 const EDGES = POND_RING.map((_, i) => edgeFrame(POND_RING, i));
 
 /** How far outside the outline of the game's pond the bank breaks off; the game lets nobody come nearer to the water. */
 export const BRINK = .3;
-/** The rows of the bank from its brink into the water, by their distance from that outline; behind the last one the hills are level. The ground is left out between BRINK and BED. */
+/** The rows of the bank from its brink into the water, by their distance from that outline; behind the last one the hills are level. */
 export const BANK_ROWS = Object.freeze([BRINK + .12, BRINK, .12, -.02, -.16, -.5, -2]), BED = -1.9;
 /** The first row that ends under water after it began there. */
 export const DROWNED = 5;

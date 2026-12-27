@@ -2,12 +2,12 @@ import { joined, partOf, wallsOf, block } from './building-shapes.js';
 import { CANOPY, FIVE_ANNEX, FIVE_BEDS, FIVE_HIGH, FIVE_MIDDLE, FIVE_POSTS, NICHE, POST } from './five-front.js';
 import { doorSteps, FOOT, RIM, wallsBy, WHITE } from './house-kit.js';
 import { NORTH_APPROACHES } from '../north-campus-layout.js';
+import { eastSide, SIDE_DOOR } from './house-east.js';
+import { WEST_BRIDGE } from './house-annexes.js';
 
-// 5호관, a white square round a wooded court. Arches under light blue roofs look
-// at the street with a clock tower in their middle; the roofs behind are green
-// decks between low white walls, full of cooling units and solar panels. Read
-// off six aerial photographs of 2026 and an elevation; heights are good to about
-// one unit. Places are given in the frame of the street front, see five-front.js.
+// 5호관, a white square round a wooded court. Arches under light blue roofs look at the street with a clock tower in their
+// middle; the roofs behind are green decks between low white walls, full of cooling units and solar panels. Read off six
+// aerial photographs and an elevation; heights are good to about one unit. Places are those of five-front.js.
 
 const PALE = '#dde1e1', TRAY = '#86c199', DECK = '#5cb488', SHADE = '#4a5a55', BLUE = '#93cdea', RIDGE = '#5b9fc9';
 
@@ -26,6 +26,9 @@ function tower(s, ring, { foot = 0, glass, shoulder, top, notch: n, proud = 0, s
   return walls;
 }
 
+/** What hangs over the doors is lit from the pale slabs below, not from grass. */
+const SOFFIT = { color: '#fff6f1', open: .9, style: 'slabs', size: [1.4, 1.4] };
+
 export function hall5(s, { rings }) {
   const H = FIVE_HIGH, tops = [H, H + RIM], [ring, yard] = rings, W = wallsBy(ring), C = wallsBy(yard, true), white = { color: WHITE };
   const street = joined(W(6), W(7)), rect = (u0, u1, v0, v1) => block(street, [u0, u1], [-v1, -v0]), box = (u0, u1, v0, v1, y0, y1, look) => s.box(street, [u0, u1], [-v1, -v0], [y0, y1], look);
@@ -39,19 +42,34 @@ export function hall5(s, { rings }) {
   const M = FIVE_MIDDLE, half = 2.05;
   s.front(W(2), tops, white, [[0, arches(7)]]);
   s.front(street, tops, white, [[.2], [M - half - 1.4, arches(5)], [M - half, narrow], [M + half, null], [M + half + 1.4, narrow], [-.2, arches(5)], [0]]);
+  // Rain pipes down the middle of the piers, each from a slot beside the arches; the number over the middle arch west of the tower.
+  const pipes = (wall, from, to, bays) => {
+    for (let k = 1; k < bays; k++) {
+      const u = from + (to - from) * k / bays;
+      s.box(wall, [u - .045, u + .045], [0, .1], [.05, 8.72], { color: '#e3e8ea' }); s.wall(partOf(wall, u - .075, u + .075, .012), 8.74, 9.24, { color: '#c4c7c5' });
+    }
+  };
+  pipes(W(2), 0, W(2).length, 7); pipes(street, .2, M - half - 1.4, 5); pipes(street, M + half + 1.4, street.length - .2, 5);
+  s.number(street, .2 + (M - half - 1.6) / 2 + .12, 9.44, .6, 5, { color: '#2f58ad' });
   s.front(W(3), tops, white, [[0]]); s.front(W(5), tops, white, [[0]]);
   s.front(W(4), tops, white, [[5.9, [[2.6, { style: 'two_door', bays: 3 }], [H, { ...dark, bays: 3, floors: 6 }]]], [6.3], [7.3, small], [0]]);
   // The gable, and beside it the stair tower with its own number.
   s.front(W(8), tops, white, [[0]]);
   s.front(W(9), tops, white, [[2.1], [3.3, small], [0]]);
   s.number(W(9), 2.45, 9.1, .8, 5, { color: '#b4babb' });
-  s.front(W(10), tops, white, [[3.9], [4.3, ...pier], [8.1, stair], [8.5, ...pier], [0, wing]]);
-  s.front(W(11), tops, white, [[12, wing], [15.6, stair], [0, wing]]);
+  s.front(W(10), tops, white, [[4.3], [8.1, stair], [8.5, ...pier], [0, wing]]);
+  s.front(W(11), tops, white, [[3.6, [[SIDE_DOOR, {}], [SIDE_DOOR + 1.1, { style: 'two_door', bays: 2 }], [H, { ...wing, floors: 4 }]]], [0, wing]]);
+  s.box(W(11), [.05, 3.55], [0, .16], [SIDE_DOOR + 1.1, SIDE_DOOR + 1.27], { color: '#7d4640', under: true });
+  eastSide(s);
   s.front(W(12), tops, white, [[0]]); s.front(W(13), tops, white, [[0]]);
   s.front(W(14), tops, white, [[.86], [0, null]]);
   s.front(W(15), tops, white, [[6.75, null], [31, wing], [34.6, stair], [0, wing]]);
   s.front(W(0), tops, white, [[0, wing]]);
-  s.front(W(1), tops, white, [[14, wing], [17.6, stair], [40, wing], [43.6, stair], [0, wing]]);
+  // Towards 서호관 the last block before the avenue has single windows, and a stair behind dark glass over the end of the bridge.
+  const lit = [[1.61, {}], [H, { ...white, style: 'five_small', bays: 1, floors: 5, least: .4 }]], slit = [[5.25, {}], [9.8, { ...dark, floors: 4 }], [H, {}]], far = W(1), end = [...WEST_BRIDGE.end].reverse().map(u => far.length - u);
+  s.front(far, tops, white, [[14, wing], [17.6, stair], [-8.7, wing], [-6.9], [-6.3, lit], [-5.6], [-4.3, slit], [-3.5], [-2.8, lit], [-2.2], [-1.45, lit], [0]]);
+  s.box(far, end, [0, .5], [2.35, 5.2], { color: '#d9d2c3', under: SOFFIT }); s.box(far, [end[1] - .28, end[1]], [0, .5], [0, 2.35], { ...white, lid: false });
+  s.wall(partOf(far, end[0] + .1, end[1] - .28, .012), 0, 2.2, { ...white, style: 'two_door', bays: 2 }); s.wall(partOf(far, -2.65, -2.05, .012), .15, 1.3, { color: '#8a6a55' });
   // The court: a stair to the east and to the west, three arches as high as the house where the north-western wing ends.
   s.front(C(0), tops, white, [[0, wing]]);
   s.front(C(1), tops, white, [[21, wing], [24.4, stair], [0, wing]]);
@@ -63,7 +81,7 @@ export function hall5(s, { rings }) {
   // The roofs: pale everywhere, on them the decks and the low walls between them.
   s.roof(rings, H, { color: PALE });
   const deck = (u0, u1, v0, v1, color) => s.level([rect(u0, u1, v0, v1)], H + .07, { color, style: 'roof' }), low = (u0, u1, v0, v1, high = .4) => box(u0, u1, v0, v1, H, H + high, white);
-  for (const [u0, u1, v0, v1, color] of [[-4, 2.8, 5.9, 6.9, TRAY], [-5, 14.6, 7.2, 10.7, TRAY], [15.4, 27.3, 5.3, 9.4, DECK], [28.6, 39.8, 7.2, 10.7, TRAY], [40.2, 47.05, 8.4, 17.9, DECK], [44, 47.05, 5, 8, '#4aa679'], [36.3, 47.2, 18.3, 55, DECK], [25.4, 39, 55.3, 69.4, DECK], [-32.6, -20, 41, 55.6, '#e4e6e3']]) deck(u0, u1, v0, v1, color);
+  for (const [u0, u1, v0, v1, color] of [[-4, 2.8, 5.9, 6.9, TRAY], [-5, 14.6, 7.2, 10.7, TRAY], [15.4, 27.3, 5.3, 9.4, DECK], [28.6, 39.8, 7.2, 10.7, TRAY], [40.2, 47.05, 8.4, 17.9, DECK], [40.3, 47.05, 5.2, 8, '#4aa679'], [36.3, 39.9, 11.1, 17.9, DECK], [36.3, 47.2, 18.3, 55, DECK], [25.4, 39, 55.3, 69.4, DECK], [-32.6, -20, 41, 55.6, '#e4e6e3']]) deck(u0, u1, v0, v1, color);
   for (const [u0, u1, v0, v1] of [[-5.2, 15, 6.95, 7.2], [28.4, 40, 6.95, 7.2], [-5.25, -5, 5.9, 11], [3, 3.25, 5.2, 7], [14.75, 15, 5.2, 11], [27.5, 27.75, 5.2, 9.6], [15, 27.6, 9.4, 9.65], [28.35, 28.6, 7, 11], [39.95, 40.2, 5, 18.1], [40.1, 47.1, 8.05, 8.35], [36.2, 47.1, 18.05, 18.3], [36.2, 47.3, 33, 33.25], [24.9, 25.2, 55.4, 70.2], [36, 47.6, 55.1, 55.35]]) low(u0, u1, v0, v1);
   // Light blue metal over the arches, a row of bars behind it; the blue barrel stands on the western wing.
   const sky = { color: BLUE, end: WHITE, segments: 6 }, eave = H + RIM - .06;
@@ -90,7 +108,8 @@ export function hall5(s, { rings }) {
   for (const [w0, w1] of [[1, 9.8], [15.4, 42.6], [44, 55.6]]) s.solar(C(0), [w0, w1], [-11.7, -.8], H + .07, { deep: 2.7, step: 3.6, tilt: .26 });
   s.solar(street, [-32.4, -9], [-3.6, -.9], H, lean); s.solar(street, [-24, -9], [-10.8, -8.2], H, lean); s.solar(street, [-14, -9], [-7.6, -5], H, lean);
   // The heads of the stairs.
-  for (const [u0, u1, v0, v1, high, lid] of [[39.5, 42.1, 14.3, 17.8, 1.6, SHADE], [40, 43.6, 50.8, 54.8, 1.5, '#dcd9cc'], [-8.2, -4, 57, 62.5, 1.9, '#e9ebea'], [45.2, 46.6, 5.5, 6.6, .9, '#58ad83']]) box(u0, u1, v0, v1, H, H + high, { ...white, lid: { color: lid } });
+  for (const [u0, u1, v0, v1, high, lid] of [[39.5, 42.1, 14.3, 17.8, 1.6, SHADE], [40, 43.6, 50.8, 54.8, 1.5, '#dcd9cc'], [-8.2, -4, 57, 62.5, 1.9, '#e9ebea']]) box(u0, u1, v0, v1, H, H + high, { ...white, lid: { color: lid } });
+  box(40.5, 41.9, 6.4, 7.9, H, H + .95, { color: '#46a271', lid: { color: '#cf8f55' } });
 
   // The clock tower, whose dark glazing runs from the entrance to the clock.
   const glazed = { ...dark, floors: 9 }, clocked = tower(s, block(street, [M - half, M + half], [-2 * half + .14, .14]), {
@@ -106,11 +125,11 @@ export function hall5(s, { rings }) {
 
   // The entrance: three steps up to the doors, and before them a white slab on four posts.
   doorSteps(s, street, NORTH_APPROACHES.find(({ owner }) => owner === 'bldg_05'), '#d9d2c4');
-  box(M - 4, M + 3.8, -4.1, .1, CANOPY.under, CANOPY.top, { ...white, under: true, lid: { color: '#d9d6cc' } });
+  box(M - 4, M + 3.8, -4.1, .1, CANOPY.under, CANOPY.top, { ...white, under: SOFFIT, lid: { color: '#d9d6cc' } });
   for (const [u, v] of FIVE_POSTS) box(u - POST, u + POST, v - POST, v + POST, -.5, CANOPY.under, { ...white, lid: false });
   // The niche beside the street front: a slab over its doors, and steps as wide as the niche down to the lane.
   const porch = [[-7.45, 5.3], [-7.45, -1.7], [-4.4, -2.4], [.25, -2.4], [.25, 5.45]].map(([u, v]) => street.at(u, -v));
-  s.body(porch, CANOPY.under, CANOPY.top - .1, { ...white, under: true });
+  s.body(porch, CANOPY.under, CANOPY.top - .1, { ...white, under: SOFFIT });
   const { us: [left, right], top: crown, foot } = NICHE;
   for (let k = 1; k < 6; k++) box(left, right, crown + (foot - crown) * k / 5, crown + (foot - crown) * (k - 1) / 5, -1, -.1 * k, { color: '#cfc5b4' });
   // Low white walls keep the beds.

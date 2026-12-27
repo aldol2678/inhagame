@@ -93,7 +93,11 @@ export const PLANT_SHAPES = Object.freeze({
   // Cherry tree: a short trunk that forks low, and a crown much wider than it is high.
   cherry: shape({ leaf: 'broad', card: 1.15,
     trunk: [[0, 0, 0, .18], [.07, .55, .03, .15], [-.05, 1.2, .02, .11], [.03, 2.1, 0, .05]],
-    pads: [[.05, 2.62, 0, 1.02, .50], ...ring(4, .92, 2.24, .90, .48, .5), ...ring(6, 1.42, 1.72, .68, .40, .1)] })
+    pads: [[.05, 2.62, 0, 1.02, .50], ...ring(4, .92, 2.24, .90, .48, .5), ...ring(6, 1.42, 1.72, .68, .40, .1)] }),
+  // Plane tree beside a street, cut every few years into a tall egg on a clear pale trunk.
+  oval: shape({ leaf: 'broad', card: 1.15,
+    trunk: [[0, 0, 0, .19], [.05, 1.0, .02, .15], [-.03, 2.4, 0, .12], [.02, 4.9, 0, .05]],
+    pads: [[.03, 5.30, 0, .66, .68], ...ring(3, .40, 4.55, .82, .86, .5), ...ring(4, .54, 3.50, .92, .96), ...ring(3, .48, 2.45, .88, .88, 1.1), [0, 1.74, 0, .66, .50]] })
 });
 export const PLANT_KINDS = Object.freeze(Object.keys(PLANT_SHAPES));
 export const HEDGE_LENGTH = 1.5;

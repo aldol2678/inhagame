@@ -1,9 +1,7 @@
 /**
- * The lie of the land in and around the campus: one height every 32 campus units,
- * in tenths of a unit (20 cm) above the lawns beside the canal. Smoothed from the
- * Copernicus elevation model GLO-30 (see NOTICE.md), without its houses and trees
- * as far as they could be told apart, and bent to what our own measurements in
- * aerial photographs gave. Good for hills and valleys, not for single kerbs.
+ * The lie of the land in and around the campus: one height every 32 campus units, in tenths of a unit (20 cm) above the
+ * lawns beside the canal. Smoothed from the Copernicus elevation model GLO-30 (see NOTICE.md), as far as possible without its
+ * houses and trees, and bent to our own measurements in aerial photographs. Good for hills, not for single kerbs.
  */
 export const LAND_GRID = Object.freeze({ minX: -320, minZ: -320, step: 32, columns: 25, rows: 23, tenths: Object.freeze([
   -20, -20, -17, -11, -14, -18, -16, -14, -12, -14, -15, -15, -18, -16, -10, -11, -16, -16, -11, -3, 4, 2, -6, -3, 2,

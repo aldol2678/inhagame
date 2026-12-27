@@ -1,19 +1,24 @@
+import { eastAt } from './five-east.js';
 import { fiveAt } from './five-front.js';
 import { FOOTPATH } from './gate-front.js';
 import { SHORE_WALK } from './campus-ways.js';
 import { backAt, PATH } from './hall-back.js';
+import { TWO_STEPS, twoAt } from './house-annexes.js';
+import { frontAt, LAWN_BEDS, LOOKOUT } from './library-front.js';
+import { northAt } from './north-gate.js';
 import { fromCanal } from './pool-frame.js';
+import { hallAt } from './student-hall.js';
 
-// The people of the campus cross its open ground on straight ways, and some of these
-// run into what the look puts there. While it is shown they go round, as anybody
-// would: over the footpath beside 우남호, along the road beside the garden of 정석,
-// between the houses of the college next door, on the footpath beside the lane east of the gate, past the cars before 5호관,
-// round the ends of the canal, and on the way along the shore of 인경호 instead of up and down its bank. Where they come from,
-// where they go and when stays as it is (walk-ways.js).
+// The people of the campus cross its open ground on straight ways, and some of these run into what the look puts there. While it is
+// shown they go round: 우남호, the garden, the stairs and the lawn before 정석, the college next door, the lane east of the gate, the
+// cars, hedge and shelters before 5호관, the lane behind 2호관, the ends of the canal, the shore of 인경호, and the broad stair under
+// the wing of 학생회관. Where they come from, where they go and when stays as it is (walk-ways.js).
 
-const at = (x, z) => Object.freeze({ x, z }), five = (u, v) => at(...fiveAt(u, v)), detour = entry => Object.freeze({ ...entry, via: Object.freeze(entry.via) });
-const canal = (a, b) => Object.freeze(fromCanal(a, b)), shore = (from, to) => SHORE_WALK.slice(from, to + 1).map(([x, z]) => at(x, z));
+const at = (x, z) => Object.freeze({ x, z }), five = (u, v) => at(...fiveAt(u, v)), east = (u, v) => at(...eastAt(u, v)), north = (u, v) => at(...northAt(u, v)), detour = entry => Object.freeze({ ...entry, via: Object.freeze(entry.via) });
+const canal = (a, b) => Object.freeze(fromCanal(a, b)), shore = (from, to) => SHORE_WALK.slice(from, to + 1).map(([x, z]) => at(x, z)), two = (u, out) => at(...twoAt(u, out)), hall = (x, z) => Object.freeze(hallAt(x, z));
 
+/** Round the foot of the stair under the wing of 학생회관: past the end of its parapet and the rack for bicycles. */
+const STAIR_FOOT = [[37.4, 36.1], [37.5, 37.2], [38.7, 38.6]].map(([x, z]) => hall(x, z));
 /** `across` lies over what is in the way. A way that crosses it is led along `via` instead, from whichever side it comes. */
 export const DETOURS = Object.freeze([
   // the lawn between the gate and 6·9호관, where the game has a lane: past the bicycle and the booth, over the footpath of brown brick beside the lane
@@ -22,8 +27,12 @@ export const DETOURS = Object.freeze([
   detour({ across: [at(78.6, -10.8), at(91.6, -17.6)], via: [at(75.4, -21), ...[[27.95, -5], [27.95, 11.2], [27.4, 13.6], [27.4, PATH.foot], [27.4, PATH.head + .3]].map(([u, b]) => Object.freeze(backAt(u, b))), at(88.4, 8.3), at(97.4, 3.4), at(98.9, 6), at(99.6, 20.7)] }),
   // the walls and ramps of the garden with the fountain: along the road beside them
   detour({ hills: true, across: [at(3, 26), at(10.5, 40.5)], via: [at(10.8, 18), at(16.6, 36.5), at(17.2, 42.6), at(12, 47.4), at(6.2, 50.2)] }),
+  // the clipped hedge opposite the doors of 정석: over the paved half-moon at its end
+  detour({ hills: true, across: [frontAt(LAWN_BEDS[0].from, 16.4), frontAt(LAWN_BEDS[0].to, 16.4)], via: [frontAt(LOOKOUT.middle - 2.6, 14.4), frontAt(LOOKOUT.middle - 2.6, 18.6)] }),
+  // the wall beside the western stairs: up the stairs, to the place on them where one of them stands
+  detour({ hills: true, across: [frontAt(20.86, 5.6), frontAt(20.86, 8.6)], via: [frontAt(20.2, 9.8), frontAt(20.35, 7.35)] }),
   // the shore of 인경호: from the road all round it to the walk that leads to the back gate, then the parts that lead to the places where people stop, and the northern end
-  detour({ hills: true, across: [at(122.2, 46.4), at(124.6, 45.2)], via: [...shore(1, 23), at(145.1, 46), at(145.5, 49), at(144.9, 59), at(144.6, 69), at(144.2, 82)] }),
+  detour({ hills: true, across: [at(122.2, 46.4), at(124.6, 45.2)], via: [...shore(1, 23), at(145.1, 46), at(145.5, 49), at(144.9, 59), at(144.6, 69), at(144.2, 82), at(143.9, 90)] }),
   detour({ hills: true, across: [at(118.6, 30.8), at(119.6, 29.2)], via: shore(1, 11) }),
   detour({ hills: true, across: [at(106.1, 18.3), at(108.8, 17.1)], via: shore(1, 5) }),
   detour({ hills: true, across: [at(123.8, 44.3), at(125, 43.8)], via: [at(114.6, 23.6), ...shore(8, 18), at(130, 48.3)] }),
@@ -32,7 +41,7 @@ export const DETOURS = Object.freeze([
   // the wood north of it: along the shore and the walk to the back gate
   detour({ hills: true, across: [at(129.6, 55), at(134.4, 55)], via: [...shore(18, 23), at(145.1, 46), at(145.5, 49), at(144.9, 59), at(144.6, 69), at(144.2, 82)] }),
   // between the northern shore and its walk: on the walk
-  detour({ hills: true, across: [at(134.6, 44.6), at(135.2, 46.4)], via: [at(143.6, 39.6), at(143.7, 45.2), ...[...shore(19, 23)].reverse()] }),
+  detour({ hills: true, across: [at(134.6, 44.6), at(135.2, 46.4)], via: [at(143.6, 39.6), hall(53.4, 46.2), ...[...shore(19, 23)].reverse()] }),
   // the corner of 인경호 that cuts deep into the bank: along the edge above it
   detour({ hills: true, across: [at(139.5, 41.5), at(142.7, 41.5)], via: [at(142.2, 45.8), at(143.5, 45.6), at(143.7, 43.6), at(143.6, 39.6), at(142.2, 37.6)] }),
   // the canal: round its end at the gate, and on beside the western lane where the way leads far; round its end at 본관, through the gaps between the parked cars
@@ -41,6 +50,17 @@ export const DETOURS = Object.freeze([
   detour({ across: [canal(0, 0), canal(32.4, 0)], via: [canal(21, -9.6), canal(22.6, -6.8), canal(31.5, -6.8), canal(34.1, -3), canal(34.1, 3), canal(31.5, 6.8), canal(6.5, 6.8)] }),
   // the cars before 5호관: in the middle of its lane
   detour({ across: [five(40, -1.2), five(40, -3.9)], via: [five(48.6, -6), five(46.6, -4.65), five(26, -4.65)] }),
+  // the hedge and the shelters between 5호관 and 60주년기념관: over the northern end of the way, then along it
+  detour({ across: [east(50, -.2), east(50, 5.9)], via: [at(48, 126), east(66.7, 5.4), east(62, 8.2), east(32, 8.9)] }),
+  // the entrance of 2호관 towards 인경호 and the bushes at its wall: on the lane, between the cars at both of its edges
+  detour({ across: [two(27.2, TWO_STEPS.out - 1.5), two(27.2, 3)], via: [two(6, 3.25), two(7.6, 4.55), two(13.5, 4.7), two(36.5, 4.6), two(53, 4.35), two(62.5, 3)] }),
+  // the coping, the planter and the yard at the corner of 2호관: over the paving inside the back gate, then in the middle of the lane
+  detour({ across: [north(-14, -10.4), north(-5.2, -10.4)], via: [north(-10.3, -6.8), north(-4.4, -8.3), north(-2.9, -12.4), north(-3.2, -20), north(-3.9, -27)] }),
+  // the stair under the wing of 학생회관: round its foot and past the rack for bicycles; who stands on it comes up between its parapets
+  detour({ hills: true, across: [hall(52.15, 41.6), hall(52.15, 42.7)], via: [...STAIR_FOOT, hall(51.3, 41.9)] }),
+  detour({ hills: true, across: [hall(38, 36.7), hall(41.5, 36.7)], via: [...STAIR_FOOT, at(143.6, 39.6)] }),
+  detour({ hills: true, across: [hall(41.5, 36.7), hall(48, 36.7)], via: [...STAIR_FOOT, hall(48.4, 39.4)] }),
+  detour({ hills: true, across: [hall(42.3, 35.8), hall(42.3, 36.7)], via: [hall(37, 34), hall(38.8, 34.9), hall(43, 35)] }),
   // the café beside 5호관
   detour({ across: [at(23.5, 50.7), at(31.6, 55.4)], via: [at(28.6, 61.5), at(32.4, 55.7), at(28.9, 47.8), at(27.9, 43.8)] }),
   // the houses of 인하공업전문대학: between the two low ones, then past the ends of the others

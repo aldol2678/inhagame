@@ -15,9 +15,9 @@ export const PAINT = Object.freeze({
   quarter: of(KIND.court, '#c5c0b3'),
   lane: of(KIND.asphalt, '#aeaba5'), road: of(KIND.asphalt, '#a3a29f'), lot: of(KIND.asphalt, '#97989a'), yard: of(KIND.asphalt, '#9b9a99'), cement: of(KIND.asphalt, '#cbc6ba'), cycle: of(KIND.asphalt, '#cf7b70'), maroon: of(KIND.asphalt, '#a5655a'),     // red strips for bicycles, and a whole road in dark red
   red: of(KIND.brick, '#cf7b70'), brick: of(KIND.brick, '#d18a6e'), lattice: of(KIND.brick, '#e3cf9a'), flags: of(KIND.brick, '#cfcdc6'), setts: of(KIND.setts, '#c6bfb2'),      // the last two are stone, not brick
-  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), flagstone: of(KIND.plaza, '#cfc9bb'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.plaza, '#c6a598'), umber: of(KIND.plaza, '#8f7d6c'), teal: of(KIND.paving, '#78aa9d'), apron: of(KIND.court, '#cbbfa4'), walkway: of(KIND.brick, '#a88a74'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
+  slab: of(KIND.plaza, '#dcd8cc'), kerb: of(KIND.plaza, '#e6e3da'), sandstone: of(KIND.plaza, '#dccdab'), flagstone: of(KIND.plaza, '#cfc9bb'), cobble: of(KIND.paving, '#cdcbc3'), clay: of(KIND.paving, '#bba99a'), blush: of(KIND.plaza, '#c6a598'), loam: of(KIND.plaza, '#bfa691'), ochre: of(KIND.plaza, '#d09b62'), joint: of(KIND.marking, '#a87a4e'), umber: of(KIND.plaza, '#8f7d6c'), teal: of(KIND.paving, '#78aa9d'), apron: of(KIND.court, '#cbbfa4'), walkway: of(KIND.brick, '#a88a74'), concrete: of(KIND.plaza, '#d2cec2'), tiles: of(KIND.plaza, '#cdc7b7'), pebbles: of(KIND.plaza, '#8d8b85'),
   green: of(KIND.court, '#4f9a72'), mint: of(KIND.court, '#8fcf9f'), rose: of(KIND.court, '#e39a94'), blue: of(KIND.court, '#4a93d8'),
-  edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0'), rubber: of(KIND.marking, '#47484c'), mat: of(KIND.marking, '#579b74'),
+  edge: of(KIND.marking, '#aeaa9f'), white: of(KIND.marking, '#f6f1e2'), yellow: of(KIND.marking, '#f1c24b'), sign: of(KIND.marking, '#2f8fe0'), rubber: of(KIND.marking, '#47484c'), mat: of(KIND.marking, '#579b74'), seam: of(KIND.marking, '#96917f'), amber: of(KIND.marking, '#e6ad58'),
   dashes: of(KIND.marking, '#d9cfb8'), plinth: of(KIND.plaza, '#e6e0d1'), pavement: of(KIND.plaza, '#dad4c5'), patch: of(KIND.asphalt, '#878a8c')      // today's, to be taken away where the ground is drawn anew
 });
 
@@ -50,24 +50,52 @@ export const curve = ([x, z], radius, from, to, steps = 8) => Array.from({ lengt
   return [x + Math.cos(a) * radius, z + Math.sin(a) * radius];
 });
 
+/** A simple ring as triangles. */
+const cutUp = ring => { const corners = triangulatePolygon(ring.map(point)).map(k => ring[k]); return corners.flatMap((_, k) => k % 3 ? [] : [corners.slice(k, k + 3)]); };
+/** A simple ring as convex ones, which is all that `parted` knows: itself if it turns to the same side at every corner, else triangles. */
+const convex = ring => {
+  const turns = ring.map((p, i) => { const [q, r] = [1, 2].map(k => ring[(i + k) % ring.length]); return (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]); });
+  return Math.min(...turns) > -1e-6 || Math.max(...turns) < 1e-6 ? [ring] : cutUp(ring);
+};
+
+const RINGS = new WeakMap();
+/** What `parted` asks a ring again and again: which way it turns and the box around it. */
+function knownRing(ring) {
+  let known = RINGS.get(ring);
+  if (!known) {
+    const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z), turn = Math.sign(ring.reduce((sum, [x, z], i) => { const [p, q] = ring[(i + 1) % ring.length]; return sum + x * q - p * z; }, 0));
+    RINGS.set(ring, known = { turn, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
+  }
+  return known;
+}
 /** Parts a convex piece, corners as [x, y, z], along a convex ring: what lies in it (null when the two do not touch) and the pieces around it. */
 export function parted(corners, ring) {
-  const turn = Math.sign(ring.reduce((sum, [x, z], i) => { const [p, q] = ring[(i + 1) % ring.length]; return sum + x * q - p * z; }, 0)), around = [];
-  let rest = corners;
+  const { turn, x0, x1, z0, z1 } = knownRing(ring), around = [];
+  let left = true, right = true, under = true, over = true, rest = corners;
+  for (const [x, , z] of corners) { left &&= x < x0; right &&= x > x1; under &&= z < z0; over &&= z > z1; }
+  if (left || right || under || over) return null;
   for (let i = 0; i < ring.length && rest.length > 2; i++) {
-    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], within = [], beyond = [];
-    const side = ([x, , z]) => turn * ((bx - ax) * (z - az) - (bz - az) * (x - ax));
-    rest.forEach((p, k) => {
-      const q = rest[(k + 1) % rest.length], a = side(p), b = side(q);
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], dx = bx - ax, dz = bz - az, many = rest.length, sides = [];
+    let out = 0;
+    for (const [x, , z] of rest) { const side = turn * (dx * (z - az) - dz * (x - ax)); sides.push(side); if (!(side >= 0)) out++; }
+    if (!out) continue;
+    if (out === many) return null;
+    const within = [], beyond = [];
+    for (let k = 0; k < many; k++) {
+      const p = rest[k], q = rest[(k + 1) % many], a = sides[k], b = sides[(k + 1) % many];
       (a >= 0 ? within : beyond).push(p);
-      if (a >= 0 !== b >= 0) { const t = a / (a - b), cut = p.map((v, n) => v + (q[n] - v) * t); within.push(cut); beyond.push(cut); }
-    });
+      if (a >= 0 !== b >= 0) { const t = a / (a - b), cut = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]; within.push(cut); beyond.push(cut); }
+    }
     if (wide(beyond)) around.push(beyond);
     rest = within;
   }
   return wide(rest) ? { inner: rest, around } : null;
 }
-const wide = piece => piece.length > 2 && Math.abs(piece.reduce((sum, [x, , z], i) => { const [p, , q] = piece[(i + 1) % piece.length]; return sum + x * q - p * z; }, 0)) > 1e-4;
+function wide(piece) {
+  let sum = 0;
+  for (let i = 0, many = piece.length; i < many; i++) { const p = piece[i], q = piece[(i + 1) % many]; sum += p[0] * q[2] - q[0] * p[2]; }
+  return piece.length > 2 && Math.abs(sum) > 1e-4;
+}
 
 // A wheelchair in a box .7 wide and 1 high.
 const CHAIR = [[[.28, 1], [.36, 1]], [[.32, .84], [.36, .46], [.64, .46], [.78, .14], [.92, .18]], [[.34, .66], [.6, .66]],
@@ -84,14 +112,14 @@ export class Sheets {
   /** What `work` lays lies on a raised floor, not on the lawn: `heightAt([x, z])` above the lawns of the canal, flat over every triangle. */
   raised(heightAt, work) { this.floor = heightAt; work(); this.floor = null; }
 
-  /** What `work` lays takes the place of the ground, holes or not: `heightAt(x, z, groundAt)` above the lawns of the canal, over ground that is drawn at `groundAt(x, z)`. `fold: false` for pieces that are flat themselves and need not follow the folds of the hills. */
-  shaped(heightAt, work, { fold = true } = {}) { this.shapes.push(this.shape = { heightAt, fold, corners: [], tags: [] }); work(); this.shape = null; }
+  /** What `work` lays takes the place of the ground, holes or not: `heightAt(x, z, groundAt)` above the lawns of the canal, over ground that is drawn at `groundAt(x, z)`, null where there are no hills. With `layers` the sheets keep their order one above the other, else all of them lie at that height. `fold: false` for pieces that are flat themselves and need not follow the folds of the hills. */
+  shaped(heightAt, work, { fold = true, layers = false } = {}) { this.shapes.push(this.shape = { heightAt, fold, layers, corners: [], tags: [] }); work(); this.shape = null; }
 
   /** Lays loose triangles, three pairs each. */
   lay({ kind, paint }, y, points) {
     if (this.shape) {
       const row = this.row({ kind, paint, raised: true, shaped: true });
-      for (const [x, z] of points) this.shape.corners.push(x, 0, z);
+      for (const [x, z] of points) this.shape.corners.push(x, this.shape.layers ? LEVEL.road + (y - LEVEL.road) * APART : 0, z);
       for (let k = 0; k < points.length; k += 3) this.shape.tags.push(row);
       return;
     }
@@ -167,6 +195,8 @@ export class Sheets {
 
   /** A place where a car stands without lines around it: the two corners behind it, then the two before it. */
   park(ring, share) { this.stalls.push({ ring, blue: false, share }); }
+  /** A place for a coach that stands along the first side of the ring. */
+  coach(ring, colour) { this.stalls.push({ ring, blue: false, colour }); }
 
   /** Stone stairs from the middle of the top step p down to q, drawn as slabs with their edges. */
   steps(p, q, wide, { step = .62 } = {}) {
@@ -206,15 +236,15 @@ export class Sheets {
     if (crossed) for (const s of [-1, 1]) this.line([f.at(L * .36 - .42, -.36 * s), f.at(L * .36 + .42, .36 * s)], { paint, width: .14, y: LEVEL.letter });
   }
 
-  /** Words to be read while looking from `at` towards `to`; a slash starts the next row, nearer to the reader. */
-  word(text, at, to, { size = .82, high = 1.25, gap = .16, width = .105, paint = PAINT.white } = {}) {
+  /** Words to be read while looking from `at` towards `to`; a slash starts the next row, nearer to the reader. `strokes` gives other letters than those of the roads. */
+  word(text, at, to, { size = .82, high = 1.25, gap = .16, width = .105, paint = PAINT.white, strokes = strokesOf } = {}) {
     const f = along(at, to), rows = text.split('/'), tall = rows.length * high + (rows.length - 1) * gap * 1.6;
     rows.forEach((row, n) => {
       const signs = [...row], wide = signs.length * size + (signs.length - 1) * gap, foot = tall / 2 - high - n * (high + gap * 1.6);
       signs.forEach((sign, k) => {
         if (sign === ' ') return;
         const left = k * (size + gap) - wide / 2;
-        for (const stroke of strokesOf(sign)) this.line(stroke.map(([x, y]) => f.at(foot + y * high, left + x * size)), { paint, width, y: LEVEL.letter });
+        for (const stroke of strokes(sign)) this.line(stroke.map(([x, y]) => f.at(foot + y * high, left + x * size)), { paint, width, y: LEVEL.letter });
       });
     });
   }
@@ -227,7 +257,7 @@ export class Sheets {
   }
 
   /** The place kept free for the fire brigade: a hatched yellow band around `ring` (four corners) and words to be read towards `to`. */
-  fire(ring, to, { words = '소방차/전용', size = .62, high = .82, band = .42 } = {}) {
+  fire(ring, to, { words = '소방차/전용', number = '119', size = .62, high = .82, band = .42 } = {}) {
     const [a, b, c, d] = ring, inner = moved(ring.map(point), -band).map(pair);
     const paint = PAINT.yellow;
     this.outline(ring, { paint }); this.outline(inner, { paint });
@@ -239,7 +269,7 @@ export class Sheets {
     if (!words) return;
     const f = along(at, to), rows = words.split('/').length;
     this.word(words, f.at(high * .72), to, { size, high, gap: .1, width: .1 });
-    this.word('119', f.at(-(rows * high * .5 + .22)), to, { size: .46, high: .82, gap: .16, width: .13, paint });
+    if (number) this.word(number, f.at(-(rows * high * .5 + .22)), to, { size: .46, high: .82, gap: .16, width: .13, paint });
   }
 
   /** The row of a paint in `paints`; what lies on a raised floor or is shaped has one of its own. */
@@ -249,19 +279,19 @@ export class Sheets {
     return this.rows.get(key);
   }
 
-  /** Leaves the ground out inside a convex ring, today's and the sheets, because something else is drawn there. */
-  hole(ring) { this.holes.push({ ring }); }
+  /** Leaves the ground out inside a simple ring, today's and the sheets, because something else is drawn there. */
+  hole(ring) { for (const piece of convex(ring)) this.holes.push({ ring: piece }); }
 
   /** Gives ground of one paint, today's and sheets that lie as deep, another one inside a simple ring. */
   repaint(ring, from, to) {
-    const corners = triangulatePolygon(ring.map(point)).map(k => ring[k]), was = this.row(from), will = this.row(to);
-    for (let k = 0; k < corners.length; k += 3) this.holes.push({ ring: corners.slice(k, k + 3), was, will });
+    const was = this.row(from), will = this.row(to);
+    for (const piece of cutUp(ring)) this.holes.push({ ring: piece, was, will });
   }
 
   /** Takes the same ground of some paints away inside a simple ring, because it is laid anew elsewhere or not there at all. */
   clear(ring, paints) {
-    const corners = triangulatePolygon(ring.map(point)).map(k => ring[k]);
-    for (const was of paints.map(paint => this.row(paint))) for (let k = 0; k < corners.length; k += 3) this.holes.push({ ring: corners.slice(k, k + 3), was, will: null });
+    const pieces = cutUp(ring);
+    for (const was of paints.map(paint => this.row(paint))) for (const piece of pieces) this.holes.push({ ring: piece, was, will: null });
   }
 
   /** The ground between two rings with the same number of corners. */
@@ -278,7 +308,7 @@ export class Sheets {
     normals.set(faces.normals); normals.set(sheets.normals, faces.count * 3);
     yield;
     const parts = [yield* cutOut({ count, corners, tags, normals, laid: faces.count }, this.holes)];
-    for (const { heightAt, fold, ...shape } of this.shapes) parts.push(yield* drapeSteps(shape.corners, shape.tags, { heightAt: (x, z) => heightAt(x, z, groundAt), groundAt, fold }));
+    for (const { heightAt, fold, ...shape } of this.shapes) parts.push(yield* drapeSteps(shape.corners, shape.tags, { heightAt: (x, z) => heightAt(x, z, groundAt), groundAt: groundAt ?? (() => 0), fold }));
     return { ...scene, paints: this.paints, faces: parts.length > 1 ? together(parts) : parts[0] };
   }
 }
@@ -291,18 +321,20 @@ function together(parts) {
   return faces;
 }
 
-/** The faces in their order, cut along some convex rings one after the other: what lies inside is left out, or gets the paint `will` where it had `was`; null takes just that paint away. */
+/** The faces in their order, cut along convex rings: what lies inside is left out, or gets the paint `will` where it had `was`; null takes that paint away. */
 function* cutOut(faces, holes) {
   if (!holes.length) return faces;
   const boxes = new Float64Array(holes.length * 4), { corners: from } = faces;
   holes.forEach(({ ring }, k) => { const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z); boxes.set([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], k * 4); });
-  /** The rings, in their order, whose boxes touch a square of the campus; most faces lie in one square. */
-  const SQUARE = 32, squares = new Map(), every = holes.map((_, k) => k), touching = (list, x0, x1, z0, z1) => list.filter(k => x1 >= boxes[k * 4] && x0 <= boxes[k * 4 + 1] && z1 >= boxes[k * 4 + 2] && z0 <= boxes[k * 4 + 3]);
-  const ringsNear = (x0, x1, z0, z1) => {
-    const i = Math.floor(x0 / SQUARE), j = Math.floor(z0 / SQUARE), key = i * 65536 + j;
-    if (x1 >= (i + 1) * SQUARE || z1 >= (j + 1) * SQUARE) return every;
-    if (!squares.has(key)) squares.set(key, touching(every, i * SQUARE, (i + 1) * SQUARE, j * SQUARE, (j + 1) * SQUARE));
-    return squares.get(key);
+  /** The rings, in their order, whose boxes touch a square of the campus. The squares overlap by half: a small face lies whole in one. */
+  const HALF = [8, 32], squares = new Map(), every = holes.map((_, k) => k);
+  const ringsNear = (x0, x1, z0, z1, n = 0) => {
+    const half = HALF[n], i = Math.floor(x0 / half), j = Math.floor(z0 / half), key = (i * 4096 + j) * 2 + n, west = i * half, south = j * half, east = west + half * 2, north = south + half * 2;
+    if (!half) return every;
+    if (x1 >= east || z1 >= north) return ringsNear(x0, x1, z0, z1, n + 1);
+    let list = squares.get(key);
+    if (!list) squares.set(key, list = ringsNear(west, east, south, north, n + 1).filter(k => east >= boxes[k * 4] && west <= boxes[k * 4 + 1] && north >= boxes[k * 4 + 2] && south <= boxes[k * 4 + 3]));
+    return list;
   };
   /** The pieces of one face, or null when nothing is cut out of it. */
   const piecesOf = t => {

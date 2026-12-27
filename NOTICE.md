@@ -79,7 +79,8 @@ The colour table is the project's own and no particular animation title or studi
 was used as a model. The apartment skyline is illustrative: the direction, height
 and density of its tower groups follow the photographs only from west to south
 (176 to 274 degrees, counted anticlockwise from east in campus coordinates), and
-it does not depict identified buildings.
+it does not depict identified buildings. Only the reflections in the water still
+show it; the horizon itself is described in the next section.
 The pictures in `docs/qa/anime-canal` are captures of the game itself.
 See `docs/implementation/anime-canal-pilot-2026-12.md` and ASSET_PROVENANCE.json.
 
@@ -96,7 +97,9 @@ comes from open data, cut, moved, simplified and redrawn for the game:
   the Overture Maps Foundation, release 2026-12-16.0 (https://overturemaps.org).
   `apps/world/data/reality/evidence/surroundings/source.json` and
   `apps/world/src/anime-canal/real-map-data.js` are databases derived from it and
-  are offered under the same license. So are the shapes of the maps on the screen
+  are offered under the same license, and so are `far.json` beside the first and
+  `apps/world/src/anime-canal/far-town-data.js` with the places, sizes and storeys
+  of tall houses up to 6.6 km away. So are the shapes of the maps on the screen
   (`apps/world/src/anime-canal/atlas-data.js`), which are traced from the ground
   the game draws and name these sources on the map itself, and the places of the
   parked cars (`apps/world/src/anime-canal/car-data.js`), which are computed from
@@ -106,15 +109,18 @@ comes from open data, cut, moved, simplified and redrawn for the game:
   Attribution 4.0 (https://doi.org/10.5281/zenodo.8174931,
   https://creativecommons.org/licenses/by/4.0/); changed as said above.
 - Green land: contains modified Copernicus Sentinel data 2026.
-- Hills and valleys (`apps/world/src/anime-canal/land-heights.js`): produced using
+- Hills and valleys (`apps/world/src/anime-canal/land-heights.js`), the land and
+  the hills on the horizon (in `far-town-data.js` and `far.json`): produced using
   Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
   2014-2018 provided under COPERNICUS by the European Union and ESA; all rights
   reserved. The organisations in charge of the Copernicus programme by law or by
   delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 
 Street widths, most storeys, the houses put on empty lots, the looks of the
-neighbouring houses and the kinds of the new trees are estimates. They do not
-claim to show particular homes or businesses, and none of it is a survey.
+neighbouring houses and the kinds of the new trees are estimates. The low houses
+beyond the mapped streets are made up by rule, and 32 tall ones the map lacks were
+measured in reference photographs. None of it claims to show particular homes or
+businesses, and none of it is a survey.
 
 ## Annyongi 3D reconstruction review candidate
 

@@ -118,7 +118,7 @@ export function buildCampusFacilities(root,ids,tier='BASE',parts=EVERY_PART) {
     const batch=f.kind==='building'?new FacilityMeshBatch():parts.batch(tier==='BASE'?f.id+'_details':f.id+'_'+tier);
     const group=new pc.Entity(tier==='BASE'?f.id:f.id+'_'+tier);root.addChild(group);
     if(LOWERED_SPORTS_IDS.includes(f.id))group.setLocalPosition(0,SPORTS_FLOOR,0);
-    if(f.id==='fac_agora_courtyard'&&tier==='NEAR')buildAgoraNear(group);
+    if(f.id==='fac_agora_courtyard'&&tier==='NEAR'&&parts.has('agora_photo_rails'))buildAgoraNear(group);
     if(f.id==='bldg_07'&&tier==='BASE')buildStudentTerraces(group);
     if(f.id==='bldg_07'&&tier==='NEAR')buildPondFurniture(group);
     if(f.kind==='building'){

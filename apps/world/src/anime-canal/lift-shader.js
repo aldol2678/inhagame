@@ -1,11 +1,9 @@
 import * as pc from 'playcanvas';
 
-// The campus is walked on a flat plane: feet, walls, routes, saves and other
-// players all agree on it. The look keeps that plane and raises the picture
-// instead. Every vertex is drawn higher or lower by the height of the ground
-// under it, measured from where the player stands, so the player and the camera
-// stay put and the hills move past them. Lights, shadows and painted maps are
-// still worked out on the plane and travel with the surface.
+// The campus is walked on a flat plane: feet, walls, routes, saves and other players all agree on it. The look keeps that plane and
+// raises the picture instead. Every vertex is drawn higher or lower by the height of the ground under it, measured from where the
+// player stands, so the player and the camera stay put and the hills move past them. Lights, shadows and painted maps are still
+// worked out on the plane and travel with the surface.
 
 /** One height per campus unit. Between the points the ground is made of flat triangles. */
 export const LIFT_GRID = Object.freeze({ minX: -192, minZ: -192, columns: 513, rows: 449 });
@@ -42,18 +40,17 @@ fn acHeight(world: vec3f) -> f32 {
 }
 `;
 
-// Paint, paving and lawns lie only 2 mm to 6 cm above each other. That is enough
-// on two huge flat triangles; on hills made of many small ones a far-away road
-// would flicker through its own markings. So the thin layers spread out a little
-// with their distance: four times as far apart at a hundred units.
-const LAYERS = .06, SPREAD = .04;
+// Paint, paving and lawns lie only 2 mm to 6 cm above each other. On hills made of many small triangles a far-away road would
+// flicker through its own markings. So the thin layers spread out a little with their distance: four times as far apart at a hundred
+// units. What stands higher moves up as far as the uppermost layer, houses in their own shader: a paved floor would part from the top
+// of the steps before it otherwise.
+export const LAYERS = .06, SPREAD = .04;
 
-// The engine's own line that turns a place in the world into a place on the
-// screen, and ours. Shadow maps are drawn from the light on the flat plane.
+// The engine's own line that turns a place in the world into a place on the screen, and ours. Shadow maps are drawn from the light
+// on the flat plane.
 //
-// Whoever moves on bones is raised as a whole, by the ground under the feet:
-// people stand upright on a slope. Raising every point of them by the ground
-// below it would push their heads out of line with their shoes.
+// Whoever moves on bones is raised as a whole, by the ground under the feet: people stand upright on a slope. Raising every point
+// of them by the ground below it would push their heads out of line with their shoes.
 const HOOKS = {
   [pc.SHADERLANGUAGE_GLSL]: {
     functions: LIFT_GLSL,
@@ -88,10 +85,9 @@ export function liftedTransform(source, language) {
 }
 
 /**
- * A program is built with fog or without. Today's clear days have none and the
- * look always has some haze, so changing over would build every program of the
- * campus again. From the first picture on, "no fog" is fog that begins beyond
- * the end of the world: the same picture, and one kind of program.
+ * A program is built with fog or without. Today's clear days have none and the look always has some haze, so changing over would
+ * build every program again. From the first picture on, "no fog" is fog that begins beyond the end of the world: the same picture,
+ * and one kind of program.
  */
 export const NO_FOG = Object.freeze({ start: 2400, end: 9600 });
 function keepOneKindOfFog({ fog }) {
@@ -107,10 +103,9 @@ function safely(work) {
 }
 
 /**
- * Must run before the first picture: a shader keeps the text it was built from.
- * If setup fails, restore exactly what this installation changed. Once programs
- * have been compiled, retirement leaves a zero-gain height texture for those
- * programs until app destruction rather than disposing a texture still sampled.
+ * Must run before the first picture: a shader keeps the text it was built from. If setup fails, exactly what this has changed is
+ * put back. Once programs have been compiled, going away leaves them a flat height texture until the app is destroyed: one that is
+ * still sampled cannot be thrown away.
  */
 export function installLift(device, app = pc.Application.getApplication()) {
   if (installationDevice === device) return installed?.retired ? null : installed;

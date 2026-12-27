@@ -4,11 +4,11 @@ import { AIRCRAFT } from './aircraft.js';
 import { atlasAround, atlasGeometry, atlasLayers, atlasSteps, atlasStyle } from './atlas.js';
 import { ATLAS_BOUNDS } from './atlas-shapes.js';
 import { guideSteps } from './guide.js';
+import { HOUSE_MIDDLE } from './library-frame.js';
 import { fittingNames, mapNames } from './map-names.js';
 
-// Both maps on the screen show the corrected campus while the look is on. They stay
-// the game's own maps with their own markers, routes and buttons: this part hands
-// them another drawing of the land, a guide who knows its streets, and names to
+// Both maps on the screen show the corrected campus while the look is on. They stay the game's own maps with their own
+// markers, routes and buttons: this part hands them another drawing of the land, a guide who knows its streets, and names to
 // write on it, and gives everything back when it is turned off.
 
 const CAMPUS = 'campus';
@@ -49,25 +49,25 @@ export function mapStyles(layers = atlasLayers()) {
   return [...rules.values()].join('\n') + NAMES;
 }
 
-/** The markers of the game, with those of 우남호 and 비룡탑 where the look shows them. */
-function movedPois(source) {
-  const shown = { 'poi.woonam-aircraft': () => AIRCRAFT, 'poi.biryong-tower': shownTower }, own = source.poiRegistry();
+/** The markers of the game, with those of 우남호, 비룡탑 and 정석 where the look shows them. */
+function movedPois(source, hills) {
+  const shown = { 'poi.woonam-aircraft': () => AIRCRAFT, 'poi.biryong-tower': shownTower, 'poi.jungseok': () => hills && HOUSE_MIDDLE }, own = source.poiRegistry();
   const move = poi => { const place = shown[poi?.poiId]?.(); return place ? Object.freeze({ ...poi, x: place.x, z: place.z }) : poi; };
   const registry = Object.freeze({ ...own, get: (...asked) => move(own.get(...asked)), list: options => own.list(options).map(move) });
   return { poiRegistry: () => registry, refreshState: context => source.refreshState(context).map(move) };
 }
 
 /** Everything the maps need, made while the world runs. `screenMaps` is the game's: { get(), set({ minimap, source, guide }) }. */
-export function* mapViewSteps({ screenMaps, getPlayerPosition, extraGuideSolids = [], documentLike = globalThis.document }) {
+export function* mapViewSteps({ screenMaps, getPlayerPosition, extraGuideSolids = [], hills = true, documentLike = globalThis.document }) {
   yield* atlasSteps();
-  const guide = yield* guideSteps({extraSolids:extraGuideSolids});
+  const guide = yield* guideSteps({extraSolids:extraGuideSolids, hills});
   yield;
   const names = mapNames(), styles = mapStyles();
   yield;
-  return createMapView({ screenMaps, getPlayerPosition, documentLike, guide, names, styles });
+  return createMapView({ screenMaps, getPlayerPosition, documentLike, guide, names, styles, hills });
 }
 
-function createMapView({ screenMaps, getPlayerPosition, documentLike, guide, names, styles }) {
+function createMapView({ screenMaps, getPlayerPosition, documentLike, guide, names, styles, hills }) {
   let today = null, large = null, small = null, middle = null, writing = null, written = '';
 
   const element = (tag, className, parent) => { const made = documentLike.createElement(tag); if (className) made.className = className; parent.appendChild(made); return made; };
@@ -82,7 +82,7 @@ function createMapView({ screenMaps, getPlayerPosition, documentLike, guide, nam
     today = screenMaps.get();
     const { minimap, source } = today;
     if (!source) { today = null; return; }
-    const pois = movedPois(source);
+    const pois = movedPois(source, hills);
     large = Object.freeze({ ...source, ...pois, bounds: ATLAS_BOUNDS, geometry: atlasGeometry });
     small = Object.freeze({ ...source, ...pois, bounds: ATLAS_BOUNDS, geometry() { const { x, z } = getPlayerPosition(); middle = { x, z }; return atlasAround(middle, REACH); } });
     // The game hands one drawing to both maps; the small one gets its own.

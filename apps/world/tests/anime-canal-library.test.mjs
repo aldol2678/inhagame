@@ -11,10 +11,10 @@ import { canOccupy, moveAroundObstacles } from '../src/world-collision.js';
 
 // The terrace before 정석, the gardens beside it and the stairs of 로스쿨관: where people walk on other ground than today while the look is shown.
 await nullApp();
-const [front, { createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }, garden, { isOldAircraft }, { isOldStudent }, { isOldTower }, { isOldGate }, { isOldPavilion }] = await Promise.all([
-  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden', 'fountain-garden', 'aircraft', 'student-hall', 'tower-square', 'gate-front', 'pond-pavilion'
+const [front, { addedSolids, createSolids, keptSolids }, { loadLiftField }, { drawHouse }, { LIFT_HOUSES }, { guideSteps }, { finish }, law, { isMoved, placed }, { LAW_ROAD }, { measured }, garden, { isOldAircraft }, { isOldStudent }, { isOldTower }, { isOldGate }, { isOldPavilion }, { isLowered }, { isOldStand }, { isOldWest }, { isOldNorthGate }, { DOOR_MOVE, HOUSE_MOVE }] = await Promise.all([
+  'library-front', 'solids', 'lift', 'building-plans', 'lift-data', 'guide', 'steps', 'law-front', 'placed-houses', 'campus-ways', 'library-garden', 'fountain-garden', 'aircraft', 'student-front', 'tower-square', 'gate-front', 'pond-pavilion', 'house-annexes', 'north-stand', 'stadium-west', 'north-gate', 'library-frame'
 ].map(name => import(`../src/anime-canal/${name}.js`)));
-const { FLIGHT, FLIGHTS, FRONT_DOOR, FRONT_WAYS, PODIUM_END, TERRACE, WAY, frontAt, frontGround, frontOf, frontWalk, isOldFront, raisedLevel } = front;
+const { AT_DOOR, FLIGHT, FLIGHTS, FRONT_DOOR, FRONT_WAYS, PODIUM_END, TERRACE, WAY, frontAt, frontGround, frontOf, frontWalk, isOldFront, raisedLevel } = front;
 const { lawAt, lawWalk, RAMP: LAW_RAMP, STAIRS, STAIRS_FOOT } = law;
 const field = loadLiftField(), foot = WALK_SHAPE.footOffset, solids = createSolids({ getPlayerPosition: () => ({ x: 0, z: -118 }) });
 /** How high somebody stands above the lawns of the canal, in the picture. */
@@ -40,28 +40,46 @@ test('without the look nothing of the terrace is there', () => {
   assert.ok(above.some((y, i) => Math.abs(y - today[i]) > 1));
   assert.deepEqual(places.map(({ x, z }) => roadviewGroundHeight(x, z)), today);
   setRaisedGround(() => 3); assert.equal(roadviewGroundHeight(0, 0), 3); setRaisedGround(); assert.notEqual(roadviewGroundHeight(0, 0), 3);
-  // Only today's own guards and beds before the house make room for it, 로스쿨관 and 우남호, which move, the walls of 5호관, whose court is wider, the upper floors of 학생회관, the pillars and benches of 비룡탑, the booth and the two walls at the main gate, and the round pavilion in 인경호.
-  const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft), upper = OBSTACLES.filter(isOldStudent), tower = OBSTACLES.filter(isOldTower), gate = OBSTACLES.filter(isOldGate), pavilion = OBSTACLES.filter(isOldPavilion);
-  assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_')) && moved.length > 0 && moved.every(({ id }) => /^bldg_(lawschool|05)_/.test(id)) && keptSolids(OBSTACLES).some(({ id }) => id === 'bldg_05_clock_core'));
+  // Only today's own guards and beds before the house make room for it, the house itself, 로스쿨관 and 우남호, which move, the walls of 5호관, whose court is wider, the upper floors and the front of 학생회관, the pillars and benches of 비룡탑, the booth, the two walls and the guestbook at the main gate, the round pavilion in 인경호, the walls of the stadium where it is open now, and the old back gate with its booth, its two signals and the three rails of the street across its new opening.
+  const gone = OBSTACLES.filter(isOldFront), moved = OBSTACLES.filter(isMoved), flown = OBSTACLES.filter(isOldAircraft), upper = OBSTACLES.filter(solid => isOldStudent(solid, { hills: false })), facade = OBSTACLES.filter(solid => isOldStudent(solid) && !upper.includes(solid)), north = OBSTACLES.filter(isOldNorthGate), tower = OBSTACLES.filter(isOldTower), gate = OBSTACLES.filter(isOldGate), pavilion = OBSTACLES.filter(isOldPavilion), lowered = OBSTACLES.filter(isLowered), open = OBSTACLES.filter(solid => isOldStand(solid) || isOldWest(solid));
+  assert.ok(gone.length > 20 && gone.every(({ id }) => id.startsWith('library_') || id === 'bldg_jungseok') && moved.length > 0 && moved.every(({ id }) => /^bldg_(lawschool|05)_/.test(id)) && keptSolids(OBSTACLES).some(({ id }) => id === 'bldg_05_clock_core'));
+  // 정석 stands as far to the north-east as the photographs show it, with its roofs and the steps of its rear door, as tall and as wide as ever; on flat ground it stays.
+  const house = gone.filter(({ id }) => /^bldg_jungseok$|^library_(entry_canopy|overhanging_roof|upper_pavilion|rear_side_)/.test(id)), there = addedSolids();
+  assert.ok(house.length > 4 && house.some(({ id }) => id === 'bldg_jungseok') && Math.abs(Math.hypot(...HOUSE_MOVE) * 2 - 9.6) < .1 && Math.abs(Math.hypot(...DOOR_MOVE) * 2 - 8) < .1, `${house.map(({ id }) => id)}`);
+  for (const solid of house) {
+    const [dx, dz] = solid.id === 'library_entry_canopy' ? DOOR_MOVE : HOUSE_MOVE, { polygon, minY, maxY } = there.find(({ id }) => id === `${solid.id}_placed`);
+    assert.ok(minY === solid.minY && maxY === solid.maxY && polygon.length === solid.polygon.length && polygon.every(({ x, z }, i) => Math.hypot(x - solid.polygon[i].x - dx, z - solid.polygon[i].z - dz) < 1e-9), solid.id);
+    assert.ok(keptSolids(OBSTACLES, { hills: false }).includes(solid) && !addedSolids({ hills: false }).some(({ id }) => id === `${solid.id}_placed`), solid.id);
+  }
   assert.ok(flown.length > 3 && flown.every(({ id }) => id.startsWith('aircraft_')));
-  assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length - flown.length - upper.length - tower.length - gate.length - pavilion.length);
+  assert.equal(keptSolids(OBSTACLES).length, OBSTACLES.length - gone.length - moved.length - flown.length - upper.length - facade.length - north.length - tower.length - gate.length - pavilion.length - lowered.length - open.length);
+  assert.ok(open.length === 19 && open.every(({ id }) => /^sports_(retaining|side_steps_1)_/.test(id)));
+  assert.deepEqual(north.map(({ id }) => id).sort(), ['back_gate_booth', 'back_gate_lintel', 'back_gate_pillar_0', 'back_gate_pillar_1', 'back_gate_pillar_2', 'back_signal_main_-1', 'back_signal_main_1', 'back_street_rail_10', 'back_street_rail_8', 'back_street_rail_9']);
+  // C호관 is far lower than its obstacle: a body as high as its railing takes the place of the old one.
+  assert.deepEqual(lowered.map(({ id }) => id), ['bldg_c_0']); assert.ok(addedSolids().some(({ id, maxY }) => id === 'annex_bldg_c_0' && maxY < 1.5 && lowered[0].maxY > 9));
   assert.ok(pavilion.length > 5 && pavilion.every(({ id }) => id.startsWith('gazebo_')) && pavilion.length === OBSTACLES.filter(({ id }) => id?.startsWith('gazebo')).length);
-  assert.deepEqual(gate.map(({ id }) => id).sort(), ['gate_security_booth', 'gate_wall_-1', 'gate_wall_1']);
+  assert.deepEqual(gate.map(({ id }) => id).sort(), ['gate_security_booth', 'gate_wall_-1', 'gate_wall_1', 'main_gate_guestbook_stand']);
   // The 18 stones of 울림돌 stay where they are; on flat ground the old tower does too.
   assert.deepEqual(tower.map(({ id }) => id.replace(/_\d$/, '')).sort(), ['biryong_bench', 'biryong_bench', 'biryong_lower_pillar', 'biryong_lower_pillar', 'biryong_lower_pillar', 'biryong_lower_pillar', 'biryong_main_pillar']);
   assert.equal(keptSolids(OBSTACLES).filter(({ id }) => id.startsWith('echo_stone_')).length, 18); assert.ok(tower.every(solid => keptSolids(OBSTACLES, { hills: false }).includes(solid)));
   // Every wall, stair, rail and counter of the two floors that people walk through still stands there.
   assert.ok(upper.length > 60 && upper.every(({ id }) => id.startsWith('student:')) && !upper.some(({ id }) => /interior|Stair|ExtStep|PlazaCurve|TERRACE|Rail_2F|Lobby|Core(A|BMass)|PublicWing/.test(id)));
+  // With the hills its front goes too: the terrace on its pillars with the rails, steps and cheeks before it, and the slabs above the rooms. On flat ground all of that stays.
+  // So do the floor plates that are only a few centimetres thick: the ground at the back doors lies as high as they do, and their edge would stop everybody who comes in from there.
+  const plates = facade.filter(({ maxY }) => maxY < .05); assert.ok(plates.length === 11 && plates.every(({ id, minY }) => minY >= 0 && /^student:/.test(id)));
+  assert.ok(facade.length === 93 && facade.every(({ id, maxY }) => maxY < .05 || /^student:(exterior:\d+:(SC1_RoundedCulture|SC2_TERRACE|HorizontalBand|Pilotis|Rail_2F|TerraceRail|ExtStep|StairCheek|SC1Entry)|interior1:\d+:SC1FloorCulture:|EntryApron:|PlazaCurveTread\d+:)/.test(id)));
+  assert.ok(facade.every(solid => keptSolids(OBSTACLES, { hills: false }).includes(solid)) && !upper.some(solid => keptSolids(OBSTACLES, { hills: false }).includes(solid)));
 });
 
 test('the hills under the terrace are stored as they were planned, and people stand on what is drawn', () => {
   let looked = 0;
-  for (let u = WAY.foot + .5; u < TERRACE.north; u += .45) for (let v = (u < 0 ? PODIUM_END : -5) + .02; v < 8.5; v += .35) {
+  const wall = front.podiumEdge(-1.35) + front.PODIUM;           // of the house, above the roof of its basement
+  for (let u = WAY.foot + .5; u < TERRACE.north; u += .45) for (let v = (u < wall ? PODIUM_END : -5) + .02; v < 8.5; v += .35) {
     const { x, z } = frontAt(u, v), level = raisedLevel(u, v);
-    if (level === null || (u > -.35 && u < 0 && v < 0)) continue;      // nobody stands in the plaster of the house
+    if (level === null || (u > wall - .35 && u < wall && v < -1.3)) continue;      // nobody stands in the plaster of the house
     looked++;
     // Beside the wall of the house the ground carries its floor too.
-    const near = u < 0 && u > -1.5 && v < 0 ? .025 : .006;
+    const near = u < wall && u > wall - 1.5 && v < -1.3 ? .025 : .006;
     assert.ok(Math.abs(field.heightAt(x, z) - frontGround(x, z)) < near, `the ground at ${u.toFixed(1)}, ${v.toFixed(1)}`);
     assert.ok(frontWalk(x, z) > -1e-9 && Math.abs(frontWalk(x, z) + field.heightAt(x, z) - level) < near, `${frontWalk(x, z)} at ${u.toFixed(1)}, ${v.toFixed(1)}`);
   }
@@ -88,13 +106,24 @@ test('one walks up both flights, along the promenade and down the stepped way, t
     assert.ok(Math.hypot(end.x - to.x, end.z - to.z) < .02, `${chain[i - 1]} to ${chain[i]} ends at ${frontOf(end.x, end.z).map(n => n.toFixed(1))}`);
     assert.ok(end.steepest < .16, `a step of ${end.steepest.toFixed(2)} on the way from ${chain[i - 1]} to ${chain[i]}`);
   }
-  // The door opens where it always did, and whoever comes out stands on the floor.
+  // The door opens where the house stands, and whoever comes out stands on the floor.
   const door = frontAt(...FRONT_DOOR), { position, radius } = JEONGSEOK_ENTRANCE, { x, y, z } = JEONGSEOK_CAMPUS_RETURN.position;
   const inside = walk(door, position), way = Math.hypot(inside.x - position.x, inside.z - position.z);
   assert.ok(way < radius, `${way} from the door`);
   assert.ok(Math.abs(y - foot - roadviewGroundHeight(x, z)) < .01 && canOccupy({ x, y, z }));
   assert.ok(Math.abs(TERRACE.floor - LIFT_HOUSES.bldg_jungseok - roadviewGroundHeight(door.x, door.z)) < .05);
 }));
+
+test('the doors of 정석 stand where the house does, and where they always were without the look', () => {
+  const places = () => [JEONGSEOK_ENTRANCE, JEONGSEOK_CAMPUS_RETURN].map(({ position }) => ({ ...position })), today = places(), flat = createSolids({ hills: false, getPlayerPosition: () => ({ x: 0, z: -118 }) });
+  const moved = shown(places);
+  moved.forEach(({ x, y, z }, i) => assert.ok(Math.hypot(x - today[i].x - DOOR_MOVE[0], z - today[i].z - DOOR_MOVE[1]) < 1e-9 && y === today[i].y));
+  assert.deepEqual(places(), today);
+  // On flat ground the house keeps its place, and so do its doors.
+  flat.setActive(true); try { assert.deepEqual(places(), today); } finally { flat.setActive(false); }
+  // They lie as far before the wall as they always did, on the axis of the canopy.
+  const [u, v] = frontOf(moved[0].x, moved[0].z); assert.ok(Math.abs(u - front.LOOKOUT.middle) < .05 && v < FRONT_DOOR[1] && v > FRONT_DOOR[1] - .2, `${u}, ${v}`);
+});
 
 test('nobody falls off the terrace or climbs it where there are no stairs', () => shown(() => {
   const step = .25;
@@ -119,7 +148,7 @@ test('nobody falls off the terrace or climbs it where there are no stairs', () =
 
 test('the garden, the roof of the basement and the road before 로스쿨관 are open to walk', () => shown(() => {
   // Along the path of slabs from the basement and around the square court; and over the roof above it, from the promenade.
-  const slabs = measured([[-2.2, -20.1], [-8.7, -20.4], [-10.2, -18.6], [-11.3, -17.3], [-12, -14.8], [-14.3, -14.4], [-14.8, -12.4]]).map(([u, v]) => frontAt(u, v)), roof = [[2, 2.1], [-1.4, 2.1], [-1.8, -6], [-1.8, PODIUM_END + .7]].map(([u, v]) => frontAt(u, v));
+  const slabs = measured([[-2.2, -20.1], [-8.7, -20.4], [-10.2, -18.6], [-11.3, -17.3], [-12, -14.8], [-14.3, -14.4], [-14.8, -12.4]]).map(([u, v]) => frontAt(u, v)), roof = [[6, 1.55], [2.65, 1.55], [2.25, -6], [2.25, PODIUM_END + .7]].map(([u, v]) => frontAt(u, v));
   for (const chain of [slabs, roof]) for (let i = 1; i < chain.length; i++) {
     const end = walk(chain[i - 1], chain[i]);
     assert.ok(Math.hypot(end.x - chain[i].x, end.z - chain[i].z) < .02 && end.steepest < .1, `${chain === roof ? 'roof' : 'slabs'} ${i}: ends at ${frontOf(end.x, end.z).map(n => n.toFixed(1))}, ${end.steepest.toFixed(2)}`);
@@ -167,7 +196,9 @@ test('the garden with the fountain is reached over its stair, its ramp and from 
 test('the guide leads up the stairs, and around the house instead of through it', () => {
   const guide = finish(guideSteps()), place = createMiniMapDataSource().poiRegistry().list({ includeHidden: true }).find(({ poiId }) => poiId === 'poi.jungseok');
   const target = guide.poiTarget(place), [u, v] = frontOf(target.approach.x, target.approach.z);
-  assert.ok(Math.abs(u - FRONT_DOOR[0]) + Math.abs(v - FRONT_DOOR[1]) < 1e-9 && target.arrivalRadius < 3);
+  assert.ok(Math.abs(u - FRONT_DOOR[0]) + Math.abs(v - FRONT_DOOR[1]) < 1e-9 && target.arrivalRadius === AT_DOOR);
+  // Wherever it lets go of somebody, the game offers to go in: the whole circle in which one has arrived lies in that of the entrance.
+  const { x, z } = shown(() => JEONGSEOK_ENTRANCE.position); assert.ok(Math.hypot(target.approach.x - x, target.approach.z - z) + AT_DOOR < JEONGSEOK_ENTRANCE.radius - .05);
   const walls = keptSolids(OBSTACLES).concat(solids.solids).filter(({ polygon, minY = 0, maxY = 0 }) => polygon?.length > 2 && maxY >= 1.2 && minY <= .5);
   for (const from of [{ x: 0, z: -90 }, { x: 50, z: -14 }, { x: 20, z: 60 }, { x: -35, z: -49 }, { x: -60, z: -10 }, { x: 140, z: 100 }]) {
     const { points, mode } = guide.solver.solve(from, target.approach), last = points.slice(-3);
