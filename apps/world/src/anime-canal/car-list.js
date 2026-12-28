@@ -1,9 +1,8 @@
 import { CAR_DATA } from './car-data.js';
 import { ANIME_CANAL_CARS } from './palette.js';
 
-// Cars that stand in the bays, along the streets and below the houses of the look.
-// They are made up: no real car, plate or owner is shown. Nothing here draws, so
-// the collision and the tests can read it too.
+// Cars that stand in the bays, along the streets and below the houses of the look. They are made up: no real car, plate or owner is
+// shown. Nothing here draws, so the collision and the tests can read it too.
 
 /** Length, width and height in campus units; `shape` names the body that is drawn. */
 export const CAR_KINDS = Object.freeze([
@@ -16,16 +15,7 @@ export const CAR_KINDS = Object.freeze([
 export const CAR_COLOURS = Object.freeze(Object.keys(ANIME_CANAL_CARS));
 
 const BYTES = 8, TURN = 2 * Math.PI / 65536;
-/** Eight bytes for each car: place, turn, kind and colour. */
-export function packCars(cars) {
-  const data = new DataView(new ArrayBuffer(cars.length * BYTES));
-  cars.forEach(({ x, z, yaw, kind, colour }, i) => {
-    const at = i * BYTES;
-    data.setInt16(at, Math.round(x * 64)); data.setInt16(at + 2, Math.round(z * 64)); data.setUint16(at + 4, Math.round(yaw / TURN) & 65535);
-    data.setUint8(at + 6, CAR_KINDS.findIndex(({ name }) => name === kind)); data.setUint8(at + 7, CAR_COLOURS.indexOf(colour));
-  });
-  return new Uint8Array(data.buffer);
-}
+/** Eight bytes for each car: place, turn, kind and colour (scripts/anime-packing.mjs). */
 export function unpackCars(bytes) {
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return Array.from({ length: bytes.byteLength / BYTES }, (_, i) => {

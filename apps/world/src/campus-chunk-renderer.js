@@ -9,7 +9,7 @@ import { WORLD_BOUNDS } from './campus-layout.js';
 import { buildGateRoadview, buildPondShore } from './roadview-details.js';
 import { buildCampusRoads, buildBackStreetDetails } from './campus-road-blockout.js';
 import { buildLibraryGardenBase, buildLibraryGardenDetail } from './library-garden-geometry.js';
-import { buildCampusTerrain } from './campus-terrain.js';
+import { buildCampusTerrain, buildCampusTerrainSides } from './campus-terrain.js';
 import { buildStadiumStands } from './stadium-stands-geometry.js';
 import { buildLibraryRoute } from './library-route-geometry.js';
 import { buildCampusHelicopter } from './mounts/campus-helicopter-render.js';
@@ -32,6 +32,8 @@ function buildHallLawnMemorials(base) {
   buildStreetSigns(base,signs,'hall_lawn_memorial_letters');
 }
 
+// The walls of the sunken stadium, which the new look draws itself.
+const SPORTS_SIDES='campus_terrain_sports_sides';
 const count=root=>1+root.children.reduce((sum,c)=>sum+count(c),0);
 // A landmark is one part, so its whole chunk entry is either built or left out.
 const landmarksIn=(parts,{buildings})=>buildings.every(id=>parts.has(id));
@@ -43,13 +45,13 @@ export class CampusChunkRenderer {
     const parts=this.parts=redrawn?BORROWED_PARTS:EVERY_PART;
     // Small campus P0: persistent terrain/roads/silhouettes avoid holes and invisible walls.
     const base=new pc.Entity('CampusBase');parent.addChild(base);this.base=base;
-    buildCampusTerrain(base,WORLD_BOUNDS);
+    buildCampusTerrain(base,WORLD_BOUNDS);if(!parts.has(SPORTS_SIDES))base.findByName(SPORTS_SIDES).destroy();
     buildCampusGrounds(base);buildCampusLandforms(base);buildCampusRoads(base,parts);buildGateBlockout(base,parts);this.pondWeather=buildCentralBlockout(base,app,environmentSignals);buildPondShore(base);
     buildPondSurroundingsBase(base,parts);buildMainHallWalkways(base);buildHallLawnMemorials(base);
     // QA-only extension from the independent P1A road evidence. Never replace existing pond/seats/Agora.
     if (isP1AEastQaEnabled()) buildP1AEastQaSurface(base);
     if(parts.has('library_garden_base'))buildLibraryGardenBase(base);
-    buildStadiumStands(base);
+    if(parts.has('stadium_stands'))buildStadiumStands(base);
     buildCampusHelicopter(base);
     if(parts.has('library_gate_route'))buildLibraryRoute(base);
     this.#chunksOf(base,parts);
@@ -70,7 +72,7 @@ export class CampusChunkRenderer {
     const {base,parts:{rest}}=this,before=count(this.parent);
     this.parts=EVERY_PART;
     buildCampusRoads(base,rest);buildGateRoadview(base,rest);buildGateWalls(base,rest);buildMainGateDetail(base,rest);buildPondSurroundingsBase(base,rest);
-    buildLibraryGardenBase(base);buildLibraryRoute(base);
+    buildLibraryGardenBase(base);buildLibraryRoute(base);buildCampusTerrainSides(base,'sports');buildStadiumStands(base);
     this.#chunksOf(base,rest);
     for(const handle of this.handles)for(const [layer,tier] of [[handle.near,'NEAR'],[handle.detail,'DETAIL']])if(layer){
       const root=new pc.Entity(`${layer.name}_REST`);layer.addChild(root);

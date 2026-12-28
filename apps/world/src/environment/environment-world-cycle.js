@@ -1,8 +1,8 @@
-import { NPC_WORLD_CYCLE_MINUTES } from '../../npc-factory/npc-world-time-contract.mjs';
+import { NPC_WORLD_CYCLE_MINUTES, NPC_WORLD_EPOCH_MS, NPC_WORLD_PERIOD_MS } from '../../npc-factory/npc-world-time-contract.mjs';
 
 const clamp01 = value => Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
 const wrapDegrees = value => ((Number(value) % 360) + 360) % 360;
-const WORLD_PERIOD_SECONDS = 15 * 60;
+const WORLD_PERIOD_SECONDS = NPC_WORLD_PERIOD_MS / 1000;
 const RAIN_MIN_SECONDS = 3 * 60;
 const RAIN_MAX_SECONDS = 7 * 60;
 const RAIN_CLOUD_LEAD_SECONDS = 60;
@@ -23,7 +23,7 @@ export const WORLD_VISUAL_PHASES = Object.freeze([
   phase('night', 60, NPC_WORLD_CYCLE_MINUTES, 'NIGHT')
 ]);
 
-// Base weather excludes rain. Rain is a shorter event layered inside each
+// Base weather excludes precipitation. Rain or snow is a shorter event layered inside each
 // authoritative 15-minute world period, so a rainy period is never 15 minutes
 // of uninterrupted precipitation.
 export const BASE_WEATHER_WEIGHTS_BY_WORLD_PERIOD = Object.freeze({
@@ -46,7 +46,7 @@ export const BASE_WEATHER_WEIGHTS_BY_WORLD_PERIOD = Object.freeze({
 
 // Event incidence is intentionally higher than the old whole-period RAIN
 // probability because each event lasts only 3..7 of the 15 minutes. With an
-// average duration of five minutes, expected rain-time remains approximately
+// average duration of five minutes, expected precipitation time remains approximately
 // 5% / 12% / 10% / 12% / 14% across the five gameplay periods.
 export const RAIN_EVENT_CHANCE_BY_WORLD_PERIOD = Object.freeze({
   morning: 0.15,
@@ -131,22 +131,14 @@ export function baseWeatherForWorldSchedule(schedule) {
   return weightedWeather(weights, deterministicUnit(schedule?.slot ?? 0, 11));
 }
 
-export function rainEventForWorldSchedule(schedule) {
+function precipitationWindow(schedule) {
   const period = String(schedule?.period ?? 'class_time');
   const chance = RAIN_EVENT_CHANCE_BY_WORLD_PERIOD[period] ??
     RAIN_EVENT_CHANCE_BY_WORLD_PERIOD.class_time;
   const slot = schedule?.slot ?? 0;
   const occurs = deterministicUnit(slot, 23) < chance;
 
-  if (!occurs) return Object.freeze({
-    occurs: false,
-    active: false,
-    cloudLeadActive: false,
-    cloudTrailActive: false,
-    startSeconds: null,
-    endSeconds: null,
-    durationSeconds: 0
-  });
+  if (!occurs) return NO_EVENT;
 
   const durationSeconds = Math.round(
     RAIN_MIN_SECONDS +
@@ -177,32 +169,59 @@ export function rainEventForWorldSchedule(schedule) {
   });
 }
 
-export function weatherForWorldSchedule(schedule) {
+// KST midnight aligns with a shared 15-minute slot. No client clock or locale.
+export function isWinterSlot(slot) {
+  if (!Number.isSafeInteger(slot) || slot < 0) return false;
+  const month = new Date(NPC_WORLD_EPOCH_MS + slot * NPC_WORLD_PERIOD_MS + 9 * 3600000).getUTCMonth();
+  return month === 11 || month === 0 || month === 1;
+}
+
+const NO_EVENT = Object.freeze({
+  occurs: false, active: false, cloudLeadActive: false, cloudTrailActive: false,
+  startSeconds: null, endSeconds: null, durationSeconds: 0
+});
+const SNOW_LEVELS = Object.freeze([
+  Object.freeze({ level: 'light', intensity: 0.35 }),
+  Object.freeze({ level: 'normal', intensity: 0.65 }),
+  Object.freeze({ level: 'heavy', intensity: 1 })
+]);
+
+function precipitation(schedule) {
+  const event = precipitationWindow(schedule);
+  const slot = schedule?.slot;
+  if (event.occurs && isWinterSlot(slot) && deterministicUnit(slot, 41) < 0.70) {
+    const roll = deterministicUnit(slot, 43);
+    const level = SNOW_LEVELS[roll < 0.45 ? 0 : roll < 0.85 ? 1 : 2];
+    return { rainEvent: NO_EVENT, snowEvent: Object.freeze({ ...event, ...level }) };
+  }
+  return { rainEvent: event, snowEvent: NO_EVENT };
+}
+
+export function rainEventForWorldSchedule(schedule) {
+  return precipitation(schedule).rainEvent;
+}
+
+function scheduledWeather(schedule) {
+  const { rainEvent, snowEvent } = precipitation(schedule);
   const baseWeather = baseWeatherForWorldSchedule(schedule);
-  const rainEvent = rainEventForWorldSchedule(schedule);
-  if (rainEvent.active) return 'RAIN';
-  if (rainEvent.cloudLeadActive || rainEvent.cloudTrailActive) return 'CLOUDY';
-  return baseWeather;
+  const event = snowEvent.occurs ? snowEvent : rainEvent;
+  const weather = event.active ? (snowEvent.active ? 'SNOW' : 'RAIN')
+    : event.cloudLeadActive || event.cloudTrailActive ? 'CLOUDY' : baseWeather;
+  return { weather, baseWeather, rainEvent, snowEvent };
+}
+
+export function weatherForWorldSchedule(schedule) {
+  return scheduledWeather(schedule).weather;
 }
 
 export function worldEnvironmentAt(schedule) {
   const visual = visualPhaseAtCycleSeconds(schedule?.cycleSeconds ?? 0);
-  const rainEvent = rainEventForWorldSchedule(schedule);
-  const baseWeather = baseWeatherForWorldSchedule(schedule);
-  const weather = rainEvent.active
-    ? 'RAIN'
-    : rainEvent.cloudLeadActive || rainEvent.cloudTrailActive
-      ? 'CLOUDY'
-      : baseWeather;
-
   return Object.freeze({
     phase: visual.id,
     phaseProgress: visual.progress,
     cycleMinute: visual.cycleMinute,
     environmentTime: visual.environmentTime,
-    weather,
-    baseWeather,
-    rainEvent,
+    ...scheduledWeather(schedule),
     celestial: celestialPoseAtCycleSeconds(schedule?.cycleSeconds ?? 0)
   });
 }

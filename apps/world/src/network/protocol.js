@@ -27,14 +27,34 @@ export const Mount = Object.freeze({
   KICKBOARD: "kickboard",
   BIKE: "bike",
   DRAGON: "dragon",
-  HELICOPTER: "helicopter"
+  HELICOPTER: "helicopter",
+  SCOOTER: "scooter",
+  SKATEBOARD: "skateboard",
+  BASKET_BIKE: "basketbike",
+  CAR: "car"
 });
 const MOUNT_VALUES = new Set(Object.values(Mount));
 export function isValidMount(value) { return typeof value === "string" && MOUNT_VALUES.has(value); }
-// The mount a pose shows: null unless FLY; FLY without a valid `mount` falls back to the dragon.
-export function mountOf(anim, mount) {
+// Pre-#524 receivers only understand the base mount. Keep a complete fallback on
+// the same v1 pose so loss of the optional detail never turns a ground ride into a dragon.
+const MOUNT_BASE = new Map([
+  [Mount.SCOOTER, Mount.KICKBOARD],
+  [Mount.SKATEBOARD, Mount.KICKBOARD],
+  [Mount.BASKET_BIKE, Mount.BIKE],
+  [Mount.CAR, Mount.KART]
+]);
+
+// For encoded or already validated poses only. Also covers pre-upgrade room snapshots.
+export function poseForWire(pose) {
+  const base = pose.anim === Anim.FLY && MOUNT_BASE.get(pose.mount);
+  return base ? { ...pose, mount: base, mountExact: pose.mount } : pose;
+}
+
+export function mountOf(anim, mount, mountExact) {
   if (anim !== Anim.FLY) return null;
-  return isValidMount(mount) ? mount : Mount.DRAGON;
+  if (!isValidMount(mount)) return Mount.DRAGON;
+  // No arbitrary overrides. A missing, unknown or inconsistent detail leaves the base intact.
+  return MOUNT_BASE.get(mountExact) === mount ? mountExact : mount;
 }
 
 export const ActionType = Object.freeze({
@@ -59,7 +79,7 @@ export const PRESENCE_FIELDS = Object.freeze(["v", "sessionId", "userId", "displ
 export const PRESENCE_OPTIONAL_FIELDS = Object.freeze(["guest", "equipment", "npcTalk"]);
 export const POSE_FIELDS = Object.freeze(["v", "seq", "x", "y", "z", "yaw", "vx", "vz", "anim"]);
 // Sent only while mounted (anim FLY). Never required, so older senders stay valid.
-export const POSE_OPTIONAL_FIELDS = Object.freeze(["mount"]);
+export const POSE_OPTIONAL_FIELDS = Object.freeze(["mount", "mountExact"]);
 export const ACTION_FIELDS = Object.freeze(["v", "id", "type", "payload"]);
 
 // Presence `equipment` wire contract (visual only, client-declared: never a reward, ownership or
@@ -217,7 +237,7 @@ export function encodePose(seq, { x, y, z, yaw, vx = 0, vz = 0, anim, mount = nu
     anim
   };
   if (anim === Anim.FLY && isValidMount(mount)) packet.mount = mount;
-  return packet;
+  return poseForWire(packet);
 }
 
 export function validatePose(packet) {
@@ -240,7 +260,10 @@ export function validatePose(packet) {
     anim: packet.anim
   };
   // Tolerant: an unknown or misplaced mount never rejects the pose; mountOf() applies the fallback.
-  if (packet.anim === Anim.FLY && isValidMount(packet.mount)) pose.mount = packet.mount;
+  if (packet.anim === Anim.FLY && isValidMount(packet.mount)) {
+    // Resolve before interpolation. Keep accepting single-field #524 senders.
+    pose.mount = mountOf(packet.anim, packet.mount, packet.mountExact);
+  }
   return { ok: true, pose };
 }
 

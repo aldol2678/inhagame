@@ -11,6 +11,7 @@ import { CAMPUS_BIKE_ID } from '../src/mounts/campus-bike-world.js';
 import { CAMPUS_KICKBOARD_ID } from '../src/mounts/campus-kickboard-world.js';
 import { CAMPUS_KART_ID } from '../src/mounts/campus-kart-world.js';
 import { DUCK_BOAT_ID } from '../src/mounts/duck-boat-world.js';
+import { CAMPUS_RIDE_IDS } from '../src/mounts/campus-rides-world.js';
 import { CAMPUS_HELICOPTER_ID } from '../src/mounts/campus-helicopter-world.js';
 
 function harness(id=CAMPUS_HELICOPTER_ID) {
@@ -30,7 +31,7 @@ function harness(id=CAMPUS_HELICOPTER_ID) {
     getMount:()=>controller.getPhotoHoldTarget(),getMountBounds:()=>bounds,entryOwnerId:'smartphone'});
   return {controller,camera,orbit,focus,rig,mode,p,state,loseVisual(){bounds=null;},driftMount(){bounds={min:{x:5,y:9,z:-3},max:{x:11,y:12,z:3}};}};
 }
-for(const id of [CAMPUS_BIKE_ID,CAMPUS_KICKBOARD_ID,CAMPUS_KART_ID,DUCK_BOAT_ID,CAMPUS_HELICOPTER_ID]) {
+for(const id of [CAMPUS_BIKE_ID,CAMPUS_KICKBOARD_ID,CAMPUS_KART_ID,DUCK_BOAT_ID,CAMPUS_HELICOPTER_ID,...CAMPUS_RIDE_IDS]) {
   test(`${id}: held motion, input handoff, full subject rig and exact camera restoration`,()=>{
     const h=harness(id),before=h.camera.pose(),target=h.controller.getPhotoHoldTarget();
     Object.assign(h.controller.groundMotion,{speed:6,vx:4,vz:5});Object.assign(h.controller.boatMotion,{speed:5,vx:2,vz:3});

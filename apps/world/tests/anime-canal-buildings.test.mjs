@@ -9,12 +9,13 @@ import { STYLES, stylePixels, STYLE_TEXELS } from '../src/anime-canal/building-s
 import { insideRing } from '../src/anime-canal/campus-map.js';
 import { HALL_BANK, hallStrip } from '../src/anime-canal/hall-front.js';
 import { addedSolids, keptSolids, raisedWalk } from '../src/anime-canal/solids.js';
+import { HOUSE_MOVE } from '../src/anime-canal/library-frame.js';
 import { LIFT_HOUSES } from '../src/anime-canal/lift-data.js';
 import { MAIN_HALL_APPROACH } from '../src/main-hall-approach.js';
 
 // The houses of the anime look as plain numbers, and what they take the place of.
 const { pc, app } = await nullApp();
-const [{ drawHouse, ON_HILLS, PLANNED }, { createAnimeBuildings }, { collectGround }, { layRoads }, { parted }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }, { buildCampusFacilities }] =
+const [{ drawHouse, ON_FLAT, ON_HILLS, PLANNED }, { createAnimeBuildings }, { collectGround }, { layRoads }, { parted }, { loadLiftField }, { CampusChunkRenderer }, { RenderChunkRegistry }, { buildCampusFacilities }] =
   await Promise.all([import('../src/anime-canal/building-plans.js'), import('../src/anime-canal/buildings.js'), import('../src/anime-canal/ground-tiles.js'), import('../src/anime-canal/road-plan.js'), import('../src/anime-canal/road-tools.js'), import('../src/anime-canal/lift.js'), import('../src/campus-chunk-renderer.js'), import('../src/render-chunk-registry.js'), import('../src/facility-blockout.js')]);
 const campus = new pc.Entity('CampusCoordinateFrame'), registry = new RenderChunkRegistry();
 campus.setLocalScale(1, 1, -1);
@@ -85,10 +86,10 @@ test('nothing solid is drawn where people walk today', () => {
   const free = new Map(), open = new Map();      // for every half unit: whether it lies past the walls; and what is drawn there
   const isFree = (x, z) => {
     const here = key(x, z);
-    if (!free.has(here)) { const [u, v] = [x, z].map(n => Math.round(n * 2) / 2); free.set(here, !walls.some(({ ring, near }) => near(u, v) && (insideRing(u, v, ring) || ring.some((p, i) => segment(u, v, p, ring[(i + 1) % ring.length]) < .45)))); }
+    if (!free.has(here)) { const [u, v] = [x, z].map(n => Math.round(n * 2) / 2); free.set(here, !walls.some(({ ring, near }) => near(u, v) && (insideRing(u, v, ring) || ring.some((p, i) => segment(u, v, p, ring[(i + 1) % ring.length]) < .36)))); }
     return free.get(here);
   };
-  for (const [id, house] of houses) for (const corners of trianglesOf(house)) for (const [x, y, z] of Math.min(...corners.map(([, y]) => y)) > 2.8 ? [] : pointsOn(corners)) {
+  for (const [id, house] of houses) for (const corners of trianglesOf(house)) for (const [x, y, z] of Math.min(...corners.map(([, y]) => y)) > 2.8 ? [] : pointsOn(corners, .2)) {
     if (y < .3 || y > 2.8 || x < WORLD_BOUNDS.minX || x > WORLD_BOUNDS.maxX || z < WORLD_BOUNDS.minZ || z > WORLD_BOUNDS.maxZ || !isFree(x, z) || open.has(key(x, z)) || !inTheWay(x, y, z, groundAt(id, x, z))) continue;
     if (id !== 'bldg_01' || y > .9) open.set(key(x, z), `${id} at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`);
   }
@@ -106,8 +107,10 @@ test('nothing solid is drawn where people walk today', () => {
         const corners = [at(index[t]), at(index[t + 1]), at(index[t + 2])], ys = corners.map(([, y]) => y);
         if (Math.max(...ys) < .3 || Math.min(...ys) > 2.8) continue;
         for (const [x, y, z] of pointsOn(corners)) {
-          const asked = around.get(key(x, z));
-          if (asked && inTheWay(x, y, z)) for (const here of asked) open.delete(here);
+          if (!inTheWay(x, y, z)) continue;
+          for (const here of around.get(key(x, z)) ?? []) open.delete(here);
+          // 정석 stands a few metres further on: its walls are compared with today's at the same place of the house.
+          for (const here of around.get(key(x + HOUSE_MOVE[0], z + HOUSE_MOVE[1])) ?? []) if (open.get(here)?.startsWith('bldg_jungseok ')) open.delete(here);
         }
       }
     }
@@ -155,7 +158,8 @@ test('today\'s shells give way, and steps, ways and signs stay', () => {
   // The stairs of 본관 and 정석 go with the hills: on flat ground today's stay, and nothing is drawn in their place.
   const stairs = [...names.keys()].filter(name => /^hall_(stone_foundation|grand_stair_.*)$|^library_canonical_approaches_/.test(name)), flat = createAnimeBuildings({ app, hills: false });
   assert.ok(stairs.length > 6 && stairs.every(goes) && !stairs.some(name => flat.replaces(names.get(name))));
-  assert.equal(flat.status().houses, HOUSES.length);
+  // There the front of 학생회관 stays as well, and a house without one is drawn behind it.
+  assert.deepEqual(ON_FLAT, ['bldg_07_flat']); assert.equal(flat.status().houses, HOUSES.length + ON_FLAT.length);
   flat.destroy();
   // Whatever of today still rises high above a house would show through the new one.
   const left = [];

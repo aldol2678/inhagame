@@ -50,7 +50,8 @@ test('retired counters fail closed on trigger whatever the account, gates, readi
  p=pos(vendors[1]);assert.match(ui.observe().label,/가지안.*패션/);assert.equal(ui.observe().trigger(),false);
  assert.deepEqual(calls,[]);
  // Production no longer asks the NPC runtime to pin the two vendors.
- assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/studentCenterVendors: false/);
+ assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/return loadWorldNpcRuntime\(\{/);
+ assert.match(readFileSync(new URL('../src/runtime/world-npc-startup.js',import.meta.url),'utf8'),/studentCenterVendors: false/);
 });
 test('shelves, outside entry, missing height and unsafe defaults fail closed',()=>{
  let p=pos(vendors[0]);const ui=createStudentVendorInteraction({getPosition:()=>p,getBlocked:()=>false,getNpcReady:()=>true,getAvailable:()=>true});

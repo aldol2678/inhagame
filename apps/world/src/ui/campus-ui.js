@@ -14,6 +14,7 @@ const TABS = [
     ['open-life-skills', '생활 스킬', 'collection']
   ]],
   ['캠퍼스', [
+    ['ann-menu', '공지', 'notification'],
     ['maps', '지도', 'map'], ['attendance', '출석부', 'attendance'],
     ['daily-quiz', '오늘의 퀴즈', 'quiz'], ['learning', '인덕캠퍼스', 'profile'],
     ['induck-store', '인덕스토어', 'shop'], ['toggle-first-person', '시점 변경', 'camera'],
@@ -25,6 +26,13 @@ const TABS = [
     ['emote-toggle', '감정표현', 'profile'], ['chat-toggle', '근처 채팅', 'chat']
   ]]
 ];
+
+// Shared release files run on both the public site and Pages previews.
+// Recovery URLs select a mode independently and never unlock the controls.
+export function campusComparisonEnabled(hostname) {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(hostname) ||
+    /^(?!main\.)[a-z0-9-]+\.inhagame-playcanvas-live\.pages\.dev$/.test(hostname);
+}
 
 export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn, el,
   root, content, title, home, getName, mapSource, unread, campusWalk, mapHistory, hiddenApps }) {
@@ -97,7 +105,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     phone.textContent = integrated() ? '인하폰' : originalIcon;
     phone.setAttribute('aria-label', integrated() ? '인하폰 열기 (N)' : originalLabel);
     expand.hidden = mode === 'classic';
-    for (const b of menuModes.children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    for (const b of menuModes?.children ?? []) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
   }
   function switchMode(next) {
     if (shell.ownsInput) shell.close();
@@ -131,8 +139,8 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     }
     return buttons;
   }
-  const menuModes = comparison();
-  menu.querySelector('.hud-menu-title').after(menuModes);
+  const menuModes = campusComparisonEnabled(win.location.hostname) ? comparison() : null;
+  if (menuModes) menu.querySelector('.hud-menu-title').after(menuModes);
   apply();
 
   // Only a direct dismiss returns to the launcher. Starting a route, opening a
@@ -277,11 +285,12 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
       guide.disabled = !atCampus;
       const copy = el('span');
       copy.append(el('strong','','정문 방명록'), el('small','', atCampus ?
-        '정문 옆 방명록에서 로그인 후 글을 남겨요.' : '캠퍼스로 돌아와 정문을 찾아가세요.'));
+        '정문 안 방명록에서 로그인 후 글을 남겨요.' : '캠퍼스로 돌아와 정문을 찾아가세요.'));
       guide.append(copy,el('span','',atCampus ? '지도 보기' : '실외 전용'));
       content.append(guide);
     }
-    content.append(tools, comparison());
+    content.append(tools);
+    if (menuModes) content.append(comparison());
     syncCounts();
   }
   function prepare(state) {
@@ -319,7 +328,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
     destroy() {
       journal?.clear(); finder?.destroy(); explore?.destroy(); listeners.abort(); community.destroy();
       mode = 'classic'; apply();
-      expand.remove(); menuModes.remove(); activities.remove(); apps.remove(); controls.remove(); style.remove();
+      expand.remove(); menuModes?.remove(); activities.remove(); apps.remove(); controls.remove(); style.remove();
     }
   };
 }

@@ -1,12 +1,9 @@
 import { FIVE_BEDS, FIVE_RINGS, fiveAt as at, LANE_KERB } from './five-front.js';
 import { LEVEL, PAINT, rounded } from './road-tools.js';
 
-// The ground before 5호관: the one-way lane with its slanting bays, the beds below the
-// walls, the tiled entrance with a crossing and stairs down to the avenue, the raised
-// crossing at the mouth of the link road; and the court. Places are [u, v] along the
-// street front and behind it (five-front.js), read off an aerial photograph that was
-// laid flat on the plan. There the house, its lane and the café lie some two units
-// farther back than in the game; everything here is measured from the wall.
+// The ground before 5호관: the one-way lane with its slanting bays, the beds below the walls, the tiled entrance with a crossing
+// and stairs down to the avenue, the raised crossing at the mouth of the link road; and the court. Places are [u, v] along the
+// street front and behind it (five-front.js), read off an aerial photograph, all of them measured from the wall.
 
 const ring = places => places.map(([u, v]) => at(u, v)), box = (u0, u1, v0, v1) => ring([[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
 /** Grass or soil where the game has asphalt. */
@@ -15,15 +12,14 @@ const over = (s, paint, places, y) => { s.clear(places, [PAINT.road]); s.area(pa
 /** Cars stand between the house and the lane, all of it one way to the north-west. */
 export function fiveLane(s) {
   const K = LANE_KERB, away = u => at(u - 9, -4.5);
-  // Behind the lane brown soil under the bushes; the short road beside the entrance is a stair here.
+  // Behind the lane brown soil under the bushes, in the west a small park; the short road beside the entrance is a stair here.
   over(s, PAINT.wild, box(21.4, 25.4, -13.25, -9.2));
   over(s, PAINT.soil, ring([[1.9, K], [45.4, K], [46.9, -8.1], [47.3, -9.2], [1.1, -9.2], [1.9, -8.2]]));
-  over(s, PAINT.soil, ring([[-34.8, K], [-14, K], [-11.2, -7.3], [-8, -11.6], [-32.5, -11.6]]));
+  over(s, PAINT.wild, ring([[-31.7, K], [-14, K], [-11.2, -7.3], [-8, -11.6], [-31.9, -11.6]]));
   s.area(PAINT.road, ring([
     [-36.2, -1.3], [-34.4, -1.1], [-34.3, -.35], [43.9, -.35], [45.6, -2], [45.6, K], [1.9, K], [1.9, -8.2], [-.6, -10.6], [-2.2, -13.9], [-6.6, -13.9], [-8, -11.6], [-11.2, -7.3], [-14, K], [-35.1, K], [-36.2, -6.5]
   ]));
   for (const [[u0, u1], [v0, v1]] of Object.values(FIVE_BEDS)) s.bed(box(u0, u1, v0, v1), PAINT.soil, .1);
-  s.area(PAINT.concrete, box(43.95, 49.35, -.3, 4.65), LEVEL.bed);
 
   // From the north-west to the south-east. Fronts are one white line where the photograph shows one.
   s.bays(at(-30.9, -2.62), at(-17.38, -2.62), { deep: 2.05, pitch: 1.69, lean: 1.75, front: true, share: .95 });
@@ -59,9 +55,7 @@ export function fiveLane(s) {
   const table = box(-7.25, -3.95, -10.2, -3.75);
   s.area(PAINT.tiles, table, LEVEL.paving); s.outline(box(-7.1, -4.1, -10.05, -3.9), { paint: PAINT.yellow, width: .3 });
   s.zebra(at(-7.62, -4.1), at(-7.62, -7.35), .7, { step: .64, bar: .34, y: LEVEL.letter });
-  // In the north-west the lane ends at pale paving, and steps lead down through the verge.
-  s.area(PAINT.tiles, ring([[-36.7, -1.95], [-36.7, -6.5], [-43.6, -10.25], [-43.6, -5.45]]), LEVEL.paving);
-  s.steps(at(-35.5, -6.35), at(-35.5, -10.6), 1.7, { step: .5 }); s.strip(PAINT.cobble, [at(-35.5, -10.55), at(-35.5, -16.9)], -.65, .65, LEVEL.paving);
+  // In the north-west the lane ends at the forecourt of 서호관 (house-yards.js), where another opening leads down to the avenue (avenue-plan.js).
 }
 
 /** The court nobody enters: a lane along the walls with cars, and a small wood in the middle. */

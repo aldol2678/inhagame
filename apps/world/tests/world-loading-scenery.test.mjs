@@ -133,3 +133,61 @@ test('a visit that is left stops waiting, and one without a look or with a faile
   const never = failed.wait(new Promise(() => {})); await settle();
   assert.deepEqual([never.answer, failed.beats.size], ['none', 0]);
 });
+
+test('journey map advances only with the authoritative loader bar; failure and finish preserve gates', () => {
+  const signs = [25, 50, 75, 100].map(at => ({ dataset: { journeyAt: String(at) } }));
+  let visual, aria, errorText;
+  const journey = { style: { setProperty(name, value) { assert.equal(name, '--journey-progress'); visual = value; } },
+    querySelectorAll(selector) { assert.equal(selector, '[data-journey-at]'); return signs; } };
+  const root = { dataset: {}, querySelector(selector) { assert.equal(selector, '.induck-journey-map'); return journey; }, classList: { add() {} } };
+  const percent = {}, message = {}, bar = { style: {}, setAttribute() {}, parentElement: { setAttribute(name, value) { aria = Number(value); } } };
+  const lobby = { inert: false };
+  const loading = createWorldLoading({ root, percentElement: percent, messageElement: message, barElement: bar, interactionRoot: lobby,
+    recovery: null, timers: { setTimeout() { return 1; }, clearTimeout() {} } });
+  const check = () => {
+    assert.equal(visual, percent.textContent);
+    assert.equal(visual, bar.style.width);
+    assert.equal(aria + '%', visual);
+    assert.deepEqual(signs.map(sign => sign.dataset.reached), signs.map(sign => String(aria >= Number(sign.dataset.journeyAt))));
+  };
+  check();
+  assert.equal(lobby.inert, true);
+  loading.reserve(.4); loading.setPhase('WORLD'); check();
+  loading.setPhase('CHARACTER'); check();
+  loading.setPhase('RENDERING'); loading.setPhase('SCENERY'); loading.advance(.8); check();
+  assert.equal(loading.finish(), false, 'illustration cannot release the world');
+  assert.notEqual(visual, '100%');
+  loading.setEssentialReady(true); loading.setRenderReady(true);
+  loading.finish(); check(); assert.equal(visual, '100%'); assert.equal(lobby.inert, false);
+
+  const failed = createWorldLoading({ root, messageElement: message, interactionRoot: lobby,
+    recovery: null, timers: { setTimeout() { return 1; }, clearTimeout() {} } });
+  failed.setPhase('WORLD');
+  const frozen = visual;
+  failed.fail('Error'); errorText = message.textContent;
+  assert.equal(failed.setPhase('ASSETS'), false); assert.equal(failed.finish(), false);
+  assert.equal(visual, frozen); assert.equal(errorText, 'Error'); assert.equal(lobby.inert, true);
+});
+
+test('the full-screen picture of the World is small and local, and keeps the original accessible loading gate', async () => {
+  const { readFile, stat } = await import('node:fs/promises');
+  const [html, css] = await Promise.all([
+    readFile(new URL('../campus/index.html', import.meta.url), 'utf8'),
+    readFile(new URL('../src/lobby/induck-loading-scene.css', import.meta.url), 'utf8')
+  ]);
+  const loader = html.slice(html.indexOf('id="world-loading"'), html.indexOf('id="application"'));
+  const arrival = html.slice(html.indexOf('id="induck-journey-arrival"'), html.indexOf('id="cinematic-skip"'));
+  assert.deepEqual([...loader.matchAll(/data-journey-at="(\d+)"/g)].map(m => Number(m[1])), [25,50,75,100]);
+  assert.match(loader, /role="progressbar"[^>]+aria-valuenow="6"/);
+  for (const id of ['message', 'detail', 'bar', 'percent', 'retry', 'continue']) assert.match(loader, new RegExp(`id="world-loading-${id}"`));
+  assert.match(loader, /id="world-loading"[^>]+aria-live="polite"/);
+  assert.match(loader, /class="[^"]*induck-journey-map[^"]*"[^>]*aria-hidden="true"/, 'the picture says nothing to a screen reader that the words do not');
+  assert.match(arrival, /aria-hidden="true"/);
+  assert.doesNotMatch(arrival, /<(img|picture|video|svg)|data-journey-at/, 'the arrival is the World itself, with two lines of words on it');
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.doesNotMatch(css, /induck-popup/);
+  assert.doesNotMatch(css, /url\(["']?(https?:|\/\/|data:)/);
+  for (const [, file] of css.matchAll(/url\("([^"]+)"\)/g)) assert.ok((await stat(new URL(`../src/lobby/${file}`, import.meta.url))).size < 100_000, `${file} is one light decoration`);
+  // Neither the picture nor the walk is fetched ahead of what the game itself needs.
+  assert.doesNotMatch(html, /<link[^>]+(preload|prefetch)[^>]+loading-/);
+});

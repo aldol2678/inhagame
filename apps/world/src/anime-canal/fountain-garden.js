@@ -1,17 +1,12 @@
 import { between, ease, frontAt, mix, thick } from './library-frame.js';
 
-// The garden north-east of 정석학술정보관 as it really lies: a paved floor with
-// ginkgos in square planters, a fountain, a half-round stage under seats of stone,
-// a yard with wooden tables beside the library. It lies five metres below the
-// promenade. A stair and a ramp that turns once lead down from there, a few steps
-// from the road to the stadium. Measured in one aerial photograph whose camera was
-// worked out from the courts and the houses around; what lies close to the
+// The garden north-east of 정석학술정보관 as it really lies, five metres below the promenade: a paved floor with ginkgos in
+// square planters, a fountain, a half-round stage under seats of stone, a yard with wooden tables beside the library. A stair
+// and a ramp that turns once lead down from the promenade. Measured in one aerial photograph; what lies close to the
 // promenade is hidden there and filled in.
 //
-// Places are in the frame of library-frame.js, heights count from the lawns of the
-// canal. The game has a flat garden here, `SUNK` below the ground around it. This
-// module gives the hills under it (fountainHills) and how high the ground, the
-// steps and the ramps lie (fountainLevel); library-front.js brings the two together.
+// Places are in the frame of library-frame.js, heights count from the lawns of the canal. The game has a flat garden here,
+// `SUNK` below the ground around it. This gives the hills (fountainHills) and how high people walk (fountainLevel).
 
 const freeze = list => Object.freeze(list.map(Object.freeze));
 /** The road of the game beside it runs nearer than the real one; towards it the measured places move together. */
@@ -32,6 +27,8 @@ export const LOW_KERB = -29.2;
 
 // --------------------------------------------------------------- the levels --
 
+/** Beside the library the terrace runs on as a deck along its northern wall, up to this side and this end; below it one sees as far as `under` and `back`. How it comes down to the road behind the house is hidden in all photographs; here a railing closes it. */
+export const DECK = Object.freeze({ side: 48.4, end: -22.4, under: 47.48, back: -21.88 });
 /** The planted terrace along the road to the stadium, held by a wall that leaps once. */
 export const BANK_WALL = freeze([[55, -28.5], [55, -22.8], [58.2, -22.8], [58.2, -21.3], [65.2, -21.3], [65.2, -26.4]]);
 export const bankTop = u => lowRoad(u) + .2;
@@ -98,7 +95,7 @@ export const fountainHills = (u, v, top) => gardenGround(u, v, top) + sunk(u, v)
 export function fountainLevel(u, v, top) {
   const { sides: [s0, s1] } = STAIR;
   if (u >= s0 && u <= s1 && v < .28 && v >= STAIR.foot) return stairLevel(v);
-  if (u < 43.4 || !isFountain(u, v)) return null;
+  if (u < (v > DECK.end ? DECK.side : 43.4) || !isFountain(u, v)) return null;
   const { sides: [w0, w1], stairs, top: landing, foot } = WAY_DOWN;
   if (u >= w0 && u <= w1 && v < landing) return wayLevel(v);
   if (u >= stairs[0] && u <= stairs[1] && v < foot && v >= landing) return wayLevel(v);
@@ -133,23 +130,23 @@ export const LAWNS = Object.freeze([
   near([60.9, -14.9], [63.7, -14.9], [63.9, -9.9], [60.9, -9.9]), near([64.65, -14.9], [66.8, -14.9], [66.95, -6.9], [64.75, -6.9]),
   near([69.3, -18.05], [72.5, -17.9], [74.9, -14.6], [73.7, -13.2], [72.6, -15.3], [70.8, -16.6], [69.15, -16.75]), freeze([[55, -17.6], [57.5, -17.6], [57.5, -14.6], [55, -14.6]]), near([72.8, -8.6], [75.2, -8.5], [75.3, -5.6], [72.9, -5.6]),
   // Two more in the half that is hidden in the photograph.
-  freeze([[47.5, -13], [50, -13], [50, -6.2], [47.5, -6.2]]), freeze([[52.7, -13.2], [57.3, -13.2], [57.3, -6.2], [52.7, -6.2]])
+  freeze([[48.9, -13], [50.6, -13], [50.6, -6.2], [48.9, -6.2]]), freeze([[52.7, -13.2], [57.3, -13.2], [57.3, -6.2], [52.7, -6.2]])
 ]);
 /** The bed with pale kerbs beside the end of the stage, a block of clipped hedge with one tree beside the ramp, and the paved places. */
 export const OLIVE_BED = near([69.2, -8.5], [71.3, -8.6], [72.2, -7.6], [72.3, -6], [69.35, -6]), HEDGE_SQUARE = freeze([[72.62, -5.05], [73.4, -5.05], [73.54, -3.05], [72.62, -3.05]]);
 export const UPPER_PLACE = near([67.9, -21.7], [72.2, -21.7], [72.2, -18.6], [67.9, -18.6]);
 export const FRAMED_BED = freeze([[55.25, -22], [57, -22], [57, -19], [55.25, -19]]), SHRUB_SQUARE = near([62, -21], [64, -21], [64, -19.4], [62, -19.4]);
 /** The yard beside the library, with its long wooden tables. */
-export const YARD = freeze([[46.2, -25.42], [53, -25.2], [53, -18.6], [52.4, -17.9], [51.6, -17.6], [46.2, -17.6]]);
+export const YARD = freeze([[46.2, -25.42], [53, -25.2], [53, -18.6], [52.4, -17.9], [51.6, -17.6], [DECK.under, -17.6], [DECK.under, DECK.back], [46.2, DECK.back]]);
 export const TABLES = freeze([[49.7, -21.6], [51.5, -21.6]]);
 /** Long benches of reddish wood behind the seats of the stage, [from, to, v]. The four benches of the game stand where they always stood. */
 export const LONG_BENCHES = freeze([[67.9, 68.9, -18.3], [69.15, 70.15, -18.3]]);
 export const TABLET = near([68.7, -22.4])[0], TABLET_BED = near([68.1, -23], [69.3, -23], [69.3, -21.9], [68.1, -21.9]);
 export const LAMPS = Object.freeze([...near([57.4, -17.8], [58.9, -15.4], [64.5, -17.6], [65.1, -12.9], [68, -23.1], [72.9, -17.4]), Object.freeze([48.9, -15.6]), Object.freeze([51.35, -7.3])]);
-/** Where the guide leads people: down the great stair and through the garden to its three other ways in, beside the library, from the lower road and over the ramp. */
+/** Where the guide leads people: down the great stair and through the garden to its other ways in, from the lower road and over the ramp. */
 export const FOUNTAIN_WAYS = Object.freeze([
   [[59.9, 2.2], [59.9, -5.6], [59.9, -17.6], [54, -17.6], [53.8, -18.6], [53.8, -22], [54.2, -31.4]], [[59.9, -5.6], [67.1, -5.9], [66.9, -9.5], [68.4, -10.3], [68.4, -13.2], [66.9, -15], [66.9, -18.9], [63.3, -18.95], [59.9, -17.6]],
-  [[67.1, -5.9], [71.2, -5.3], [72.27, -5.25], [72.27, -2.1], [74.3, -2.1], [73.83, -8.9], [73.83, -9.6], [75.4, -9.6], [76, -.2], [76.6, 2.2]], [[54, -17.6], [52.6, -16.7], [44, -16.2], [44.2, -14.6]]
+  [[67.1, -5.9], [71.2, -5.3], [72.27, -5.25], [72.27, -2.1], [74.3, -2.1], [73.83, -8.9], [73.83, -9.6], [75.4, -9.6], [76, -.2], [76.6, 2.2]]
 ].map(freeze));
 
 // ---------------------------------------------------- what nobody walks through --

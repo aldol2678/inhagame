@@ -3,24 +3,16 @@ import { wallFrom } from './building-shapes.js';
 import { between, ease, facetted, mix } from './library-frame.js';
 import { within } from './real-map.js';
 
-// The square of 비룡탑 as it really lies, read from three aerial photographs and two
-// that were taken on its steps. A landing of small stones lies level with the road
-// along 인경호. Five low steps lead down from it, all across the square, each with a
-// blunt nose in the middle, to a floor of large slabs. The pillar with the dragon
-// stands above the noses; four lower blocks around it grow in turn, and seven small
-// stone cubes stand about. To both sides a chain of white planters closes the square.
+// The square of 비룡탑, read from five photographs: a landing of small stones level with the road along 인경호, five low steps with a
+// blunt nose down to a floor of large slabs, the pillar with the dragon among four lower blocks and seven stone cubes, and a
+// chain of white planters on each side.
 //
-// `u` runs to the right of one who looks at the tower from the lower floor, `v` out
-// towards that one, south by west. Heights count from the lawns beside the canal.
-// One unit is about two metres.
+// `u` runs to the right of one who looks at the tower from the lower floor, `v` out towards that one, south by west. Heights count
+// from the lawns beside the canal.
 //
-// The game has a round platform here, four units farther south and level with the
-// lawn, and its ring of 울림돌 where trees hide the real ground. The ring, the walk
-// that leads to it and the one who waits there keep their places: the lower floor is
-// drawn two units longer than it is, and its two lowest steps are drawn in by as
-// much. The road under the plane trees lies one unit nearer than it does, because
-// the houses beyond it do so in the game. This module gives the hills under the square (towerLift, baked by
-// scripts/bake-anime-lift.mjs) and how high people walk above them (towerWalk).
+// The game has a round platform here, four units farther south; its ring of 울림돌 and the one who waits there keep their places.
+// So the lower floor is two units longer than the real one, its two lowest steps as much shorter, and the road under the plane
+// trees one unit nearer. This gives the hills (towerLift) and how high people walk above them (towerWalk).
 
 const [OX, OZ] = [107.7, -12.4];
 /** The frame in the form of a wall that is seen from the lower floor. */
@@ -45,7 +37,7 @@ export const RIMS = Object.freeze([
 ].map(rim => Object.freeze(rim.map(Object.freeze))));
 /** Where the landing ends in the north, slightly aslant. */
 export const north = u => -6.55 - (u + 4.35) * .0745;
-/** All of the square: under the planters to the right, along the road, under those along the lane, and around the lower floor, whose open edge lets the walk of the game in. */
+/** All of the square: under the planters, along the road and the lane, and around the lower floor, whose open edge lets the walk of the game in. */
 export const RIGHT_EDGE = Object.freeze([[5.72, 2.75], [5.66, .9], [5.57, -.9], [5.44, -2.8], [5.27, -4.6], [5.12, -5.4]].map(Object.freeze)), LEFT_EDGE = Object.freeze([[-5.95, -5.4], [-5.98, -4], [-5.8, -1]].map(Object.freeze));
 export const OPEN_EDGE = Object.freeze([[-5.6, 7.5], [-5, 8.4], [-4.35, 9.6], [-4.1, 11.2], [-3.4, 12], [2.2, 12], [2.9, 11.3], [3.2, 9.8], [4, 8.1], [4.9, 6.4], [5.5, 5.5], [5.72, 4.9]].map(Object.freeze));
 /** Red brick between pale edges fills the strip to the road. */
@@ -66,7 +58,7 @@ export const PLANE_ROAD = Object.freeze([...[-9.6, 20].map(v => [walkAt(v) + (PL
 export const SOUTH_PATH = Object.freeze([[.65, 11.9], [.65, 17.4]].map(Object.freeze));
 export const RING_WALK = Object.freeze([[[8.06, 2.01], [5.55, 5.06]], [[-2.4, 11.3], [-3.31, 12.65], [-5.95, 12.86]]].map(Object.freeze));
 
-/** Planters with white walls, each about four metres long. Those along the lane go down with the steps, those along the walk of brick stand a little farther out one after the other. */
+/** Planters with white walls, each about four metres long. Those along the lane go down with the steps, those along the walk stand farther out. */
 const LANE_SIDE = [[-4, -6.3, -5.8], [-2.4, -6.25, -5.66], [-.8, -6.15, -5.55], [1.5, -6.03, -5.48], [7.4, -5.95, -5.48]], WALK_SIDE = [[-4.6, 5.07, 5.73], [-1.1, 5.4, 6.06], [.75, 5.5, 6.16], [2.6, 5.65, 6.31]];
 const planter = (id, side, v0, v1, top, deep) => {
   const edge = (v, k) => [between(side.map(place => [place[0], place[k]]), v), v];
