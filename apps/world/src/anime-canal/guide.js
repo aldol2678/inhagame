@@ -22,16 +22,13 @@ import { finish } from './steps.js';
 import { hallAt } from './student-hall.js';
 import { STAIR_WAY, WALK_PART } from './student-yard.js';
 
-// Where the guide of the map may lead while the look is on: every path it knows today, joined with the real streets around the
-// campus. The game's own network is taken as it is, but for two roads behind 본관, the lane from the gate to 6·9호관, the walk
-// along the northern shore of 인경호, the beginning of the walk to the back gate, where the stair under the wing of 학생회관
-// stands, and the ways beside 정석, where the house itself stands now.
-
-const CELL = 16, MEET = .6;            // squares of the ground, and how near two lines lie that are meant to touch
-const RIM = 1, CLEAR = .3;             // how far a street keeps from the edge of the world, and a walker from a wall
-const WALKER = { ...WALK_SHAPE, radius: .28 }, GRID = .5, MANY = 1500; // a body with room to spare; how a way round things is looked for
-const JOIN = 6;                        // a street that ends this near to another one, with nothing in between, leads on to it
-const BRIDGE = 40;                     // streets that meet only outside the world are joined over open ground, this far at most
+// Join campus paths to nearby streets. Reroute around 본관, the 6·9호관 gate,
+// the north shore of 인경호, 학생회관 stairs on the back gate path and 정석.
+const CELL = 16, MEET = .6; // Grid spacing and snap tolerance
+const RIM = 1, CLEAR = .3; // World edge and wall clearance
+const WALKER = { ...WALK_SHAPE, radius: .28 }, GRID = .5, MANY = 1500; // Detour search
+const JOIN = 6; // Maximum clear gap between streets
+const BRIDGE = 40; // Detours for junctions outside the map
 /**
  * Short ways between two lines that run side by side with nothing in between. Without them the guide would lead to the next
  * junction and back again: a loop on the map around whoever stands there.
