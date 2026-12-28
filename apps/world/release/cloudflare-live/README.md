@@ -15,6 +15,10 @@ reference.json의 files는 공개 경로와 리뷰한 SHA-256을 담는다. 비�
 
 캠퍼스 운영판은 PlayCanvas 2.22.4의 npm 배포본과 MIT 라이선스를 vendor/playcanvas/2.22.4에서 제공한다. 빌드는 src의 정적 JSON import를 공개 목록에 있는 원본 JSON에서 동기식 모듈 상수로 변환한다. 지도와 로더의 수정 버전은 캠퍼스 HTML이 참조하는 URL에 반영된다.
 
+## 방명록과 내 방의 회원 ID
+
+방명록·내 방 API에는 기기 세션 ID를 `X-Session-Id`로 보낸다. 응답의 `userId`와 `ownerUserId`는 이 세션 ID가 아니라 서버에서 인증한 회원 프로필 UUID다. 운영 캠퍼스에서는 `online.identity.userId`만 소유권 비교와 방명록 계정 전환에 사용한다. 로그아웃 콜백 직후 이전 네트워크 세션이 잠깐 남아 있어도 회원 ID는 null이다. 소유권 비교와 다른 회원의 늦은 응답 거부는 유지한다. `tests/cloudflare-member-identity.test.mjs`는 배포용 빌드의 생성 코드와 실제 클라이언트를 서로 다른 합성 UUID로 검사한다.
+
 ## 실시간 접속과 근처 채팅
 
 로그인한 사람은 `src/network/cloudflare-live-transport.js`로 실시간 Worker(`apps/world/live-worker`)에 연결한다. 게스트는 연결하지 않는다. Worker가 없거나 꺼져 있어도 캠퍼스는 혼자 하는 상태로 계속된다. 배포 순서와 끄는 방법은 `apps/world/live-worker/README.md`에 있다.
