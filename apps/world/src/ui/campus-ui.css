@@ -630,3 +630,20 @@ html[data-walk-text] #world-smartphone.campus-launcher .smartphone-content:has(>
   #world-smartphone .journal-actions button {min-height:44px}
   #world-smartphone .journal-paper {align-self:start;position:sticky;top:0}
 }
+
+/* The lake walk shares the regular phone grid and postcard input surface. */
+.campus-launcher .campus-grid button.lake-tile { background:#d7f2ed;color:#114c50;border-color:#a5d9d2 }
+.lake-tile img { object-fit:cover;border-radius:10px;width:45px }
+.lake-card .walk-copy h2 { font-size:21px;word-break:keep-all }
+.lake-card .walk-copy p { margin-bottom:12px }
+.lake-card .walk-options button { flex:1;background:#d4eee9;color:#104650 }
+.lake-card .walk-options :is([data-lake=topic-0],[data-lake=topic-1],[data-lake=retry]) { flex-basis:100% }
+.lake-card .walk-options :is([data-lake=guide],[data-lake=finish]) { background:#ffdb70;color:#103249 }
+.lake-card .walk-options :is([data-lake=later],[data-lake=keep]) { background:transparent;color:#425b67 }
+.lake-card .walk-copy .lake-status { font-size:13px;color:#11605a;font-weight:650 }
+.lake-result .walk-scene { object-fit:contain;background:#0e2e42;aspect-ratio:auto;max-height:42dvh }
+@media (orientation:landscape) and (max-height:500px) {
+  .lake-card[open] { grid-template-columns:40% minmax(0,1fr);width:min(660px,calc(100vw - 28px)) }
+  .lake-card .walk-copy { padding:10px }
+  .lake-result .walk-scene { max-height:calc(100dvh - 36px) }
+}

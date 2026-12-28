@@ -120,12 +120,14 @@ test("production identity callback passes explicit identity even when online.use
     getClient: () => ({ rpc: async () => { calls.push(true); return { data: board(getter), error: null }; } }) });
   const guestbookPanel = createGuestbookPanel({ panel, guestbook, doc });
   const roomPreparationCancels = [], roomAuthorityCancels = [];
+  const lakeResets = [];
   const journalResets = [], exploreResets = [], collectionAccounts = [], cookingResets = [], trophyResets = [], storyResets = [], puzzleCloses = [];
   const noop = () => {}, client = { setAccount: noop }, online = { get userId() { return getter; } };
   const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
   const body = source.match(/online\.onIdentity\(\(identity\) => \{([\s\S]*?)\n  \}\);\n  bindWorldOnlineEvents/)?.[1];
   assert.ok(body);
   const context = createContext({ online, photoMode: { close: noop }, guestbookPanel, syncBiryongAccount: noop, progression: client,
+    lakeWalk: { clear: () => lakeResets.push(true) },
     journal: { clear: () => journalResets.push(true) },
     explore: { clear: () => exploreResets.push(true) },
     biryongRelationships: client, shop: client, wallet: client, jeongseok: client, jeongseokInterior: client, inventory: client, collectionBook: { setAccount: id => collectionAccounts.push(id) }, dailyQuiz: client,
@@ -159,6 +161,7 @@ test("production identity callback passes explicit identity even when online.use
   assert.equal(cookingResets.length, 3, "a duplicate identity event preserves a pending cooking retry ID");
   assert.equal(trophyResets.length, 3, "private displays reset on identity changes but not duplicate events");
   assert.equal(storyResets.length, 3, "guide resets on account changes, not duplicate identity events");
+  assert.equal(lakeResets.length, 3, "invalidate active lake photos on each change, including sign-out with a stale getter");
   assert.equal(journalResets.length, 3, "invalidate the card even if the online getter is stale");
   assert.equal(exploreResets.length, 3, "clear walk completion on identity changes only, even if the online getter is stale");
   assert.deepEqual(puzzleCloses, ['ACCOUNT_CHANGE', 'ACCOUNT_CHANGE', 'ACCOUNT_CHANGE'],

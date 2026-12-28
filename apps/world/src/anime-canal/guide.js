@@ -1,6 +1,6 @@
 import { shownTower } from '../biryong/biryong-layout.js';
 import { OBSTACLES, WORLD_BOUNDS } from '../campus-layout.js';
-import { campusNavGraphData, createCampusNavigation } from '../navigation/campus-navigation.js';
+import { playerNavGraphData, createCampusNavigation, isNavigationBarrier } from '../navigation/campus-navigation.js';
 import { NAV_EDGE_KIND, createNavGraph, largestNavComponent } from '../navigation/nav-graph.js';
 import { ROUTE_MODE, createRouteSolver, polylineLength } from '../navigation/route-solver.js';
 import { overPondWater } from '../landmark-detail-layout.js';
@@ -80,11 +80,12 @@ const boundsOf = (ring, more = 0) => { const xs = ring.map(p => p.x), zs = ring.
 function* solidPlaces(extraSolids, hills) {
   const all = squares(), low = squares(4);
   let n = 0;
-  for (const { polygon, minY = 0, maxY = 0 } of [...keptSolids(OBSTACLES, { hills }), ...addedSolids({ hills }), ...extraSolids]) {
+  for (const solid of [...keptSolids(OBSTACLES, { hills }), ...addedSolids({ hills }), ...extraSolids]) {
+    const { polygon, minY = 0, maxY = 0 } = solid;
     if (!(polygon?.length > 2)) continue;
     const box = boundsOf(polygon);
     low.put({ polygon, minY, maxY }, ...box);
-    if (maxY >= 1.2 && minY <= .5) all.put(polygon, ...box);
+    if (isNavigationBarrier(solid)) all.put(polygon, ...box);
     if (++n % 400 === 0) yield;
   }
   const blocked = ({ x, z }, reach = 0) => { for (const polygon of all.near(x - reach, x + reach, z - reach, z + reach)) if (polygonOverlap(x, z, polygon, reach)) return true; return false; };
@@ -116,7 +117,7 @@ function inside(points) {
 
 /** The joined network in the form of nav-graph.js. */
 export function* guideGraphSteps({extraSolids=[], hills=true}={}) {
-  const today = campusNavGraphData(), solid = yield* solidPlaces(extraSolids, hills);
+  const today = playerNavGraphData(), solid = yield* solidPlaces(extraSolids, hills);
   yield;
   const nodes = today.nodes.map(node => ({ ...node })), at = squares(), lines = [], all = squares(), nodeOf = p => nodes.find(node => away(node, p) < MEET), todays = place => nodeOf(backAt(...place));
   const gaps = [...NO_WAYS.map(line => line.map(todays)), NO_LANE.map(place => nodeOf(spot(place))), WALK_PART.map(place => nodeOf(hallAt(...place)))];

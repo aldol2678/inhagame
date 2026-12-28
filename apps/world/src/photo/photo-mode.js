@@ -109,7 +109,7 @@ export function createPhotoMode({
     }
     // Pointer Lock needs a fresh user gesture; the runtime re-arms it from InputFocus on release.
   }
-  function open({ origin = 'WORLD_SHORTCUT', purpose = 'normal', entryOwner = null } = {}) {
+  function open({ origin = 'WORLD_SHORTCUT', purpose = 'normal', entryOwner = null, lakeView = null } = {}) {
     if (blockedReason({ entryOwner })) return false;
     beforeOpen();
     // beforeOpen may synchronously start another world transaction.
@@ -122,7 +122,7 @@ export function createPhotoMode({
     try {
       if (mount && !mount.enterPhotoHold()) return false;
       bounds = mount ? getMountBounds() : null;
-      if ((mount && !validBounds(bounds)) || !rig.begin(saved, { subjectBounds: bounds })) {
+      if ((mount && !validBounds(bounds)) || !rig.begin(saved, { subjectBounds: bounds, lakeView: origin === 'LAKE_WALK' ? lakeView : null })) {
         mount?.exitPhotoHold(); restorePlayCamera(saved);
         return false;
       }

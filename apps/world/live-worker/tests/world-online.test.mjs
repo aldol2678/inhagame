@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 afterEach(() => { for (const player of world.players) player.online.stop(); mock.timers.reset(); mock.restoreAll(); });
 
-function addPlayer(n, { at = HALL, account = { userId: `user-${n}`, displayName: `플레이어${n}` }, blocked = [], options = {} } = {}) {
+function addPlayer(n, { at = HALL, search = "", account = { userId: `user-${n}`, displayName: `플레이어${n}` }, blocked = [], options = {} } = {}) {
   const storage = new Map(), listeners = new Map(), updates = new Set(), avatars = new Map(), hud = { dataset: {}, textContent: "" };
   const sessionId = sessionIdOf(n);
   if (account) { world.accounts.set(sessionId, account); storage.set("inhaworld-firebase-session-v1", sessionId); }
@@ -48,7 +48,7 @@ function addPlayer(n, { at = HALL, account = { userId: `user-${n}`, displayName:
   const places = new PlaceZoneRegistry();
   places.update(pos);
   const windowTarget = {
-    location: { href: "https://world.test/campus/" },
+    location: { href: "https://world.test/campus/" + search, search },
     localStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     addEventListener: (type, fn) => (listeners.get(type) ?? listeners.set(type, new Set()).get(type)).add(fn),
     removeEventListener: (type, fn) => listeners.get(type)?.delete(fn)
@@ -113,6 +113,44 @@ test("a player alone sends no positions", async () => {
   assert.ok(a.online.transport.stats.posesSent > 0);
 });
 
+test("solo winter builds, late collaboration and no stale scene after switching", async () => {
+  const a = addPlayer(1, { search: "?channel=winter" });
+  await run(1200);
+  const transport = a.online.transport, original = transport.winter;
+  const send = async (client, op, args = {}) => {
+    const link = client.online.transport;
+    assert.ok(link.sendWinter(link.winter, { op, ...args }));
+    await run(250);
+  };
+  assert.ok(transport.stats.posesSent > 0);
+  await send(a, "pack");
+  const [ball] = original.scene.objects;
+  assert.equal(ball.holder, original.sid);
+  await send(a, "roll");
+  a.pos.x += 1;
+  await run(1100);
+  assert.ok(original.scene.objects[0].radius > ball.radius);
+  await send(a, "drop");
+  const b = addPlayer(2, { search: "?channel=winter" });
+  await run(1000);
+  const peer = b.online.transport.winter;
+  assert.deepEqual(peer.scene.objects, original.scene.objects);
+  await send(b, "pack");
+  await send(b, "stack", { id: ball.id });
+  await send(a, "decorate", { id: ball.id, style: "pine" });
+  assert.deepEqual(peer.scene.objects, original.scene.objects);
+  assert.equal(peer.scene.objects[0].style, "pine");
+  a.online.switchChannel("normal");
+  await run(1100);
+  assert.equal(transport.winter, null);
+  assert.equal(transport.sendWinter(original, { op: "pack" }), false);
+  a.online.switchChannel("winter");
+  await run(1100);
+  assert.notEqual(transport.winter.sid, original.sid);
+  assert.equal(transport.sendWinter(original, { op: "pack" }), false);
+  assert.deepEqual(transport.winter.scene.objects, peer.scene.objects);
+});
+
 test("changing zone swaps rooms and clears the feed", async () => {
   const a = addPlayer(1), b = addPlayer(2);
   await run(1000);
@@ -126,6 +164,82 @@ test("changing zone swaps rooms and clears the feed", async () => {
   await run(1500);
   assert.deepEqual([a.names(), b.names()], [["플레이어2"], ["플레이어1"]]);
   assert.equal(world.net.opened.filter((ws) => ws.readyState === 1).length, 2);
+});
+
+test("channel switch in place clears avatars, feed and old callbacks before the next welcome", async () => {
+  const a = addPlayer(1), b = addPlayer(2), c = addPlayer(3, { search: "?channel=winter" });
+  await run(1200);
+  assert.deepEqual([a.names(), b.names(), c.names()], [["플레이어2"], ["플레이어1"], []]);
+  assert.equal(a.say("일반"), "sent");
+  await run(100);
+  assert.deepEqual(b.heard(), ["플레이어1: 일반"]);
+  assert.deepEqual(c.heard(), []);
+  const old = b.online.transport.room.ws;
+  assert.equal(b.online.switchChannel("summer"), false);
+  assert.equal(b.online.switchChannel("winter"), true);
+  assert.equal(b.online.switchChannel("winter"), false);
+  assert.deepEqual([b.names(), b.heard(), b.online.miniMapRemotes()], [[], [], []]);
+  assert.equal(b.say("아직"), "offline");
+  old.onmessage({ data: JSON.stringify({ t: "join", m: { sessionId: "late" } }) });
+  old.onclose({ code: CloseCode.DISABLED });
+  await run(1500);
+  assert.deepEqual([a.names(), b.names(), c.names()], [[], ["플레이어3"], ["플레이어2"]]);
+  assert.equal(c.say("눈"), "sent");
+  await run(150);
+  assert.deepEqual([a.heard(), b.heard()], [[], ["플레이어3: 눈"]]);
+  assert.equal(b.online.transport.denied, null);
+  assert.equal(b.online.status().channel, "winter");
+  assert.deepEqual(b.online.errors, []);
+});
+
+test("winter survives lost socket, border, page hide, auth refresh, pause and repeated switches", async () => {
+  const a = addPlayer(1), b = addPlayer(2, { search: "?channel=winter" });
+  // Auth is still pending, so not even a transient normal socket may open.
+  a.online.switchChannel("winter");
+  await run(1000);
+  assert.equal(world.net.opened.length, 2);
+  a.online.transport.room.ws.server.close(1006);
+  await run(3500);
+  assert.deepEqual(b.names(), ["플레이어1"]);
+  Object.assign(a.pos, GATE);
+  await run(800);
+  assert.deepEqual(b.names(), []);
+  a.fire("pagehide");
+  a.fire("pageshow");
+  await run(1000);
+  assert.equal(a.online.status().placeZone, "AREA_MAIN_GATE");
+  a.online.pauseCampus();
+  assert.equal(a.online.transport.liveChannelCount, 0);
+  a.online.resumeCampus();
+  await run(500);
+  assert.ok(world.net.opened.every(ws => ws.url.includes("/channels/winter/zones/")));
+  Object.assign(a.pos, HALL);
+  await run(100);
+  for (let i = 0; i < 10; i++) a.online.switchChannel(i % 2 ? "winter" : "normal");
+  await run(1600);
+  assert.deepEqual([a.names(), b.names()], [["플레이어2"], ["플레이어1"]]);
+  assert.equal(world.net.opened.filter(ws => ws.readyState === 1).length, 2);
+  assert.equal(a.online.status().liveChannels, 1);
+  assert.deepEqual(a.online.errors, []);
+});
+
+test("winter guests remain solo and a disconnect during a switch never rejoins the old channel", async () => {
+  const a = addPlayer(1), b = addPlayer(2, { search: "?channel=winter" });
+  const g = addPlayer(3, { account: null });
+  await run(1000);
+  g.online.switchChannel("winter");
+  a.fire("offline");
+  a.online.switchChannel("winter");
+  await run(4000);
+  assert.deepEqual([a.names(), b.names(), g.names()], [["플레이어2"], ["플레이어1"], []]);
+  assert.equal(world.net.opened.filter(ws => ws.readyState === 1).length, 2);
+  assert.equal(g.say("눈"), "signed_out");
+  b.storage.delete("inhaworld-firebase-session-v1");
+  b.fire("inhaworld-auth-changed");
+  await run(1000);
+  assert.deepEqual(a.names(), []);
+  assert.equal(b.online.status().channel, "winter");
+  assert.equal(b.online.isGuest, true);
 });
 
 test("a dropped or silent connection comes back without duplicates", async () => {

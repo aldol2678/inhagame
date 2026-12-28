@@ -34,7 +34,7 @@ export function createPhotoModePanel({ mode, rig, input, doc = globalThis.docume
   fallbackFocus = null, capture = null, urlApi = globalThis.URL,
   coarsePointer = () => win?.matchMedia?.('(pointer: coarse)')?.matches === true,
   setTimer = globalThis.setTimeout, clearTimer = globalThis.clearTimeout,
-  getCaptureContext = () => ({}), onCaptured = null, getAlbumLatest = null, onOpenAlbum = null } = {}) {
+  getCaptureContext = () => ({}), beginCapture = null, onCaptured = null, getAlbumLatest = null, onOpenAlbum = null } = {}) {
   const el = (tag, cls, text) => { const n = doc.createElement(tag); n.className = cls; if (text) n.textContent = text; return n; };
   const button = (cls, name, text, label) => {
     const n = el('button', cls, text); n.type = 'button'; n.dataset.photoControl = name;
@@ -165,7 +165,8 @@ export function createPhotoModePanel({ mode, rig, input, doc = globalThis.docume
       thumb.src = albumUrl; preview.hidden = false;
     } catch { /* Album errors are reported by the Album surface, never block photography. */ }
   }
-  function resetCapture() { session++; capture?.cancel(); setBusy(false); clearImage(); }
+  let shot = null;
+  function resetCapture() { shot = null; session++; capture?.cancel(); setBusy(false); clearImage(); }
   function syncLens() {
     const camera = rig?.snapshot();
     if (!camera) return;
@@ -210,11 +211,14 @@ export function createPhotoModePanel({ mode, rig, input, doc = globalThis.docume
     const current = session;
     requestSound(root, 'sfx_camera_shutter');
     let context = {}; try { context = getCaptureContext(); } catch { /* Location metadata is optional; PNG capture remains available. */ }
+    const ticket = shot = beginCapture?.(context);
     clearImage(); setBusy(true); capturePhase = 'png'; cancelCapture.hidden = false; root.dataset.captureStage = 'preparing';
     say('사진 준비 중… PNG 생성은 최대 30초 · 촬영 취소 가능', { sticky: true });
     try {
       const result = await capture.request();
       if (destroyed || current !== session || !mode.update()) return;
+      ticket?.png(result);
+      let requested = false;
       capturePhase = 'download'; cancelCapture.hidden = true; root.dataset.captureStage = 'download';
       flashShutter();
       imageUrl = urlApi.createObjectURL(result.blob); image.src = imageUrl; thumb.src = imageUrl; preview.hidden = false;
@@ -226,6 +230,7 @@ export function createPhotoModePanel({ mode, rig, input, doc = globalThis.docume
         link.hidden = true; root.append(link);
         try {
           link.click();
+          requested = true;
           say(`PNG 다운로드를 요청했어요 (${result.width} × ${result.height}). 파일이 없으면 찍은 사진을 눌러 주세요`);
         } catch {
           say('PNG 다운로드가 막혔어요. 찍은 사진을 눌러 직접 저장해 주세요', { sticky: true });
@@ -234,10 +239,13 @@ export function createPhotoModePanel({ mode, rig, input, doc = globalThis.docume
       if (onCaptured) {
         capturePhase = 'album'; root.dataset.captureStage = 'album';
         say('앨범 저장 중… PNG 생성은 끝났어요. 이미 요청한 다운로드는 취소되지 않아요', { sticky: true });
-        const stored = await onCaptured(result, context);
-        if (destroyed || current !== session || !mode.active) return;
+        let stored;
+        try { stored = await onCaptured(result, context); }
+        catch { stored = null; }
+        if (destroyed || current !== session || !mode.update()) return;
         if (!stored) say('앨범 저장은 실패했어요. 찍은 사진을 눌러 원본 PNG를 직접 저장해 주세요', { sticky: true });
         else { albumRecord = stored; say('앨범에 저장했어요 · 찍은 사진을 눌러 앨범 열기'); }
+        ticket?.album(stored, requested);
       }
     } catch (error) {
       if (current === session && !destroyed && mode.active && error?.name !== 'AbortError')
@@ -268,6 +276,7 @@ export function createPhotoModePanel({ mode, rig, input, doc = globalThis.docume
 
   cancelCapture.addEventListener('click', () => {
     if (!busy || capturePhase !== 'png') return;
+    shot?.cancel();
     resetCapture();
     say('촬영을 취소했어요. 다시 촬영할 수 있어요', { sticky: true });
     shutter.focus?.({ preventScroll: true });
