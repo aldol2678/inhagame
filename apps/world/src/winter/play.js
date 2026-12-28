@@ -93,7 +93,9 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
     const transport = online.transport;
     const next = transport?.winter ?? null;
     if (session !== next) {
-      clear();
+      // Keep the tab opened during the first handshake. Only a previous
+      // session can own a match or actions that need to be torn down.
+      if (session) clear();
       session = next;
     }
     const pos = player.getLocalPosition();
