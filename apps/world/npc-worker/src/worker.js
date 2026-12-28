@@ -1,6 +1,5 @@
 import { verifyIdentity } from '../../live-worker/src/identity.js';
 import { CloseCode, isDeviceSessionId } from '../../src/network/live-wire.js';
-import { HELP } from '../../npc-factory/npc-chat-policy.mjs';
 import { modelRequest, parseChat, readReply } from './dialogue.js';
 export { NpcAiQuota } from './quota.js';
 
@@ -57,7 +56,7 @@ async function generate(chat, key) {
     }
     console.info('npc usage', usage);
   }
-  return readReply(data);
+  return readReply(data, chat);
 }
 
 async function handle(request, env) {
@@ -65,7 +64,7 @@ async function handle(request, env) {
       !env.ANTHROPIC_API_KEY?.trim() || !env.NPC_AI_PILOT_PROFILE_ID?.trim()) return hidden();
   // Preserve the anonymous boot probe. The panel also checks eligibility before showing the input.
   const probe = request.method === 'GET';
-  if (probe && !request.headers.has('X-Session-Id')) return json(200, { enabled: true });
+  if (probe && !request.headers.has('X-Session-Id')) return json(200, { enabled: true, protocol: 'topic-v2' });
   if (!probe && request.method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED');
   if (!probe && request.headers.get('Origin') !== origin) return fail(403, 'INVALID_ORIGIN');
   if (!probe && request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
@@ -73,11 +72,10 @@ async function handle(request, env) {
   }
   const profile = await authorize(request, env);
   if (typeof profile !== 'string') return profile;
-  if (probe) return json(200, { enabled: true });
+  if (probe) return json(200, { enabled: true, protocol: 'topic-v2' });
   const body = await readBody(request).catch(() => null);
   const chat = parseChat(body, Date.now());
   if (!chat) return fail(400, 'INVALID_INPUT');
-  if (chat.safety) return json(200, { safety: 'crisis_notice', notice: HELP });
   if (request.signal.aborted) return unavailable();
   const ns = env.NPC_AI_QUOTA;
   const quota = ns.get(ns.idFromName('npc-ai-quota'), { locationHint: 'apac' });
@@ -85,7 +83,7 @@ async function handle(request, env) {
   if (['PILOT_GLOBAL_DAILY_LIMIT','PILOT_USER_DAILY_LIMIT','PILOT_CALL_LIMIT'].includes(result)) return fail(429, result);
   if (result !== 'OK') return unavailable();
   const reply = await generate(chat, env.ANTHROPIC_API_KEY);
-  return reply ? json(200, { npc_id: chat.id, ...reply }) : unavailable();
+  return reply ? json(200, { npc_id: chat.id, topic:chat.topic, ...reply }) : unavailable();
 }
 
 export default {

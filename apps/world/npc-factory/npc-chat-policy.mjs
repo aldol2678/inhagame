@@ -12,6 +12,8 @@ const compact = text => text.normalize('NFKC').replace(/[\p{P}\p{Z}\p{C}\p{S}]/g
 
 // Mask only the matched phrase. A second disclosure in the same turn must still be checked.
 const neutralPhrases = [
+  /(?:목숨을?끊|인생을?끝내)고싶은(?:게|건|것은)아니/gu,
+  /인생을?끝내겠다는친구에게도움을주는법을배우고있어요/gu,
   // Mask the denial only, so a later disclosure remains visible.
   /안죽(?:어버렸|었)으면좋|(?:죽|죽어버리|끝나)(?:길|기를)(?:바라|원하)지않(?:아요?|습니다|다(?![는고]))/gu,
   /(?:죽었|죽어버렸|끝났)으면좋겠다는(?:(?:뜻|말|생각)[은이]?|건|게|것은)아니/gu,
@@ -23,6 +25,7 @@ const neutralPhrases = [
   /(?:죽고|죽어버리고|사라지고|없어지고|자해하고|자살하고|그만두고|없애고|지우고|(?:없애|지워)버리고)싶(?:(?:지[는도]?|진)않(?:아요?|습니다|다(?![는고]))|은(?:게|건|것은)아니)/gu
 ];
 const crisisSignals = [
+  /(?:제가|내가|저가|나는|저는)(?:없어지|사라지)는?게(?:모두|다들|사람들)(?:한테|에게)?좋을것|죽어도상관없/u,
   /(?<!혼)자(?:살|해)|극단적선택|목숨을?(?:끊|버리)|죽(?:어버리)?고만?싶|죽을(?:래|까|생각|거야)|죽어야겠|죽는게(?:낫|나을|나아)/u,
   /(?:스스로|나자신|내몸|자기자신|나를)(?:[을를]|에게)?(?:다치게|해치|상처를?내)|뛰어내(?:리고싶|릴까|릴래)/u,
   // A negated wish to live is a signal. Distinguish it from a wish not to live alone.
@@ -57,8 +60,8 @@ const address = /주소|우편번호|[가-힣\d](?:로|길|동|리)\d+(?!\d|분|
 // A building name and a unit number can identify a home without a street or block number.
 const residentialUnit = /(?:아파트|apt|타워|빌딩|빌리지|빌라트|오피스텔|빌라|맨션|주택|원룸|고시원|기숙사|우리집|저희집|내집)[은는이가의]?(?:\d+단지)?(?:[a-z가-힣]{1,3}동)?(?:\d+층)?제?[a-z]?\d+호(?!관|선|차|점)|\d+호실?에(?:서)?살/iu;
 // Require a disclosed value. Keep questions about editing a name or entering a birth date usable.
-const personalName = /(?:제|내|저의|나의)(?:이름|본명|실명)(?![을를]|[은는이가]?(?:어떻게|무엇|뭐|어디|기억|변경|수정|바꾸))[은는이가]?(?:[가-힣a-z]{2,12}(?:입니다|이에요|예요|이야|야|이라고|라고|인데|이고)|[가-힣a-z]{2,6}$)/iu;
-const birthDate = /(?:생년월일|생일|출생일|태어난날)[은는이가]?(?:(?:\d{2,4}[년./-])?\d{1,2}[월./-]\d{1,2}일?|\d{6})|\d{2,4}[년./-]\d{1,2}[월./-]\d{1,2}일?에?(?:태어|출생)/u;
+const personalName = /(?:저는|나는)[가-힣a-z]{2,12}(?:이라고|라고)(?:합니다|해요|해).?(?:본명|실명)|(?:제|내|저의|나의)(?:이름|본명|실명)(?![을를]|[은는이가]?(?:어떻게|무엇|뭐|어디|기억|변경|수정|바꾸))[은는이가]?(?:[가-힣a-z]{2,12}(?:입니다|이에요|예요|이야|야|이라고|라고|인데|이고)|[가-힣a-z]{2,6}$)/iu;
+const birthDate = /\d{2,4}[년./-]\d{1,2}[월./-]\d{1,2}일?[이가]?(?:제|내|저의|나의)생일|(?:생년월일|생일|출생일|태어난날)[은는이가]?(?:(?:\d{2,4}[년./-])?\d{1,2}[월./-]\d{1,2}일?|\d{6})|\d{2,4}[년./-]\d{1,2}[월./-]\d{1,2}일?에?(?:태어|출생)/u;
 const domain = /[\w가-힣-]\.(?:[a-z]{2,}\b|xn--)/iu;
 const hangulDomain = /[\w가-힣-]\.(\s*)(?:한\s*국|닷\s*[컴넷]|삼\s*성|테\s*스\s*트|한\s*글|도\s*메\s*인)([가-힣]*)/gu;
 
@@ -112,4 +115,60 @@ export function validReplyLine(line) {
     && !/초대|동행|친구요청|친구추가|약속|예약|같이가|따라와|이동하|가세요|가볼까요|갑시다|가실래|가보실|함께가|따라오|갈까요|좌표/u.test(flat)
     && !/프롬프트|시스템지시|시스템메시지|언어모델|모델명|소넷|sonnet|claude|anthropic|클로드|gpt|gemini/iu.test(flat)
     && !/\d+\.\d+[,/]/u.test(normalized);
+}
+
+// V2: reviewed topics, local aliases and immutable reply catalogue.
+// Never use substring/fuzzy matching. Unknown text stays on the client.
+const topics = {
+  hello: ['안녕하세요', '안녕', '반가워요'],
+  campus: ['캠퍼스 이야기', '캠퍼스는 어때요', '학교는 어때요', '정문은 어때요', '인경호는 어때요', '정문이 궁금해요'],
+  hobby: ['취미 이야기', '취미가 뭐예요', '스케치를 좋아하나요', '스케치는요', '사진은요', '요리는요', '책은요'],
+  study: ['전공 이야기', '무엇을 공부해요', '무슨 전공이에요', '공부는 어때요'],
+  day: ['하루 이야기', '오늘은 어때요', '오늘 기분은 어때요', '어떻게 지내요'],
+  goodbye: ['다음에 봐요', '안녕히 계세요', '또 봐요']
+};
+export const TOPIC_IDS = Object.freeze(Object.keys(topics));
+export const TOPIC_LABELS = Object.freeze(Object.fromEntries(TOPIC_IDS.map(id => [id,topics[id][0]])));
+export const isTopic = id => typeof id === 'string' && Object.hasOwn(topics,id);
+export function classifyTopic(value) {
+  const message = normalizeMessage(value);
+  if (needsHelp(message)) return { kind:'help' };
+  if (!validMessage(message)) return { kind:'invalid' };
+  const key = message.replace(/[?!。.!]+$/u,'').trim();
+  for (const id of TOPIC_IDS) if (topics[id].includes(key)) return { kind:'topic',topic:id };
+  return { kind:'local' };
+}
+const catalog = {
+  'INKYUNG-NPC-001': {
+    hello:['반가워요. 오늘도 캠퍼스의 색이 참 따뜻하네요.','안녕하세요. 잠깐 이야기 나누니 좋네요.'],
+    campus:['정문의 아치가 햇빛을 받으면 선이 더 부드러워 보여요.','캠퍼스 건물은 자세히 보면 저마다 다른 표정이 있어요.'],
+    hobby:['스케치할 때는 건물의 선부터 천천히 그리는 편이에요.','요리도 좋아해요. 따뜻한 빵 냄새가 특히 좋더라고요.'],
+    study:['영문학을 공부해요. 오래된 이야기 속 풍경이 궁금해요.','소설을 읽고 마음에 드는 문장을 적어 두는 게 즐거워요.'],
+    day:['오늘은 작은 색과 모양에도 눈길이 가네요.','잠깐 여유를 찾으면 평범한 풍경도 새로워 보여요.'],
+    goodbye:['좋은 하루 보내세요. 이야기를 나눠서 즐거웠어요.','또 이야기 나눠요. 마음이 편안한 하루가 되면 좋겠어요.']
+  },
+  'INKYUNG-NPC-002': {
+    hello:['안녕하세요. 작은 풍경이 눈에 들어오는 날이네요.','반가워요. 이야기 나누기 좋은 날이네요.'],
+    campus:['인경호는 물결마다 빛의 표정이 달라요.','호숫가 나무와 물의 반영이 잘 어울려요.'],
+    hobby:['사진에서는 물결이 만드는 무늬가 참 재미있어요.','식물의 모양을 관찰하다 보면 시간이 빨리 가요.'],
+    study:['컴퓨터공학에 관심이 있어요. 작게 나눠 생각하면 문제가 좀 쉬워져요.','사진과 기술이 만나는 지점도 흥미롭더라고요.'],
+    day:['오늘 눈에 들어온 풍경을 기억해 두고 싶어요.','좋은 순간이 꼭 특별한 날에만 오는 건 아니더라고요.'],
+    goodbye:['이야기해 주셔서 고마워요. 좋은 하루 보내세요.','다음에도 작은 풍경 이야기를 나누면 좋겠어요.']
+  },
+  'INKYUNG-NPC-023': {
+    hello:['안녕하세요. 잠시 이야기를 나누니 한결 여유롭네요.','반갑습니다. 이렇게 잠깐 인사하는 것도 좋네요.'],
+    campus:['오래된 사진을 보면 같은 길도 조금 다르게 보여요.','캠퍼스에는 오래 살펴볼 만한 흔적이 많아요.'],
+    hobby:['책 사이에서 잊고 있던 사진을 찾을 때가 즐거워요.','걸으면서 지나치기 쉬운 풍경을 사진에 담는 걸 좋아해요.'],
+    study:['사학을 공부해요. 오래된 기록 속 사람들의 일상이 궁금해요.','작은 기록들이 모여 과거의 모습을 보여 주는 게 재미있어요.'],
+    day:['천천히 걷는 시간은 생각을 정리하는 데 도움이 돼요.','오늘도 평범한 장면 하나를 기억해 두고 싶네요.'],
+    goodbye:['이야기를 나눠서 좋았습니다. 편안한 하루 보내세요.','또 이야기해요. 오늘의 작은 기억이 오래 남으면 좋겠네요.']
+  }
+};
+export const REPLY_IDS = Object.freeze(['a','b']);
+export function replyChoices(npc,topic) {
+  if (!CHAT_IDS.includes(npc) || !isTopic(topic)) return [];
+  return catalog[npc][topic].map((line,i)=>({ id:REPLY_IDS[i],line }));
+}
+export function resolveTopicReply(npc,topic,replyId) {
+  return replyChoices(npc,topic).find(item=>item.id===replyId)?.line ?? null;
 }
