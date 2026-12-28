@@ -170,3 +170,26 @@ test('Photo Mode is a global entry: no context action, place coordinate or Inkyu
     assert.doesNotMatch(source, /inkyung|INKYUNG|PHOTO_FRAME_LIMITS|lakeYaw/i, file);
   }
 });
+
+test('lake walk composes from the actual camera, reset restores the topic and close restores play', () => {
+  for (const skyline of [false, true]) {
+    const h = harness(), before = h.camera.pose(), orbit = orbitView(h);
+    const lakeView = {x:20, z:-50, skyline};
+    assert.ok(h.mode.open({origin:'LAKE_WALK', lakeView}));
+    const start = h.rig.snapshot();
+    assert.equal(start.pitch, skyline ? .13 : .36);
+    assert.ok(Math.abs(start.yaw - Math.atan2(start.position.x - lakeView.x, lakeView.z - start.position.z)) < 1e-8);
+    assert.ok(Math.hypot(start.position.x-start.anchor.x,start.position.z-start.anchor.z) <= 4.000001);
+    const composed = h.camera.pose();
+    assert.notDeepEqual(composed, before);
+    h.rig.look(90,50); frames(h); assert.notDeepEqual(h.camera.pose(),composed);
+    h.rig.reset(); assert.deepEqual(h.camera.pose(),composed);
+    h.mode.close(); assert.deepEqual(h.camera.pose(),before); assert.deepEqual(orbitView(h),orbit);
+  }
+});
+test('non-walk entry and invalid subject never turn the camera', () => {
+  for (const options of [{origin:'POSTCARD',lakeView:{x:100,z:20}}, {origin:'LAKE_WALK',lakeView:{x:NaN,z:20}}]) {
+    const h=harness(), before=h.camera.pose();
+    assert.ok(h.mode.open(options)); frames(h); assert.deepEqual(h.camera.pose(),before); h.mode.close();
+  }
+});

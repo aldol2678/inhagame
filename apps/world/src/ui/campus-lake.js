@@ -3,8 +3,8 @@ import { verifiedArrival } from './campus-journal.js';
 
 const LAKE = 'poi.inkyung-pond';
 export const topics = [
-  ['물빛이 가득하게', '호수만 담으니까 여기가 어디인지 맞히기 어렵겠다.'],
-  ['건물이 물가에 걸리게', '우리 다음엔 저 건물에서 호수를 찾아보자.']
+  ['물빛이 가득하게', '오늘의 물빛은 무슨 색이었어? 나도 다음 공강에 보러 갈래.'],
+  ['건물이 물가에 걸리게', '다음엔 반대편 건물에서 여기를 찾아볼까?']
 ];
 
 export function lakePreview(host) {
@@ -66,7 +66,10 @@ export function createLakeWalk(ctx) {
         view.close();
         s.stage = 'camera';
         s.topic = i;
-        if (!mode.open({ origin:'LAKE_WALK' })) {
+        // Aim along open water, clear of the willow at the approach.
+        // Both points remain inside the pond. Leave navigation's target intact.
+        const lakeView = { x:s.target.x, z:s.target.z - (i === 0 ? 4.5 : 2.1), skyline:i === 1 };
+        if (!mode.open({ origin:'LAKE_WALK', lakeView })) {
           clear();
           warn('지금은 사진을 찍을 수 없어요. 인하폰에서 다시 열어 주세요.');
         }

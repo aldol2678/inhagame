@@ -64,13 +64,19 @@ async function exercise(width,height) {
   const take = async topic => {
     await hit('[data-lake="topic-'+topic+'"]');
     await stage('camera');
+    const view = await p.evaluate(()=>window.__INHAGAME_P0__.photoCamera.snapshot());
+    assert.ok(Math.abs(view.pitch - (topic ? .13 : .36)) < 1e-5);
+    if (env.CAMPUS_UI_STATIC==='1') await p.evaluate(()=>new Promise(done=>{
+      const {app}=window.__INHAGAME_P0__;
+      app.once('postrender',()=>done(true));app.renderNextFrame=true;
+    }));
     await scene('camera-'+topic);
     const download = p.waitForEvent('download');
     await hit('[data-photo-control=capture]');
     const bytes = await readFile(await (await download).path());
     assert.equal(bytes.subarray(1,4).toString(),'PNG');
     await p.waitForFunction(()=>document.querySelector('.lake-result .walk-scene')?.naturalWidth > 0);
-    assert.match(await p.locator('.lake-result').innerText(),topic ? /저 건물에서 호수를/ : /어디인지 맞히기/);
+    assert.match(await p.locator('.lake-result').innerText(),topic ? /반대편 건물에서/ : /무슨 색이었어/);
     await scene('result-'+topic);
   };
   try {
@@ -139,7 +145,13 @@ async function exercise(width,height) {
     const stats=await p.evaluate(()=>window.__INHAGAME_LAKE_WALK__.status().counts);
     assert.deepEqual(stats,{started:2,guided:1,onsite:1,captured:1,finished:1,cancelled:1,
       pngCancelled:0,albumSaved:2,albumFailed:1,albumRetry:1,retake:1});
-    if (mobile) await p.setViewportSize({width:height,height:width});
+    if (mobile) {
+      // The campus may request fullscreen during touch entry. Restore the window
+      // before resizing it so Chromium can deliver the orientation change.
+      await p.evaluate(async()=>{ if (document.fullscreenElement) await document.exitFullscreen(); });
+      await p.setViewportSize({width:height,height:width});
+      await p.waitForFunction(w=>window.innerWidth===w,height);
+    }
     await p.waitForFunction(()=>window.__INHAGAME_P0__.controller.inputEnabled);
     await scene('returned');
     await p.reload({waitUntil:'domcontentloaded'});

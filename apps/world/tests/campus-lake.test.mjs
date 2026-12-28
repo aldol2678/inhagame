@@ -20,7 +20,7 @@ function fixture({here = false, preview = true} = {}) {
     view:{valid:()=>!state.covered,show(card){state.card=card;return true;},close(){state.card=null;}},
     mode:{
       subscribe(fn){state.notify=fn;return ()=>{};},
-      open(){this.active=true;state.notify({active:true});return true;},
+      open(options){state.opened=options;this.active=true;state.notify({active:true});return true;},
       close(){this.active=false;state.notify({active:false});}
     },
     preview, warn:msg=>state.warning=msg, finish:()=>state.finished++,
@@ -219,4 +219,14 @@ test('retries and new topics keep the dialog claim until gameplay resumes',async
   view.close();
   assert.deepEqual(changes,[false,true]);
   assert.equal(doc.activeElement,canvas);
+});
+
+test('lake topics select different framing points without moving the guide target',()=>{
+  for(const i of [0,1]){
+    const {state,walk,press,target}=fixture({here:true});
+    const before={...target};
+    walk.start();press('topic-'+i);
+    assert.deepEqual(state.opened,{origin:'LAKE_WALK',lakeView:{x:target.x,z:target.z-(i===0?4.5:2.1),skyline:i===1}});
+    assert.deepEqual(target,before);
+  }
 });
