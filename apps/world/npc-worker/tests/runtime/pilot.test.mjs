@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { crisisMessages, privateMessages, reviewInputs, reviewOutputs } from '../chat-cases.mjs';
+import { crisisMessages, privateMessages, matrices } from '../chat-cases.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const config = JSON.parse(readFileSync(root + 'wrangler.jsonc'));
@@ -163,7 +163,14 @@ test('indirect crisis and private details in either turn stop before quota and m
   assert.equal(await count(),2);
 });
 
-test('review matrix: 19 current and prior questions, 7 model replies, independent quota per case', async () => {
+for (const [name, inputs, outputs, size] of matrices) {
+  test(`${name}: ${size} cases with independent quota and mock calls`, async () => {
+    assert.equal(inputs.length * 2 + outputs.length, size);
+    await checkMatrix(inputs, outputs);
+  });
+}
+
+async function checkMatrix(inputs, outputs) {
   const question = '정문이 궁금해요';
   const check = async (expected, payload, line) => {
     await reset();
@@ -186,12 +193,12 @@ test('review matrix: 19 current and prior questions, 7 model replies, independen
     assert.equal(calls.length,charged,reason);
     assert.equal(await count(),charged,reason);
   };
-  for (const [expected,text] of reviewInputs) {
+  for (const [expected,text] of inputs) {
     await check(expected,{...body,message:text});
     await check(expected,{...body,message:question,history:[text]});
   }
-  for (const [expected,line] of reviewOutputs) await check(expected,{...body,message:question},line);
-});
+  for (const [expected,line] of outputs) await check(expected,{...body,message:question},line);
+}
 
 test('fabricated rewards never reach the client and cost one attempt without retry', async () => {
   await reset();

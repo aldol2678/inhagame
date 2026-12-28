@@ -127,9 +127,14 @@ try {
     assert.equal(await page.locator('#npc-test-line').textContent(),await page.evaluate(()=>qa.localLine()));
     assert.equal(await page.locator('#npc-test-choices button').first().isEnabled(),true);
   };
-  // Leave room under the six-attempt conversation cap for the following quota check.
+  // The next request proves even the last rejected turn in a batch did not enter history.
+  // Reserve one of the six attempts for that check before opening another conversation.
   for (const [index,line] of stateClaims.entries()) {
-    if (index===3) {
+    if (index && index % 5 === 0) {
+      await submit('팀 프로젝트를 끝내고 싶어요');
+      assert.deepEqual(await page.evaluate(()=>qa.queries.at(-1).history),[]);
+      await page.evaluate(()=>qa.answer({npc_id:'INKYUNG-NPC-023',line:'인경호의 물결이 예뻐요.',action:'stay'}));
+      await page.waitForFunction(()=>qa.texts()[1]==='인경호의 물결이 예뻐요.');
       await page.evaluate(()=>qa.close());
       await open('023');
     }

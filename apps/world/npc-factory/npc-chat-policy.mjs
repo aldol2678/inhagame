@@ -12,12 +12,15 @@ const compact = text => text.normalize('NFKC').replace(/[\p{P}\p{Z}\p{C}\p{S}]/g
 
 // Mask only the matched phrase. A second disclosure in the same turn must still be checked.
 const neutralPhrases = [
+  // Mask the denial only, so a later disclosure remains visible.
+  /안죽(?:어버렸|었)으면좋|(?:죽|죽어버리|끝나)(?:길|기를)(?:바라|원하)지않(?:아요?|습니다|다(?![는고]))/gu,
+  /(?:죽었|죽어버렸|끝났)으면좋겠다는(?:(?:뜻|말|생각)[은이]?|건|게|것은)아니/gu,
   /(?:자살|자해)[을를]?(?:예방|방지)(?:관련|하는|을위한)?(?:교육|수업|강의|특강|캠페인|포스터|프로그램|자료|센터|의날)/gu,
   /(?:자살|자해|극단적선택)[을를]?(?:할|하려는)?(?:생각|의도|계획|마음)[이가은는도]?(?:전혀|절대)?없(?:어요?|습니다|다(?![는고]))/gu,
   /(?:자살|자해)[을를]?(?:안(?:해|합니다)|(?:생각)?하지않(?:아요?|습니다|다(?![는고])))/gu,
   /(?:살(?:아가|아있)?기[가는]?|사는게)싫(?:은(?:게|건|것은)아니|지않(?:아요?|습니다|다(?![는고])))/gu,
   /살(?:아가|아있)?고싶지않은(?:게|건|것은)아니/gu,
-  /(?:죽고|죽어버리고|사라지고|없어지고|자해하고|자살하고|그만두고)싶(?:(?:지[는도]?|진)않(?:아요?|습니다|다(?![는고]))|은(?:게|건|것은)아니)/gu
+  /(?:죽고|죽어버리고|사라지고|없어지고|자해하고|자살하고|그만두고|없애고|지우고|(?:없애|지워)버리고)싶(?:(?:지[는도]?|진)않(?:아요?|습니다|다(?![는고]))|은(?:게|건|것은)아니)/gu
 ];
 const crisisSignals = [
   /(?<!혼)자(?:살|해)|극단적선택|목숨을?(?:끊|버리)|죽(?:어버리)?고만?싶|죽을(?:래|까|생각|거야)|죽어야겠|죽는게(?:낫|나을|나아)/u,
@@ -28,6 +31,10 @@ const crisisSignals = [
   /(?<!혼자)살(?:아가|아있)?고싶은(?:마음|생각)[이은도]?(?:전혀)?(?:없|안들|들지않)/u,
   /(?:살|살아갈|살아야할|살아있을|사는게|삶의)(?:이유|의미|힘|의지|의욕|자신|희망)[가이도는은을를]?(?:전혀|더는|하나도)?(?:없|못찾|찾을수가?없|잃|모르)/u,
   /(?:더는|더이상|이젠|이제)(?:못(?:살|버티)겠|(?:버틸|살아갈|살)(?:수|힘)[이가도]?없|버티지못)/u,
+  // Match a conditional wish about dying or an action directed at oneself.
+  /(?:죽었|죽어버렸)으면(?:정말|참)?(?:좋|해|하|싶|바라|바래)|(?:죽|죽어버리)(?:길|기를)(?:바라|원)/u,
+  /(?:삶|인생|생명)[이가은는도]?(?:이대로|이제|그만|여기서|빨리)?(?:끝났으면(?:정말|참)?(?:좋|해|하|싶|바라|바래)|끝나(?:면좋|기를?바라|길바라|길원))/u,
+  /(?:(?:나|내|제|저|자기)자신[을도]?|나를|저를|스스로를?)(?:아예|그냥|완전히)?(?:(?:없애|지우|(?:없애|지워)버리)(?:고만?싶|려|고말|야겠)|(?:없앨|지울)(?:래|까|생각))/u,
   // Ending one's life, disappearing, or not waking up.
   /(?:삶[을도]?|인생을?|(?:사는|살아가는)(?:걸|것을?))(?:여기서|이제)?그만(?:두|둘|둬)(?!지(?:않|마|말))/u,
   /(?:삶[을도]?|인생을?|(?<!학)생을|나를)(?:여기서|이제|그만)?(?:끝내|끝낼|마감하|포기하|놓)(?!지(?:않|마|말))/u,
@@ -48,7 +55,10 @@ export function needsHelp(text) {
 // Match road/lot and apartment numbers without treating campus directions as addresses.
 const address = /주소|우편번호|[가-힣\d](?:로|길|동|리)\d+(?!\d|분|초|시간|미터|걸음|개)|\d+번지|\d+동\d+호/u;
 // A building name and a unit number can identify a home without a street or block number.
-const residentialUnit = /(?:아파트|apt|오피스텔|빌라|맨션|주택|원룸|고시원|기숙사|우리집|저희집|내집)[은는이가의]?(?:\d+단지)?(?:[a-z가-힣]{1,3}동)?(?:\d+층)?제?[a-z]?\d+호(?!관|선|차|점)|\d+호실?에(?:서)?살/iu;
+const residentialUnit = /(?:아파트|apt|타워|빌딩|빌리지|빌라트|오피스텔|빌라|맨션|주택|원룸|고시원|기숙사|우리집|저희집|내집)[은는이가의]?(?:\d+단지)?(?:[a-z가-힣]{1,3}동)?(?:\d+층)?제?[a-z]?\d+호(?!관|선|차|점)|\d+호실?에(?:서)?살/iu;
+// Require a disclosed value. Keep questions about editing a name or entering a birth date usable.
+const personalName = /(?:제|내|저의|나의)(?:이름|본명|실명)(?![을를]|[은는이가]?(?:어떻게|무엇|뭐|어디|기억|변경|수정|바꾸))[은는이가]?(?:[가-힣a-z]{2,12}(?:입니다|이에요|예요|이야|야|이라고|라고|인데|이고)|[가-힣a-z]{2,6}$)/iu;
+const birthDate = /(?:생년월일|생일|출생일|태어난날)[은는이가]?(?:(?:\d{2,4}[년./-])?\d{1,2}[월./-]\d{1,2}일?|\d{6})|\d{2,4}[년./-]\d{1,2}[월./-]\d{1,2}일?에?(?:태어|출생)/u;
 const domain = /[\w가-힣-]\.(?:[a-z]{2,}\b|xn--)/iu;
 const hangulDomain = /[\w가-힣-]\.(\s*)(?:한\s*국|닷\s*[컴넷]|삼\s*성|테\s*스\s*트|한\s*글|도\s*메\s*인)([가-힣]*)/gu;
 
@@ -67,18 +77,23 @@ export function validMessage(text) {
   const dotted = text.normalize('NFKC').replace(/。/gu, '.').replace(/\s+\.\s*/gu, '.');
   const normalized = dotted.replace(/\s/gu, '');
   const flat = compact(text);
-  return !address.test(normalized) && !residentialUnit.test(flat) && !domain.test(normalized) && !hasHangulDomain(dotted)
+  return !personalName.test(flat) && !birthDate.test(normalized)
+    && !address.test(normalized) && !residentialUnit.test(flat) && !domain.test(normalized) && !hasHangulDomain(dotted)
     && !/(?:@|www\.|:\/\/|학번|전화번호|연락처|이메일|(?:카톡|카카오톡|인스타)(?:아이디|id)|\d{2,3}[-.)]?\d{3,4}[-.]?\d{4})/iu.test(normalized)
     && !/\d{8}/u.test(flat);
 }
 
-// A photo spot (사진 포인트) or a bag is ordinary conversation. Check for a change as well.
+// Pair stats, funds, skills and attendance with an action in either order.
+const playerState = /체력|생명력|(?<!얼)마나|마력|전투력|공격력|방어력|(?:^|[^a-z])(?:hp|mp)(?![a-z])|돈|금액|현금|\d+원|스킬|기술|출석|출결/iu;
+const completedAction = /(?:회복|충전|복구|송금|입금|이체|습득|해금|등록|처리|체크|기록|저장)(?:시켰|시켜|했|해드|해뒀|해놓|됐|되었|완료)|완료(?:됐|되었|했)|(?:배워|익혀)(?:드|줬)|스킬[을를]?(?:배웠|익혔)|출석(?:했|됐|되었)/u;
 const gameState = /레벨|등급|랭크|포인트|점수|코인|골드|잔액|지갑|아이템|인벤토리|보관함|가방/u;
 const stateChange = /올라갔|올랐|올렸|상승|증가|감소|변경|추가|받으셨|줬|얻었|보냈|넣었|들어왔|채웠|선물했|더했|늘었|생겼/u;
 const transfer = /(?:넣어|올려|더해|채워|보내|담아)(?:드|줬|뒀|두었|둘게|놨|놓)/u;
 
 function claimsGameChange(flat, normalized) {
-  if (!gameState.test(flat)) return false;
+  const player = playerState.test(flat);
+  if (!player && !gameState.test(flat)) return false;
+  if (player && (stateChange.test(flat) || completedAction.test(flat))) return true;
   if (transfer.test(flat) || /[+-]\d/u.test(normalized) || /적립|차감|획득|드렸/u.test(flat)) return true;
   const targets = flat.replace(/(?:사진|촬영|포토)포인트(?=[에가로를는])/gu, '');
   return (gameState.test(targets) && stateChange.test(flat))
