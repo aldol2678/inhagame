@@ -480,13 +480,13 @@
 -  getClient: () => online?.supabase ?? null,
 -  getSelfUserId: () => online?.userId ?? null
 +  getSessionId: () => readSnapshotSessionId(),
-+  getSelfUserId: () => readSnapshotSessionId()
++  getSelfUserId: () => online?.identity?.userId ?? null
  });
  const personalRoom = new PersonalRoomClient({
 -  getClient: () => online?.supabase ?? null,
 -  getSelfUserId: () => online?.userId ?? null
 +  getSessionId: () => readSnapshotSessionId(),
-+  getSelfUserId: () => readSnapshotSessionId()
++  getSelfUserId: () => online?.identity?.userId ?? null
  });
  const guestbookPanel = createGuestbookPanel({ ...socialPanels.guestbook(), guestbook });
  const lobbyPresenceSummary = createLobbyPresenceSummary({
@@ -709,11 +709,11 @@
 -    void biryongRelationships.setAccount(identity ? online?.userId ?? null : null);
 -    shop.setAccount(identity ? online?.userId ?? null : null);
 +    // AUTH (Tier 4 guest-open): A-1 reads (progression/shop/wallet/inventory/loadout/
-+    // collectionBook) and A-2 writes (jeongseok/attendance/guestbook) bind the snapshot
++    // collectionBook) and A-2 writes (jeongseok/attendance) bind the snapshot
 +    // session id (X-Session-Id), not the host login identity. biryongRelationships also
 +    // binds the session id: its refresh() only proceeds while getUserId() === accountId.
-+    // dailyQuiz/lifeSkillBook/fishing keep the login-identity binding — their clients
-+    // are not migrated in this round, so those setAccount calls stay unchanged.
++    // guestbook binds the member profile; dailyQuiz/lifeSkillBook/fishing also
++    // keep login identity binding (session id remains the guestbook transport credential).
 +    void progression.setAccount(readSnapshotSessionId());
 +    void biryongRelationships.setAccount(readSnapshotSessionId());
 +    shop.setAccount(readSnapshotSessionId());
@@ -730,7 +730,7 @@
      void dailyQuiz.setAccount(identity ? online?.userId ?? null : null);
 -    void attendance.setAccount(identity ? online?.userId ?? null : null);
 +    void attendance.setAccount(readSnapshotSessionId());
-+    void guestbook.setAccount(readSnapshotSessionId());
++    void guestbook.setAccount(identity?.userId ?? null);
      void lifeSkillBook.setAccount(identity ? online?.userId ?? null : null);
      void fishing.setAccount(identity ? online?.userId ?? null : null);
 -    void loadout.setAccount(identity ? online?.userId ?? null : null);
