@@ -108,6 +108,7 @@ export async function loadWorldNpcRuntime(d) {
                     d.core15Funnel?.coreLoopComplete();
             },
             getAiSession: d.getAiSession,
+            getNpcAiSessionId: d.npcProductionMode && npcAiEnabled ? d.getNpcAiSessionId : undefined,
             onConversationOpen: () => {
                 d.npcDialogueInput.acquire();
                 d.emoteMenu.setOpen(false);

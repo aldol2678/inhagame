@@ -36,6 +36,7 @@ async function run(c, old) {
    mcmEventUi:{openState:false,showReward:(...args)=>{record("mcmEventUi.showReward",...args);if(args[1]?.onShown)shown.push(args[1].onShown);}},mcmEventRuntime:{isDialogueOpen:fn("mcmEventRuntime.isDialogueOpen",false)},fullMap:{openState:false},inkyungSideEvent:{id:"event"},
    wallet:{balance:fn("wallet.balance",200),refresh:fn("wallet.refresh")},progression:{snapshot:{totalExp:42},refresh:fn("progression.refresh")},environment:{status:fn("environment.status",{targetWeather:"rain",targetTime:3})},
    nextDiscovery:{syncProgress:fn("nextDiscovery.syncProgress",{goal:"next"})}, get core15Funnel(){return currentFunnel;},FIRST_CAMPUS_REWARD_ID:"first",inventory:{refresh:fn("inventory.refresh")},getAiSession:async()=>{record("getAiSession");return signedIn?"token":null;},
+   getNpcAiSessionId:c.getNpcAiSessionId,
    npcDialogueInput:{acquire:fn("input.acquire"),release:fn("input.release")},emoteMenu:{setOpen:fn("emoteMenu.setOpen")},accompany:{active:true,session:{inviteeId:"later"},end:fn("accompany.end")},
    publishRuntime(r){this.npcTest=r;},get npcTest(){return runtimeCurrent;},set npcTest(val){record("publishRuntime",val===runtime?"runtime":"other");runtimeCurrent=val;},
    questRuntime:{update:s=>{record("questRuntime.update",s);if(c.failure==="publish")throw Error("publish");}},
@@ -57,6 +58,7 @@ async function run(c, old) {
  try { const result=await task; record("result",result===runtime?"runtime":result); }
  catch(error){record("reject",error.message);}
  if(opts){
+  c.onOptions?.(opts);
   currentOnline={userId:"later",network:{placeZoneId:"later",setNpcTalk:fn("online.later.setNpcTalk"),remotes:{inZone:fn("online.later.remotes",["later"])}}};
   currentFunnel=makeFunnel("funnel-later");
   record("getShared",opts.getSharedAuthorityPlaceZoneId());
@@ -97,4 +99,21 @@ test("Main retains original auth token matching and publication; startup only us
  assert.match(main,/get npcTest\(\) \{ return npcTest; \}/);
  assert.match(module,/getAiSession: d.getAiSession/);
  assert.doesNotMatch(module,/supabase|auth\.getSession|access_token|\.rpc\(/);
+});
+
+test("Only enabled production chat gets a live device session, separate from legacy Bearer auth",async()=>{
+ for(const [production,flag] of [[true,"ENABLED"],[true,"DISABLED"],[true,"UNAVAILABLE"],[false,"ENABLED"]]){
+  let sid="device-a", options;
+  await run({enabled:true, production, pilot:!production, flags:[flag,...urls.slice(1).map(()=>"DISABLED")],
+   getNpcAiSessionId:()=>sid, onOptions:value=>{options=value;}},false);
+  assert.ok(options);
+  if(production && flag==="ENABLED"){
+   assert.equal(options.getNpcAiSessionId(),"device-a");
+   sid="device-b";
+   assert.equal(options.getNpcAiSessionId(),"device-b");
+   assert.equal(await options.getAiSession(),"token");
+   sid=null;
+   assert.equal(options.getNpcAiSessionId(),null);
+  }else assert.equal(options.getNpcAiSessionId,undefined);
+ }
 });
