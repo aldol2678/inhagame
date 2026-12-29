@@ -230,3 +230,6 @@
 #npc-chat [role=status]:not(:empty) {
   margin-top:6px; border-radius:7px; background:#f8e9c1; color:#513d18; padding:7px 10px; font-size:14px;
 }
+
+/* Keep approved topic selection and local help available at narrow widths. */
+#npc-chat select{box-sizing:border-box;width:100%;min-height:44px;margin:4px 0;color:var(--campus-ink);background:#fff;border:1px solid #799188;border-radius:6px;padding:5px} #npc-chat #npc-chat-help{margin-top:5px;white-space:normal;min-height:44px}
