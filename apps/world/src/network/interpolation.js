@@ -1,7 +1,22 @@
 // Snapshot interpolation for one remote player. Pure and clock-driven: the renderer samples it
 // at any frame rate and gets the same answer for the same time.
 
-import { normalizeYaw } from "./protocol.js";
+import { Mount, normalizeYaw } from "./protocol.js";
+
+// At 4 units/s the ordinary 200 ms buffer costs a sled 0.8 units on screen.
+// Keep a little jitter absorption and predict no farther than one sled length.
+const SLED_DELAY_MS = 50;
+const SLED_MAX_TRAVEL = 1.1;
+const SLED_MAX_AHEAD_MS = 200;
+export const SLED_SAMPLE_MAX_SPEED = 13.01;
+
+function sledHorizon({ vx, vz }) {
+  const speed = Math.hypot(vx, vz);
+  // PosePublisher considers <= 0.5 stopped and may send no further pose.
+  // Ignore impossible velocities above the controller's 13 plus wire rounding.
+  if (speed <= .5 || speed > SLED_SAMPLE_MAX_SPEED) return 0;
+  return Math.min(SLED_MAX_AHEAD_MS, SLED_MAX_TRAVEL * 1000 / speed);
+}
 
 export const INTERPOLATION_DEFAULTS = Object.freeze({
   // Render this far behind the newest snapshot (Notion target 150–250 ms).
@@ -45,6 +60,12 @@ export class SnapshotInterpolator {
     }
     // Receive times are monotonic per player; equal times keep arrival order.
     if (last && entry.t < last.t) entry.t = last.t;
+    // Do not replay a ride when the longer walking buffer resumes. A confirmed
+    // stop also supersedes any predicted motion immediately, even on impact.
+    if (entry.mount === Mount.SLED) {
+      entry.horizonMs = sledHorizon(entry);
+      if (last?.mount !== Mount.SLED || !entry.horizonMs) this.buffer.length = 0;
+    } else if (last?.mount === Mount.SLED) this.buffer.length = 0;
     this.buffer.push(entry);
     if (this.buffer.length > this.config.maxSnapshots) this.buffer.shift();
     return "buffered";
@@ -58,14 +79,20 @@ export class SnapshotInterpolator {
   }
 
   #snapTo(entry) {
+    if (entry.mount === Mount.SLED) entry.horizonMs = 0;
     this.buffer = [entry];
     this.snaps += 1;
+  }
+
+  #renderAt(nowMs) {
+    const { delayMs } = this.config;
+    return nowMs - (this.latest?.mount === Mount.SLED ? Math.min(delayMs, SLED_DELAY_MS) : delayMs);
   }
 
   sample(nowMs) {
     const { buffer, config } = this;
     if (!buffer.length) return null;
-    const renderAt = nowMs - config.delayMs;
+    const renderAt = this.#renderAt(nowMs);
     const first = buffer[0];
     if (renderAt <= first.t) return this.#state(first, 0, "hold");
 
@@ -85,8 +112,8 @@ export class SnapshotInterpolator {
       }
     }
 
-    const last = buffer.at(-1);
-    const aheadMs = Math.min(renderAt - last.t, config.maxExtrapolationMs);
+    const last = this.latest;
+    const aheadMs = Math.min(renderAt - last.t, config.maxExtrapolationMs, last.horizonMs ?? Infinity);
     return this.#state(last, aheadMs, aheadMs < renderAt - last.t ? "hold" : "extrapolate");
   }
 
@@ -97,7 +124,7 @@ export class SnapshotInterpolator {
 
   // Drop snapshots the render cursor has fully passed, keeping one anchor behind it.
   prune(nowMs) {
-    const renderAt = nowMs - this.config.delayMs;
+    const renderAt = this.#renderAt(nowMs);
     while (this.buffer.length > 2 && this.buffer[1].t <= renderAt) this.buffer.shift();
   }
 }
