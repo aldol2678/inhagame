@@ -165,6 +165,8 @@ async function trackEffects({ page }, capture) {
     const { app, player } = window.__INHAGAME_P0__;
     const results = { puffs: 0 };
     window.campusObservation = results;
+    let frameReady;
+    window.campusFrame = new Promise(resolve => { frameReady = resolve; });
     const previous = new Set(player.parent.findByName('CampusSnow')?.children ?? []);
     const counted = new Set();
     const update = () => {
@@ -184,22 +186,31 @@ async function trackEffects({ page }, capture) {
         previous.add(effect);
         if (key === capture && !results.render) {
           results.render = { key, x, y, z, time: Date.now() };
+          app.once('postrender', () => frameReady(key));
           app.renderNextFrame = true;
         }
       }
     };
     app.on('update', update);
-    window.stopCampusObservation = () => app.off('update', update);
+    window.stopCampusObservation = () => {
+      app.off('update', update);
+      frameReady(null);
+    };
   }, capture);
 }
 
-async function collectEffects({ page }, path) {
-  const data = await page.evaluate(() => {
+// Capture the browser as soon as PlayCanvas presents the effect. Waiting until
+// the observation ends leaves a moving HTML nameplate over an older canvas frame.
+async function captureEffect({ page }, path) {
+  const key = await page.evaluate(() => window.campusFrame);
+  if (key) await page.screenshot({ path: path + '-' + key + '.png' });
+}
+
+async function collectEffects({ page }) {
+  return page.evaluate(() => {
     window.stopCampusObservation();
     return window.campusObservation;
   });
-  if (data.render) await page.screenshot({ path: path + '-' + data.render.key + '.png' });
-  return data;
 }
 
 async function exercise(clients, directory) {
@@ -245,19 +256,25 @@ async function exercise(clients, directory) {
       group
     );
     if (beforeRelease) await beforeRelease();
-    await shooter.page.keyboard.up('KeyR');
-    for (let tick = 0; tick < 120; tick++) {
-      if (group.every((c, i) => c.frames.slice(offsets[i]).some((f) => f.message.t === 'campus-impact'))) break;
-      await sleep(100);
-    }
-    await sleep(1400);
+    const release = async () => {
+      await shooter.page.keyboard.up('KeyR');
+      for (let tick = 0; tick < 120; tick++) {
+        if (group.every((c, i) => c.frames.slice(offsets[i]).some((f) => f.message.t === 'campus-impact'))) break;
+        await sleep(100);
+      }
+      await sleep(1400);
+      return everyone(collectEffects, group);
+    };
+    const [, effects] = await Promise.all([
+      everyone((c, i) => captureEffect(c, join(directory, label + '-' + letters[i])), group),
+      release()
+    ]);
     const events = group.map((c, i) =>
       c.frames
         .slice(offsets[i])
         .filter((f) => f.action === 'framereceived' && ['campus-shot', 'campus-impact'].includes(f.message.t))
         .map((f) => f.message)
     );
-    const effects = await everyone((c, i) => collectEffects(c, join(directory, label + '-' + letters[i])), group);
     for (const pair of events) {
       assert.deepEqual(
         pair.map((m) => m.t),

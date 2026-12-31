@@ -65,18 +65,23 @@ export async function startCampus({ legacyRoot } = {}) {
           const status = window.__INHAGAME_P0__?.getStatus?.();
           return status?.loading?.finished || status?.error;
         }, null, { timeout: 150_000 });
-        return page.evaluate(() => window.__INHAGAME_P0__.getStatus()?.bootRecovery?.code);
+        return page.evaluate(() => {
+          const status = window.__INHAGAME_P0__.getStatus();
+          return { code: status.bootRecovery?.code, failed: !!status.error };
+        });
       };
       // Slow software renderers may hit the normal 60 s initial render deadline. Keep that
       // deadline intact, record the failure, and use the visible recovery action once.
-      if (await boot() === 'INITIAL_RENDER_TIMEOUT') {
+      let status = await boot();
+      if (status.code === 'INITIAL_RENDER_TIMEOUT') {
         console.warn(nickname, 'initial rendering timed out, retrying');
         await Promise.all([
           page.waitForEvent('domcontentloaded'),
           page.locator('#world-loading-retry').click()
         ]);
-        await boot();
+        status = await boot();
       }
+      if (status.failed) throw new Error('Campus failed to start: ' + (status.code ?? 'unknown'));
       if (await page.locator('#main-gate-start').isVisible()) {
         if (mobile) await page.tap('#main-gate-start');
         else await page.click('#main-gate-start');
