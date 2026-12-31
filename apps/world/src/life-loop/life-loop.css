@@ -152,6 +152,7 @@ body[data-lobby-transition="true"] > :is(.life-chip, .life-marks, .life-place-ba
 }
 @media (max-width: 640px) and (orientation: portrait) {
   .life-marks { --life-top: max(236px, calc(env(safe-area-inset-top) + 226px)); --life-lane: 268px; }
+  .life-gain { --life-lane: 362px; } /* above the three lines the World says it in */
   .life-chip { top: max(60px, calc(env(safe-area-inset-top) + 50px)); max-width: calc(100vw - var(--minimap-size, 112px) - 36px); padding-right: 10px; }
   .life-panel {
     right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); left: max(8px, env(safe-area-inset-left));
