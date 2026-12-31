@@ -76,6 +76,7 @@ test('growth: what a technique takes and changes is told before the point is spe
   assert.match(card(T.clean_cut), /정교한 벌목＋ 학습 가능.*1\.8초→1\.6초.*✓ 벌목 Lv\.2.*배우기 · 1점 쓰고 1점 남아요/);
   assert.match(card(T.stump), /🔒 잠김.*60초→50초.*‘정교한 벌목’ 먼저 배우기/);
   assert.deepEqual(d.store.state.rpg.learned, []);
+  assert.deepEqual(d.find('#life-loop-panel').querySelectorAll('.life-xp').map(bar => bar.getAttribute('aria-valuenow')), ['50', '50'], 'the bars show the numbers beside them: 300 of 600');
   const button = d.focusOn(`learn-${T.clean_cut}`);
   button.click(); button.click();
   assert.deepEqual([d.store.state.rpg.learned, d.learned], [[T.clean_cut], [T.clean_cut]], 'a double press is one wish');

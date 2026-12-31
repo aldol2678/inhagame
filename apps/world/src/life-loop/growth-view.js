@@ -8,9 +8,9 @@ import {
 const SETTLE_MS = 350; // after spending a point the next card moves up under the finger
 const number = value => value.toLocaleString("ko-KR");
 export const xpLine = ({ xp, next }) => next === null ? `누적 ${number(xp)} XP` : `${number(xp)} / ${number(next)} XP`;
-/** Of the current level only. At the last level there is no next one to fill it for. */
-export function xpBar(el, { xp, from, next }, label) {
-  const percent = next === null ? 100 : Math.floor((xp - from) / (next - from) * 100), bar = el("div", "life-bar life-xp"), fill = el("span");
+/** The same two numbers that stand beside it. At the last level there is no next one to fill it for. */
+export function xpBar(el, { xp, next }, label) {
+  const percent = next === null ? 100 : Math.floor(xp / next * 100), bar = el("div", "life-bar life-xp"), fill = el("span");
   bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", label);
   bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(percent));
   fill.style.width = `${percent}%`; bar.append(fill);

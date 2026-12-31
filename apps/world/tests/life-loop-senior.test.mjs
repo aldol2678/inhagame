@@ -9,7 +9,7 @@ import { loadNpcPopulation } from '../npc-factory/npc-population-loader.mjs';
 const [
   { LIFT_DATA }, { liftFieldSteps, unpackSteps }, { PLANT_DATA }, { unpackPlants }, { PLANT_SHAPES }, { addedSolids, keptSolids, raisedWalk }, { finish },
   { OBSTACLES }, { MAIN_GATE_SPAWN }, { DORM_1_CAMPUS_RETURN }, { ARROW_STEP }, { PARKED_ROW, wayThroughYard },
-  { LIFE_NODES, LIFE_NODE_KIND, LIFE_PROJECT_BOARD, LIFE_SENIOR, LIFE_WORKBENCH, pushedOutOfProps },
+  { LIFE_NODES, LIFE_NODE_KIND, LIFE_PROJECT_BOARD, LIFE_SENIOR, LIFE_WORKBENCH, pushedOffSenior, pushedOutOfProps },
   { PLAYER_ORIGIN_Y, WALK_SHAPE }, { outsideRenderedCorridors }, { ownGroundHeight }, { SEAT_ANCHORS }, { getPlaceZoneAt },
   { LIFE_STEP, step: makeStep }, { placeOfStep, wayTo }, { cameraSafeFraction, canOccupy, moveAroundObstacles },
   { MAIN2_GUIDE_NPC }, { MAIN_GATE_GUESTBOOK }, { MAIN_GATE_CAMPUS_BIKE }, { FISHING_SPOTS }
@@ -120,4 +120,15 @@ test('the steps of an errand know their place outside, in the lobby and in the r
   assert.equal(name(LIFE_STEP.PLACE, {}, 'ROOM_PERSONAL_BASIC'), null);
   state.milestones = {};
   assert.equal(name(LIFE_STEP.PLACE, { quest: 'Q1' }, 'ROOM_PERSONAL_BASIC'), null, 'a cushion goes anywhere');
+});
+
+test('nobody stands in the senior: one is moved straight back, still near enough to talk', () => {
+  const radius = WALK_SHAPE.radius, { room, reach } = LIFE_SENIOR;
+  assert.equal(pushedOffSenior({ x: spot.x + room + radius, z: spot.z }, radius), null);
+  for (const [dx, dz] of [[0, 0], [.2, 0], [-.1, .3], [0, -.6]]) {
+    const free = pushedOffSenior({ x: spot.x + dx, z: spot.z + dz }, radius), distance = flat(free, spot);
+    assert.ok(Math.abs(distance - room - radius) < 1e-9 && distance < reach, `${dx}, ${dz}`);
+    if (dx || dz) assert.ok(Math.abs((free.x - spot.x) * dz - (free.z - spot.z) * dx) < 1e-9, 'the way one came');
+    assert.equal(pushedOffSenior({ x: free.x + (free.x - spot.x) * 1e-9, z: free.z + (free.z - spot.z) * 1e-9 }, radius), null);
+  }
 });

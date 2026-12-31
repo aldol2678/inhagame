@@ -24,13 +24,14 @@ import { installSyntheticHousingAuthority } from "./housing-synthetic-authority.
 const name = process.argv[2] ?? "phone", mobile = name === "phone", signedIn = name === "account";
 assert.ok(["phone", "pc", "account"].includes(name), "phone, pc or account");
 // The optional "frame" round shares the same controls, camera steering and offline World.
+const rpg = process.argv[3]?.startsWith("rpg") ? process.argv[3] : null; // the rounds of life-loop-rpg-smoke.mjs
 const frame = process.argv[3] === "frame", classic = frame && process.argv[4] === "classic";
 const beforeWorld = frame && !classic ? process.env.LIFE_LOOP_BEFORE : undefined;
 const ui = process.env.LIFE_LOOP_UI ?? "";
 assert.ok(["", "phone", "hud"].includes(ui), "LIFE_LOOP_UI is phone or hud");
 const STEP_MS = 60_000; // software rendering draws a few pictures a second
 const viewport = { phone: { width: 390, height: 844 }, pc: { width: 1280, height: 720 }, account: { width: 960, height: 600 } }[name];
-const world = new URL("../../", import.meta.url), out = fileURLToPath(new URL(`../../test-results/life-loop/${name}${beforeWorld ? "-before" : classic ? "-classic" : frame ? "-frame" : ""}${ui && `-${ui}`}/`, world));
+const world = new URL("../../", import.meta.url), out = fileURLToPath(new URL(`../../test-results/life-loop/${name}${beforeWorld ? "-before" : classic ? "-classic" : frame ? "-frame" : rpg ? `-${rpg}` : ""}${ui && `-${ui}`}/`, world));
 await mkdir(out, { recursive: true });
 
 const smoke = await startSmoke({ worldRoot: beforeWorld, chromiumArgs, viewport, contextOptions: { deviceScaleFactor: Number(process.env.LIFE_LOOP_SCALE ?? 1), ...(mobile ? { hasTouch: true, isMobile: true } : {}) } });
@@ -76,7 +77,7 @@ try {
   // run. Steps without a picture have a null file and cannot count as captures.
   const shots = process.env.LIFE_LOOP_SHOTS && new RegExp(process.env.LIFE_LOOP_SHOTS);
   async function photo(title) {
-    if (frame && !beforeWorld && !mobile && title !== "failure") {
+    if ((frame || rpg) && !beforeWorld && !mobile && title !== "failure") {
       const clear = await page.evaluate(() => {
         const hint = document.getElementById("pointer-lock-hint").getClientRects()[0];
         const action = document.getElementById("context-action").getClientRects()[0];
@@ -113,10 +114,16 @@ try {
     down = type !== "touchEnd" && type !== "touchCancel";
     await touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(({ x, y }, id) => ({ x, y, id })) });
   };
+  let stick = null;
   async function walking(on) {
     if (!mobile) return page.keyboard[on ? "down" : "up"]("w");
-    if (!on) return fingers("touchEnd");
-    const stick = await middle("#joystick");
+    if (!on) {
+      // The thumb comes to rest before it lifts. Chromium takes a flick of the stick for a fling and swallows the
+      // next tap on any button; that holds for the whole campus and is written down in docs/qa/life-rpg/README.md.
+      if (down && stick) { await fingers("touchMove", stick); await page.waitForTimeout(80); }
+      return fingers("touchEnd");
+    }
+    stick = await middle("#joystick");
     await fingers("touchStart", stick); await fingers("touchMove", { x: stick.x, y: stick.y - stick.height * .45 });
   }
   async function walkTo(x, z, near) {
@@ -202,7 +209,7 @@ try {
   }
 
   // ---- other screens -------------------------------------------------------------------------------------
-  const SCREENS = mobile ? [[320, 640], [390, 844], [844, 390], [768, 1024]] : [[1280, 720], [900, 480]];
+  const SCREENS = rpg ? mobile ? [[320, 568], [390, 844], [844, 390]] : [[1280, 720], [900, 480]] : mobile ? [[320, 640], [390, 844], [844, 390], [768, 1024]] : [[1280, 720], [900, 480]];
   /** Every control can be touched in its middle, lies on the screen, and ours lie on nobody else's. */
   async function screens(state, ours, others) {
     for (const [width, height] of SCREENS) {
@@ -501,7 +508,16 @@ try {
   await open(() => page.goto(`${smoke.origin}/campus/?life=loop${classic ? "" : "&look=anime"}&envTime=day&envWeather=clear${ui && `&campusUi=${ui}&campusWalk=1`}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT_MS }));
   if (!mobile) await page.mouse.click(viewport.width / 2, viewport.height * .42);
   const opened = requests.length;
-  if (frame) {
+  if (rpg) {
+    const { playRpg } = await import(rpg === "rpg" ? "./life-loop-rpg-round.mjs" : "./life-loop-rpg-edges.mjs");
+    try {
+      await playRpg({ page, mobile, context: smoke.context, origin: smoke.origin, open, reload: () => open(() => page.reload({ waitUntil: "domcontentloaded", timeout: TIMEOUT_MS })), result, info, until, photo, screens, fingers, middle, walking, walkTo, followArrow,
+        press, hold, holding, offered, look, arrive, openBag, closePanel, sharp, confirm, completeHarvest, gather });
+    } catch (error) {
+      await photo("failure").catch(() => {});
+      throw error;
+    }
+  } else if (frame) {
     const { playFrames } = await import("./life-loop-frame-round.mjs");
     try {
       await playFrames({ page, mobile, classic, beforeWorld, open, result, info, until, photo, fingers, middle, walking, walkTo, followArrow,

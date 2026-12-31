@@ -23,7 +23,7 @@ import { createLifeLoopChip } from "./life-loop-chip.js";
 import { createLifeLoopGathering, nearestNode } from "./life-loop-gathering.js";
 import { createLifeLoopMarks } from "./life-loop-marks.js";
 import { createLifeLoopPanel, LIFE_PANEL_OWNER_ID } from "./life-loop-panel.js";
-import { LIFE_PROJECT_BOARD, LIFE_SENIOR, LIFE_WORKBENCH, pushedOutOfProps } from "./life-loop-places.js";
+import { LIFE_PROJECT_BOARD, LIFE_SENIOR, LIFE_WORKBENCH, pushedOffSenior, pushedOutOfProps } from "./life-loop-places.js";
 import { LIFE_STEP, projectProgress } from "./life-loop-progress.js";
 import { createLifeLoopStore } from "./life-loop-store.js";
 import { claimLifeLoopSession, LIFE_LOOP_SESSION_NOTICE } from "./life-loop-session.js";
@@ -238,7 +238,7 @@ function startLifeLoopRuntime({
     if (elsewhere() || photoMode.active || lobbyWorld.active || lobbyTransition.active || cinematic.active) return;
     const position = player.getLocalPosition();
     if (position.y - PLAYER_ORIGIN_Y - groundAt(position.x, position.z) > PROP_HEIGHT) return;
-    const free = pushedOutOfProps(position, controller.mounted ? MOUNT_SHAPE.radius : WALK_SHAPE.radius);
+    const { radius } = controller.mounted ? MOUNT_SHAPE : WALK_SHAPE, free = pushedOutOfProps(position, radius) ?? pushedOffSenior(position, radius);
     if (!free) return;
     player.setLocalPosition(free.x, position.y, free.z);
     orbit.apply(player.getLocalPosition(), character.eyeHeight);

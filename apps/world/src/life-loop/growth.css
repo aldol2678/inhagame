@@ -57,7 +57,7 @@
 .life-stamp { display: inline-block; margin: 8px 0 0; padding: 4px 12px; border: 2px solid #ffb86b; border-radius: 999px; color: #ffcf96; font-size: 12.5px; font-weight: 850; transform: rotate(-2deg); }
 .life-speech { position: relative; margin: 0 0 10px; padding: 11px 13px; border-radius: 14px 14px 14px 4px; background: #eef7ff; color: #14293a; font-size: 14px; font-weight: 600; line-height: 1.5; }
 .life-dailies { display: grid; gap: 7px; }
-.life-daily { grid-template-columns: 30px minmax(0, 1fr); align-items: center; min-height: 58px; padding: 8px 10px; justify-items: start; text-align: left; }
+.life-dailies .life-daily { grid-template-columns: 30px minmax(0, 1fr); align-items: center; min-height: 58px; padding: 8px 10px; justify-items: start; text-align: left; }
 .life-daily-words { display: grid; gap: 1px; }
 .life-senior-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 12px; flex: none; }
 .life-panel .life-senior-actions .life-confirm { margin: 0; padding-inline: 8px; }
@@ -65,6 +65,10 @@
 .life-panel .life-later { min-width: 96px; padding: 4px 12px; }
 .life-panel .life-later::before { content: none; }
 .life-goals:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The picture alone fills a wide window: one row, so that no choice hides below its edge. */
+@media (min-width: 641px) and (min-height: 501px) {
+  .life-panel:has(.life-exhibit) .life-goals:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .life-technique[data-fresh] { animation: life-learned .5s ease-out both; }

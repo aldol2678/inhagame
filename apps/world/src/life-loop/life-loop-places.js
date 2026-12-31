@@ -54,8 +54,8 @@ export const LIFE_PROJECT_BOARD = prop("life-project-board", 38.5, -82.4, 1.7, 1
 export const LIFE_YARD_SIGN = prop("life-yard-sign", 28.6, -81.5, .5, .12, 0);
 export const LIFE_SOLID_PROPS = Object.freeze([LIFE_WORKBENCH, LIFE_PROJECT_BOARD, LIFE_YARD_SIGN]);
 /** Who hands out the errands: on the open square west of the main gate, off its walk and roads, in sight of whoever
- * arrives. Not solid, like every other character of the campus. */
-export const LIFE_SENIOR = Object.freeze({ id: "life-senior", name: "생활동아리 선배", position: at(-10.75, -90.5), yaw: 125, reach: 2.2, release: 3.6 });
+ * arrives. Nobody can stand within `room`: whoever talks to somebody wants to see them. */
+export const LIFE_SENIOR = Object.freeze({ id: "life-senior", name: "생활동아리 선배", position: at(-10.75, -90.5), yaw: 125, room: .5, reach: 2.2, release: 3.6 });
 /** Middle of the yard and how far from it anything of the yard is worth drawing. */
 export const LIFE_YARD = Object.freeze({ center: at(40, -78), radius: 60 });
 
@@ -73,4 +73,11 @@ export function pushedOutOfProps({ x, z }, radius, props = LIFE_SOLID_PROPS) {
     moved = true;
   }
   return moved ? { x, z } : null;
+}
+/** The same for the senior, a circle: straight back the way one came, null when there is room between the two. */
+export function pushedOffSenior({ x, z }, radius, { position, room, yaw } = LIFE_SENIOR) {
+  const dx = x - position.x, dz = z - position.z, distance = Math.hypot(dx, dz), least = room + radius;
+  if (distance >= least) return null;
+  const [ux, uz] = distance > 1e-3 ? [dx / distance, dz / distance] : [Math.sin(yaw * Math.PI / 180), Math.cos(yaw * Math.PI / 180)];
+  return { x: position.x + ux * least, z: position.z + uz * least };
 }
