@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { mergeBiryongSnapshots } from "../../src/biryong/biryong-state.js";
 
 const worker = fileURLToPath(new URL("..", import.meta.url));
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".wasm": "application/wasm" };
@@ -26,6 +27,7 @@ export async function startLocalStack({ port = 0, site = false, liveEnabled = "1
   if (site) execFileSync(process.execPath, [join(worker, "../scripts/build-cloudflare-live.mjs"), root], { stdio: "pipe" });
 
   const accounts = new Map(); // device session id → { userId, nickname, banned?, blocked? }
+  const biryong = new Map(); // Progress belongs to the synthetic account, even across several devices.
   const calls = [];
   const state = { apiDown: false };
   const json = (body, status = 200) => Response.json(body, { status });
@@ -36,9 +38,18 @@ export async function startLocalStack({ port = 0, site = false, liveEnabled = "1
     const account = accounts.get(request.headers.get("X-Session-Id"));
     if (pathname === "/api/auth/firebase/me") return account ? json({ guest: account.guest === true, profileUserId: account.userId }) : json({ error: "AUTH_REQUIRED" }, 401);
     if (pathname === "/api/world-time") return json({ now: Date.now() });
-    if (!["/api/world-profile", "/api/world-social"].includes(pathname)) return json({ error: "NOT_FOUND" }, 404);
+    if (!["/api/world-profile", "/api/world-social", "/api/world-biryong-progress"].includes(pathname)) return json({ error: "NOT_FOUND" }, 404);
     if (!account) return json({ error: "AUTH_REQUIRED" }, 401);
     if (account.banned || !account.nickname) return json({ error: "PROFILE_REQUIRED" }, 409);
+    if (pathname === "/api/world-biryong-progress") {
+      if (request.method === "GET") return json(biryong.get(account.userId) ?? null);
+      if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+      const { progress } = await request.json().catch(() => null) ?? {};
+      if (!progress || typeof progress !== "object" || Array.isArray(progress)) return json({ error: "BAD_PROGRESS" }, 400);
+      const merged = mergeBiryongSnapshots(biryong.get(account.userId), progress);
+      biryong.set(account.userId, merged);
+      return json(merged);
+    }
     if (pathname === "/api/world-profile") return json({ profile: { nickname: account.nickname }, achievements: [] });
     return json({ friends: [], incoming: [], outgoing: [], blocked: (account.blocked ?? []).map((userId) => ({ userId })) });
   };
