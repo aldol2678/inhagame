@@ -9,3 +9,4 @@ import "../live-worker/tests/winter-match.test.mjs";
 import "../live-worker/tests/winter-sled.test.mjs";
 import "../live-worker/tests/winter-festival.test.mjs";
 import "../live-worker/tests/winter-rehearsal.test.mjs";
+import "../live-worker/tests/campus-snow.test.mjs";

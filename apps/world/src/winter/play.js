@@ -6,12 +6,13 @@ import { createPractice, practiceMenu } from './practice.js';
 import { enterMatch, matchMenu } from './matches.js';
 import { craftingMenu } from './crafting.js';
 import { createSnowModels } from './snow-models.js';
+import { bindCampusPlay } from './campus-play.js';
 
-export function bindWinterPlay({ app, root, online, player, controller, inputFocus, doc, outside, available, getCameraYaw = () => 0 }) {
+export function bindWinterPlay({ app, root, online, player, controller, inputFocus, doc, outside, available, orbit, conflict = () => '', getCameraYaw = () => 0 }) {
   if (!online?.switchChannel) return;
   let view, models, festivalModels, session, open = false, menuKey = '';
   let soloMenu, tab = 'craft', matchView, practice, lastTick, joining = false;
-  let together = false, lastDenial;
+  let together = false, lastDenial, campus;
   function leave() {
     if (joining || (matchView && !practice && !matchView.watching)) online.transport?.sendWinter?.(session, { op: 'leave' });
     matchView?.destroy();
@@ -28,12 +29,12 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
   function mount() {
     const css = doc.createElement('link');
     css.rel = 'stylesheet';
-    css.href = new URL('./play.css?v=6', import.meta.url).href;
+    css.href = new URL('./play.css?v=7', import.meta.url).href;
     doc.head.append(css);
     const hud = doc.createElement('section');
     hud.id = 'winter-play';
     hud.setAttribute('aria-label', '겨울 놀이터');
-    const toggle = button('❄ 눈놀이', () => { open = !open; });
+    const toggle = button('❄ 눈놀이', () => { campus?.resetInput(); open = !open; });
     toggle.setAttribute('aria-controls', 'winter-panel');
     const panel = doc.createElement('div');
     panel.id = 'winter-panel';
@@ -67,6 +68,9 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
       hud.addEventListener(event, e => e.stopPropagation());
     }
     doc.body.append(hud);
+    if (orbit) campus = bindCampusPlay({ doc, online, app, root, orbit, controller, player, outside,
+      available, conflict, menuOpen: () => open, closeMenu() { open = false; },
+      busy: () => joining || !!matchView });
     return { hud, toggle, panel, tabs, hint, album, actions, guide, css };
   }
 
@@ -87,7 +91,10 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
 
   function update(dt) {
     if (online.channel !== 'winter' || !outside() || winterPlayEnded(doc)) {
-      if (session || view && !view.hud.hidden) clear();
+      if (view && (session || !view.hud.hidden || controller.onSled)) {
+        campus?.clear();
+        clear();
+      }
       return;
     }
     const transport = online.transport;
@@ -111,10 +118,12 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
     festivalModels?.update(festival.giant, festival.crystals, dt);
 
     view ??= mount();
+    campus?.update(session, local, now);
     const denial = session?.denial;
     if (joining && denial?.join && denial !== lastDenial) joining = false;
     const error = denial && now - denial.at < 2200 ? denial.text : '';
     const startView = (watching, solo) => {
+      campus?.stopFight();
       const target = session;
       if (solo) {
         practice = createPractice(solo, session.sid, online.userId);
@@ -145,7 +154,8 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
       matchView.update(session.match, dt, error, now - session.matchReceived);
       return;
     }
-    const show = available() && !controller.mounted;
+    const blocked = conflict() || (controller.mounted && !controller.onSled ? '다른 탈것에서 먼저 내려 주세요.' : '');
+    const show = available() || (blocked && inputFocus.can("WORLD_ACTION"));
     view.hud.hidden = !show;
     if (!show) return;
     view.panel.hidden = !open;
@@ -169,13 +179,14 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
     view.album.hidden = !book;
     if (book) drawAlbum(doc, view.album, session?.album);
     const waiting = online.isGuest ? '로그인하면 눈놀이에 참여할 수 있어요.' :
-      !scene ? '겨울 채널 연결을 기다리고 있어요.' :
-      !controller.grounded ? '땅에 내려오면 눈을 뭉칠 수 있어요.' : '';
+      blocked || (!scene ? '겨울 채널 연결을 기다리고 있어요.' :
+      !controller.grounded ? '땅에 내려오면 눈을 뭉칠 수 있어요.' : '');
     const held = objects.some(o => o.holder === session?.sid);
     let menu;
     const closed = winterAdmissionClosed(doc);
     if (waiting) menu = { hint: waiting, actions: [] };
     else if (joining) menu = { hint: '참여 요청 중…', actions: [['대기 취소', { op: 'leave' }]] };
+    else if (controller.onSled) menu = { hint: '이동으로 밀고 방향 전환 · 제동은 길게 눌러요.\n눈을 던지거나 만들려면 내려 주세요.', actions: [] };
     else if (book || tab === 'festival') menu = festivalMenu(festival, session.album, held, book, local, yaw);
     else if (tab === 'match' || tab === 'sled') {
       menu = matchMenu(session.match, held, tab);
@@ -196,6 +207,23 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
         menu.actions.push(...practiceMenu('sled').actions, ...practiceMenu('match').actions);
       }
     }
+    if (campus && !waiting && !joining && !held && (!book && tab !== 'festival' || controller.onSled)) {
+      const quick = campus.actions();
+      if (quick.length) {
+        // Keep the existing arena shortcuts, distinguishing them from boarding here.
+        for (const action of menu.actions) {
+          if (action[1].mode === 'ride') action[0] = '썰매 경주 연습';
+          if (action[1].op === 'pack') action[0] = '눈사람용 눈 뭉치기';
+        }
+        menu.actions.unshift(...quick);
+        if (!controller.onSled) {
+          menu.hint = tab === 'craft' ? (menu.actions.some(([, input]) => input.op === 'take') ?
+            menu.hint : '캠퍼스에서 바로 놀아요 · 눈싸움은 참여한 사람끼리만!') :
+            tab === 'match' ? '캠퍼스에서는 눈을 눌러 뭉치고 끌어 조준해요.\n아래는 연습과 정식 경기예요.' :
+              '캠퍼스에서는 이동으로 밀고 제동으로 멈춰요.\n아래는 연습과 정식 경기예요.';
+        }
+      } else if (!closed && scene.campus !== 1) menu.hint = '이 서버는 캠퍼스 눈놀이를 지원하지 않아요.';
+    }
     const { hint, actions } = menu;
     const text = error || hint;
     if (view.hint.textContent !== text) view.hint.textContent = text;
@@ -205,8 +233,10 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
     const target = session;
     view.actions.replaceChildren(...actions.map(([label, input, selected, crystal]) => {
       const b = button(label, () => {
-        if (matchView || !open || !outside() || !available() || controller.mounted || !controller.grounded ||
+        if (matchView || !open || !outside() || !available() ||
             target !== online.transport?.winter || key !== menuKey) return;
+        if (input.op.startsWith('campus-')) return campus.act(input);
+        if (controller.mounted || !controller.grounded) return;
         if (input.op === 'album' || input.op === 'festival') {
           together = false;
           tab = input.op;
@@ -227,6 +257,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
           return startView(true);
         }
         if (input.op === 'join') {
+          campus?.stopFight();
           lastDenial = target.denial;
           joining = transport.sendWinter(target, input);
           return;
@@ -250,6 +281,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
   app.once('destroy', () => {
     app.off('update', update);
     clear();
+    campus?.destroy();
     view?.hud.remove();
     view?.css.remove();
   });
