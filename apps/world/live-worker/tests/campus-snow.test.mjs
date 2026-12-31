@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { SnapshotInterpolator } from "../../src/network/interpolation.js";
 import { encodePose } from "../../src/network/protocol.js";
 import { ownGroundHeight } from "../../src/roadview-layout.js";
 import { PLAYER_ORIGIN_Y } from "../../src/player-dimensions.js";
@@ -93,6 +94,101 @@ test("W04 empty ground and a moving person who steps clear remain misses", () =>
   tick(room);
   assert.equal(impact(b).hit, null);
   assert.ok(impact(b).at.x > 6);
+});
+
+// At 12 units/s even 250 ms separates samples by three units. Compare to
+// the same timeline that remote avatars render, in the thrower's clock.
+function crossing({ z = -33.55, vz = 12, interval = 250, late = false } = {}) {
+  const { room, a, b } = pair(), c = room.join("observer");
+  const path = new SnapshotInterpolator({ delayMs: 600, snapDistanceM: 20 });
+  const start = room.clock.t;
+  const slide = (at, position, speed) => {
+    room.clock.t = start + at;
+    move(room, a, 6, position, { anim: "fly", mount: "sled", vz: speed });
+    path.push(a.attachment.pose, at);
+  };
+  slide(0, z - .012 * interval, 12);
+  room.clock.t = start + interval - 250;
+  shoot(room, b, aim);
+  slide(interval, z, vz);
+  if (late) slide(interval + 250, z + vz * .25, vz);
+  return { room, a, b, c, path, start };
+}
+
+test("W04 fast crossing uses the rendered rider's sweep, including a late timer and live send interval", () => {
+  for (const options of [{}, { interval: 500 }, { interval: 550 }, { late: true }]) {
+    const { room, a, b, c, path, start } = crossing(options);
+    tick(room);
+    const result = impact(b);
+    assert.equal(result.hit, a.attachment.sid);
+    assert.deepEqual(a.of("campus-impact"), [result]);
+    assert.deepEqual(c.of("campus-impact"), [result]);
+    const shown = path.sample(result.now - start);
+    assert.ok(Math.abs(Math.hypot(result.at.x - shown.x, result.at.z - shown.z) - .39) < .01);
+    assert.ok(Math.abs(result.at.z - a.attachment.pose.z) > .39, "latest static position alone would miss");
+  }
+});
+
+test("W04 fast crossing between two clear endpoints still produces one contact", () => {
+  const { room, a, b, path } = crossing({ z: -32.94 });
+  const [shot] = b.of("campus-shot");
+  for (const t of [320, 360]) {
+    const ball = snowPosition(shot, t), rider = path.sample(t);
+    assert.ok(Math.hypot(ball.x - rider.x, ball.z - rider.z) > .39);
+  }
+  tick(room, 110);
+  assert.equal(impact(a).hit, a.attachment.sid);
+  assert.ok(impact(a).now > shot.now + 320 && impact(a).now < shot.now + 360);
+});
+
+test("W04 W05 confirmed stop, reversal, passing clear, outlier speed and withdrawal never leave a trailing hit", () => {
+  for (const options of [{ vz: 0 }, { vz: -12 }, { z: -32.88 }, { vz: 100 }, { off: true }, { block: true }]) {
+    const { room, a, b } = crossing(options);
+    if (options.off) consent(room, a, false, 2);
+    if (options.block) room.say(a, { t: "block", u: b.attachment.userId });
+    tick(room);
+    assert.equal(impact(b).hit, null, JSON.stringify(options));
+    assert.equal(b.of("campus-impact").length, 1);
+  }
+});
+
+test("W04 delayed callbacks reconstruct a 550ms crossing but never bridge lost or impossible updates", () => {
+  for (const [gap, shift, expected] of [[550, 6.6, true], [900, 10.8, false], [550, 8.5, false]]) {
+    const { room, a, b } = pair();
+    const sliding = { anim: "fly", mount: "sled", vz: 12 };
+    // Each line, if connected, would cross the throw after 287 ms + the
+    // 60 ms render delay. Only the first pair has a plausible time and speed.
+    const begin = -33 - shift * 287 / gap;
+    move(room, a, 6, begin, sliding);
+    shoot(room, b, aim);
+    room.clock.t += gap;
+    move(room, a, 6, begin + shift, sliding);
+    tick(room, 0);
+    assert.equal(impact(b).hit, expected ? a.attachment.sid : null, "gap=" + gap + ", shift=" + shift);
+  }
+});
+
+test("W04 without further updates prediction stops at both the distance and time caps", () => {
+  for (const [z, vz, lag] of [[-36.44, 12, 0], [-34.2, 1.5, 500]]) {
+    const { room, a, b } = pair();
+    move(room, a, 6, z, { anim: "fly", mount: "sled", vz });
+    room.clock.t += lag;
+    shoot(room, b, aim);
+    tick(room);
+    assert.equal(impact(b).hit, null);
+  }
+});
+
+test("W04 the real main-gate wall also protects a rider projected toward its near side", () => {
+  const room = winter("AREA_MAIN_GATE"), a = room.join("target"), b = room.join("thrower");
+  move(room, a, -14, -82.4, { anim: "fly", mount: "sled", vz: -13 });
+  move(room, b, -14, -85, { yaw: 0 });
+  consent(room, a, true);
+  consent(room, b, true);
+  shoot(room, b, { x: -14, y: .6, z: -79 });
+  tick(room);
+  assert.equal(impact(a).hit, null);
+  assert.ok(Math.abs(impact(a).at.z + 82.96) < .2);
 });
 
 test("W04 real main-gate wall blocks a camera looking past it, including the shoulder-to-hand segment", () => {

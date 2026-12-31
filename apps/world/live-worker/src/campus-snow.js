@@ -5,6 +5,7 @@ import { station4Plan, stationSolids } from "../../src/anime-canal/station-plan.
 import { addedSolids, keptSolids, raisedWalk } from "../../src/anime-canal/solids.js";
 import { OBSTACLES } from "../../src/campus-layout.js";
 import { insideCanal, overPondWater } from "../../src/landmark-detail-layout.js";
+import { SLED_DELAY_MS, SLED_SAMPLE_MAX_SPEED, SnapshotInterpolator } from "../../src/network/interpolation.js";
 import { getPlaceZoneAt } from "../../src/place-zone-registry.js";
 import { PLAYER_ORIGIN_Y } from "../../src/player-dimensions.js";
 import { ownGroundHeight } from "../../src/roadview-layout.js";
@@ -16,6 +17,7 @@ import {
 const STEP_MS = 40;
 const MAX_FLIGHTS = 16;
 const MAX_POSE_AGE = 8000;
+const MAX_RIDE_GAP = 750; // Public 500 ms send interval plus frame/network jitter.
 const ON_FOOT = new Set(["idle", "walk", "run"]);
 const BAD_INPUT = "눈싸움 조작을 다시 확인해 주세요.";
 const BAD_POSITION = "같은 겨울 구역의 야외 지면에서 다시 시도해 주세요.";
@@ -48,9 +50,20 @@ function coverAlong(shot, look) {
   return { cover: cameraObstaclesNear(between(start, end, .5), reach, solids), ground };
 }
 
+// A rendered rider can be just ahead of the last accepted position. Require
+// sight of both positions and never extend a trajectory through cover.
+function shielded(point, centre, reported, look, cover, ground) {
+  if (firstCover(point, centre, cover, ground, 0) <= 1) return true;
+  if (!reported) return false;
+  const radius = Math.hypot(point.x - reported.x, point.z - reported.z) + 1;
+  const near = cameraObstaclesNear(point, radius, layout(look).solids);
+  return firstCover(point, reported, near, ground, 0) <= 1 ||
+    firstCover(centre, reported, near, ground, 0) <= 1;
+}
+
 // A player behind cover in their own layout stays safe. Only test this
 // alternative path for a potential hit, never on behalf of bystanders.
-function sheltered(flight, look, at, point, centre) {
+function sheltered(flight, look, at, point, centre, reported) {
   const { shot, chest } = flight;
   const { cover, ground } = coverAlong(shot, look);
   let prev = shot.origin;
@@ -61,7 +74,7 @@ function sheltered(flight, look, at, point, centre) {
     prev = next;
   }
   return firstCover(prev, point, cover, ground) <= 1 ||
-    firstCover(point, centre, cover, ground, 0) <= 1;
+    shielded(point, centre, reported, look, cover, ground);
 }
 const checked = new WeakMap();
 function zoneAtFeet(pose) {
@@ -102,11 +115,62 @@ function validPose(member, now) {
   return member.pose && member.poseAt >= now - MAX_POSE_AGE && zoneAtFeet(member.pose) === member.zone;
 }
 
+// Keep only the receiver's bounded sample window. Keys are immutable accepted
+// poses. Teleport, dismount, hibernation and socket replacement all start fresh.
+const rides = new WeakMap();
+function ride(member) {
+  let track = rides.get(member.pose);
+  if (!track || track.consent !== member.consent) {
+    track = { consent: member.consent, path: new SnapshotInterpolator() };
+    track.path.push(member.pose, member.poseAt);
+    rides.set(member.pose, track);
+  }
+  return track;
+}
+
+// Sweep in the rider's frame, keeping the original projectile in world space
+// for ordering, cover and the network impact. No enlarged or trailing hit box.
+function riderContact(path, from, to, start, end) {
+  // Split at velocity changes, including a reversal and the prediction limit.
+  // If history reset during this step, never sweep across the discontinuity.
+  let at = Math.max(start, path.buffer[0].t);
+  const stop = path.latest.t + SLED_DELAY_MS + path.latest.horizonMs;
+  while (at < end) {
+    let until = stop > at ? Math.min(stop, end) : end;
+    for (let i = path.buffer.length - 1; i >= 0; i--) {
+      const change = path.buffer[i].t + SLED_DELAY_MS;
+      if (change <= at) break;
+      until = Math.min(until, change);
+    }
+    const lo = (at - start) / (end - start), hi = (until - start) / (end - start);
+    const a = path.sample(at), b = path.sample(until);
+    const ball = hi === 1 ? to : between(from, to, hi);
+    const relative = { x: ball.x + a.x - b.x, y: ball.y + a.y - b.y, z: ball.z + a.z - b.z };
+    const t = bodyFraction(lo ? between(from, to, lo) : from, relative, a);
+    if (t <= 1) return lo + (hi - lo) * t;
+    at = until;
+  }
+  return Infinity;
+}
+
 export class CampusSnow {
   constructor({ members, now, randomId, schedule, save, send, busy, rehearsal }) {
     Object.assign(this, { members, now, randomId, schedule, save, send, busy, rehearsal });
     this.flights = new Set();
     this.cooldowns = new Map();
+  }
+
+  // Called only after sequence/rate validation. Never interpolate a stale
+  // interval, a discontinuity, or positions from another area or opt-in.
+  observePose(member, pose, now) {
+    if (!member.consent || pose.mount !== "sled" || member.pose?.mount !== "sled") return;
+    const dt = now - member.poseAt;
+    if (!(dt > 0 && dt <= MAX_RIDE_GAP) ||
+        Math.hypot(pose.x - member.pose.x, pose.z - member.pose.z) > SLED_SAMPLE_MAX_SPEED * dt / 1000 + .15 ||
+        zoneAtFeet(member.pose) !== member.zone || zoneAtFeet(pose) !== member.zone) return;
+    const track = ride(member);
+    track.path.push(pose, now);
+    rides.set(pose, track);
   }
 
   command(ws, member, message, now) {
@@ -199,15 +263,20 @@ export class CampusSnow {
             other.consent !== consent || !visible(shooter, other) ||
             !validPose(other, now) || !(ON_FOOT.has(other.pose.anim) || other.pose.mount === "sled") ||
             this.busy(other, now)) continue;
-        const t = bodyFraction(from, to, other.pose);
+        const path = other.pose.mount === "sled" ? ride(other).path : null;
+        const t = path ? riderContact(path, from, to, shot.now + flight.age, shot.now + next)
+          : bodyFraction(from, to, other.pose);
         if (t < first) {
+          const elapsed = flight.age + t * (next - flight.age);
           const point = between(from, to, t);
-          // A capsule may just protrude through a thin wall. Require an
-          // unobstructed last segment up to the person's centre as well.
-          const centre = { ...other.pose, y: point.y };
-          if (firstCover(point, centre, cover, ground, 0) <= 1) continue;
+          const pose = path ? path.sample(shot.now + elapsed) : other.pose;
+          const moved = pose.x !== other.pose.x || pose.z !== other.pose.z;
+          if (moved && zoneAtFeet(pose) !== other.zone) continue;
+          const centre = { x: pose.x, y: point.y, z: pose.z };
+          const reported = moved ? { x: other.pose.x, y: point.y, z: other.pose.z } : null;
+          if (shielded(point, centre, reported, flight.look, cover, ground)) continue;
           const look = other.snowLook ?? "legacy";
-          if (look !== flight.look && sheltered(flight, look, flight.age + t * (next - flight.age), point, centre)) continue;
+          if (look !== flight.look && sheltered(flight, look, elapsed, point, centre, reported)) continue;
           first = t;
           target = other;
         }

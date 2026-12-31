@@ -293,6 +293,7 @@ export class ZoneRoomCore {
     // Do not let delayed pre-dismount packets replace the snapshot for a reconnect.
     if (member.pose && result.pose.seq <= member.pose.seq) return;
     if (!member.winter && result.pose.mount === "sled") return;
+    if (member.winter) this.campus.observePose(member, result.pose, now);
     this.#save(ws, { ...member, pose: result.pose, poseAt: now });
     this.#broadcast(member, { t: "pose", sid: member.sid, p: poseForWire(result.pose) });
     if (member.winter) this.winter.move(member.sid, result.pose, now);
