@@ -7,6 +7,7 @@
 // The player is put next to the plant, and the World runs on its own lowest graphics setting: a hold ends by itself
 // when two frames lie more than 1.5 seconds apart (harvest-attempt.js), which software drawing at full size can reach.
 // Offline as in every smoke (harness.mjs). result.json goes to test-results/life-loop/two-tabs/.
+import { chromiumArgs, paceSoftwareRenderer } from "./life-loop-software.mjs";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -16,13 +17,15 @@ process.env.WORLD_SMOKE_DISABLE_WEBGPU ??= "1"; process.env.WORLD_SMOKE_BROWSER 
 const KEY = "inhagame.world.life-loop.local.v1", FIBRE = "material.plant_fiber";
 const out = fileURLToPath(new URL("../../test-results/life-loop/two-tabs/", import.meta.url));
 await mkdir(out, { recursive: true });
-const smoke = await startSmoke({ viewport: { width: 640, height: 400 } });
+const smoke = await startSmoke({ chromiumArgs, viewport: { width: 640, height: 400 } });
+await paceSoftwareRenderer(smoke.context, smoke.origin);
 const result = { steps: [] }, note = (what, details = {}) => { result.steps.push({ what, ...details }); console.log(what, JSON.stringify(details)); };
 
 async function ready(page) {
   await page.waitForFunction(() => window.__INHAGAME_P0__?.getStatus?.().loading?.finished === true, null, { timeout: TIMEOUT_MS });
   await page.waitForFunction(() => window.__INHAGAME_LIFE_LOOP__ || document.getElementById("life-loop-session-notice"), null, { timeout: TIMEOUT_MS });
   await page.evaluate(async () => {
+    window.__LIFE_IDLE__ = window.__LIFE_LOW__;
     const world = window.__INHAGAME_P0__; world.graphics.setPreference("very_low");
     window.__PLANTS__ = (await import("/src/life-loop/life-loop-places.js")).LIFE_NODES.filter(node => node.enabled && node.itemId === "material.plant_fiber");
     window.__GAPS__ = []; let last = null; world.app.on("frameend", () => { const now = performance.now(); if (last !== null) window.__GAPS__.push(now - last); last = now; });

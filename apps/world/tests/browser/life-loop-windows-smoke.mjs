@@ -7,6 +7,7 @@
 // wrote its older ledger over the new one, and the harvest of the closed window was gone. With one writer per browser
 // it cannot happen. Playwright switches the back/forward cache off; here it is on, as it is for people.
 // Offline as in every smoke (harness.mjs). result.json goes to test-results/life-loop/windows/.
+import { chromiumArgs, paceSoftwareRenderer } from "./life-loop-software.mjs";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -16,12 +17,16 @@ process.env.WORLD_SMOKE_DISABLE_WEBGPU ??= "1"; process.env.WORLD_SMOKE_BROWSER 
 const KEY = "inhagame.world.life-loop.local.v1", FIBRE = "material.plant_fiber";
 const out = fileURLToPath(new URL("../../test-results/life-loop/windows/", import.meta.url));
 await mkdir(out, { recursive: true });
-const smoke = await startSmoke({ viewport: { width: 480, height: 320 }, ignoreDefaultArgs: ["--disable-back-forward-cache"] });
+const smoke = await startSmoke({ chromiumArgs, viewport: { width: 480, height: 320 }, ignoreDefaultArgs: ["--disable-back-forward-cache"] });
+await paceSoftwareRenderer(smoke.context, smoke.origin);
 const result = { steps: [] }, note = (what, details = {}) => { result.steps.push({ what, ...details }); console.log(what, JSON.stringify(details)); };
 const url = `${smoke.origin}/campus/?life=loop`;
 
 async function tab() { const page = await smoke.context.newPage(); smoke.watch(page); await page.addInitScript(() => { window.__SHOWS__ = []; addEventListener("pageshow", event => window.__SHOWS__.push(event.persisted)); }); return page; }
-const finished = page => page.waitForFunction(() => window.__INHAGAME_P0__?.getStatus?.().loading?.finished === true, null, { timeout: TIMEOUT_MS });
+const finished = async page => {
+  await page.waitForFunction(() => window.__INHAGAME_P0__?.getStatus?.().loading?.finished === true, null, { timeout: TIMEOUT_MS });
+  if (process.env.LIFE_LOOP_LOW) await page.evaluate(() => { window.__LIFE_IDLE__ = true; });
+};
 /** What the window has become: the writer, or a World that says why it is not. */
 const role = async page => {
   await page.waitForFunction(() => window.__INHAGAME_LIFE_LOOP__ || document.getElementById("life-loop-session-notice"), null, { timeout: TIMEOUT_MS });
