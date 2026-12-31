@@ -4,7 +4,7 @@ import { metersToWorld } from '../world-scale.js';
 
 // Photo Mode camera rig: the single camera-transform authority while Photo Mode is open.
 // It temporarily drives the existing camera entity (no second camera or render target),
-// starts from the exact on-screen pose and never reads or writes the gameplay orbit.
+// normally starts from the on-screen pose and never reads or writes the gameplay orbit.
 // Positions are gameplay world units (1 unit ≈ 2 m); the entity frame mirrors z.
 export const PHOTO_CAMERA_LIMITS = Object.freeze({
   // Travel is bounded around the entry camera: enough to recompose a shot or walk around
@@ -117,7 +117,7 @@ export function createPhotoCameraController({ camera, collision = null, limits =
     return true;
   }
 
-  function begin(snapshot, { subjectBounds = null } = {}) {
+  function begin(snapshot, { subjectBounds = null, lakeView = null } = {}) {
     if (session || !snapshot) return false;
     const { position: p, forward, fov } = snapshot;
     const angles = forward ? photoCameraAngles(forward) : null;
@@ -138,6 +138,23 @@ export function createPhotoCameraController({ camera, collision = null, limits =
       above: Math.max(limits.above, subjectRadius * 2), below: Math.max(limits.below, subjectRadius * 2) } : limits;
     const candidates = collision ? cameraObstaclesNear(center, travel.radius, obstacles) : [];
     let entry = { x: p.x, y: p.y, z: p.z, yaw: angles.yaw, pitch: angles.pitch, fov };
+    // Only an explicit photo walk asks to face the pond. Move within the
+    // existing travel bounds and leave the saved orbit untouched for close().
+    const faceLake = !mounted && lakeView && finite(lakeView.x, lakeView.z) &&
+      Math.hypot(lakeView.x - p.x, lakeView.z - p.z) > .1;
+    if (faceLake) {
+      // Stop short of the centre. Use the same swept camera skin as a manual dolly.
+      const dx = lakeView.x - p.x, dz = lakeView.z - p.z, distance = Math.hypot(dx, dz);
+      const step = Math.max(0, Math.min(travel.radius, 4, distance - 7)) / distance;
+      const to = [p.x + dx * step, p.y, p.z + dz * step];
+      const safe = collision ? cameraSafeFraction([p.x,p.y,p.z], to, obstacles, candidates) : 1;
+      if (safe > SWEEP_BLOCKED && floorAt(p.x + dx * step * safe, p.z + dz * step * safe) <= p.y) {
+        entry.x += dx * step * safe;
+        entry.z += dz * step * safe;
+      }
+      entry.yaw = Math.atan2(-dx, dz);
+      entry.pitch = Math.min(limits.pitch, lakeView.skyline ? .13 : .36);
+    }
     if (mounted) {
       // Conservative sphere framing accounts for the viewport's narrower field of view.
       const distance = framingDistance;
@@ -161,10 +178,10 @@ export function createPhotoCameraController({ camera, collision = null, limits =
       // Ranges always contain the entry pose, so opening never snaps the view.
       pitchLimit: Math.max(limits.pitch, Math.abs(angles.pitch)),
       fovLimits: Object.freeze({ min: Math.min(limits.fov.min, fov), max: Math.max(limits.fov.max, fov) }),
-      // No transform write until something changes: the first photo frame is the play frame.
-      dirty: !!mounted
+      // Ordinary photos retain the play frame until the user moves.
+      dirty: !!(mounted || faceLake)
     };
-    if (mounted) apply();
+    if (session.dirty) apply();
     return true;
   }
   function end() {

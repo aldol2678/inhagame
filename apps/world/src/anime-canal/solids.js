@@ -77,7 +77,7 @@ const bounded = list => list.map(solid => ({ solid, bounds: boundsOf(solid) }));
  * Answers which obstacles stand near a place, the game's own and the added ones, in the game's order. A step of the player looks at
  * every obstacle it is given, today all of the campus; with one list for each cell of the ground it costs a small part of that.
  */
-export function createSolids({ hills = true, solids = addedSolids({ hills }), getPlayerPosition, setPlayerPosition = null }) {
+export function createSolids({ hills = true, raise = null, solids = addedSolids({ hills }), getPlayerPosition, setPlayerPosition = null }) {
   const parts = bounded(solids), owns = new WeakMap();
   let lists = new Map(), left = new Set(), last = null, on = false, stood = false, up = false;
   function near(own, { x, z }, reach = 0) {
@@ -131,8 +131,8 @@ export function createSolids({ hills = true, solids = addedSolids({ hills }), ge
     setActive(active) {
       const { x, y, z } = getPlayerPosition();
       on = active; stood = Math.abs(y - PLAYER_ORIGIN_Y - ownGroundHeight(x, z)) < .02; open(); last = null;
-      setAddedObstacles(active ? near : null);
-      setRaisedGround(active ? raisedWalk({ hills, feet }) : null);
+      setAddedObstacles(active ? near : null, hills);
+      setRaisedGround(active ? raisedWalk({ hills, feet }) : null, active ? raise : null);
       setDetours(active ? points => leadAround(points, { hills }) : null);
       setShownTower(active && hills ? SHOWN_TOWER : null);
       setShownDoors(active && hills ? DOOR_MOVE : null);

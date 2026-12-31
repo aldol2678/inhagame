@@ -1,3 +1,5 @@
+import { bindWinterPlay } from './winter/play.js';
+import { bindWorldChannels } from './ui/world-channels.js';
 import { loadWorldNpcRuntime } from "./runtime/world-npc-startup.js";
 import { updateWorldContextActions, updateWorldFrameReadbacks } from "./runtime/world-frame-readbacks.js";
 import { createWorldDebugStatus } from './runtime/world-debug-status.js';
@@ -92,6 +94,8 @@ import { createCampusExplore } from "./ui/campus-explore.js";
 import { createWalkHud, walkShortcut } from "./ui/campus-walk.js";
 import { createContextActionController } from "./context-action.js";
 import { createRoomPhotoStory } from "./rooms/room-photo-story.js";
+import { createLakeWalk, lakePreview } from "./ui/campus-lake.js";
+import { createLakeView } from "./ui/campus-lake-view.js";
 import { createPhotoMode } from "./photo/photo-mode.js";
 import { createPhotoCapture } from "./photo/photo-capture.js";
 import { createPhotoModePanel } from "./photo/photo-mode-panel.js";
@@ -1386,6 +1390,7 @@ const photoInput = createPhotoInput({
 const photoModePanel = createPhotoModePanel({ mode: photoMode, rig: photoCamera, input: photoInput, fallbackFocus: canvas,
   capture: createPhotoCapture({ app, canvas, mode: photoMode }),
   getCaptureContext: photoBindings.getCaptureContext,
+  beginCapture: context => lakeWalk?.beginCapture(context),
   onCaptured: photoBindings.onCaptured,
   getAlbumLatest: photoBindings.getAlbumLatest,
   onOpenAlbum: photoBindings.onOpenAlbum });
@@ -2535,7 +2540,21 @@ const journal = walkInstalled && navigation && walkSettings.journal
     source: () => campusMapDataSource, guide: () => campusNavigation
   }) : null;
 if (journal) window.addEventListener('pagehide', journal.clear);
+const lakeWalk = walkInstalled && navigation && startupParams.get('campusPhoto') !== '0'
+  ? createLakeWalk({
+    ...walkContext, position: () => player.getLocalPosition(),
+    source: () => campusMapDataSource, guide: () => campusNavigation,
+    busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active),
+    mode: photoMode, view: createLakeView({ doc: document, inputFocus, canvas }),
+    save: (result, context) => smartphone?.capture(result, context),
+    warn: showWorldStatus, finish: explore?.finish, preview: lakePreview(location.hostname)
+  }) : null;
+if (lakeWalk) {
+  window.addEventListener('pagehide', lakeWalk.clear);
+  if (lakePreview(location.hostname)) window.__INHAGAME_LAKE_WALK__ = Object.freeze({ status: lakeWalk.status });
+}
 const stops = walkInstalled ? createCampusStops({
+  lakeWalk,
   onLakeFinish: explore?.finish,
   ...walkContext, doc: document, inputFocus, position: () => player.getLocalPosition(),
   busy: () => Boolean(rooms?.status().busy || biryongRealm?.busy || combatRuntime.active),
@@ -2547,7 +2566,7 @@ const stops = walkInstalled ? createCampusStops({
   guide: setNavigationTarget, camera: () => photoMode.open({ origin: 'POSTCARD' }), warn: showWorldStatus
 }) : null;
 const campusWalk = walkInstalled ? {
-  explore, journal,
+  explore, journal, lakeWalk,
   find: walkSettings.find ? {
     ...walkContext, position: () => player.getLocalPosition(),
     source: () => campusMapDataSource, guide: () => campusNavigation,
@@ -2952,6 +2971,7 @@ app.on("update", (dt) => {
   campusExit(rooms.insideRoom && rooms.currentSpace, pos, orbit.yaw, contextActions.suspended,
     contextActions.active, jeongseokPolicy);
   stops?.sync();
+  lakeWalk?.sync();
   if (!inside && !npcTestMode && !firstPlayerMovement && ((pos.x-spawn.x)**2+(pos.z-spawn.z)**2) > 4) {
     firstPlayerMovement = true;
     // Walking is already working; prioritize the model immediately if a player mounts sooner.
@@ -3003,6 +3023,7 @@ try {
     if (roomFunctionIdentityChanged) {
       explore?.clear();
       journal?.clear();
+      lakeWalk?.clear();
       personalRoomInteraction?.cancelOpen?.();
       rooms?.cancelPending?.();
       inkyungWaterPath.close("ACCOUNT_CHANGE");
@@ -3080,6 +3101,37 @@ try {
 } catch (error) {
   console.warn("INHAGAME Campus online layer unavailable; continuing offline:", error);
 }
+
+bindWorldChannels({
+  doc: document, win: window, online, environmentWorldTime, snowWeatherEffects,
+  unavailable: () => {
+    if (lobbyTransition.active) return '입장이 끝나면 채널을 옮길 수 있어요.';
+    if (online.campusPaused || rooms.insideRoom || !biryongRealm?.inCampus)
+      return '캠퍼스 밖에서는 채널을 옮길 수 없어요.';
+    if (accompany.session) return '동행을 마친 뒤 채널을 옮겨 주세요.';
+    return '';
+  },
+  clearSocial: () => {
+    chatPanel.clearDraft();
+    playerCard.close();
+    nearbyPanel.setOpen(false);
+    follow.stop(FollowStopReason.OFFLINE);
+    lobbyPresenceSummary.update();
+  }
+});
+
+bindWinterPlay({
+  app, root: campusRoot, online, player, controller, inputFocus, doc: document, orbit,
+  conflict: () => seats.isSeated ? '자리에서 일어난 뒤 이용해 주세요.' :
+    combatRuntime.active ? '전투를 마친 뒤 이용해 주세요.' :
+    accompany.session || follow.active ? '동행이나 따라가기를 먼저 멈춰 주세요.' :
+    playerAutoMove?.active ? '자동 이동을 먼저 멈춰 주세요.' : '',
+  getCameraYaw: () => orbit.yaw,
+  outside: () => !lobbyWorld.active && !lobbyTransition.active && !rooms.insideRoom &&
+    biryongRealm?.inCampus && !online.campusPaused,
+  available: () => inputFocus.can("WORLD_ACTION") && !combatRuntime.active && !cinematic.active &&
+    !seats.isSeated && !accompany.session && !follow.active && !playerAutoMove?.active
+});
 
 // World-wide population telemetry is independent from signed-in Realtime Presence so guests count too.
 // It never affects gameplay; if telemetry is unavailable the World continues normally.

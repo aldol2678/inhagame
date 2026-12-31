@@ -12,6 +12,7 @@
 
 import { NetworkManager } from "../network/network-manager.js";
 import { normalizeDisplayName } from "../network/protocol.js";
+import { initialWorldChannel, isWorldChannel } from "../network/live-wire.js";
 import { LocalOnlyTransport } from "../network/local-only-transport.js";
 import { CloudflareLiveTransport } from "../network/cloudflare-live-transport.js";
 import { ConnectionState } from "../network/connection-state.js";
@@ -46,8 +47,8 @@ const isPermanent = (user) => !!user?.id && user.is_anonymous !== true;
 
 export function startWorldOnline({
   app, places, player, controller, createAvatar, hudElement,
-  createTransport = (_client, { allowGuest, getSessionId }) =>
-    allowGuest ? new LocalOnlyTransport() : new CloudflareLiveTransport({ getSessionId, windowTarget }),
+  createTransport = (_client, { allowGuest, getSessionId, getChannel }) =>
+    allowGuest ? new LocalOnlyTransport() : new CloudflareLiveTransport({ getSessionId, getChannel, windowTarget }),
   allowGuests = true,
   clock = { now: () => Date.now() },
   randomId = () => globalThis.crypto.randomUUID(),
@@ -58,6 +59,9 @@ export function startWorldOnline({
   isSeated = () => false
 }) {
   const hud = createOnlineHud(hudElement);
+  // Per document, not per account. A reconnect or account refresh must rejoin
+  // this document's current channel, including when auth is still pending.
+  let channel = initialWorldChannel(windowTarget?.location?.search);
   const poseSource = createPoseSource({ player, controller, isSeated });
   const errors = [];
   let session = null; // { userId, guest, net, transport, bridge, view }
@@ -216,7 +220,7 @@ export function startWorldOnline({
     // Staff badges (Tier 4 guest-open): the badge lookup authenticates with the
     // snapshot session id (X-Session-Id), not a realtime transport client.
     setStaffBadgeClient({ getSessionId: () => readSnapshotSessionId() });
-    const transport = createTransport(null, { allowGuest: guest, getSessionId: readDeviceSessionId });
+    const transport = createTransport(null, { allowGuest: guest, getSessionId: readDeviceSessionId, getChannel: () => channel });
     const net = new NetworkManager({
       transport, clock, identity: { sessionId, userId, displayName, guest }, ...networkOptions
     });
@@ -360,6 +364,23 @@ export function startWorldOnline({
   hud.render(view());
 
   return {
+    get channel() { return channel; },
+    switchChannel(next) {
+      if (stopped || suspended || !isWorldChannel(next) || channel === next) return false;
+      // Leave first, even for the same physical zone. This clears pending
+      // border changes, orphan poses, the old socket and its delayed callbacks.
+      session?.bridge.commitNow(null);
+      session?.view.clear();
+      lastSamples = [];
+      chatFeed.setPlaceZone(null);
+      channel = next;
+      if (session && !campusPaused) {
+        session.bridge.commitNow(places.getCurrentPlaceZone()?.id ?? null);
+        session.net.publisher.forceSnapshot();
+      }
+      hud.render(view());
+      return true;
+    },
     get network() { return session?.net ?? null; },
     get transport() { return session?.transport ?? null; },
     get bridge() { return session?.bridge ?? null; },
@@ -368,7 +389,7 @@ export function startWorldOnline({
     status() {
       const v = view();
       return {
-        ...v,
+        ...v, channel,
         sessionId: session?.sessionId ?? null,
         guest: session?.guest === true,
         placeZone: session?.net.placeZoneId ?? null,

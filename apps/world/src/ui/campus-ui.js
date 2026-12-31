@@ -1,3 +1,4 @@
+import { appendChannelPicker } from './world-channels.js';
 import { createJournalView } from './campus-journal-view.js';
 import { createCampusFind } from './campus-find-view.js';
 import { createExploreView } from './campus-explore-view.js';
@@ -46,7 +47,7 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
   const originalIcon = phone.textContent;
   const style = el('link');
   style.rel = 'stylesheet';
-  style.href = new URL('./campus-ui.css?v=33', import.meta.url).href;
+  style.href = new URL('./campus-ui.css?v=34', import.meta.url).href;
   const controls = el('link');
   controls.rel = 'stylesheet';
   controls.href = new URL('./campus-controls.css?v=21', import.meta.url).href;
@@ -229,9 +230,23 @@ export function createCampusUi({ doc, win, shell, registry, launch, redraw, btn,
       }
       tabs.append(b);
     });
+    if (tab === 1) appendChannelPicker(grid);
     for (const item of TABS[tab][1]) {
       const b = action(item);
       if (b) grid.append(b);
+    }
+    if (tab === 0 && campusWalk?.lakeWalk && mapSource() === 'campus') {
+      const tile = btn('', () => {
+        if (shell.state !== 'HOME' || !tile.isConnected || !integrated()) return;
+        shell.close();
+        campusWalk.lakeWalk.start();
+      }, '공강 한 컷 · 인경호 사진 산책');
+      tile.className = 'lake-tile';
+      const lake = el('img');
+      lake.src = new URL('../../assets/hub/renewal/place-lake.webp',import.meta.url).href;
+      lake.alt = '';
+      tile.append(lake,el('span','','공강 한 컷'));
+      grid.append(tile);
     }
     if (tab === 0) journal?.addTile(grid);
     const tools = el('div', 'campus-tools');

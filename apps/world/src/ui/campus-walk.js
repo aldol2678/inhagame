@@ -76,7 +76,12 @@ export function createWalkHud({ doc, navigation, autoMove, canMove, canAct, star
   }
 
   move.addEventListener('pointerdown', () => { held = { id:targetId, action:visible }; });
-  move.addEventListener('pointercancel', () => { held = null; });
+  // Mouse-only activation (including iOS WebDriver) may omit pointerdown.
+  // A compatibility mousedown must never replace an earlier pointer snapshot.
+  move.addEventListener('mousedown', e => {
+    if (e.button === 0 && !held) held = { id:targetId, action:visible };
+  });
+  move.addEventListener('pointercancel', () => { if (held) held.cancelled = true; });
   move.addEventListener('click', event => {
     event.stopPropagation();
     const press = held;

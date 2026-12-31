@@ -7,6 +7,16 @@
 // `m` / `self` / `members[]` are Presence packets built by the server; `p` are protocol.js packets.
 
 export const LIVE_PATH = "/api/world-live/zones/";
+// Keep the original v1 endpoint and room ids for existing browsers. The winter
+// path must be distinct even on an older Worker, which will refuse it.
+export const WINTER_LIVE_PATH = "/api/world-live/channels/winter/zones/";
+export const isWorldChannel = value => value === "normal" || value === "winter";
+
+export function initialWorldChannel(search) {
+  const values = new URLSearchParams(search).getAll("channel");
+  return values.length === 1 && values[0] === "winter" ? "winter" : "normal";
+}
+
 export const LIVE_SUBPROTOCOL = "inhaworld-live-v1";
 export const PING = "ping";
 export const PONG = "pong";
@@ -23,6 +33,7 @@ export const CloseCode = Object.freeze({
   UNKNOWN_ZONE: 4404,
   TOO_MANY_TABS: 4409,
   FLOOD: 4429,
+  WINTER_CLOSED: 4410,
   DISABLED: 4503
 });
 const { UNAUTHENTICATED, NO_PROFILE, TOO_MANY_TABS, FLOOD, DISABLED } = CloseCode;

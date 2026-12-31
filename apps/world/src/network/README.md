@@ -164,6 +164,12 @@ is not an `AREA_*` ID (render chunks such as `RC_0_0`) is rejected.
   snaps.
 - **Packet gaps:** past the newest snapshot it dead-reckons for at most 250 ms, then holds. It
   never extrapolates forever.
+- **Winter sleds** use a 60 ms buffer. The receiver and winter room share the same sampler.
+  At ordinary lawn speeds it can project the remaining 440 ms between public poses. The
+  projection stops at 1.8 world units even if the next packet is late. Fast turns and
+  collisions can still require a correction when that packet arrives. Speeds below or equal
+  to 0.5 units/s, impossible speeds and teleports do not extrapolate. A stop or dismount
+  immediately retires the previous ride. A legacy receiver still shows the base kart.
 - **Ordering:** stale and duplicate packets never enter the buffer, because the sequence check
   runs first.
 
@@ -173,7 +179,7 @@ is not an `AREA_*` ID (render chunks such as `RC_0_0`) is rejected.
 
 - A pose is sent when anim changes, or the player moved > 0.15 m, or turned > 8°, or came to rest
   after a pose that still carried a velocity, and at least 250 ms have passed.
-- The public campus overrides the interval to 500 ms and the draw delay to 600 ms
+- The public campus overrides the interval to 500 ms and the ordinary draw delay to 600 ms
   (`LIVE_NETWORK_OPTIONS`); compare rates with `node live-worker/tools/pose-rate-report.mjs`.
 - Forced snapshots (join, new peer, reconnect, teleport) skip both checks.
 - An idle player sends nothing.

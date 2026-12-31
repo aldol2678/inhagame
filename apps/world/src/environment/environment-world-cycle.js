@@ -214,14 +214,35 @@ export function weatherForWorldSchedule(schedule) {
   return scheduledWeather(schedule).weather;
 }
 
-export function worldEnvironmentAt(schedule) {
+// A complete 15-minute world period. Keep daylight, NPCs and the server
+// clock shared, but never schedule rain, a clear gap or a local timer here.
+function winterStage(start, end, level) {
+  return Object.freeze({
+    weather: 'SNOW', baseWeather: 'SNOW', rainEvent: NO_EVENT,
+    snowEvent: Object.freeze({
+      occurs: true, active: true, cloudLeadActive: false, cloudTrailActive: false,
+      startSeconds: start, endSeconds: end, durationSeconds: end - start, ...SNOW_LEVELS[level]
+    })
+  });
+}
+const WINTER_STAGES = [
+  winterStage(0, 300, 0), winterStage(300, 600, 1),
+  winterStage(600, 720, 2), winterStage(720, WORLD_PERIOD_SECONDS, 1)
+];
+
+export function winterWeatherAt(schedule) {
+  if (!Number.isFinite(schedule?.offsetSeconds)) return WINTER_STAGES[1];
+  return WINTER_STAGES.find(stage => schedule.offsetSeconds < stage.snowEvent.endSeconds) ?? WINTER_STAGES[0];
+}
+
+export function worldEnvironmentAt(schedule, winter = false) {
   const visual = visualPhaseAtCycleSeconds(schedule?.cycleSeconds ?? 0);
   return Object.freeze({
     phase: visual.id,
     phaseProgress: visual.progress,
     cycleMinute: visual.cycleMinute,
     environmentTime: visual.environmentTime,
-    ...scheduledWeather(schedule),
+    ...(winter ? winterWeatherAt(schedule) : scheduledWeather(schedule)),
     celestial: celestialPoseAtCycleSeconds(schedule?.cycleSeconds ?? 0)
   });
 }

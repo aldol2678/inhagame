@@ -8,7 +8,7 @@ const places = new Map([
 ]);
 export const journalName = id => places.get(id);
 
-function verifiedArrival(route, ctx) {
+export function verifiedArrival(route, ctx) {
   const d = route.destination;
   if (!places.has(d?.poiId) || !route.active || route.status !== 'ARRIVED' ||
       d.id !== 'poi:' + d.poiId || d.source !== 'POI' || d.mapSourceId !== 'campus' ||

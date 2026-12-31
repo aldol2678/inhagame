@@ -5,7 +5,7 @@ import { nullApp } from './helpers/anime-canal-app.mjs';
 import { BUILDINGS } from '../src/basic-campus.js';
 import { OBSTACLES, WORLD_BOUNDS } from '../src/campus-layout.js';
 import { createMiniMapDataSource } from '../src/minimap/minimap-data.js';
-import { campusNavGraphData, createCampusNavigation } from '../src/navigation/campus-navigation.js';
+import { playerNavGraphData, createCampusNavigation } from '../src/navigation/campus-navigation.js';
 import { createPlayerAutoMove } from '../src/navigation/player-auto-move.js';
 import { createWorldNavigation } from '../src/navigation/world-navigation-bootstrap.js';
 import { polygonOverlap } from '../src/polygon-collision.js';
@@ -67,7 +67,7 @@ test('every name stands where it belongs and leaves room for the markers', () =>
 });
 
 test('the guide keeps every path it knew, joins the real streets and leads through no wall', () => {
-  const today = campusNavGraphData(), { data } = finish(guideGraphSteps()), at = new Map(data.nodes.map(node => [node.id, node]));
+  const today = playerNavGraphData(), { data } = finish(guideGraphSteps()), at = new Map(data.nodes.map(node => [node.id, node]));
   // Only the corners of the road behind 본관, of the lane east of the gate, of the lane before 5호관 and of the walk north of 인경호 lie where the way really runs.
   // The ways through the place where 정석 really stands are left out, with the corners that nothing else leads to; the terrace before it and beside it has ways of its own.
   const built = today.edges.filter(({ lineId }) => /^(garden_library|library_front_link)/.test(lineId)), places = new Map(today.nodes.map(node => [node.id, node])), used = new Set(today.edges.filter(edge => !built.includes(edge)).flatMap(({ a, b }) => [a, b]));

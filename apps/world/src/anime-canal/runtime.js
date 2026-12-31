@@ -112,7 +112,7 @@ function* lookSteps(world) {
     const facades = keep(yield* animeFacadeSteps({ base, streamed: parent, covered: ground.covers, isDrawnAnew }));
 
     const station=keep(createStationModel({app,plan:stationPlan}));
-    const solids = keep(createSolids({ hills: !!lift, getPlayerPosition, setPlayerPosition, solids:[...addedSolids({hills:!!lift}),...stationSolids(stationPlan)] }));
+    const solids = keep(createSolids({ hills: !!lift, raise: lift?.raise, getPlayerPosition, setPlayerPosition, solids:[...addedSolids({hills:!!lift}),...stationSolids(stationPlan)] }));
     yield;
     const mapView = world.screenMaps ? [keep(yield* mapViewSteps({...world,hills:!!lift,extraGuideSolids:stationSolids(stationPlan)}))] : [];      // both maps on the screen
     yield;
