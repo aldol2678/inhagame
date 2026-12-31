@@ -71,7 +71,7 @@ try {
   assert.equal(one.after.receipts, 1); assert.ok(one.after.bag[FIBRE] > 0);
   assert.deepEqual(await ledger(second.page), one.after, "the second window finds it");
 
-  await second.page.reload({ waitUntil: "domcontentloaded" });
+  await second.page.reload({ waitUntil: "domcontentloaded", timeout: TIMEOUT_MS });
   assert.equal(await ready(second.page), true, "after a reload the second window is the writer");
   const two = await harvest(second.page, 1); await second.page.keyboard.up("f");
   note("harvested in the second window after its reload", two);
@@ -89,7 +89,7 @@ try {
     const cdp = await smoke.context.newCDPSession(page), refused = [];
     await cdp.send("Page.enable");
     cdp.on("Page.backForwardCacheNotUsed", event => refused.push(...event.notRestoredExplanations.map(e => e.reason)));
-    await page.goto(smoke.origin + "/privacy.html");
+    await page.goto(smoke.origin + "/privacy.html", { timeout: TIMEOUT_MS });
     await page.evaluate(() => history.back());
     await page.waitForFunction(() => location.pathname === "/campus/" &&
       (window.__INHAGAME_LIFE_LOOP__ || document.getElementById("life-loop-session-notice")), null, { timeout: TIMEOUT_MS });

@@ -123,7 +123,7 @@ try {
     await sharp(false);
     await page.evaluate(goal => Object.assign(window.__WALK__, { goal, distance: Infinity }), { x, z });
     await walking(true);
-    try { await until(`the way to ${x}, ${z}`, near => window.__WALK__.distance < near, near); } finally { await walking(false); await page.evaluate(() => { window.__WALK__.goal = null; }); }
+    try { await until(`the way to ${x}, ${z}`, near => window.__WALK__.distance < near, near, Math.max(TIMEOUT_MS, STEP_MS)); } finally { await walking(false); await page.evaluate(() => { window.__WALK__.goal = null; }); }
     await page.waitForTimeout(300);
   }
   /** Walks with nothing but the arrow on the screen, until it goes out because the place itself is near and carries its name. */
