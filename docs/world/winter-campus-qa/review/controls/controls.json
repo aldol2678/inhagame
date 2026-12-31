@@ -1,0 +1,170 @@
+[
+  {
+    "time": "2026-12-31T09:23:00.967Z",
+    "look": "today",
+    "start": {
+      "p": [
+        6,
+        1.15,
+        -30
+      ],
+      "yaw": 3.141592653589793,
+      "mounted": false,
+      "fight": true,
+      "zone": "AREA_CENTRAL_LAWN",
+      "channel": "winter",
+      "input": true
+    }
+  },
+  {
+    "time": "2026-12-31T09:23:05.532Z",
+    "mobile": false,
+    "chat": true,
+    "pointerLock": true,
+    "shots": 2
+  },
+  {
+    "time": "2026-12-31T09:23:13.280Z",
+    "mobile": false,
+    "consecutive": 5
+  },
+  {
+    "time": "2026-12-31T09:23:14.980Z",
+    "look": "today",
+    "dismount": true,
+    "menus": 4
+  },
+  {
+    "time": "2026-12-31T09:23:17.526Z",
+    "look": "today",
+    "end": {
+      "p": [
+        6,
+        1.15,
+        -30
+      ],
+      "yaw": 3.141592653589793,
+      "mounted": false,
+      "fight": false,
+      "zone": "AREA_CENTRAL_LAWN",
+      "channel": "winter",
+      "input": true
+    },
+    "counts": {
+      "framereceived-welcome": 6,
+      "framereceived-winter": 4,
+      "framereceived-festival": 4,
+      "framereceived-album": 4,
+      "framesent-pose": 10,
+      "framesent-campus-join": 2,
+      "framereceived-campus-join": 2,
+      "framesent-campus-throw": 5,
+      "framereceived-campus-shot": 5,
+      "framereceived-campus-impact": 5
+    },
+    "pageErrors": 0
+  },
+  {
+    "time": "2026-12-31T09:23:36.349Z",
+    "look": "anime",
+    "start": {
+      "p": [
+        6,
+        1.15,
+        -30
+      ],
+      "yaw": 3.141592653589793,
+      "mounted": false,
+      "fight": true,
+      "zone": "AREA_CENTRAL_LAWN",
+      "channel": "winter",
+      "input": true
+    }
+  },
+  {
+    "time": "2026-12-31T09:23:39.209Z",
+    "mobile": true,
+    "moving": {
+      "p": [
+        5.274,
+        1.15,
+        -35.162
+      ],
+      "yaw": 2.961592653589793,
+      "mounted": false,
+      "fight": true,
+      "zone": "AREA_CENTRAL_LAWN",
+      "channel": "winter",
+      "input": true
+    },
+    "shots": 1,
+    "cancelled": true
+  },
+  {
+    "time": "2026-12-31T09:23:40.579Z",
+    "mobile": true,
+    "resumed": {
+      "p": [
+        5.16,
+        1.15,
+        -35.792
+      ],
+      "yaw": 2.961592653589793,
+      "mounted": false,
+      "fight": true,
+      "zone": "AREA_CENTRAL_LAWN",
+      "channel": "winter",
+      "input": true
+    }
+  },
+  {
+    "time": "2026-12-31T09:23:41.747Z",
+    "mobile": true,
+    "startRide": [
+      5.16,
+      1.15,
+      -35.792
+    ],
+    "brakeAt": [
+      4.494,
+      1.15,
+      -36.762
+    ]
+  },
+  {
+    "time": "2026-12-31T09:23:43.158Z",
+    "look": "anime",
+    "dismount": true,
+    "menus": 4
+  },
+  {
+    "time": "2026-12-31T09:23:44.826Z",
+    "look": "anime",
+    "end": {
+      "p": [
+        4.494,
+        1.15,
+        -36.762
+      ],
+      "yaw": 2.961592653589793,
+      "mounted": false,
+      "fight": false,
+      "zone": "AREA_CENTRAL_LAWN",
+      "channel": "winter",
+      "input": true
+    },
+    "counts": {
+      "framereceived-welcome": 6,
+      "framereceived-winter": 4,
+      "framereceived-festival": 4,
+      "framereceived-album": 4,
+      "framesent-pose": 14,
+      "framesent-campus-join": 2,
+      "framereceived-campus-join": 2,
+      "framesent-campus-throw": 1,
+      "framereceived-campus-shot": 1,
+      "framereceived-campus-impact": 1
+    },
+    "pageErrors": 0
+  }
+]

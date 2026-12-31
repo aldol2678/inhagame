@@ -1,0 +1,40 @@
+{
+  "time": "2026-12-31T09:12:57.949Z",
+  "browser": "156.0.8078.79",
+  "views": [
+    {
+      "label": "late",
+      "z": -31,
+      "seen": {
+        "z": -31,
+        "mount": "mount.campus_kart.prototype",
+        "kart": true,
+        "dragon": false
+      },
+      "time": "2026-12-31T09:15:36.138Z"
+    },
+    {
+      "label": "after-ride",
+      "z": -33.558412536042106,
+      "seen": {
+        "z": -33.540211640211645,
+        "mount": "mount.campus_kart.prototype",
+        "kart": true,
+        "dragon": false
+      },
+      "time": "2026-12-31T09:15:49.002Z"
+    },
+    {
+      "label": "off",
+      "z": -33.558412536042106,
+      "seen": {
+        "z": -33.56,
+        "mount": null,
+        "kart": false,
+        "dragon": false
+      },
+      "time": "2026-12-31T09:15:54.092Z"
+    }
+  ],
+  "errors": 0
+}
