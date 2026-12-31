@@ -1,0 +1,17 @@
+{
+  "name": "inha-world-npc",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "inhagame.app/api/npc-ai", "zone_name": "inhagame.app" }],
+  "services": [{ "binding": "AUTH", "service": "inha-world-tier04" }],
+  "durable_objects": { "bindings": [{ "name": "NPC_AI_QUOTA", "class_name": "NpcAiQuota" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["NpcAiQuota"] }],
+  "vars": {
+    "NPC_AI_ENABLED": "0",
+    "NPC_AI_USER_DAILY_LIMIT": "20",
+    "NPC_AI_GLOBAL_DAILY_LIMIT": "300"
+  },
+  "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false }, "traces": { "enabled": false } }
+}

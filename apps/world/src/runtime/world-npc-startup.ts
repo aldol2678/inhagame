@@ -29,6 +29,7 @@ type RuntimeOptions = {
   onQuestStateChange(progress: Maybe<Progress>): void;
   onQuestReward(reward: Reward): void;
   getAiSession(): Promise<string | null>;
+  getNpcAiSessionId?(): string | null;
   onConversationOpen(): void; onConversationClose(): void;
 };
 type RuntimeModule = { createNpcDevRuntime(options: RuntimeOptions): Promise<Runtime> };
@@ -76,6 +77,7 @@ export interface WorldNpcStartupDeps {
   FIRST_CAMPUS_REWARD_ID: string;
   inventory: { refresh(reason: string): unknown };
   getAiSession(): Promise<string | null>;
+  getNpcAiSessionId?(): string | null;
   npcDialogueInput: { acquire(): unknown; release(): unknown };
   emoteMenu: { setOpen(open: boolean): unknown };
   accompany: Maybe<{ active: boolean; session: { inviteeId: string }; end(reason: string): unknown }>;
@@ -197,6 +199,7 @@ export async function loadWorldNpcRuntime(d: WorldNpcStartupDeps): Promise<Runti
         if (freshFirstCampusReward) d.core15Funnel?.coreLoopComplete();
       },
       getAiSession: d.getAiSession,
+      getNpcAiSessionId: d.npcProductionMode && npcAiEnabled ? d.getNpcAiSessionId : undefined,
       onConversationOpen: () => {
         d.npcDialogueInput.acquire();
         d.emoteMenu.setOpen(false);
