@@ -450,7 +450,7 @@ try {
       const housing = window.__HOUSING_SYNTHETIC__; housing.switchAccount(housing.owner);
     });
     await until("the account is known", () => window.__INHAGAME_P0__.personalRoom.available === true);
-    // The ledger is filled as five harvests would; the harvests themselves are the business of the other two runs.
+    // The ledger is filled as four harvests would; the harvests themselves are the business of the other two runs.
     await page.evaluate(() => { const { store } = window.__INHAGAME_LIFE_LOOP__, id = () => crypto.randomUUID(); for (let k = 1; k <= 4; k++) store.settleHarvest({ attemptId: id(), nodeId: `gathering.practice_yard.fiber_tuft_0${k}` }); for (const recipe of ["plant_fiber_fabric", "plant_fiber_fabric", "fabric_cushion"]) store.craft({ requestId: id(), recipeId: `recipe.${recipe}` }); });
     await walkTo(24.5, -125.5, 1.5); await walkTo(21.2065, -132.2601, 1.5); await offered("제1생활관"); await press(); await arrive("ROOM_DORM1_LOBBY");
     await walkTo(5.25, 4.9, .8); await offered("내 방 들어가기");
@@ -475,6 +475,27 @@ try {
     // The World reads the room again every fifteen seconds of its own, slower clock: not always within these twenty.
     const before = count(0, busyFrom);
     assert.deepEqual(Object.keys(busy).filter(call => !(call in before) && !/^fetch \/assets\/audio\//.test(call)), [], "and for nothing it had not asked for before");
+
+    // Switch the synthetic authority while a preview is active. Never forward
+    // an old release or button event to the second account's room.
+    await offered("쿠션 놓기"); await press();
+    await until("an unconfirmed preview", () => window.__INHAGAME_LIFE_LOOP__.layer.status().ghost);
+    const carry = await info();
+    await page.evaluate(() => {
+      const { other, switchAccount } = window.__HOUSING_SYNTHETIC__;
+      window.__UNSUBSCRIBE_TEST__ = window.__INHAGAME_P0__.online.onIdentity(identity => {
+        if (identity?.userId === other) window.__ACCOUNT_CHANGED__ = true;
+      });
+      switchAccount(other);
+    });
+    await until("the next account cannot inherit the preview", () => {
+      const trial = window.__INHAGAME_LIFE_LOOP__;
+      return window.__ACCOUNT_CHANGED__ && !trial.layer.status().ghost && !trial.status().placing && !trial.panel.view;
+    });
+    await page.evaluate(() => window.__UNSUBSCRIBE_TEST__());
+    const switched = await info();
+    assert.deepEqual([switched.bag, switched.placed, switched.receipts], [carry.bag, 0, carry.receipts]);
+    result.identityChange = { previewCancelled: true, bagUnchanged: true, placed: switched.placed };
   }
 
   await open(() => page.goto(`${smoke.origin}/campus/?life=loop${classic ? "" : "&look=anime"}&envTime=day&envWeather=clear${ui && `&campusUi=${ui}&campusWalk=1`}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT_MS }));
