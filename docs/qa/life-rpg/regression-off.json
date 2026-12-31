@@ -1,0 +1,42 @@
+{
+ "mode": "off",
+ "viewport": {
+  "width": 1280,
+  "height": 720
+ },
+ "problems": [],
+ "steps": [
+  {
+   "step": "loaded"
+  },
+  {
+   "step": "walking",
+   "from": [
+    0,
+    -98
+   ],
+   "to": [
+    0,
+    -96.37
+   ]
+  },
+  {
+   "step": "no life resources or UI"
+  },
+  {
+   "step": "PASS"
+  }
+ ],
+ "lifeRequests": [],
+ "api": [
+  "GET /api/public-supabase-config",
+  "POST /api/hub-event",
+  "POST /api/hub-event",
+  "POST /api/hub-event",
+  "POST /api/hub-event"
+ ],
+ "sockets": [],
+ "path": "/campus/?campusUi=phone&campusWalk=1&campusJournal=1&envTime=day&envWeather=clear",
+ "lifeNetworkCalls": [],
+ "status": "PASS"
+}

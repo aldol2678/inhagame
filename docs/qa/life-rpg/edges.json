@@ -1,0 +1,84 @@
+{
+ "prepared": "이 검사들은 저장과 페이지의 시계를 미리 준비한다. 조작은 손으로 한다.",
+ "pc": {
+  "old": {
+   "keptPlacements": 2,
+   "keptCards": 1,
+   "xpBefore": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "xpAfter": [
+    0,
+    0,
+    0,
+    20
+   ],
+   "madeAgain": 0,
+   "seconds": 19
+  },
+  "gift": {
+   "framesGiven": 1,
+   "presses": 3,
+   "xp": 20,
+   "receiptsOfIt": 1,
+   "afterReload": {
+    "code": "ALREADY_REPORTED",
+    "same": true
+   },
+   "movedBehindWindow": 0,
+   "seconds": 36
+  },
+  "midnight": {
+   "browserZone": "UTC",
+   "before": "오늘의 부탁 알리기",
+   "afterMidnightXp": 0,
+   "clockBack": [
+    [
+     false,
+     "CLOCK_BACK"
+    ],
+    [
+     false,
+     "CLOCK_BACK"
+    ]
+   ],
+   "seconds": 80
+  },
+  "skill": {
+   "node": "gathering.practice_yard.practice_log_01",
+   "holdMs": 1600,
+   "regrowMs": 50000,
+   "gainedWithBonus": 2,
+   "offeredAfterReadyMs": 48,
+   "brokenOff": "nothing",
+   "seconds": 103
+  },
+  "refused": {
+   "secondTab": {
+    "writes": false,
+    "senior": false,
+    "chip": false
+   },
+   "notice": true,
+   "keptOnDisk": false,
+   "seconds": 32
+  }
+ },
+ "phone": {
+  "gift": {
+   "framesGiven": 1,
+   "presses": 3,
+   "xp": 20,
+   "receiptsOfIt": 1,
+   "afterReload": {
+    "code": "ALREADY_REPORTED",
+    "same": true
+   },
+   "movedBehindWindow": 0,
+   "seconds": 35
+  }
+ }
+}
