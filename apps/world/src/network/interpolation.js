@@ -1,13 +1,13 @@
 // Snapshot interpolation for one remote player. Pure and clock-driven: the renderer samples it
 // at any frame rate and gets the same answer for the same time.
 
-import { Mount, normalizeYaw } from "./protocol.js";
+import { Anim, Mount, normalizeYaw } from "./protocol.js";
 
-// At 4 units/s the ordinary 200 ms buffer costs a sled 0.8 units on screen.
-// Keep a little jitter absorption and predict no farther than one sled length.
-const SLED_DELAY_MS = 50;
-const SLED_MAX_TRAVEL = 1.1;
-const SLED_MAX_AHEAD_MS = 200;
+// Regular public campus poses are at least 500 ms apart. Keep a small jitter
+// buffer, then cover the remaining interval at ordinary lawn speeds.
+export const SLED_DELAY_MS = 60;
+export const SLED_MAX_AHEAD_MS = 440;
+export const SLED_MAX_TRAVEL = 1.8;
 export const SLED_SAMPLE_MAX_SPEED = 13.01;
 
 function sledHorizon({ vx, vz }) {
@@ -41,6 +41,7 @@ export function lerpYaw(a, b, t) {
 export class SnapshotInterpolator {
   constructor(config = {}) {
     this.config = { ...INTERPOLATION_DEFAULTS, ...config };
+    this.sledMaxMs = config.maxExtrapolationMs ?? SLED_MAX_AHEAD_MS;
     this.buffer = [];
     this.snaps = 0;
   }
@@ -60,12 +61,18 @@ export class SnapshotInterpolator {
     }
     // Receive times are monotonic per player; equal times keep arrival order.
     if (last && entry.t < last.t) entry.t = last.t;
-    // Do not replay a ride when the longer walking buffer resumes. A confirmed
-    // stop also supersedes any predicted motion immediately, even on impact.
+    // Don't blend on-foot poses across a board or dismount, or replay a
+    // ride when the longer walking buffer resumes. Keep the v1 timeline
+    // intact for direct FLY-to-FLY switches between different vehicles.
     if (entry.mount === Mount.SLED) {
-      entry.horizonMs = sledHorizon(entry);
-      if (last?.mount !== Mount.SLED || !entry.horizonMs) this.buffer.length = 0;
-    } else if (last?.mount === Mount.SLED) this.buffer.length = 0;
+      const horizon = sledHorizon(entry);
+      entry.horizonMs = Math.min(this.sledMaxMs, horizon);
+      if (last?.anim !== Anim.FLY || !horizon) this.buffer.length = 0;
+    } else if (last?.mount === Mount.SLED && entry.anim !== Anim.FLY) {
+      this.buffer.length = 0;
+      // Idle may include the last frame's displacement at the moment of dismount.
+      if (entry.anim === Anim.IDLE) entry.horizonMs = 0;
+    }
     this.buffer.push(entry);
     if (this.buffer.length > this.config.maxSnapshots) this.buffer.shift();
     return "buffered";
@@ -113,7 +120,7 @@ export class SnapshotInterpolator {
     }
 
     const last = this.latest;
-    const aheadMs = Math.min(renderAt - last.t, config.maxExtrapolationMs, last.horizonMs ?? Infinity);
+    const aheadMs = Math.min(renderAt - last.t, last.horizonMs ?? config.maxExtrapolationMs);
     return this.#state(last, aheadMs, aheadMs < renderAt - last.t ? "hold" : "extrapolate");
   }
 

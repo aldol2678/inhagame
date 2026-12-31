@@ -91,9 +91,9 @@ test("the shorter render buffer applies to sleds alone and agrees across samplin
     view.push(pose(0), 0);
     view.push(pose(1), 250);
     view.push(pose(2), 500);
-    near(view.sample(525).x, mount === Mount.SLED ? 1.9 : 1.3);
+    near(view.sample(525).x, mount === Mount.SLED ? 1.86 : 1.3);
     const sample = view.sample(700);
-    near(sample.x, mount === Mount.SLED ? 2.6 : 2);
+    near(sample.x, mount === Mount.SLED ? 2.56 : 2);
     for (let t = 500; t < 700; t += 1000 / 144) {
       view.prune(t);
       view.sample(t);
@@ -105,10 +105,10 @@ test("the shorter render buffer applies to sleds alone and agrees across samplin
 test("sled prediction is bounded by time, distance, valid velocity and the caller's tighter limits", () => {
   const view = new SnapshotInterpolator();
   view.push(sled(0, 4), 0);
-  near(view.sample(5000).x, .8);
+  near(view.sample(5000).x, 1.76);
   view.push(sled(1, 5, 12), 250);
   const held = view.sample(9000);
-  near(Math.hypot(held.x - 1, held.z), 1.1);
+  near(Math.hypot(held.x - 1, held.z), 1.8);
   assert.equal(held.mode, "hold");
   assert.deepEqual(view.sample(20_000), held);
   view.push(sled(2, 200), 500);
@@ -119,6 +119,11 @@ test("sled prediction is bounded by time, distance, valid velocity and the calle
   tight.push(sled(3, 10), 0);
   near(tight.sample(5).x, 3.05);
   near(tight.sample(500).x, 3.1);
+  const noPrediction = new SnapshotInterpolator({ maxExtrapolationMs: 0 });
+  noPrediction.push(sled(0, 4), 0);
+  noPrediction.push(sled(2, 4), 500);
+  near(noPrediction.sample(530).x, 1.88);
+  near(noPrediction.sample(600).x, 2);
 });
 
 test("a sled stop, teleport or dismount immediately ends the old trajectory", () => {
@@ -134,7 +139,7 @@ test("a sled stop, teleport or dismount immediately ends the old trajectory", ()
   view.teleport({ x: 2, y: 1.15, z: 0, yaw: 90 }, 5400);
   near(view.sample(5700).x, 2);
   view.push(sled(3, 5), 5800);
-  view.push(snap(3.2, 90, { anim: Anim.IDLE }), 5900);
+  view.push(snap(3.2, 90, { anim: Anim.IDLE, vx: 3 }), 5900);
   for (const t of [5900, 6000, 8200]) {
     const pose = view.sample(t);
     assert.equal(pose.mount, null);

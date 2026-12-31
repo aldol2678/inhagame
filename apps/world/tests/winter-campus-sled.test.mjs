@@ -12,7 +12,9 @@ import { SLED_SHAPE, canBoardSled, stepSled } from '../src/mounts/winter-sled.js
 import { WINTER_SLED_ID, remoteMountState } from '../src/mounts/mount-kinds.js';
 import { OrbitCameraController } from '../src/orbit-camera-controller.js';
 import { createPoseSource } from '../src/online/pose-source.js';
-import { encodePose } from '../src/network/protocol.js';
+import { encodePose, validatePose } from '../src/network/protocol.js';
+import { PosePublisher } from '../src/network/pose-publisher.js';
+import { SnapshotInterpolator } from '../src/network/interpolation.js';
 import { parkCampusKartAt } from '../src/mounts/campus-kart-world.js';
 
 const { loadLiftField } = await import('../src/anime-canal/lift.js');
@@ -102,7 +104,53 @@ function rider(p) {
   };
   const controller = new PlayerController(player);
   const { sample } = createPoseSource({ player, controller });
-  return { c: controller, packet: () => encodePose(1, sample(.05).pose) };
+  return { c: controller, sample, packet: () => encodePose(1, sample(.05).pose) };
+}
+
+// Cover the network defaults and the release's LIVE_NETWORK_OPTIONS override.
+for (const [minIntervalMs, delayMs] of [[250, 200], [500, 600]]) {
+  test(`lawn descent at ${1000 / minIntervalMs} Hz: closer sled view from the same v1 packets`, t => {
+    const p = pos(6, -24), { c, sample } = rider(p);
+    const publisher = new PosePublisher({ minIntervalMs }), wire = [], sent = [];
+    const exact = new SnapshotInterpolator({ delayMs }), fallback = new SnapshotInterpolator({ delayMs });
+    let frames = 0, error = 0, oldError = 0;
+    assert.ok(c.boardSled());
+    c.keys.add('KeyW');
+    // Replay the three-client lawn route at 60 Hz with 10–40 ms delivery jitter.
+    for (let frame = 0; frame <= 180; frame++) {
+      const now = frame * 1000 / 60;
+      if (p.z < -24.65) c.keys.clear();
+      if (p.z < -30.2) c.setSledBrake(true);
+      if (frame) c.update(1 / 60, Math.PI);
+      const { pose } = sample(1 / 60);
+      if (publisher.evaluate(now, pose)) {
+        const seq = sent.length, packet = encodePose(seq, pose);
+        wire.push({ packet, at: now + [20, 40, 10, 25][seq % 4] });
+        publisher.markSent(now, pose);
+        sent.push(now);
+      }
+      while (wire[0]?.at <= now) {
+        const { packet, at } = wire.shift();
+        const { mountExact, ...base } = packet;
+        assert.equal(mountExact, 'sled');
+        assert.equal(base.mount, 'kart');
+        exact.push(validatePose(packet).pose, at);
+        fallback.push(validatePose(base).pose, at);
+      }
+      if (p.z < -26.1 && p.z >= -30.2) {
+        frames++;
+        error += Math.abs(exact.sample(now).z - p.z);
+        oldError += Math.abs(fallback.sample(now).z - p.z);
+      }
+    }
+    assert.ok(sent.every((at, i) => !i || at - sent[i - 1] >= minIntervalMs));
+    assert.ok(frames >= 40 && error < oldError * .5);
+    assert.equal(c.groundMotion.speed, 0);
+    assert.ok(Math.abs(exact.sample(3000).z - p.z) < .02);
+    assert.deepEqual(exact.sample(3000), exact.sample(6000));
+    t.diagnostic(JSON.stringify({ packets: sent.length, frames, meanAbsoluteZ: round(error / frames),
+      fallbackMeanAbsoluteZ: round(oldError / frames) }));
+  });
 }
 
 test('W03 | push, steering, coast, brake and resume walking at the arrival point', t => {
