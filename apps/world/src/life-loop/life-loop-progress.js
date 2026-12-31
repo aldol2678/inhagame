@@ -6,14 +6,14 @@
 import { CRAFTED_PLACEMENT_LIMIT } from "./crafted-furniture-rules.js";
 import { LIFE_GOAL, LIFE_ITEM, LIFE_PROJECT, LIFE_RECIPE_BY_ID, projectStage } from "./life-loop-catalog.js";
 
-export const LIFE_STEP = Object.freeze({ GATHER: "GATHER", SUPPLIES: "SUPPLIES", DISPLAY: "DISPLAY", CHOOSE: "CHOOSE", WEAVE: "WEAVE", CRAFT: "CRAFT", PLACE: "PLACE", BUILD: "BUILD", DONE: "DONE" });
+export const LIFE_STEP = Object.freeze({ GATHER: "GATHER", SUPPLIES: "SUPPLIES", DISPLAY: "DISPLAY", CHOOSE: "CHOOSE", WEAVE: "WEAVE", CRAFT: "CRAFT", PLACE: "PLACE", BUILD: "BUILD", TAKE: "TAKE", REPORT: "REPORT", DONE: "DONE" });
 const uses = (recipeId, itemId) => LIFE_RECIPE_BY_ID.get(recipeId).plan.consumes.find(entry => entry.itemId === itemId).quantity;
 export const FIBER_PER_FABRIC = uses("recipe.plant_fiber_fabric", LIFE_ITEM.FIBER);
 export const FABRIC_PER_CUSHION = uses("recipe.fabric_cushion", LIFE_ITEM.FABRIC);
 /** For the build, at one go: what four of the yard's five plants give, so that nobody has to wait for them. */
 export const FABRIC_PER_TRIP = 2;
 
-const step = (id, icon, text, done = null, total = null) => Object.freeze({ id, icon, text, done, total });
+export const step = (id, icon, text, done = null, total = null) => Object.freeze({ id, icon, text, done, total });
 
 /** How much fabric the stage of the build has and wants: { done, total }. */
 function fabricOfStage({ stage, received }) {
@@ -41,15 +41,19 @@ export function nextLifeStep(ledger) {
   if (goal === LIFE_GOAL.BUILD) return buildStep(held, project);
   if (goal === LIFE_GOAL.FRAME) {
     if (held(LIFE_ITEM.FRAME)) return step(LIFE_STEP.PLACE, "🖼️", "내 방 책상에 액자 놓기");
-    const wood = held(LIFE_ITEM.TIMBER), iron = held(LIFE_ITEM.HARDWARE);
-    if (wood && iron) return step(LIFE_STEP.CRAFT, "🖼️", "작업대에서 액자 만들기");
-    if (!wood && !iron && ledger.placements.some(piece => piece.itemId === LIFE_ITEM.FRAME && !ledger.postcardByPlacementId?.[piece.id]))
+    if (!held(LIFE_ITEM.TIMBER) && !held(LIFE_ITEM.HARDWARE) && ledger.placements.some(piece => piece.itemId === LIFE_ITEM.FRAME && !ledger.postcardByPlacementId?.[piece.id]))
       return step(LIFE_STEP.DISPLAY, "🖼️", "책상에서 엽서 끼우기");
-    return step(LIFE_STEP.SUPPLIES, wood ? "⛏️" : "🪓", wood ? "채광해 철물 얻기" : iron ? "벌목해 목재 얻기" : "목재와 철물 모으기", wood || iron ? 1 : 0, 2);
+    return frameSupplyStep(held);
   }
   if (held(LIFE_ITEM.CUSHION)) return step(LIFE_STEP.PLACE, "🏠", "내 방에 쿠션 놓기");
   if (held(LIFE_ITEM.FABRIC) >= FABRIC_PER_CUSHION) return step(LIFE_STEP.CRAFT, "🛋️", "작업대에서 쿠션 만들기");
   return fabricStep(held, FABRIC_PER_CUSHION, goal ? "쿠션용" : null);
+}
+/** Wood and iron, in whichever order, then the workbench. `use` tells for whom, when it is not for the own room. */
+export function frameSupplyStep(held, use = "") {
+  const wood = held(LIFE_ITEM.TIMBER), iron = held(LIFE_ITEM.HARDWARE);
+  if (wood && iron) return step(LIFE_STEP.CRAFT, "🖼️", `작업대에서 ${use}액자 만들기`);
+  return step(LIFE_STEP.SUPPLIES, wood ? "⛏️" : "🪓", wood ? "채광해 철물 얻기" : iron ? "벌목해 목재 얻기" : "목재와 철물 모으기", wood || iron ? 1 : 0, 2);
 }
 function buildStep(held, project) {
   if (project.finishedAt) return step(LIFE_STEP.DONE, "🎉", "실습장 한 바퀴 완료");
