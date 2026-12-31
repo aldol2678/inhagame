@@ -80,5 +80,19 @@ export function createLakeView({doc, inputFocus, canvas}) {
     token = inputFocus.claim(owner, INPUT_FOCUS_POLICY.BLOCKING_UI);
     try { card.showModal(); return true; } catch { close(); return false; }
   }
-  return {show, close, valid};
+  // Safari can keep a native download prompt over the next shot. Let the
+  // player request the file explicitly while the result still owns its URL.
+  const agent = doc.defaultView?.navigator;
+  const manualDownload = /iPhone|iPad|iPod/.test(agent?.userAgent ?? '') ||
+    (agent?.platform === 'MacIntel' && agent.maxTouchPoints > 1);
+  function download() {
+    if (!url || !valid()) return;
+    const link = el('a', '');
+    link.href = url;
+    link.download = 'inha-world-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png';
+    link.hidden = true;
+    dialog.append(link);
+    try { link.click(); } finally { link.remove(); }
+  }
+  return {show, close, valid, manualDownload, download};
 }

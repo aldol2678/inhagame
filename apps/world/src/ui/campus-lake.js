@@ -133,6 +133,7 @@ export function createLakeWalk(ctx) {
       count(stored ? 'albumSaved' : 'albumFailed');
       resultCard(s,shot,Boolean(stored),requested);
     }]);
+    if (view.manualDownload) actions.push(['download','PNG 받기',()=>view.download()]);
     actions.push(['retake','다른 구도 찍기',() => {
       count('retake');
       s.shot = null;
@@ -147,7 +148,7 @@ export function createLakeWalk(ctx) {
     const album = saving ? '앨범 저장 중…' : saved ? '앨범에 저장했어요.' :
       '앨범에 저장하지 못했어요. 사진을 길게 누르거나 우클릭해 직접 저장할 수 있어요.';
     show(s, { title:topics[s.topic][0], text:topics[s.topic][1], blob:shot.result.blob, actions,
-      status:(requested ? 'PNG 다운로드를 요청했어요. ' : 'PNG 다운로드를 요청하지 못했어요. ') + album });
+      status:view.manualDownload ? album : (requested ? 'PNG 다운로드를 요청했어요. ' : 'PNG 다운로드를 요청하지 못했어요. ') + album });
   }
 
   // A capability for this shutter press only. Closing the camera, another
@@ -158,6 +159,7 @@ export function createLakeWalk(ctx) {
     const shot = s.shot = { context };
     const current = () => valid(s) && s.stage === 'camera' && mode.active && s.shot === shot;
     return {
+      manualDownload: view.manualDownload,
       cancel() {
         if (!current() || shot.result) return;
         count('pngCancelled');

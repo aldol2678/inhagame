@@ -223,7 +223,9 @@ export function createPhotoModePanel({ mode, rig, input, doc = globalThis.docume
       flashShutter();
       imageUrl = urlApi.createObjectURL(result.blob); image.src = imageUrl; thumb.src = imageUrl; preview.hidden = false;
       const link = el('a', '');
-      if (!('download' in link)) {
+      if (ticket?.manualDownload) {
+        say('결과 화면에서 PNG를 받을 수 있어요.');
+      } else if (!('download' in link)) {
         say('이 브라우저는 PNG 다운로드를 지원하지 않아요. 찍은 사진을 눌러 직접 저장해 주세요', { sticky: true });
       } else {
         link.href = imageUrl; link.download = `inha-world-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;

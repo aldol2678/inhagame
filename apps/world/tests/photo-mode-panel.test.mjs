@@ -345,3 +345,14 @@ test('lake result takes the PNG before album I/O and owns the delayed failure ca
   assert.deepEqual(events.at(-1),['album',null,true]);
   assert.equal(h.downloads.length,1);
 });
+
+test('a manual lake download still saves the photo without an automatic native prompt',async()=>{
+  const capture=deferredCapture(), events=[];
+  const h=fixture({capture,beginCapture:()=>({
+    manualDownload:true,png(){},saving(requested){events.push(requested);return true;},
+    album(stored){events.push(stored);}
+  }),onCaptured:async()=>({id:'verified'})});
+  h.mode.open();h.control('capture').click();capture.resolve();await flush();
+  assert.deepEqual(events,[false,{id:'verified'}]);
+  assert.equal(h.downloads.length,0);
+});

@@ -261,3 +261,21 @@ test('delayed album settlement cannot resurrect a finished or superseded card',(
     assert.equal(h.state.card,before);
   }
 });
+
+test('manual PNG download is explicit and scoped to the visible result',()=>{
+  const {ctx,state,walk,press}=fixture({here:true});
+  let downloads=0;
+  ctx.view.manualDownload=true;
+  ctx.view.download=()=>downloads++;
+  walk.start();press('topic-0');
+  const shot=walk.beginCapture({});
+  assert.ok(shot.manualDownload);
+  shot.png(image);shot.saving(false);shot.album({},false);
+  assert.equal(downloads,0);
+  assert.equal(state.card.status,'앨범에 저장했어요.');
+  const request=state.card.actions.find(([id])=>id==='download')[2];
+  request();
+  assert.equal(downloads,1);
+  press('finish');request();
+  assert.equal(downloads,1);
+});
