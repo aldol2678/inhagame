@@ -11,11 +11,18 @@ export const BACK_APPROACH_SEGMENTS=BACK_APPROACH_ROADS.flatMap(r=>r.vertices.sl
 export const backApproachClear=(p,pad=0)=>BACK_APPROACH_SEGMENTS.every(s=>distanceToRoad(p,s)>s.road.width/2+pad);
 export function backApproachFootprintClear(polygon){
   // Presentation-only shop estimates yield to the observed road network.
+  // Loading the same solids in a winter room and in the client would otherwise
+  // sample every road for every shop, including those on unrelated blocks.
+  const xs=polygon.map(p=>p.x), zs=polygon.map(p=>p.z);
+  const minX=Math.min(...xs), maxX=Math.max(...xs), minZ=Math.min(...zs), maxZ=Math.max(...zs);
   return BACK_APPROACH_SEGMENTS.every(s=>{
+    const start=s.frame.at(0), end=s.frame.at(s.frame.length), pad=s.road.width/2+.4;
+    if(Math.max(start.x,end.x)<minX-pad || Math.min(start.x,end.x)>maxX+pad ||
+       Math.max(start.z,end.z)<minZ-pad || Math.min(start.z,end.z)>maxZ+pad)return true;
     const count=Math.ceil(s.frame.length/.4);
     for(let i=0;i<=count;i++){
       const p=s.frame.at(s.frame.length*i/count);
-      if(polygonOverlap(p.x,p.z,polygon,s.road.width/2+.4))return false;
+      if(polygonOverlap(p.x,p.z,polygon,pad))return false;
     }
     return true;
   });

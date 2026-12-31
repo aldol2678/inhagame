@@ -11,6 +11,7 @@ import { chatHasBannedWord } from "../../src/online/chat-moderation.js";
 import { CHAT_RATE_LIMIT_COUNT, CHAT_RATE_LIMIT_WINDOW_MS, CHAT_REPEAT_LIMIT, CHAT_REPEAT_WINDOW_MS, distanceMeters } from "../../src/online/local-chat.js";
 import { CloseCode } from "../../src/network/live-wire.js";
 import { MAX_BLOCKS } from "./identity.js";
+import { CampusSnow } from "./campus-snow.js";
 import { WinterRoom } from "./winter-room.js";
 import { isMatchCommand, WinterMatch } from "./winter-match.js";
 import { WinterFestival } from "./winter-festival.js";
@@ -79,6 +80,13 @@ export class ZoneRoomCore {
     };
     this.winter = new WinterRoom({ store: this.winterStore, randomId: this.randomId, broadcast });
     this.match = new WinterMatch({ now: this.now, rehearsal: this.rehearsal, schedule: this.schedule, randomId: this.randomId, broadcast });
+    this.campus = new CampusSnow({
+      members: this.members, now: this.now, schedule: this.schedule, randomId: this.randomId, rehearsal: this.rehearsal,
+      save: (ws, member) => this.#save(ws, member),
+      send: (ws, message) => this.#send(ws, message),
+      busy: ({ sid }, now) => this.match.playing(sid) ||
+        this.winter.objects.some(o => o.holder === sid && o.expiresAt > now)
+    });
     this.festival = new WinterFestival({
       store: this.winterStore, now: this.now, schedule: this.schedule, randomId: this.randomId, broadcast,
       occupied: () => this.members.size > 0,
@@ -168,6 +176,7 @@ export class ZoneRoomCore {
   left(ws) {
     const member = this.members.get(ws);
     if (!member) return;
+    if (member.winter) this.campus.leave(ws);
     this.members.delete(ws);
     this.rates.delete(ws);
     if (![...this.members.values()].some((other) => other.userId === member.userId)) {
@@ -211,6 +220,7 @@ export class ZoneRoomCore {
 
   closeAll(code) {
     this.match?.stop();
+    this.campus?.stop();
     for (const ws of [...this.members.keys()]) this.#close(ws, code);
   }
 
@@ -245,9 +255,14 @@ export class ZoneRoomCore {
     else if (message?.t === "act") this.#action(ws, member, message.p, now, rates);
     else if (message?.t === "winter" && member.winter) {
       const key = message.op === "move" ? "move" : "winter";
-      const allowed = message.op === "leave" || (rates[key] ??= new RateWindow()).take(now, LIMITS[key]);
-      const reason = allowed ? this.#winterCommand(member, message, now) : "잠시 후 다시 시도해 주세요.";
-      if (reason) this.#send(ws, { t: "winter-deny", reason, join: message.op === "join" });
+      const campus = message.op === "campus-join" || message.op === "campus-throw";
+      // Opt-out, like leaving a match, must work even at the command limit.
+      const leaving = message.op === "leave" || (message.op === "campus-join" && message.enabled === false);
+      const allowed = leaving || (rates[key] ??= new RateWindow()).take(now, LIMITS[key]);
+      const reason = !allowed ? "잠시 후 다시 시도해 주세요." :
+        campus ? this.campus.command(ws, member, message, now) : this.#winterCommand(member, message, now);
+      if (reason) this.#send(ws, { t: "winter-deny", reason, join: message.op === "join",
+        ...(campus ? { op: message.op, seq: Number.isSafeInteger(message.seq) ? message.seq : null } : {}) });
     } else if (message?.t === "pres" && rates.presence.take(now, LIMITS.presence)) {
       this.#save(ws, { ...member, equipment: sanitizeEquipment(message.equipment), npcTalk: sanitizeNpcTalk(message.npcTalk) });
       this.#broadcast(member, { t: "join", m: this.#presence(this.members.get(ws)) });
@@ -277,7 +292,8 @@ export class ZoneRoomCore {
     if (!result.ok || !rates.pose.take(now, LIMITS.pose)) return;
     // Do not let delayed pre-dismount packets replace the snapshot for a reconnect.
     if (member.pose && result.pose.seq <= member.pose.seq) return;
-    this.#save(ws, { ...member, pose: result.pose });
+    if (!member.winter && result.pose.mount === "sled") return;
+    this.#save(ws, { ...member, pose: result.pose, poseAt: now });
     this.#broadcast(member, { t: "pose", sid: member.sid, p: poseForWire(result.pose) });
     if (member.winter) this.winter.move(member.sid, result.pose, now);
   }
@@ -291,7 +307,7 @@ export class ZoneRoomCore {
     if (action.type === ActionType.TELEPORT && member.pose) {
       if (member.winter) this.winter.release(member.sid, now);
       const { x, y, z, yaw } = action.payload;
-      this.#save(ws, { ...member, pose: { ...member.pose, x, y, z, yaw, vx: 0, vz: 0 } });
+      this.#save(ws, { ...member, poseAt: now, pose: { ...member.pose, x, y, z, yaw, vx: 0, vz: 0 } });
     }
     this.#broadcast(member, { t: "act", sid: member.sid, p: action },
       action.type === ActionType.EMOTE ? (other) => !this.#blocked(member, other) : null);
