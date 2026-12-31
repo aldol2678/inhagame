@@ -1,6 +1,7 @@
 // Life loop (?life=loop): real harvests, F held down until the plant gives, with two windows of the World open.
 //
 //   node apps/world/tests/browser/life-loop-two-tabs-harvest-smoke.mjs
+//   LIFE_LOOP_RESTORE=1 also goes back with the full Chromium browser after the interrupted harvest.
 //
 // life-loop-windows-smoke.mjs writes its harvests straight into the ledger, to hit the exact moment of a conflict.
 // Here every harvest is the player's: the key goes down, the hold runs its full time and only then the ledger counts.
@@ -17,7 +18,9 @@ process.env.WORLD_SMOKE_DISABLE_WEBGPU ??= "1"; process.env.WORLD_SMOKE_BROWSER 
 const KEY = "inhagame.world.life-loop.local.v1", FIBRE = "material.plant_fiber";
 const out = fileURLToPath(new URL("../../test-results/life-loop/two-tabs/", import.meta.url));
 await mkdir(out, { recursive: true });
-const smoke = await startSmoke({ chromiumArgs, viewport: { width: 640, height: 400 } });
+const restore = process.env.LIFE_LOOP_RESTORE === "1";
+const smoke = await startSmoke({ chromiumArgs, viewport: { width: 640, height: 400 },
+  ...(restore ? { ignoreDefaultArgs: ["--disable-back-forward-cache"] } : {}) });
 await paceSoftwareRenderer(smoke.context, smoke.origin);
 const result = { steps: [] }, note = (what, details = {}) => { result.steps.push({ what, ...details }); console.log(what, JSON.stringify(details)); };
 
@@ -80,6 +83,25 @@ try {
   const third = await tab();
   note("closed in the middle of a hold", { writer: third.writer, ...await ledger(third.page) });
   assert.equal(third.writer, true); assert.deepEqual(await ledger(third.page), two.after, "neither lost nor given early");
+  if (restore) {
+    const page = third.page;
+    await page.evaluate(() => addEventListener("pageshow", event => { window.__RESTORED__ = event.persisted; }, { once: true }));
+    const cdp = await smoke.context.newCDPSession(page), refused = [];
+    await cdp.send("Page.enable");
+    cdp.on("Page.backForwardCacheNotUsed", event => refused.push(...event.notRestoredExplanations.map(e => e.reason)));
+    await page.goto(smoke.origin + "/privacy.html");
+    await page.evaluate(() => history.back());
+    await page.waitForFunction(() => location.pathname === "/campus/" &&
+      (window.__INHAGAME_LIFE_LOOP__ || document.getElementById("life-loop-session-notice")), null, { timeout: TIMEOUT_MS });
+    const back = await page.evaluate(() => ({
+      restored: window.__RESTORED__ === true, writer: !!window.__INHAGAME_LIFE_LOOP__,
+      notice: document.getElementById("life-loop-session-notice")?.textContent ?? null
+    }));
+    note("back after the interrupted harvest", { ...back, refused: [...new Set(refused)] });
+    assert.equal(back.writer, !back.restored);
+    if (back.restored) assert.match(back.notice, /새로고침해 주세요/);
+    assert.deepEqual(await ledger(page), two.after, "returning from history never adds a harvest");
+  }
   assert.deepEqual(smoke.problems, []);
   result.status = "PASS"; console.log("life loop two tabs, real harvests: PASS");
 } catch (error) { result.status = "FAIL"; result.error = String(error.stack ?? error); throw error; } finally {
