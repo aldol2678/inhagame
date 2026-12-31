@@ -41,7 +41,10 @@ export function createCampusSnow({ app, root, react }) {
       flights.set(event.id, { shot: event, entity: add('snowball', snowball) });
     } else {
       const flight = flights.get(event.id);
-      if (!flight || now - event.received > PUFF_MS) return finish(event.id);
+      // A slow frame can outlast the whole puff. Complete a flight already
+      // shown on this client, but never replay a stale pair or revive an old shot.
+      const inFlight = flight?.shown && now - flight.shot.received < FLIGHT_MS;
+      if (!flight || (!inFlight && now - event.received > PUFF_MS)) return finish(event.id);
       flight.impact ??= event;
     }
   }
@@ -55,7 +58,8 @@ export function createCampusSnow({ app, root, react }) {
       grip.enabled = true;
       place(grip, handPosition(local), .035 + holding * .075);
     } else if (grip) grip.enabled = false;
-    for (const [id, { shot, entity, impact }] of flights) {
+    for (const [id, flight] of flights) {
+      const { shot, entity, impact } = flight;
       const age = Math.max(0, now - shot.received - BUFFER_MS);
       if (impact && age >= Math.min(FLIGHT_MS, impact.now - shot.now)) {
         finish(id);
@@ -63,7 +67,10 @@ export function createCampusSnow({ app, root, react }) {
         if (impact.hit) react(impact);
       } else if (age >= FLIGHT_MS + 300) finish(id);
       else if (age >= FLIGHT_MS) entity.enabled = false;
-      else place(entity, snowPosition(shot, age), .11);
+      else {
+        place(entity, snowPosition(shot, age), .11);
+        flight.shown = true;
+      }
     }
     for (const puff of bursts) {
       const { entity, impact, start } = puff;

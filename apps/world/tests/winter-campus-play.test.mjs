@@ -37,6 +37,30 @@ test('room-owned flight and hit FX are bounded, single use and removed on teardo
   }
 });
 
+test('a visible flight survives a slow render once without replaying a stale pair', async () => {
+  const { app,root } = await realEngine();
+  const hits = [];
+  const snow = createCampusSnow({ app, root, react:e => hits.push(e.id) });
+  const shot = { t:'campus-shot', id:'slow', origin:{ x:3,y:1,z:2 }, velocity:{ x:1,y:1,z:0 }, now:0, received:0 };
+  const end = { t:'campus-impact', id:'slow', at:{ x:4,y:1,z:2 }, hit:'B', now:689, received:689 };
+  try {
+    snow.update([shot], 160);
+    const group = root.findByName('CampusSnow');
+    snow.update([end,end], 1450);
+    assert.deepEqual(hits, ['slow']);
+    assert.deepEqual(group.children.map(c => c.name), ['campus-puff']);
+    snow.update([end], 2000);
+    snow.update([{...shot,id:'backlog',received:2100}, {...end,id:'backlog',received:2789}], 3550);
+    snow.update([{...shot,id:'expired',received:4000}], 4100);
+    snow.update([{...end,id:'expired',received:4689}], 8000);
+    assert.deepEqual(hits, ['slow']);
+    assert.equal(group.children.length, 0);
+  } finally {
+    snow.destroy();
+    app.destroy();
+  }
+});
+
 test('a replaced socket cannot fire, carry a shot or restore old consent', () => {
   const sockets = [];
   class Socket {
