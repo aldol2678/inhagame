@@ -29,7 +29,7 @@ export function bindWinterPlay({ app, root, online, player, controller, inputFoc
   function mount() {
     const css = doc.createElement('link');
     css.rel = 'stylesheet';
-    css.href = new URL('./play.css?v=7', import.meta.url).href;
+    css.href = new URL('./play.css?v=8', import.meta.url).href;
     doc.head.append(css);
     const hud = doc.createElement('section');
     hud.id = 'winter-play';

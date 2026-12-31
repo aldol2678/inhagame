@@ -73,7 +73,12 @@ try {
     await observe(observer);
   };
   await arrive();
-  log('late', await state(observer));
+  await observer.page.waitForFunction(() => {
+    const remote = document.querySelector('.remote-nameplate[data-sled-behind-label]');
+    return remote && getComputedStyle(remote).visibility === 'visible' &&
+      getComputedStyle(document.querySelector('#nameplate')).visibility === 'hidden';
+  });
+  log('late', { ...await state(observer), localLabelClear:true });
   await shot(observer, 'late');
   await observer.page.setViewportSize(viewport);
   await observer.page.reload({ waitUntil: 'domcontentloaded' });
@@ -95,6 +100,7 @@ try {
   }, null, { timeout: 10_000 });
   await page.keyboard.up('Space');
   await observer.page.waitForFunction(() => window.__INHAGAME_P0__.online.status().avatars === 0);
+  await observer.page.waitForFunction(() => getComputedStyle(document.querySelector('#nameplate')).visibility === 'visible');
   const moved = await state(rider), empty = await state(observer);
   assert.ok(moved.sled && moved.input && moved.xyz[2] < -63 && empty.remotes.length === 0);
   const stale = await page.evaluate(old => window.__INHAGAME_P0__.online.transport

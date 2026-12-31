@@ -147,6 +147,12 @@ body[data-winter-match=play] #joystick { z-index:102; visibility:visible }
 
 #winter-play:has(#winter-panel:not([hidden])) { z-index:31 }
 
+/* Only the local decorative name yields to a rider or the aiming reticle. */
+html[data-world-channel=winter] body:has(
+  > .remote-nameplate[data-sled-behind-label]:not([hidden]),
+  > #winter-free:not([hidden]) [data-op=campus-sight]:not([hidden])
+) > #nameplate { visibility:hidden }
+
 /* Keep the campus controls independent of the folded menu and the movement pad. */
 #winter-panel button:is([data-op=campus-join],[data-op=campus-ride],[data-op=campus-dismount]) {
   flex: 1 0 46%; background:#bceaff; color:#0b3855;

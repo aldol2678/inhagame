@@ -92,6 +92,36 @@ async function observe(client) {
     };
   });
 }
+// Compare the rider's actual z on each renderer. Pair only nearby samples
+// during free coasting, before braking. No extrapolation in the test itself.
+async function followRider({page}, index) {
+  await page.evaluate(self => {
+    const { app, player } = window.__INHAGAME_P0__;
+    const rider = self ? player : player.parent.findByTag('remote-player')
+      .find(p => p.findByName('Rider_WinterSled')?.enabled);
+    const samples = [];
+    const read = () => {
+      if (samples.length < 600) samples.push({t:Date.now(), z:rider.getLocalPosition().z});
+    };
+    app.on('update',read);
+    window.stopRiderTrace = () => { app.off('update',read); return samples; };
+  }, index === 0);
+}
+function comparePositions([local, ...others]) {
+  return others.map((trace, i) => {
+    const gaps = [];
+    for (const p of trace) {
+      const a = local.findLast(s => s.t <= p.t), b = local.find(s => s.t > p.t);
+      if (!a || !b || b.t - a.t > 80 || a.z > -25 || b.z < -30) continue;
+      const z = a.z + (b.z - a.z) * (p.t - a.t) / (b.t - a.t);
+      gaps.push(Math.abs(p.z - z));
+    }
+    gaps.sort((a,b) => a - b);
+    return { viewer: letters[i + 1], samples:gaps.length, median:gaps[Math.floor(gaps.length/2)],
+      p95:gaps[Math.floor(gaps.length*.95)], max:gaps.at(-1) };
+  });
+}
+
 // Mouse right-drag uses the normal camera without requesting pointer lock. Match the fixed
 // reticle on a horizontal point at the requested height, then let the room resolve the shot.
 async function aim({ page }, target) {
@@ -311,6 +341,7 @@ async function exercise(clients, directory) {
     await aim(B, { x: 3, y: 0, z: -29 });
     assert.equal((await shoot('05-miss', B)).hit, null);
     await aim(B, { x: 6, y: 0.58, z: -26.2 });
+    await everyone(followRider);
     const downhill = async () => {
       await A.page.keyboard.up('Space');
       await A.page.keyboard.down('KeyW');
@@ -335,6 +366,8 @@ async function exercise(clients, directory) {
       await sleep(900);
     };
     const [event] = await Promise.all([moving, brake()]);
+    report.movingGaps = comparePositions(await everyone(c => c.page.evaluate(() => window.stopRiderTrace())));
+    console.log('coasting', report.movingGaps);
     const stopped = await onScreen('07-braked');
     assert.ok(!event.hit || event.hit === 'A');
     if (!event.hit) {

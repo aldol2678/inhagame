@@ -9,7 +9,8 @@ import * as pc from "playcanvas";
 import { createCharacter } from "../character-model.js";
 import { Anim } from "../network/protocol.js";
 import { emoteIsActive } from "./emotes.js";
-import { remoteMountState } from "../mounts/mount-kinds.js";
+import { PLAYER_ORIGIN_Y } from "../player-dimensions.js";
+import { remoteMountState, WINTER_SLED_ID } from "../mounts/mount-kinds.js";
 import { renderStaffName } from "../staff-badges.js";
 import { createEquipmentProjection } from "../appearance/equipment-projection.js";
 import { createEquipmentModelLoader } from "../appearance/equipment-asset-loader.js";
@@ -23,6 +24,7 @@ export function createRemoteAvatarFactory({ app, parent, camera, canvas, doc = d
   // wearing the same cap download its GLB once and each get their own render instance.
   loadEquipmentModel = createEquipmentModelLoader({ app }) }) {
   const point = new pc.Vec3();
+  const localPlate = doc.getElementById?.("nameplate");
   return (initial) => {
     const entity = new pc.Entity(`RemotePlayer_${initial.sessionId}`);
     entity.tags.add("remote-player");
@@ -60,6 +62,7 @@ export function createRemoteAvatarFactory({ app, parent, camera, canvas, doc = d
     let nameUserId = null;
     let mounted = null;
     let mountId = null;
+    let behindLabel = false;
 
     return {
       entity,
@@ -113,6 +116,23 @@ export function createRemoteAvatarFactory({ app, parent, camera, canvas, doc = d
         if (visible) {
           plate.style.left = `${projected.x + rect.left}px`;
           plate.style.top = `${projected.y + rect.top}px`;
+        }
+        // When looking straight down the slope, our own label can cover the
+        // whole rider. Check projected anchors, without forcing label layout.
+        // Keep remote profile taps and both chat bubbles available.
+        let obscured = false;
+        if (visible && mountId === WINTER_SLED_ID && localPlate && !localPlate.hidden) {
+          const x = parseFloat(localPlate.style.left) - rect.left;
+          const y = parseFloat(localPlate.style.top) - rect.top;
+          if (Math.abs(projected.x - x) < 112 && projected.y - 36 < y) {
+            point.set(world.x, world.y - PLAYER_ORIGIN_Y, world.z);
+            obscured = camera.camera.worldToScreen(point).y >= y - 36;
+          }
+        }
+        if (obscured !== behindLabel) {
+          behindLabel = obscured;
+          if (obscured) plate.dataset.sledBehindLabel = "";
+          else delete plate.dataset.sledBehindLabel;
         }
         // Local chat bubble (S1-B2): same anchor as the nameplate, drawn just above it.
         const say = sample.bubble ?? null;
