@@ -119,12 +119,24 @@ export async function playRpg(driver) {
     async skill() {
       const [clean, stump, split] = ["clean_cut", "stump", "split"].map(name => "trial.woodcutting." + name);
       const rpg = { xp: { "life.gathering": 0, "life.woodcutting": 600, "life.mining": 0, "life.crafting": 0 }, firsts: { "life.woodcutting": true }, learned: [clean, stump, split], counts: { [split]: 2 } };
-      await start({ milestones, rpg }); await walkTo(3, -96, 1.5); await walkTo(LOG.x, LOG.z, 1);
-      await offered("목재 벌목"); await photo("bonus-due");
-      const before = await state();
-      await hold(true); await holding(.05); await hold(false); await page.waitForTimeout(400);
-      const broken = await state();
-      assert.deepEqual([broken.bag, broken.rpg, broken.readyAt], [before.bag, before.rpg, before.readyAt], "a hold let go gives nothing and keeps the turn");
+      // A busy computer can deliver the release after the whole 1.6 seconds, and then the harvest is right to be there.
+      // So the page notes when it got both keys: let go in time, nothing may be gained; too late, the case starts anew.
+      const letGo = [];
+      for (;;) {
+        await start({ milestones, rpg }); await walkTo(3, -96, 1.5); await walkTo(LOG.x, LOG.z, 1);
+        await offered("목재 벌목"); if (!letGo.length) await photo("bonus-due");
+        await page.evaluate(() => {
+          const seen = window.__HELD__ = { down: 0, up: 0 };
+          addEventListener("keydown", event => { if (event.code === "KeyF" && !event.repeat) seen.down = performance.now(); }, true);
+          addEventListener("keyup", event => { if (event.code === "KeyF") seen.up = performance.now(); }, true);
+        });
+        const before = await state();
+        await hold(true); await holding(.05); await hold(false); await page.waitForTimeout(400);
+        const broken = await state(), heldMs = await page.evaluate(() => Math.round(window.__HELD__.up - window.__HELD__.down));
+        assert.ok(heldMs > 0, "both keys reached the page"); letGo.push(heldMs); console.log("let go after", heldMs, "ms");
+        if (heldMs < 1600) { assert.deepEqual([broken.bag, broken.rpg, broken.readyAt], [before.bag, before.rpg, before.readyAt], `let go after ${heldMs} ms gives nothing and keeps the turn`); break; }
+        assert.ok(letGo.length < 4, "never let go in time: " + letGo);
+      }
       await completeHarvest(TIMBER, 2, "log");
       const node = "gathering.practice_yard.practice_log_01", done = await state(), rule = await page.evaluate(() => { const { store } = window.__INHAGAME_LIFE_LOOP__, nodeId = store.state.receipts.at(-1).receipt.nodeId; return { nodeId, hold: store.nodeRule(nodeId).holdMs, left: store.nodeReadyAt(nodeId) - Date.now() }; });
       assert.ok(rule.left <= 50_000 && rule.left > 40_000, `ready again in ${rule.left}`); assert.equal(rule.hold, 1600);
