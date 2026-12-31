@@ -188,8 +188,11 @@ export function libraryApproachHeight(x,z){
 }
 
 // A look that draws the campus with other ground may say how high people walk on it; null leaves a place as it is.
-let raised=null;
-export function setRaisedGround(height=null) { raised=height; }
+let raised=null, visualLift=null;
+export function setRaisedGround(height=null, lift=null) { raised=height; visualLift=lift; }
+// The anime terrain shader adds this offset after collision and network positions are evaluated.
+// Use differences to measure an incline, never add it to a player's local Y.
+export function groundLift(x,z) { return visualLift?.(x,z) ?? 0; }
 export function roadviewGroundHeight(x,z) { return raised?.(x,z)??ownGroundHeight(x,z); }
 /** The same for the people of the campus. Where such a look has a bridge, only the player climbs it: they walk below, wherever the player is. */
 export function peopleGroundHeight(x,z) { return raised?.(x,z,true)??ownGroundHeight(x,z); }

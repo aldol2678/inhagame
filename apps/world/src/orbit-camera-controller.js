@@ -1,6 +1,7 @@
 import {inStudentCampusRegion} from './student-center-frame.js';
 import {WALK_SHAPE} from './player-dimensions.js';
 import { cameraSafeFraction } from "./world-collision.js";
+import { WINTER_SLED_ID } from "./mounts/mount-kinds.js";
 import { CAMPUS_BIKE_ID } from "./mounts/campus-bike-world.js";
 import { inMainGateCameraArea } from './main-gate-camera-collision.js';
 
@@ -16,9 +17,8 @@ export const MOUSE_SENSITIVITY_LIMITS = Object.freeze({ min: 0.5, max: 2 });
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function flightMount() {
-  return typeof document !== "undefined" && document.body?.dataset?.mountId === CAMPUS_BIKE_ID
-    ? false
-    : true;
+  const id = typeof document !== "undefined" && document.body?.dataset?.mountId;
+  return id !== CAMPUS_BIKE_ID && id !== WINTER_SLED_ID;
 }
 
 export class OrbitCameraController {
@@ -149,6 +149,20 @@ export class OrbitCameraController {
     return true;
   }
 
+  // The canvas and held snowball button share the same camera, pitch limits and mouse settings.
+  dragLook(dx, dy, mouse = false) {
+    if (!this.inputEnabled || !Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+    const sensitivity = mouse ? this.mouseSensitivity : 1;
+    const vertical = dy * (mouse && this.invertMouseY ? -1 : 1);
+    this.yaw -= dx * MOUSE_DRAG_LOOK.yaw * sensitivity;
+    this.pitch = clamp(
+      this.pitch + vertical * MOUSE_DRAG_LOOK.pitch * sensitivity,
+      this.firstPerson ? FIRST_PERSON_PITCH.min : THIRD_PERSON_PITCH.min,
+      this.firstPerson ? FIRST_PERSON_PITCH.max : THIRD_PERSON_PITCH.max
+    );
+    return true;
+  }
+
   zoom(factor) {
     if (!this.firstPerson) this.distance = clamp(this.distance * factor, this.zoomLimits.min, this.zoomLimits.max);
   }
@@ -171,15 +185,7 @@ export class OrbitCameraController {
       const point = { x: event.clientX, y: event.clientY };
 
       if (this.pointers.size === 1) {
-        const mouse = event.pointerType === "mouse";
-        const sensitivity = mouse ? this.mouseSensitivity : 1;
-        const vertical = (point.y - previous.y) * (mouse && this.invertMouseY ? -1 : 1);
-        this.yaw -= (point.x - previous.x) * MOUSE_DRAG_LOOK.yaw * sensitivity;
-        this.pitch = clamp(
-          this.pitch + vertical * MOUSE_DRAG_LOOK.pitch * sensitivity,
-          this.firstPerson ? FIRST_PERSON_PITCH.min : THIRD_PERSON_PITCH.min,
-          this.firstPerson ? FIRST_PERSON_PITCH.max : THIRD_PERSON_PITCH.max
-        );
+        this.dragLook(point.x - previous.x, point.y - previous.y, event.pointerType === "mouse");
       } else if (this.pointers.size === 2) {
         const other = [...this.pointers.entries()].find(([id]) => id !== event.pointerId)?.[1];
         if (other) {

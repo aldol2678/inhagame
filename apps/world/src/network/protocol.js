@@ -31,7 +31,8 @@ export const Mount = Object.freeze({
   SCOOTER: "scooter",
   SKATEBOARD: "skateboard",
   BASKET_BIKE: "basketbike",
-  CAR: "car"
+  CAR: "car",
+  SLED: "sled"
 });
 const MOUNT_VALUES = new Set(Object.values(Mount));
 export function isValidMount(value) { return typeof value === "string" && MOUNT_VALUES.has(value); }
@@ -41,7 +42,8 @@ const MOUNT_BASE = new Map([
   [Mount.SCOOTER, Mount.KICKBOARD],
   [Mount.SKATEBOARD, Mount.KICKBOARD],
   [Mount.BASKET_BIKE, Mount.BIKE],
-  [Mount.CAR, Mount.KART]
+  [Mount.CAR, Mount.KART],
+  [Mount.SLED, Mount.KART]
 ]);
 
 // For encoded or already validated poses only. Also covers pre-upgrade room snapshots.
