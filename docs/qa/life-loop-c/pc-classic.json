@@ -1,0 +1,110 @@
+{
+  "name": "pc",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "tools": [
+    "Life_Logging_Axe",
+    "Life_Mining_Pickaxe"
+  ],
+  "minutes": 2.9,
+  "steps": [
+    {
+      "step": "enter",
+      "at": [
+        0,
+        -98
+      ],
+      "space": "campus",
+      "bag": {},
+      "placed": 0,
+      "receipts": 0
+    },
+    {
+      "step": "log-near",
+      "at": [
+        34.5,
+        -83.5
+      ],
+      "space": "campus",
+      "bag": {},
+      "placed": 0,
+      "receipts": 0
+    },
+    {
+      "step": "log-hold",
+      "at": [
+        34.5,
+        -83.5
+      ],
+      "space": "campus",
+      "bag": {
+        "material.timber": 1
+      },
+      "placed": 0,
+      "receipts": 1
+    },
+    {
+      "step": "log-gain",
+      "at": [
+        34.5,
+        -83.5
+      ],
+      "space": "campus",
+      "bag": {
+        "material.timber": 1
+      },
+      "placed": 0,
+      "receipts": 1
+    },
+    {
+      "step": "ore-near",
+      "at": [
+        26.9,
+        -74
+      ],
+      "space": "campus",
+      "bag": {
+        "material.timber": 1
+      },
+      "placed": 0,
+      "receipts": 1
+    },
+    {
+      "step": "ore-hold",
+      "at": [
+        26.9,
+        -74
+      ],
+      "space": "campus",
+      "bag": {
+        "material.timber": 1,
+        "material.iron_hardware": 1
+      },
+      "placed": 0,
+      "receipts": 2
+    },
+    {
+      "step": "ore-gain",
+      "at": [
+        26.9,
+        -74
+      ],
+      "space": "campus",
+      "bag": {
+        "material.timber": 1,
+        "material.iron_hardware": 1
+      },
+      "placed": 0,
+      "receipts": 2
+    }
+  ],
+  "problems": 0,
+  "clock": {
+    "start": 3,
+    "headers": 3,
+    "fetch-reject": 0,
+    "signal-abort": 0
+  }
+}

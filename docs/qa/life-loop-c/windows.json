@@ -1,0 +1,79 @@
+{
+  "status": "PASS",
+  "steps": [
+    {
+      "what": "two windows",
+      "first": {
+        "writer": true,
+        "notice": null
+      },
+      "second": {
+        "writer": false,
+        "notice": "다른 탭에서 생활 실습을 진행 중이에요. 그 탭을 닫고 이 화면을 새로고침해 주세요."
+      }
+    },
+    {
+      "what": "harvests",
+      "closedWindow": {
+        "node": "gathering.practice_yard.fiber_tuft_01",
+        "ok": true,
+        "code": null,
+        "before": 0
+      },
+      "busyWindow": "no writer"
+    },
+    {
+      "what": "the ledger afterwards",
+      "bag": {
+        "material.plant_fiber": 1
+      },
+      "receipts": 1,
+      "harvested": 1
+    },
+    {
+      "what": "the campus of the other window can be played"
+    },
+    {
+      "what": "taken over by a reload",
+      "bag": {
+        "material.plant_fiber": 2
+      },
+      "receipts": 2
+    },
+    {
+      "what": "back again",
+      "otherMeanwhile": false,
+      "persisted": false,
+      "writer": true,
+      "notice": null,
+      "refused": [
+        "BrowsingInstanceNotSwapped",
+        "BackForwardCacheDisabledForDelegate"
+      ]
+    },
+    {
+      "what": "back again",
+      "otherMeanwhile": true,
+      "persisted": false,
+      "writer": false,
+      "notice": "다른 탭에서 생활 실습을 진행 중이에요. 그 탭을 닫고 이 화면을 새로고침해 주세요.",
+      "refused": [
+        "BrowsingInstanceNotSwapped",
+        "BackForwardCacheDisabledForDelegate"
+      ]
+    },
+    {
+      "what": "two at the same moment, after three that were closed while loading",
+      "both": [
+        {
+          "writer": false,
+          "notice": "다른 탭에서 생활 실습을 진행 중이에요. 그 탭을 닫고 이 화면을 새로고침해 주세요."
+        },
+        {
+          "writer": true,
+          "notice": null
+        }
+      ]
+    }
+  ]
+}

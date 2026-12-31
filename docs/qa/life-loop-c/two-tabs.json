@@ -1,0 +1,58 @@
+{
+  "status": "PASS",
+  "steps": [
+    {
+      "what": "two windows",
+      "first": true,
+      "second": false
+    },
+    {
+      "what": "F held in the second window gives nothing"
+    },
+    {
+      "what": "harvested in the first window, which closed at once",
+      "before": {
+        "bag": {},
+        "receipts": 0
+      },
+      "after": {
+        "bag": {
+          "material.plant_fiber": 1
+        },
+        "receipts": 1
+      },
+      "slowestFrameMs": 498
+    },
+    {
+      "what": "harvested in the second window after its reload",
+      "before": {
+        "bag": {
+          "material.plant_fiber": 1
+        },
+        "receipts": 1
+      },
+      "after": {
+        "bag": {
+          "material.plant_fiber": 2
+        },
+        "receipts": 2
+      },
+      "slowestFrameMs": 320
+    },
+    {
+      "what": "closed in the middle of a hold",
+      "writer": true,
+      "bag": {
+        "material.plant_fiber": 2
+      },
+      "receipts": 2
+    },
+    {
+      "what": "back after the interrupted harvest",
+      "restored": true,
+      "writer": false,
+      "notice": "저장 충돌을 막기 위해 생활 실습을 종료했어요. 다시 하려면 새로고침해 주세요.",
+      "refused": []
+    }
+  ]
+}

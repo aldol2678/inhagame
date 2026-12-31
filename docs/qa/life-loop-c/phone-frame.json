@@ -1,0 +1,540 @@
+{
+  "name": "phone",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "firstPlacedSeconds": 96,
+  "tools": [
+    "Life_Mining_Pickaxe",
+    "Life_Logging_Axe"
+  ],
+  "arrow": [
+    {
+      "what": "from the gate to the first tuft",
+      "from": [
+        0,
+        -98
+      ],
+      "to": [
+        31.1,
+        -80.6
+      ],
+      "straight": 36,
+      "seconds": 9
+    },
+    {
+      "what": "to dorm",
+      "from": [
+        34.2,
+        -79
+      ],
+      "to": [
+        21.3,
+        -131.1
+      ],
+      "straight": 54,
+      "seconds": 10
+    },
+    {
+      "what": "carry frame home",
+      "from": [
+        34.2,
+        -78.9
+      ],
+      "to": [
+        21.2,
+        -131.6
+      ],
+      "straight": 54,
+      "seconds": 9
+    }
+  ],
+  "interruptions": {
+    "철물 채광": {
+      "release": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 10
+      },
+      "blurEvent": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 10
+      },
+      "visibilityEvent": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 10
+      },
+      "touchCancel": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 10
+      },
+      "secondFingerJump": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 10
+      }
+    },
+    "목재 벌목": {
+      "release": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 11
+      },
+      "blurEvent": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 11
+      },
+      "visibilityEvent": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 11
+      },
+      "touchCancel": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 11
+      },
+      "secondFingerJump": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 11
+      }
+    }
+  },
+  "journalAndAlbum": [
+    {
+      "arrivals": 0,
+      "photos": 0
+    },
+    {
+      "arrivals": 0,
+      "photos": 0
+    }
+  ],
+  "inventory": [
+    {
+      "title": "outside desk",
+      "held": 1,
+      "placed": 0,
+      "cards": [],
+      "textures": 0
+    },
+    {
+      "title": "empty",
+      "held": 0,
+      "placed": 1,
+      "cards": [],
+      "textures": 0
+    },
+    {
+      "title": "pond",
+      "held": 0,
+      "placed": 1,
+      "cards": [
+        "poi.inkyung-pond"
+      ],
+      "textures": 1
+    },
+    {
+      "title": "moved",
+      "held": 0,
+      "placed": 1,
+      "cards": [
+        "poi.main-hall"
+      ],
+      "textures": 2
+    },
+    {
+      "title": "return",
+      "held": 1,
+      "placed": 0,
+      "cards": [],
+      "textures": 4
+    }
+  ],
+  "minutes": 7.2,
+  "steps": [
+    {
+      "step": "enter",
+      "at": [
+        0,
+        -98
+      ],
+      "space": "campus",
+      "bag": {},
+      "placed": 0,
+      "receipts": 0
+    },
+    {
+      "step": "arrow-stopped",
+      "at": [
+        31.1,
+        -80.6
+      ],
+      "space": "campus",
+      "bag": {},
+      "placed": 0,
+      "receipts": 0
+    },
+    {
+      "step": "third",
+      "at": [
+        36,
+        -76.6
+      ],
+      "space": "campus",
+      "bag": {
+        "material.plant_fiber": 3
+      },
+      "placed": 0,
+      "receipts": 3
+    },
+    {
+      "step": "woven",
+      "at": [
+        34.2,
+        -79
+      ],
+      "space": "campus",
+      "bag": {
+        "material.woven_fabric": 2
+      },
+      "placed": 0,
+      "receipts": 6
+    },
+    {
+      "step": "dorm",
+      "at": [
+        21.3,
+        -131.1
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 7
+    },
+    {
+      "step": "room",
+      "at": [
+        0,
+        -2.6
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 7
+    },
+    {
+      "step": "placed",
+      "at": [
+        -1.1,
+        -0.6
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {},
+      "placed": 1,
+      "receipts": 8
+    },
+    {
+      "step": "back",
+      "at": [
+        1.8,
+        -1
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 10
+    },
+    {
+      "step": "ore-near",
+      "at": [
+        26.5,
+        -73.3
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 10
+    },
+    {
+      "step": "ore-hold",
+      "at": [
+        26.5,
+        -73.3
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 10
+    },
+    {
+      "step": "ore-gain",
+      "at": [
+        26.5,
+        -73.3
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.iron_hardware": 1
+      },
+      "placed": 0,
+      "receipts": 11
+    },
+    {
+      "step": "missing",
+      "at": [
+        34.4,
+        -79.2
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.iron_hardware": 1
+      },
+      "placed": 0,
+      "receipts": 11
+    },
+    {
+      "step": "log-near",
+      "at": [
+        34.5,
+        -83.4
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.iron_hardware": 1
+      },
+      "placed": 0,
+      "receipts": 11
+    },
+    {
+      "step": "log-hold",
+      "at": [
+        34.5,
+        -83.4
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.iron_hardware": 1
+      },
+      "placed": 0,
+      "receipts": 11
+    },
+    {
+      "step": "log-gain",
+      "at": [
+        34.5,
+        -83.4
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.iron_hardware": 1,
+        "material.timber": 1
+      },
+      "placed": 0,
+      "receipts": 12
+    },
+    {
+      "step": "recipe",
+      "at": [
+        34.2,
+        -78.9
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.iron_hardware": 1,
+        "material.timber": 1
+      },
+      "placed": 0,
+      "receipts": 12
+    },
+    {
+      "step": "crafted",
+      "at": [
+        34.2,
+        -78.9
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "furniture.crafted_desk_frame": 1
+      },
+      "placed": 0,
+      "receipts": 13
+    },
+    {
+      "step": "too-far",
+      "at": [
+        0,
+        -2.6
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "furniture.crafted_desk_frame": 1
+      },
+      "placed": 0,
+      "receipts": 13
+    },
+    {
+      "step": "desk-preview",
+      "at": [
+        2,
+        0.8
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "furniture.crafted_desk_frame": 1
+      },
+      "placed": 0,
+      "receipts": 13
+    },
+    {
+      "step": "pond-picker",
+      "at": [
+        2,
+        0.8
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 15
+    },
+    {
+      "step": "pond",
+      "at": [
+        2,
+        0.8
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 15
+    },
+    {
+      "step": "reentry",
+      "at": [
+        2.1,
+        0.8
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 15
+    },
+    {
+      "step": "reload",
+      "at": [
+        2.1,
+        0.9
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 15
+    },
+    {
+      "step": "hall-picker",
+      "at": [
+        2.1,
+        0.9
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 16
+    },
+    {
+      "step": "hall-moved",
+      "at": [
+        2.1,
+        0.9
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 17
+    },
+    {
+      "step": "blank",
+      "at": [
+        2.1,
+        0.9
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 18
+    },
+    {
+      "step": "building5",
+      "at": [
+        2.1,
+        0.9
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 20
+    },
+    {
+      "step": "returned",
+      "at": [
+        2.1,
+        0.9
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "furniture.crafted_desk_frame": 1
+      },
+      "placed": 0,
+      "receipts": 21
+    }
+  ],
+  "problems": 0,
+  "clock": {
+    "start": 9,
+    "headers": 9,
+    "fetch-reject": 0,
+    "signal-abort": 0
+  }
+}

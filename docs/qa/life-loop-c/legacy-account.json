@@ -1,0 +1,19 @@
+{
+  "name": "account",
+  "viewport": {
+    "width": 960,
+    "height": 600
+  },
+  "identityChange": {
+    "previewCancelled": true,
+    "bagUnchanged": true,
+    "placed": 0
+  },
+  "minutes": 4.7,
+  "problems": [],
+  "apiCallsFromLifeLoop": 0,
+  "checks": [
+    "own-room",
+    "own-placed"
+  ]
+}
