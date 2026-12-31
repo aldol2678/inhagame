@@ -1,35 +1,56 @@
 // Which way the next step lies: the place it happens at, how far that is, and where to turn from here.
 import { DORM_1_ENTRANCE } from "../dorm1-layout.js";
 import { formatGuidanceDistance } from "../navigation/navigation-state.js";
-import { DORM_1_LOBBY_MY_ROOM } from "../rooms/dorm1-lobby-layout.js";
-import { wayLength, wayPast } from "./life-loop-detour.js";
+import { DORM_1_LOBBY_EXIT, DORM_1_LOBBY_MY_ROOM } from "../rooms/dorm1-lobby-layout.js";
+import { PERSONAL_ROOM_BASIC_EXIT } from "../rooms/personal-room-layout.js";
+import { FURNITURE_SURFACE_BOUNDS } from "../rooms/furniture-layout.js";
+import { withinDeskReach } from "./frame-slots.js";
+import { LIFE_GOAL } from "./life-loop-catalog.js";
+import { wayLength, wayThroughYard } from "./life-loop-detour.js";
 import { LIFE_NODE_KIND, LIFE_NODES, LIFE_PROJECT_BOARD, LIFE_WORKBENCH } from "./life-loop-places.js";
 import { LIFE_STEP } from "./life-loop-progress.js";
 
-const HERE = 5; // nearer than this the thing itself carries its name
+// Aim just in front of the desk's left edge. Stopping .4 short can still leave
+// the player outside their real interaction distance when approaching from the door.
+const DESK = Object.freeze({ name: "내 방 책상", position: Object.freeze({ x: FURNITURE_SURFACE_BOUNDS.desk.minX, z: .5 }), reach: .4, canAct: withinDeskReach });
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const inRoom = id => id === LIFE_STEP.PLACE || id === LIFE_STEP.DISPLAY;
+const destination = (name, place) => ({ name, position: place.position, reach: place.reach ?? place.radius });
 
-/** The nearest plant that can be harvested, or else the one that is back first. */
-function nextPlant(store, position) {
-  const plants = LIFE_NODES.filter(node => node.enabled && node.kind === LIFE_NODE_KIND.FIBER), ready = plants.filter(node => store.nodeReady(node.nodeId));
+/** Among the missing materials only: nearest ready node, or else the first to return. */
+function nextNode(store, position, supplies) {
+  const wanted = LIFE_NODES.filter(({ enabled, kind, itemId }) => enabled && (supplies
+    ? (kind === LIFE_NODE_KIND.LOG || kind === LIFE_NODE_KIND.ORE) && !store.held(itemId)
+    : kind === LIFE_NODE_KIND.FIBER));
+  if (!wanted.length) return null;
+  const ready = wanted.filter(node => store.nodeReady(node.nodeId));
   return ready.length ? ready.reduce((best, node) => flat(position, node.position) < flat(position, best.position) ? node : best)
-    : plants.reduce((best, node) => store.nodeReadyAt(node.nodeId) < store.nodeReadyAt(best.nodeId) ? node : best);
+    : wanted.reduce((best, node) => store.nodeReadyAt(node.nodeId) < store.nodeReadyAt(best.nodeId) ? node : best);
 }
-/** Where in the space the player is in now a step goes on: { name, position, way }, or null when nothing has to be found there. */
+/** Follow the same objective through each doorway in either direction. */
 export function placeOfStep(stepId, { store, position, space }) {
-  if (space !== "campus") return space === "ROOM_DORM1_LOBBY" && stepId === LIFE_STEP.PLACE ? { name: "내 방 문", position: DORM_1_LOBBY_MY_ROOM.position } : null;
+  if (stepId === LIFE_STEP.DONE) return null;
+  if (space === "ROOM_DORM1_LOBBY") return inRoom(stepId) ? destination("내 방 문", DORM_1_LOBBY_MY_ROOM) : destination("캠퍼스 출구", DORM_1_LOBBY_EXIT);
+  if (space === "ROOM_PERSONAL_BASIC") {
+    if (!inRoom(stepId)) return destination("로비 출구", PERSONAL_ROOM_BASIC_EXIT);
+    return store.state.milestones.firstPlacedAt && store.state.goal === LIFE_GOAL.FRAME ? DESK : null;
+  }
+  if (space !== "campus") return null;
   const place = campusPlace(stepId, store, position);
-  return place && { ...place, way: wayPast(position, place.position) };
+  return place && { ...place, way: wayThroughYard(position, place.position) };
 }
 function campusPlace(stepId, store, position) {
-  if (stepId === LIFE_STEP.GATHER) { const node = nextPlant(store, position); return { name: node.name, position: node.position }; }
-  if (stepId === LIFE_STEP.WEAVE || stepId === LIFE_STEP.CRAFT) return { name: "작업대", position: LIFE_WORKBENCH.position };
-  if (stepId === LIFE_STEP.BUILD) return { name: "건설 게시판", position: LIFE_PROJECT_BOARD.position };
-  return stepId === LIFE_STEP.PLACE ? { name: "제1생활관", position: DORM_1_ENTRANCE.position } : null;
+  if (stepId === LIFE_STEP.GATHER || stepId === LIFE_STEP.SUPPLIES) {
+    const node = nextNode(store, position, stepId === LIFE_STEP.SUPPLIES);
+    return node && { ...destination(node.name, node), nodeId: node.nodeId };
+  }
+  if (stepId === LIFE_STEP.WEAVE || stepId === LIFE_STEP.CRAFT) return destination("작업대", LIFE_WORKBENCH);
+  if (stepId === LIFE_STEP.BUILD) return destination("건설 게시판", LIFE_PROJECT_BOARD);
+  return inRoom(stepId) ? destination("제1생활관", DORM_1_ENTRANCE) : null;
 }
-/** `turn` is in degrees, clockwise from where the camera looks, to the first point of the way. Null when the place is right here. */
+/** Keep pointing even when the name is visible, until the target is in F range. */
 export function wayTo(place, position, cameraYaw) {
-  if (!place || flat(place.position, position) < HERE) return null;
+  if (!place || flat(place.position, position) <= (place.reach ?? 5) && (!place.canAct || place.canAct(position))) return null;
   const { way = [place.position] } = place, dx = way[0].x - position.x, dz = way[0].z - position.z;
   const right = dx * Math.cos(cameraYaw) + dz * Math.sin(cameraYaw), ahead = dz * Math.cos(cameraYaw) - dx * Math.sin(cameraYaw);
   return { name: place.name, distance: formatGuidanceDistance(wayLength(position, way)), turn: Math.atan2(right, ahead) * 180 / Math.PI };

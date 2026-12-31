@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIFE_GOAL, LIFE_ITEM, LIFE_PROJECT, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT } from '../src/life-loop/life-loop-catalog.js';
+import { LIFE_GOAL, LIFE_ITEM, LIFE_POSTCARD_IDS, LIFE_PROJECT, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT } from '../src/life-loop/life-loop-catalog.js';
 import { LIFE_NODES, LIFE_NODE_KIND } from '../src/life-loop/life-loop-places.js';
-import { CRAFTED_PLACEMENT_LIMIT } from '../src/life-loop/crafted-furniture-rules.js';
+import { CRAFTED_PLACEMENT_LIMIT, craftedBox, craftedPlacementAt, craftedPlacementError } from '../src/life-loop/crafted-furniture-rules.js';
 import { createLifeLoopStore, freshLifeState, LIFE_LOOP_STORAGE_KEY, LIFE_LOOP_VERSION, LIFE_RECEIPT_LIMIT, readLifeState } from '../src/life-loop/life-loop-store.js';
 
 const fibres = LIFE_NODES.filter(node => node.kind === LIFE_NODE_KIND.FIBER), leaves = LIFE_NODES.filter(node => node.kind === LIFE_NODE_KIND.LEAF);
@@ -348,13 +348,13 @@ test('broken, foreign and impossible entries are dropped instead of guessed', ()
   for (const raw of [null, '', 'null', '7', '[]', '{', '"x"', JSON.stringify({ version: LIFE_LOOP_VERSION + 1, bag: { [LIFE_ITEM.CUSHION]: 5 } })]) assert.deepEqual(readLifeState(raw, START), fresh, String(raw));
   const state = readLifeState(JSON.stringify({
     version: LIFE_LOOP_VERSION,
-    bag: { [LIFE_ITEM.FIBER]: 1e9, [LIFE_ITEM.FABRIC]: -3, [LIFE_ITEM.LEAF]: 2.5, [LIFE_ITEM.TIMBER]: 9, 'currency.coin': 999, __proto__: { polluted: 1 } },
+    bag: { [LIFE_ITEM.FIBER]: 1e9, [LIFE_ITEM.FABRIC]: -3, [LIFE_ITEM.LEAF]: 2.5, [LIFE_ITEM.TIMBER]: 9, 'material.unknown': 9, 'currency.coin': 999, __proto__: { polluted: 1 } },
     readyAt: { [fibres[0].nodeId]: START + 1e12, [fibres[1].nodeId]: START - 5, [fibres[2].nodeId]: 'soon', other: START + 9 },
     placements: [cushionAt(1, -1.5, -.25), cushionAt(1, 1.5, -1.5), cushionAt(2, 40, 0), { ...cushionAt(3, 1.5, -1.5), owner: 'me' }, null, cushionAt(4, -1.5, -.25), { ...cushionAt(5, 1.5, -1.5), id: 'not-a-room-id' }],
     project: { projectId: LIFE_PROJECT.projectId, stage: 3, received: { [LIFE_ITEM.FABRIC]: 4000, [LIFE_ITEM.TIMBER]: -1, 'currency.coin': 5 }, contributed: 2, finishedAt: 'yesterday' },
     milestones: { startedAt: START - 100, firstHarvestAt: 'x' }, receipts: [{ key: 'k' }, 5, null, { key: 'good', print: '["CRAFT",{}]', receipt: { type: 'CRAFT' } }]
   }), START);
-  assert.deepEqual(state.bag, { [LIFE_ITEM.FIBER]: LIFE_STACK_LIMIT + CRAFTED_PLACEMENT_LIMIT });
+  assert.deepEqual(state.bag, { [LIFE_ITEM.FIBER]: LIFE_STACK_LIMIT + CRAFTED_PLACEMENT_LIMIT, [LIFE_ITEM.TIMBER]: 9 });
   assert.deepEqual(state.readyAt, { [fibres[0].nodeId]: START + fibres[0].regrowMs }, 'a clock set back does not lock a plant away');
   assert.deepEqual(state.placements, [cushionAt(1, -1.5, -.25)]);
   assert.deepEqual(state.project, { projectId: LIFE_PROJECT.projectId, stage: 3, received: { [LIFE_ITEM.TIMBER]: 0, [LIFE_ITEM.FABRIC]: 12 }, contributed: 2, finishedAt: null });
@@ -389,4 +389,164 @@ test('receipts are kept for a while, states are frozen, listeners cannot break t
   assert.deepEqual(store.state, freshLifeState(clock.at));
   assert.deepEqual(JSON.parse(storage.getItem(LIFE_LOOP_STORAGE_KEY)), JSON.parse(JSON.stringify(freshLifeState(clock.at))));
   assert.equal(heard.at(-1), 'RESET');
+});
+
+const frameAt = (n, x = 2.5, z = 1.75, yaw = 0) => ({ id: piece(n), itemId: LIFE_ITEM.FRAME, surface: 'desk', x, z, yaw });
+const [pond, hall, building, gate] = LIFE_POSTCARD_IDS;
+
+test('log and ore feed a single atomic craft in either order, with the usual regrowth and receipt guards', () => {
+  const nodes = [LIFE_ITEM.TIMBER, LIFE_ITEM.HARDWARE].map(item => LIFE_NODES.find(node => node.itemId === item));
+  for (const [first, last] of [nodes, nodes.toReversed()]) {
+    const { store, clock, id } = ledger(), request = { requestId: 'frame', recipeId: 'recipe.desk_frame' };
+    for (const node of [first, last]) {
+      const harvest = { attemptId: id(), nodeId: node.nodeId };
+      assert.ok(store.settleHarvest(harvest).ok);
+      assert.ok(store.settleHarvest(harvest).replayed);
+      assert.equal(store.settleHarvest({ ...harvest, attemptId: id() }).code, 'NODE_EMPTY');
+      assert.equal(store.nodeReadyAt(node.nodeId), START + 60_000);
+      assert.equal(store.held(node.itemId), 1);
+      if (node === first) {
+        const before = store.state;
+        assert.deepEqual(store.craft(request), { ok: false, code: 'NOT_ENOUGH', itemIds: [last.itemId] });
+        assert.equal(store.state, before);
+      }
+    }
+    clock.at += 60_000;
+    for (const { nodeId } of nodes) assert.ok(store.settleHarvest({ attemptId: id(), nodeId }).ok);
+    assert.equal(store.craft(request).replayed, false);
+    assert.equal(store.craft(request).replayed, true);
+    assert.equal(store.craft({ ...request, recipeId: FABRIC }).code, 'KEY_REUSED');
+    assert.deepEqual(store.state.bag, { [LIFE_ITEM.TIMBER]: 1, [LIFE_ITEM.HARDWARE]: 1, [LIFE_ITEM.FRAME]: 1 });
+    assert.equal(store.state.receipts.length, 5);
+    assert.equal(store.state.milestones.firstCushionAt, null);
+    assert.deepEqual(store.state.project.received, { [LIFE_ITEM.TIMBER]: 24, [LIFE_ITEM.FABRIC]: 8 });
+  }
+});
+
+test('desk bounds include the four rotated corners, the fixed lamp, saved furniture and other crafted pieces', () => {
+  const frame = frameAt(1);
+  assert.deepEqual(craftedPlacementAt({ id: piece(1), itemId: LIFE_ITEM.FRAME, point: { x: 2.57, z: 1.66 } }), frame);
+  for (let yaw = 0; yaw < 360; yaw += 45) assert.equal(craftedPlacementError({ ...frame, yaw }), null);
+  assert.equal(craftedBox(frame).minY, .48);
+  for (const [x, z, yaw] of [[2.25, 1.75, 0], [2.5, 1.5, 45], [2.5, 2, 180], [3.75, 1.75, 180]]) {
+    assert.equal(craftedPlacementError(frameAt(1, x, z, yaw)), 'ROOM_BOUNDS');
+  }
+  for (const change of [{ surface: 'floor' }, { surface: 'bed' }, { itemId: 'furniture.dorm_monitor' },
+    { id: [piece(1)] }, { itemId: [LIFE_ITEM.FRAME] }, { postcardId: pond }]) {
+    assert.equal(craftedPlacementError({ ...frame, ...change }), 'INVALID_LAYOUT');
+  }
+  assert.equal(craftedPlacementError(frameAt(1, 3.25)), 'FURNITURE_OVERLAP');
+  assert.equal(craftedPlacementError(frame, { crafted: [frameAt(2)] }), 'FURNITURE_OVERLAP');
+  const roomObjects = [{ ...frameAt(2), itemId: 'furniture.study_books_set' }];
+  assert.equal(craftedPlacementError(frame, { roomObjects }), 'FURNITURE_OVERLAP');
+  assert.equal(craftedPlacementError(frameAt(1, 3.75, 1.75, 90), { roomObjects }), null);
+});
+
+test('only placed frames hold art. Replace, move, refuse, remove and replay preserve the six-field placement and stock', () => {
+  assert.deepEqual(LIFE_POSTCARD_IDS, ['poi.inkyung-pond', 'poi.main-hall', 'poi.building-5', 'poi.main-gate']);
+  const { store, storage, id } = ledger({ bag: { [LIFE_ITEM.CUSHION]: 1, [LIFE_ITEM.FRAME]: 1 } });
+  const place = placement => store.place({ requestId: id(), placement });
+  const set = (postcardId, n = 1, requestId = id()) => store.setPostcard({ requestId, placementId: piece(n), postcardId });
+  assert.equal(place(frameAt(1, 0, 0)).code, 'ROOM_BOUNDS');
+  assert.equal(store.held(LIFE_ITEM.FRAME), 1);
+  assert.ok(place(frameAt(1)).ok);
+  assert.equal(store.state.milestones.firstPlacedAt, null, 'a frame cannot complete the first cushion');
+  assert.ok(place(cushionAt(2, -1.5, -.25)).ok);
+  assert.equal(store.state.milestones.firstPlacedAt, START);
+  assert.ok(store.chooseGoal(LIFE_GOAL.FRAME));
+  assert.ok(set(pond, 1, 'pond').ok);
+  const saved = store.state;
+  for (const bad of [undefined, '', 'poi.unknown', [pond], 'https://example.com', 'data:image/png;base64,...']) assert.equal(set(bad).code, 'INVALID_POSTCARD');
+  assert.equal(set(hall, 2).code, 'NOT_FRAME');
+  assert.equal(set(hall, 3).code, 'NOT_PLACED');
+  assert.equal(set(hall, 1, 'pond').code, 'KEY_REUSED');
+  assert.equal(place(cushionAt(1, 1.5, -1.5)).code, 'INVALID_LAYOUT');
+  assert.equal(place(frameAt(1, 3.25)).code, 'FURNITURE_OVERLAP');
+  assert.equal(store.state, saved);
+  assert.deepEqual(ledger({ storage }).store.state, saved);
+  assert.ok(set(hall).ok);
+  assert.ok(set(pond, 1, 'pond').replayed);
+  const moved = frameAt(1, 2.75, 1.75, 45);
+  assert.ok(place(moved).receipt.moved);
+  assert.deepEqual(store.state.placements, [moved, cushionAt(2, -1.5, -.25)]);
+  assert.deepEqual(store.state.postcardByPlacementId, { [piece(1)]: hall });
+  assert.ok(set(null).ok);
+  assert.deepEqual(store.state.postcardByPlacementId, {});
+  assert.ok(set(gate).ok);
+  assert.ok(set(building).ok);
+  assert.deepEqual(store.state.bag, {});
+  store.reset();
+  assert.deepEqual(ledger({ storage }).store.state, freshLifeState(START));
+});
+
+test('two frames, twenty round trips. Replaying art or recovery never restores a removed link or grants an extra frame', () => {
+  const { store, storage, id } = ledger({ bag: { [LIFE_ITEM.FRAME]: 2 } });
+  const expect = (inBag, links) => {
+    const { placements, postcardByPlacementId } = store.state;
+    assert.equal(store.held(LIFE_ITEM.FRAME), inBag);
+    assert.equal(inBag + placements.length, 2);
+    assert.deepEqual(postcardByPlacementId, links);
+    assert.deepEqual(ledger({ storage }).store.state, store.state);
+  };
+  const fixed = { [piece(1)]: pond };
+  assert.ok(store.place({ requestId: id(), placement: frameAt(1) }).ok);
+  assert.ok(store.setPostcard({ requestId: id(), placementId: piece(1), postcardId: pond }).ok);
+  expect(1, fixed);
+  for (let i = 2; i < 22; i++) {
+    const placementId = piece(i), insert = { requestId: id(), placementId, postcardId: hall }, take = { requestId: id(), placementId };
+    assert.ok(store.place({ requestId: id(), placement: frameAt(i, 3.75, 1.75, 90) }).ok);
+    expect(0, fixed);
+    assert.ok(store.setPostcard(insert).ok);
+    expect(0, { ...fixed, [placementId]: hall });
+    assert.ok(store.takeBack(take).ok);
+    assert.ok(store.takeBack(take).replayed);
+    assert.ok(store.setPostcard(insert).replayed);
+    assert.equal(store.takeBack({ requestId: id(), placementId }).code, 'NOT_PLACED');
+    expect(1, fixed);
+  }
+});
+
+test('the six-piece limit and a full stack reject new furniture but always allow recovery', () => {
+  const { store, storage, id } = ledger({ bag: { [LIFE_ITEM.CUSHION]: 5, [LIFE_ITEM.FRAME]: LIFE_STACK_LIMIT, [LIFE_ITEM.TIMBER]: 2, [LIFE_ITEM.HARDWARE]: 2 } });
+  const craft = () => store.craft({ requestId: id(), recipeId: 'recipe.desk_frame' });
+  const place = placement => store.place({ requestId: id(), placement });
+  for (const [i, x] of [-2.75, -1.5, 1.5, 2.75, 4].entries()) assert.ok(place(cushionAt(i, x, -1.5)).ok);
+  assert.ok(place(frameAt(7)).ok);
+  assert.ok(store.setPostcard({ requestId: id(), placementId: piece(7), postcardId: pond }).ok);
+  assert.ok(craft().ok);
+  const before = store.state;
+  assert.equal(place(frameAt(8, 3.75, 1.75, 90)).code, 'PLACEMENT_LIMIT');
+  assert.equal(craft().code, 'BAG_FULL');
+  assert.equal(store.state, before);
+  assert.ok(store.takeBack({ requestId: id(), placementId: piece(7) }).ok);
+  assert.deepEqual(ledger({ storage }).store.state.bag, { [LIFE_ITEM.FRAME]: LIFE_STACK_LIMIT + 1, [LIFE_ITEM.TIMBER]: 1, [LIFE_ITEM.HARDWARE]: 1 });
+  assert.deepEqual(store.state.postcardByPlacementId, {});
+});
+
+test('v1 migration keeps the whole old ledger and discards only invalid postcard links', () => {
+  const { store, id } = ledger({ bag: { [LIFE_ITEM.CUSHION]: 1, [LIFE_ITEM.FABRIC]: 2 } });
+  assert.ok(store.place({ requestId: id(), placement: cushionAt(1, -1.5, -.25) }).ok);
+  assert.ok(store.contribute({ requestId: id(), itemId: LIFE_ITEM.FABRIC, quantity: 1 }).ok);
+  const { postcardByPlacementId, ...old } = store.state;
+  assert.deepEqual(readLifeState(JSON.stringify(old), START), store.state);
+  const placements = [...old.placements, frameAt(2), frameAt(3, 3.75, 1.75, 90)];
+  const read = links => readLifeState(JSON.stringify({ ...old, placements, postcardByPlacementId: links }), START);
+  for (const bad of [null, [], 'invalid']) assert.deepEqual(read(bad), { ...store.state, placements });
+  assert.deepEqual(read({ [piece(1)]: gate, [piece(2)]: pond, [piece(3)]: 'poi.unknown', [piece(4)]: hall }),
+    { ...store.state, placements, postcardByPlacementId: { [piece(2)]: pond } });
+});
+
+test('a disposed writer cannot change a resumed session, even if a delayed callback retained the store', () => {
+  const { store, storage, id } = ledger({ bag: { [LIFE_ITEM.FRAME]: 1 } });
+  assert.ok(store.place({ requestId: id(), placement: frameAt(1) }).ok);
+  store.dispose();
+  const next = ledger({ storage }).store;
+  assert.ok(next.setPostcard({ requestId: id(), placementId: piece(1), postcardId: pond }).ok);
+  const writes = storage.writes;
+  assert.equal(store.setPostcard({ requestId: id(), placementId: piece(1), postcardId: hall }).code, 'STOPPED');
+  assert.equal(store.takeBack({ requestId: id(), placementId: piece(1) }).code, 'STOPPED');
+  assert.equal(store.chooseGoal(LIFE_GOAL.FRAME), false);
+  store.reset();
+  assert.equal(storage.writes, writes);
+  assert.deepEqual(ledger({ storage }).store.state, next.state);
 });

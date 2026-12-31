@@ -1,0 +1,42 @@
+.life-room-list, .life-gallery {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+}
+.life-room-list .life-recipe { min-height: 50px; align-content: center; }
+.life-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 4px; }
+.life-gallery button, .life-panel .life-take-back {
+  min-height: 44px; padding: 4px; border: 1px solid #b2dcef66; border-radius: 10px;
+  background: #ffffff0d; color: #eef8ff; font-size: 13px; font-weight: 700; cursor: pointer; touch-action: manipulation;
+}
+.life-gallery [aria-pressed="true"] { background: #196d65; border-color: #8fe2d3; }
+.life-picture-tools { display: flex; min-height: 44px; align-items: center; justify-content: space-between; }
+.life-panel .life-picture-tools h3 { margin: 0; }
+.life-print {
+  display: grid; place-items: center; margin: auto; width: min(186px, 25dvh); aspect-ratio: 504 / 385;
+  border: 6px solid #a96c44; border-radius: 3px; padding: 5px; background: #fff3cd;
+  box-shadow: 0 3px 8px #0004; color: #815634; font-weight: 700; font-size: 14px; text-align: center;
+}
+.life-print canvas { display: block; width: 100%; }
+.life-room-actions {
+  display: grid; grid-template-columns: 3fr 2fr; gap: 6px; margin-top: 10px; flex: none;
+}
+.life-panel .life-room-actions .life-confirm { margin: 0; padding-inline: 6px; }
+@media (pointer: fine) {
+  .life-panel .life-take-back::before { content: "X · "; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .life-panel[data-view="room"] .shop-panel-body:has(.life-print) {
+    display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-content: start;
+  }
+  .life-panel[data-view="room"] .life-room-list, .life-picture-tools { grid-column: 1 / -1; }
+  .life-panel .life-print { width: 22dvh; grid-row: span 2; }
+  .life-panel .life-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+  .life-panel[data-view="room"] .life-fine { margin: 0; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .life-place-bar[data-desk="true"] .life-place-buttons { gap: 4px; }
+  .life-place-bar[data-desk="true"] button { padding: 0 7px; font-size: 12px; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .life-panel[data-view="room"] { max-height: min(82dvh, 560px); }
+}
+.life-panel[data-view="room"] .shop-panel-body button:focus-visible { outline-offset: -2px; }

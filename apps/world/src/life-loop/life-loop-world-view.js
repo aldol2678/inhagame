@@ -1,11 +1,18 @@
-// The practice yard as entities under the campus: plants in every state of growth, the workbench with what
+// The practice yard as entities under the campus: gathering nodes in every state of growth, the workbench with what
 // was just made on it, and the notice board with the model of the build. It only shows; it decides nothing.
 import * as pc from "playcanvas";
 import { blockEntity, blockMaterial } from "./block-mesh.js";
+import { ironShard, logPile, oreVein, remnants, woodChip } from "./harvest-shapes.js";
 import { LIFE_NODE_KIND, LIFE_NODES, LIFE_PROJECT_BOARD, LIFE_PROP_YAW, LIFE_WORKBENCH, LIFE_YARD, LIFE_YARD_SIGN } from "./life-loop-places.js";
 import { dormFinished, dormFrame, dormShell, fiberStubble, fiberTuft, harvestBit, leafPile, leafRest, LOUNGE_PANELS, loungePanel, madeItem, MODEL_FOOT, projectBoard, readyMarker, workbench, yardSign } from "./life-loop-shapes.js";
 import { projectStage } from "./life-loop-catalog.js";
 
+const RESOURCES = {
+  [LIFE_NODE_KIND.FIBER]: { full: fiberTuft, rest: fiberStubble, bit: () => harvestBit(false), markerY: .92, swing: 5 },
+  [LIFE_NODE_KIND.LEAF]: { full: leafPile, rest: leafRest, bit: () => harvestBit(true), markerY: .48, swing: 1.5 },
+  [LIFE_NODE_KIND.LOG]: { full: logPile, rest: () => remnants(woodChip), bit: woodChip, markerY: .76, swing: 2.5 },
+  [LIFE_NODE_KIND.ORE]: { full: oreVein, rest: () => remnants(ironShard), bit: ironShard, markerY: .89, swing: 2 }
+};
 const MARKER_REACH = 15, BITS = 4, BIT_SECONDS = .5, MADE_SECONDS = 5;
 const BENCH_TOP = Object.freeze([.05, .48, .1]);
 const clamp01 = value => Math.max(0, Math.min(1, value));
@@ -42,25 +49,29 @@ export function createLifeLoopWorldView({ app, campusRoot, groundAt = () => 0, r
     finished: add(board, "model-finished", dormFinished(), { at: MODEL_FOOT, material: lights })
   };
 
-  const plants = new Map(LIFE_NODES.map((node, index) => {
-    const leaf = node.kind === LIFE_NODE_KIND.LEAF, entity = holder(`Life_Node_${node.nodeId.split(".").pop()}`, node.position, index * 73 % 360);
-    return [node.nodeId, { node, entity, leaf, phase: index * 1.7, growth: null, popped: 1, shaking: 0,
-      full: add(entity, "full", leaf ? leafPile(index) : fiberTuft(index)), rest: add(entity, "rest", leaf ? leafRest(index) : fiberStubble(index)),
+  const nodes = new Map(LIFE_NODES.map((node, index) => {
+    const shape = RESOURCES[node.kind], entity = holder(`Life_Node_${node.nodeId.split(".").pop()}`, node.position, index * 73 % 360);
+    return [node.nodeId, { node, entity, shape, phase: index * 1.7, growth: null, popped: 1, shaking: false,
+      full: add(entity, "full", shape.full(index)), rest: add(entity, "rest", shape.rest(index)),
       marker: add(entity, "marker", readyMarker(), { material: lights }) }];
   }));
-  const bits = [true, false].map(leaf => Array.from({ length: BITS }, (_, i) => { const entity = add(root, `bit-${i}`, harvestBit(leaf), {}); entity.enabled = false; return entity; }));
+  const bits = new Map(Object.entries(RESOURCES).map(([kind, shape]) => [kind, Array.from({ length: BITS }, (_, i) => {
+    const entity = add(root, `bit-${kind}-${i}`, shape.bit());
+    entity.enabled = false;
+    return entity;
+  })]));
   const flights = [], from = new pc.Vec3(), to = new pc.Vec3();
   let seconds = 0, made = null;
 
   function setGrowth(nodeId, growth) {
-    const plant = plants.get(nodeId), was = plant.growth;
+    const resource = nodes.get(nodeId), was = resource.growth;
     if (was === growth) return;
-    plant.growth = growth;
-    if (growth >= 1 && was !== null && was < 1) plant.popped = reducedMotion() ? 1 : 0;
-    plant.full.enabled = growth > 0;
-    plant.rest.enabled = growth < 1;
-    if (growth < 1) { const size = .15 + .55 * growth; plant.full.setLocalScale(size, size, size); }
-    else if (plant.popped >= 1) plant.full.setLocalScale(1, 1, 1);
+    resource.growth = growth;
+    if (growth >= 1 && was !== null && was < 1) resource.popped = reducedMotion() ? 1 : 0;
+    resource.full.enabled = growth > 0;
+    resource.rest.enabled = growth < 1;
+    if (growth < 1) { const size = .15 + .55 * growth; resource.full.setLocalScale(size, size, size); }
+    else if (resource.popped >= 1) resource.full.setLocalScale(1, 1, 1);
   }
   function setProject(project) {
     const shares = modelShares(project);
@@ -74,18 +85,18 @@ export function createLifeLoopWorldView({ app, campusRoot, groundAt = () => 0, r
     const parts = madeItem(itemId);
     if (parts) made = { entity: add(bench, "made", parts, { at: BENCH_TOP, castShadows: true }), age: 0 };
   }
-  /** Bits fly from a plant to a place in the campus frame, normally the basket. */
+  /** Bits fly from a resource to a place in the campus frame, normally the basket. */
   function flyBits(nodeId, target) {
-    const plant = plants.get(nodeId);
-    if (!plant || reducedMotion()) return;
-    const start = plant.entity.getLocalPosition();
+    const resource = nodes.get(nodeId);
+    if (!resource || reducedMotion()) return;
+    const start = resource.entity.getLocalPosition();
     for (let i = 0; i < BITS; i++) {
-      const entity = bits[plant.leaf ? 0 : 1][i], a = i * 2.4;
-      flights.push({ entity, age: -i * .07, from: [start.x + Math.sin(a) * .2, start.y + (plant.leaf ? .1 : .4), start.z + Math.cos(a) * .2], to: [target.x, target.y, target.z], turn: 300 + i * 90 });
+      const entity = bits.get(resource.node.kind)[i], a = i * 2.4;
+      flights.push({ entity, age: -i * .07, from: [start.x + Math.sin(a) * .2, start.y + (resource.shape.markerY - .38), start.z + Math.cos(a) * .2], to: [target.x, target.y, target.z], turn: 300 + i * 90 });
     }
   }
-  /** The plant being worked on trembles a little. */
-  function shake(nodeId, on) { const plant = plants.get(nodeId); if (plant) plant.shaking = on ? 1 : 0; }
+  /** The resource being worked on trembles a little. */
+  function shake(nodeId, on) { const resource = nodes.get(nodeId); if (resource) resource.shaking = on; }
 
   function update(dt, playerPosition) {
     const near = Math.hypot(playerPosition.x - LIFE_YARD.center.x, playerPosition.z - LIFE_YARD.center.z) <= LIFE_YARD.radius;
@@ -93,17 +104,17 @@ export function createLifeLoopWorldView({ app, campusRoot, groundAt = () => 0, r
     if (!near) return false;
     seconds += dt;
     const still = reducedMotion();
-    for (const plant of plants.values()) {
-      const ready = plant.growth >= 1, { x, z } = plant.node.position, distance = Math.hypot(playerPosition.x - x, playerPosition.z - z);
+    for (const resource of nodes.values()) {
+      const ready = resource.growth >= 1, { x, z } = resource.node.position, distance = Math.hypot(playerPosition.x - x, playerPosition.z - z);
       const marked = ready && distance <= MARKER_REACH;
-      if (plant.marker.enabled !== marked) plant.marker.enabled = marked;
+      if (resource.marker.enabled !== marked) resource.marker.enabled = marked;
       if (marked) {
-        plant.marker.setLocalPosition(0, (plant.leaf ? .48 : .92) + (still ? 0 : Math.sin(seconds * 2.4 + plant.phase) * .035), 0);
-        plant.marker.setLocalEulerAngles(0, still ? 0 : seconds * 70 % 360, 0);
+        resource.marker.setLocalPosition(0, resource.shape.markerY + (still ? 0 : Math.sin(seconds * 2.4 + resource.phase) * .035), 0);
+        resource.marker.setLocalEulerAngles(0, still ? 0 : seconds * 70 % 360, 0);
       }
-      if (plant.popped < 1) { plant.popped = Math.min(1, plant.popped + dt / .4); const size = .7 + .3 * spring(plant.popped); plant.full.setLocalScale(size, size, size); }
-      const sway = still ? 0 : plant.shaking ? Math.sin(seconds * 30) * (plant.leaf ? 1.5 : 5) : plant.leaf ? 0 : Math.sin(seconds * 1.3 + plant.phase) * 1.6;
-      plant.full.setLocalEulerAngles(sway, 0, sway * .6);
+      if (resource.popped < 1) { resource.popped = Math.min(1, resource.popped + dt / .4); const size = .7 + .3 * spring(resource.popped); resource.full.setLocalScale(size, size, size); }
+      const sway = still ? 0 : resource.shaking ? Math.sin(seconds * 30) * resource.shape.swing : resource.node.kind === LIFE_NODE_KIND.FIBER ? Math.sin(seconds * 1.3 + resource.phase) * 1.6 : 0;
+      resource.full.setLocalEulerAngles(sway, 0, sway * .6);
     }
     for (let i = flights.length - 1; i >= 0; i--) {
       const flight = flights[i], t = (flight.age += dt) / BIT_SECONDS;
@@ -128,7 +139,7 @@ export function createLifeLoopWorldView({ app, campusRoot, groundAt = () => 0, r
   return Object.freeze({
     root, setGrowth, setProject, showMade, flyBits, shake, update,
     /** Where a label belongs, in the engine's world coordinates. */
-    anchor(nodeId, out = new pc.Vec3()) { const plant = plants.get(nodeId); if (!plant) return null; out.copy(plant.entity.getPosition()); out.y += plant.leaf ? .7 : .78; return out; },
+    anchor(nodeId, out = new pc.Vec3()) { const resource = nodes.get(nodeId); if (!resource) return null; out.copy(resource.entity.getPosition()); out.y += Math.max(.7, resource.shape.markerY - .14); return out; },
     anchorOf(prop, height, out = new pc.Vec3()) { out.copy((prop === LIFE_WORKBENCH ? bench : board).getPosition()); out.y += height; return out; },
     counts: () => ({ entities: root.find(() => true).length, visible: root.enabled }),
     dispose() { root.destroy(); blocks.destroy(); lights.destroy(); }

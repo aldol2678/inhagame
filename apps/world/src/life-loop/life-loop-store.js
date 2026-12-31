@@ -15,7 +15,7 @@
 // The preview runtime must acquire the browser's single-writer session lock before creating this store.
 // A server will do the mutations in one transaction.
 import { INVENTORY_MUTATION_KEY_PATTERN, validateInventoryMutationRequest } from "../collection/inventory-mutation-contract.js";
-import { LIFE_GOAL, LIFE_ITEM, LIFE_ITEM_BY_ID, LIFE_ITEM_KIND, LIFE_PROJECT, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT, projectStage } from "./life-loop-catalog.js";
+import { LIFE_GOAL, LIFE_ITEM, LIFE_ITEM_BY_ID, LIFE_ITEM_KIND, LIFE_POSTCARD_IDS, LIFE_PROJECT, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT, projectStage } from "./life-loop-catalog.js";
 import { LIFE_NODE_BY_ID, LIFE_NODES } from "./life-loop-places.js";
 import { CRAFTED_PLACEMENT_LIMIT, craftedPlacementError } from "./crafted-furniture-rules.js";
 
@@ -31,7 +31,7 @@ const MILESTONES = Object.freeze(["startedAt", "firstHarvestAt", "firstCushionAt
 
 export function freshLifeState(now) {
   return {
-    version: LIFE_LOOP_VERSION, goal: LIFE_GOAL.BUILD, bag: {}, readyAt: {}, placements: [],
+    version: LIFE_LOOP_VERSION, goal: LIFE_GOAL.BUILD, bag: {}, readyAt: {}, placements: [], postcardByPlacementId: {},
     project: { projectId: LIFE_PROJECT.projectId, stage: LIFE_PROJECT.start.stage, received: { ...LIFE_PROJECT.start.received }, contributed: 0, finishedAt: null },
     milestones: { startedAt: now, firstHarvestAt: null, firstCushionAt: null, firstPlacedAt: null, projectFinishedAt: null },
     receipts: []
@@ -58,6 +58,11 @@ export function readLifeState(raw, now) {
     if (state.placements.length < CRAFTED_PLACEMENT_LIMIT && !state.placements.some(other => other.id === placement?.id) &&
       !craftedPlacementError(placement, { crafted: state.placements })) state.placements.push({ ...placement });
   }
+  // Older v1 entries omit this map. Invalid links never invalidate a piece of furniture.
+  const postcards = record(source.postcardByPlacementId);
+  for (const { id, itemId } of state.placements) {
+    if (itemId === LIFE_ITEM.FRAME && LIFE_POSTCARD_IDS.includes(postcards[id])) state.postcardByPlacementId[id] = postcards[id];
+  }
   const project = record(source.project), stage = projectStage(project.stage);
   if (project.projectId === LIFE_PROJECT.projectId && stage) {
     const received = {};
@@ -78,11 +83,11 @@ const refuse = (code, details = {}) => ({ code, ...details });
 
 export function createLifeLoopStore({ storage = null, now = Date.now, windowRef = null } = {}) {
   const listeners = new Set(), own = []; // `own`: changes made here that no entry of another window has shown yet
-  let persistent = Boolean(storage), lastRaw = null, state = null, undone = 0;
+  let persistent = Boolean(storage), lastRaw = null, state = null, undone = 0, disposed = false;
 
   /** What the entry says now. Not for questions of every frame: a long ledger takes its time to compare. */
   function read() {
-    if (persistent) {
+    if (persistent && !disposed) {
       let raw = null;
       try { raw = storage.getItem(LIFE_LOOP_STORAGE_KEY); } catch { persistent = false; }
       if (persistent && (!state || raw !== lastRaw)) { lastRaw = raw; state = freeze(readLifeState(raw, now())); addMissing(); }
@@ -126,6 +131,7 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
     if (next !== state) write(next);
   }
   function transact(type, key, request, apply) {
+    if (disposed) return { ok: false, code: "STOPPED" };
     if (typeof key !== "string" || !INVENTORY_MUTATION_KEY_PATTERN.test(key)) return { ok: false, code: "INVALID_KEY" };
     const current = read(), print = JSON.stringify([type, request]), before = current.receipts.find(entry => entry.key === key);
     if (before) return before.print === print ? { ok: true, replayed: true, receipt: before.receipt } : { ok: false, code: "KEY_REUSED" };
@@ -205,8 +211,20 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
       if (LIFE_ITEM_BY_ID.get(placement.itemId)?.kind !== LIFE_ITEM_KIND.FURNITURE || lacks(draft, { itemId: placement.itemId, quantity: 1 })) return refuse("NOT_ENOUGH", { itemIds: [placement.itemId] });
       add(draft, placement.itemId, -1);
       draft.placements.push({ ...placement });
-      draft.milestones.firstPlacedAt ??= at;
+      if (placement.itemId === LIFE_ITEM.CUSHION) draft.milestones.firstPlacedAt ??= at;
       return { placement: { ...placement }, moved: false };
+    });
+  }
+  /** An illustration belongs to one placement. A null selection leaves that frame empty. */
+  function setPostcard({ requestId, placementId, postcardId } = {}) {
+    if (postcardId !== null && !LIFE_POSTCARD_IDS.includes(postcardId)) return { ok: false, code: "INVALID_POSTCARD" };
+    return transact("POSTCARD", requestId, { placementId, postcardId }, draft => {
+      const piece = draft.placements.find(other => other.id === placementId);
+      if (!piece) return refuse("NOT_PLACED");
+      if (piece.itemId !== LIFE_ITEM.FRAME) return refuse("NOT_FRAME");
+      if (postcardId === null) delete draft.postcardByPlacementId[placementId];
+      else draft.postcardByPlacementId[placementId] = postcardId;
+      return { placementId, postcardId };
     });
   }
   /** Back into the bag, always: a full stack must not make a piece disappear. */
@@ -215,19 +233,26 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
       const index = draft.placements.findIndex(other => other.id === placementId);
       if (index < 0) return refuse("NOT_PLACED");
       const [placement] = draft.placements.splice(index, 1);
+      delete draft.postcardByPlacementId[placementId];
       add(draft, placement.itemId, 1);
       return { placement };
     });
   }
-  /** What the next fabric is for. No material moves, so this needs no key and leaves no receipt. */
+  /** No material moves when choosing a goal, so this needs no key and leaves no receipt. */
   function chooseGoal(goal) {
+    if (disposed) return false;
     const current = read();
     if (!isGoal(goal) || goal === current.goal) return false;
     write({ ...structuredClone(current), goal });
     tell({ type: "GOAL", receipt: null });
     return true;
   }
-  function reset() { own.length = 0; write(freshLifeState(now())); tell({ type: "RESET", receipt: null }); }
+  function reset() {
+    if (disposed) return;
+    own.length = 0;
+    write(freshLifeState(now()));
+    tell({ type: "RESET", receipt: null });
+  }
 
   const onStorage = event => {
     if (event.storageArea && event.storageArea !== storage) return;
@@ -244,8 +269,9 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
     held: itemId => known().bag[itemId] ?? 0,
     nodeReadyAt: nodeId => known().readyAt[nodeId] ?? 0,
     nodeReady: nodeId => (known().readyAt[nodeId] ?? 0) <= now(),
-    settleHarvest, craft, contribute, place, takeBack, chooseGoal, reset,
+    settleHarvest, craft, contribute, place, setPostcard, takeBack, chooseGoal, reset,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
-    dispose() { windowRef?.removeEventListener?.("storage", onStorage); listeners.clear(); }
+    // A delayed input from a document that has released the writer lock cannot mutate the ledger.
+    dispose() { disposed = true; own.length = 0; windowRef?.removeEventListener?.("storage", onStorage); listeners.clear(); }
   });
 }

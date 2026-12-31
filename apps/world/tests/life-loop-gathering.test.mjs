@@ -24,7 +24,7 @@ function yard({ at = fibre.position } = {}) {
   gathering = createLifeLoopGathering({
     store, contextActions, getSituation: () => ({ ...situation, position: { ...situation.position } }), holdSource: () => hold.source, createId: () => `attempt-${++n}`, now: () => clock.now,
     view: { setGrowth() {}, shake: (id, on) => calls.push(`shake ${on}`), flyBits: () => calls.push('bits') },
-    tool: { show: isLeaf => calls.push(`tool ${isLeaf ? 'leaf' : 'fibre'}`), hide: () => calls.push('tool away'), update: () => ({}) },
+    tool: { show: kind => calls.push(`tool ${kind}`), hide: () => calls.push('tool away'), update: () => ({}) },
     basketPoint: () => ({ x: 0, y: 0, z: 0 }), facePoint: point => calls.push(`face ${point.x}`), onStatus: text => said.push(text), onGain: gain => gains.push(gain)
   });
   // As main.js does it: F asks the slot, once per press.
@@ -85,7 +85,7 @@ test('F held for its time gives one fibre; holding on gives no second one', () =
   assert.match(y.button.textContent, /섬유 채집 \(길게\)/);
   y.keyDown();
   assert.equal(y.gathering.active, true);
-  assert.deepEqual(y.calls.slice(0, 3), [`face ${fibre.position.x}`, 'tool fibre', 'shake true']);
+  assert.deepEqual(y.calls.slice(0, 3), [`face ${fibre.position.x}`, `tool ${LIFE_NODE_KIND.FIBER}`, 'shake true']);
   for (let k = 0; k < 10; k++) y.keyDown(true); // what a keyboard sends while a key stays down
   y.frames(fibre.holdMs - 100);
   assert.equal(y.fibres(), 0);
@@ -264,3 +264,45 @@ test('nothing listens any more after the input is taken away', () => {
   assert.equal(y.contextActions.active, null);
   assert.equal(y.fibres(), 0);
 });
+
+for (const node of LIFE_NODES.filter(node => [LIFE_NODE_KIND.LOG, LIFE_NODE_KIND.ORE].includes(node.kind))) {
+  test(`${node.name}: cut short with no change to the node, inventory or receipts`, () => {
+    const interrupted = {
+      release: y => y.fingerUp(),
+      move: y => { y.situation.moving = true; },
+      view: y => { y.situation.firstPerson = true; },
+      blur: y => y.send('blur', y.windowRef),
+      hidden: y => { y.doc.hidden = true; y.send('visibilitychange', y.doc); },
+      cancelled: y => y.send('pointercancel', y.doc.body, { pointerId: 1 }),
+      otherControl: y => y.send('pointerdown', y.doc.body, { pointerId: 2, isPrimary: false, pointerType: 'touch' }),
+      panel: y => { y.situation.blocked = 'INPUT_LOCKED'; },
+      transport: y => { y.situation.blocked = 'MOUNTED'; }
+    };
+    for (const [name, stop] of Object.entries(interrupted)) {
+      const y = yard({ at: node.position });
+      y.fingerDown(); y.frames(node.holdMs - 100);
+      assert.ok(y.gathering.active && y.calls.includes(`tool ${node.kind}`));
+      stop(y); y.frames(node.holdMs); y.fingerUp(); y.fingerClick(); y.frames(node.holdMs);
+      assert.deepEqual([y.gathering.active, y.store.held(node.itemId), y.store.nodeReadyAt(node.nodeId),
+        y.gains.length, y.store.state.receipts.length, y.calls.includes('bits')], [false, 0, 0, 0, 0, false], name);
+    }
+  });
+
+  test(`${node.name}: hold past completion, wait and harvest once more`, () => {
+    const y = yard({ at: node.position });
+    assert.ok(y.button.textContent.includes(node.verb));
+    y.keyDown(); y.frames(node.holdMs);
+    const at = y.clock.now + node.regrowMs;
+    const counts = () => [y.store.held(node.itemId), y.store.state.receipts.length, y.gains.length, y.calls.filter(c => c === 'bits').length];
+    assert.deepEqual(counts(), [1, 1, 1, 1]);
+    assert.equal(y.store.nodeReadyAt(node.nodeId), at);
+    assert.match(y.button.textContent, /다시 준비 중 60초/);
+    y.keyDown(true); y.frames(node.holdMs); y.keyUp();
+    y.fingerDown(); y.frames(node.holdMs); y.fingerUp(); y.fingerClick();
+    assert.deepEqual(counts(), [1, 1, 1, 1]);
+    assert.equal(y.store.nodeReadyAt(node.nodeId), at);
+    y.clock.now = at - 50; y.frame();
+    y.fingerDown(); y.frames(node.holdMs); y.fingerUp(); y.fingerClick();
+    assert.deepEqual(counts(), [2, 2, 2, 2]);
+  });
+}

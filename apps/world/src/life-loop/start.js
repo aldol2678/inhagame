@@ -8,6 +8,7 @@ import { requestSound } from "../audio/sound-pack.js";
 import { INPUT_FOCUS_POLICY } from "../input/input-focus-manager.js";
 import { createInputFocusOwner } from "../input/input-focus-owner.js";
 import { MOUNT_SHAPE, PLAYER_ORIGIN_Y, WALK_SHAPE } from "../player-dimensions.js";
+import { journalName } from "../ui/campus-journal.js";
 import { createBagView } from "./bag-view.js";
 import { createCraftedPlacement } from "./crafted-placement.js";
 import { createCraftedPreview } from "./crafted-preview.js";
@@ -157,35 +158,41 @@ function startLifeLoopRuntime({
     }
   });
 
+  // ---- the room -----------------------------------------------------------------------------------------
+  const layer = createCraftedRoomLayer({ app, doc, scene: personalRoomScene });
+  const placement = createCraftedPlacement({ doc, windowRef, store, layer, contextActions, createId, inMyRoom,
+    openRoom: () => panel.open("room"), closeRoom: () => panel.close(), getSituation: () => situation(),
+    getRoomObjects: () => roomFurniture.state().objects,
+    getSolids: () => personalRoomScene.ownedFurniture.obstacles.filter(({ id }) => id.startsWith("personal_decor_")),
+    onStatus: showWorldStatus,
+    onPlaced({ itemId, moved }) {
+      sound("sfx_furniture_place");
+      if (itemId === LIFE_ITEM.FRAME) showWorldStatus(moved ? "액자를 옮겼어요." : "책상 위 액자를 선택해 엽서를 끼워 보세요.");
+      else showWorldStatus(moved ? "쿠션을 옮겼어요." : "쿠션을 놓았어요! 가방에서 탁상 액자 만들기도 골라 보세요.");
+    } });
+
   // ---- the workbench, the notice board and the bag ------------------------------------------------------
   const focus = createInputFocusOwner({ manager: inputFocus, ownerId: LIFE_PANEL_OWNER_ID, policy: INPUT_FOCUS_POLICY.BLOCKING_UI });
   const panel = createLifeLoopPanel({ doc, focus, views: {
+    room: placement.view,
     workbench: createWorkbenchView({ store, createId, preview: createCraftedPreview({ doc, reducedMotion: still }),
       onCrafted({ recipe, close }) {
-        const { itemId } = recipe.output, finished = itemId === LIFE_ITEM.CUSHION;
+        const { itemId } = recipe.output, finished = itemId === LIFE_ITEM.CUSHION || itemId === LIFE_ITEM.FRAME;
         view.showMade(itemId);
         sound(finished ? "sfx_reward" : "sfx_cook_done");
         if (!finished) return;
         close();
-        showWorldStatus("쿠션을 만들었어요! 내 방에 놓아 보세요.");
+        showWorldStatus(itemId === LIFE_ITEM.FRAME ? "탁상 액자를 만들었어요! 내 방 책상에 놓아 보세요." : "쿠션을 만들었어요! 내 방에 놓아 보세요.");
       } }),
     project: createProjectView({ store, createId, onContributed: receipt => sound(receipt.stageFinished ? "sfx_level_up" : "sfx_reward") }),
     bag: createBagView({ store, canGuide: () => !elsewhere(), onGuide: guideToDorm1 })
   } });
   const openBag = () => !blocked() && panel.open("bag");
-  const chip = createLifeLoopChip({ doc, onOpen: openBag });
+  const chip = createLifeLoopChip({ doc, onOpen: openBag, persistent: () => store.persistent });
   const props = [
     { id: "life-workbench", view: "workbench", place: LIFE_WORKBENCH, height: 1.5, icon: "🧵", label: "작업대 쓰기", title: "생활 작업대", hint: () => "모은 재료로 만들어요" },
     { id: "life-project-board", view: "project", place: LIFE_PROJECT_BOARD, height: 1.75, icon: "🏗️", label: "건설 게시판 보기", title: "행복기숙사 모의 건설", hint: () => `모의 진행 ${Math.round(projectProgress(store.state.project) * 100)}%` }
   ];
-
-  // ---- the room -----------------------------------------------------------------------------------------
-  const layer = createCraftedRoomLayer({ app, scene: personalRoomScene });
-  const placement = createCraftedPlacement({ doc, windowRef, store, layer, contextActions, createId, getSituation: () => situation(),
-    getRoomObjects: () => roomFurniture.state().objects,
-    getSolids: () => personalRoomScene.ownedFurniture.obstacles.filter(({ id }) => id.startsWith("personal_decor_")),
-    onStatus: showWorldStatus,
-    onPlaced({ moved }) { sound("sfx_furniture_place"); showWorldStatus(moved ? "쿠션을 옮겼어요." : "쿠션을 내 방에 놓았어요! 다음 목표는 가방에서 고를 수 있어요."); } });
 
   // ---- every frame, after the World's own update --------------------------------------------------------
   function keepOutOfProps() {
@@ -211,7 +218,7 @@ function startLifeLoopRuntime({
     if (now.blocked) return marks.name(null);
     // What F would do now comes first, then whatever is nearest on the way.
     if (plant && (inReach && plant.ready || !prop?.near && !(prop?.distance < plant.distance))) {
-      const hint = !plant.ready ? "다시 자라는 중" : !inReach ? "가까이 가면 채집할 수 있어요" : touch ? "버튼을 꾹 눌러 채집" : "F를 길게 눌러 채집";
+      const hint = !plant.ready ? `다시 준비 중 · ${Math.max(1, Math.ceil((store.nodeReadyAt(plant.node.nodeId) - Date.now()) / 1000))}초` : !inReach ? "가까이 가면 채집할 수 있어요" : touch ? "버튼을 꾹 눌러 채집" : "F를 길게 눌러 채집";
       return marks.name({ point: view.anchor(plant.node.nodeId), icon: LIFE_ITEM_BY_ID.get(plant.node.itemId).icon, title: plant.node.name, near: inReach && plant.ready, hint });
     }
     return marks.name(prop && { point: view.anchorOf(prop.prop.place, prop.prop.height), icon: prop.prop.icon, title: prop.prop.title, hint: prop.prop.hint(), near: prop.near });
@@ -226,13 +233,16 @@ function startLifeLoopRuntime({
     view.update(dt, player.getLocalPosition());
     if (space === "campus") nameNearest(now); else { for (const { id } of props) contextActions.set(id, null); marks.name(null); }
     const piece = placement.update(dt, mine);
-    if (piece) marks.name({ point: layer.anchor(piece.id, .32), icon: "🛋️", title: "직접 만든 쿠션", hint: "옮기거나 가방에 넣기", near: true });
-    marks.hold(holding && { point: view.anchor(holding.node.nodeId), icon: "🧺", progress: holding.progress });
+    if (piece?.itemId === LIFE_ITEM.FRAME) {
+      const title = journalName(store.state.postcardByPlacementId[piece.id]) ?? "빈 탁상 액자";
+      marks.name({ point: layer.anchor(piece.id, .5), icon: "🖼️", title, hint: "엽서 · 옮기기 · 회수", near: true });
+    } else if (piece) marks.name({ point: layer.anchor(piece.id, .32), icon: "🛋️", title: "직접 만든 쿠션", hint: "옮기거나 가방에 넣기", near: true });
+    marks.hold(holding && { point: view.anchor(holding.node.nodeId), icon: holding.node.toolIcon ?? "🧺", progress: holding.progress });
     contextActions.set(GUEST_DOOR_ACTION_ID, guestRoomDoor({ rooms, hasAccount: personalRoom.available === true, position: now.position, blocked: blocked() || !now.grounded }));
     const state = store.state, free = inputFocus.can("WORLD_ACTION") && !lobbyWorld.active && !lobbyTransition.active && !cinematic.active && !photoMode.active && !combatRuntime.active;
     if (steps.state !== state) steps = { state, step: nextLifeStep(state) };
     marks.update(dt, free);
-    const shown = free && !placement.active && !biryongRealm?.inBiryong && ["campus", LOBBY, MY_ROOM].includes(space);
+    const shown = free && (space !== MY_ROOM || mine) && !placement.active && !biryongRealm?.inBiryong && ["campus", LOBBY, MY_ROOM].includes(space);
     chip.update(steps.step, shown, shown ? wayTo(placeOfStep(steps.step.id, { store, position: now.position, space }), now.position, orbit.yaw) : null);
   }
 

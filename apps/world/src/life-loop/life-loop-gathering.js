@@ -1,7 +1,7 @@
-// Gathering in the world: walk up to a plant, hold, and exactly one harvest comes of it or none.
+// Gathering in the world: walk up to a resource, hold, and exactly one harvest comes of it or none.
 //
-// The plant that may be worked on is offered in the shared F slot. Holding starts one attempt; the attempt
-// alone counts the time and asks the ledger once. Whatever takes the player away from the plant ends the
+// The resource that may be worked on is offered in the shared F slot. Holding starts one attempt; the attempt
+// alone counts the time and asks the ledger once. Whatever takes the player away from the resource ends the
 // attempt first, and an ended attempt has nothing left to give.
 import { ACTIVITY_ATTEMPT_STATE as STATE } from "../activity/activity-contract.js";
 import { createHarvestAttempts } from "./harvest-attempt.js";
@@ -11,7 +11,7 @@ import { LIFE_NODE_KIND, LIFE_NODES } from "./life-loop-places.js";
 export const GATHER_ACTION_ID = "life-gather";
 // Below people, vehicles, seats, the guestbook and fishing; above watching a duck.
 export const GATHER_PRIORITY = 210;
-const HELD_PRIORITY = 1000; // while holding, the slot stays with the plant, whoever walks past
+const HELD_PRIORITY = 1000; // while holding, the slot stays with the resource, whoever walks past
 const REGROWING_PRIORITY = 90; // only information, so everything else goes first
 const MAY_DRIFT = .3;
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -19,8 +19,9 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const HARVEST_END_TEXT = Object.freeze({
   MOVED: "움직여서 채집을 멈췄어요.", LEFT: "자원에서 멀어져 채집을 멈췄어요.", AIRBORNE: "점프해서 채집을 멈췄어요.", VIEW_CHANGED: "시점이 바뀌어 채집을 멈췄어요.",
   RELEASED: "손을 떼서 채집을 멈췄어요. 끝날 때까지 누르고 있어 주세요.", FRAME_GAP: "화면이 잠시 멈춰서 채집을 멈췄어요. 다시 눌러 주세요.",
+  OTHER_ACTION: "다른 동작을 시작해 채집을 멈췄어요.",
   POINTER_CANCELLED: "터치가 끊겨서 채집을 멈췄어요. 다시 눌러 주세요.", SCREEN_TURNED: "화면이 돌아가 채집을 멈췄어요. 다시 눌러 주세요.",
-  NODE_EMPTY: "이미 채집한 자리예요. 다시 자랄 때까지 기다려 주세요.", BAG_FULL: "가방이 가득 찼어요. 작업대에서 재료를 써 보세요."
+  NODE_EMPTY: "이미 채집한 자리예요. 다시 이용할 수 있을 때까지 기다려 주세요.", BAG_FULL: "가방이 가득 찼어요. 작업대에서 재료를 써 보세요."
 });
 
 export function createLifeLoopGathering({ store, view, tool, contextActions, getSituation, holdSource, facePoint = () => {}, applyPose = () => {}, basketPoint, createId, now = Date.now,
@@ -52,7 +53,7 @@ export function createLifeLoopGathering({ store, view, tool, contextActions, get
     if (!attempts.begin(target.node, holdSource())) return false;
     start = { x: situation.position.x, z: situation.position.z, firstPerson: situation.firstPerson, settled: !situation.moving };
     facePoint(target.node.position);
-    tool.show(target.node.kind === LIFE_NODE_KIND.LEAF);
+    tool.show(target.node.kind);
     view.shake(target.node.nodeId, true);
     onHold({ node: target.node, progress: 0 });
     return true;
@@ -69,13 +70,14 @@ export function createLifeLoopGathering({ store, view, tool, contextActions, get
   function offer(situation) {
     near = situation.blocked ? null : nodeInReach(situation);
     if (attempts.active) {
-      contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: "🧺", label: "채집 중…", compactLabel: "채집 중…", shortcut: "F", priority: HELD_PRIORITY, distance: 0, pressed: true, trigger: begin });
+      contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: attempts.node.toolIcon, label: `${attempts.node.verb} 중…`, compactLabel: `${attempts.node.verb} 중…`, shortcut: "F", priority: HELD_PRIORITY, distance: 0, pressed: true, trigger: begin });
     } else if (!near) contextActions.set(GATHER_ACTION_ID, null);
     else if (near.ready) {
-      contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: "🧺", label: `${near.node.verb} (길게)`, compactLabel: `${near.node.verb} 꾹`, shortcut: "F", priority: GATHER_PRIORITY, distance: near.distance, pressed: false, trigger: begin });
+      contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: near.node.toolIcon, label: `${near.node.verb} (길게)`, compactLabel: `${near.node.verb} 꾹`, shortcut: "F", priority: GATHER_PRIORITY, distance: near.distance, pressed: false, trigger: begin });
     } else {
       const seconds = Math.max(1, Math.ceil((store.nodeReadyAt(near.node.nodeId) - now()) / 1000));
-      contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: "🌱", label: `다시 자라는 중 ${seconds}초`, compactLabel: `${seconds}초 뒤 다시`, shortcut: "F", priority: REGROWING_PRIORITY, distance: near.distance, pressed: false, disabled: true, trigger: () => false });
+      const hard = near.node.kind === LIFE_NODE_KIND.LOG || near.node.kind === LIFE_NODE_KIND.ORE;
+      contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: hard ? "⌛" : "🌱", label: `${hard ? "다시 준비 중" : "다시 자라는 중"} ${seconds}초`, compactLabel: `${seconds}초 뒤 다시`, shortcut: "F", priority: REGROWING_PRIORITY, distance: near.distance, pressed: false, disabled: true, trigger: () => false });
     }
   }
   return Object.freeze({
@@ -100,7 +102,7 @@ export function createLifeLoopGathering({ store, view, tool, contextActions, get
     dispose() { attempts.cancel("DISPOSED"); contextActions.clear(GATHER_ACTION_ID); }
   });
 }
-/** The plant within reach, or within `within`: a ready one first, then the nearest. */
+/** The resource within reach, or within `within`: a ready one first, then the nearest. */
 export function nearestNode(store, position, within = null) {
   let best = null;
   for (const node of LIFE_NODES) {

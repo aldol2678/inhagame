@@ -6,6 +6,7 @@ import { lifeGoals, nextLifeStep, timeUntil } from "./life-loop-progress.js";
 const TIMES = Object.freeze([["firstHarvestAt", "첫 채집"], ["firstCushionAt", "첫 쿠션 제작"], ["firstPlacedAt", "첫 배치"], ["projectFinishedAt", "모의 건설 완료"]]);
 const GOALS = Object.freeze({
   [LIFE_GOAL.BUILD]: { icon: "🏗️", name: "모의 건설에 보태기", amount: "직물", closed: "모두 끝났어요" },
+  [LIFE_GOAL.FRAME]: { icon: "🖼️", name: "탁상 액자 만들기", amount: "내 방에", closed: "내 방이 가득 찼어요" },
   [LIFE_GOAL.CUSHION]: { icon: "🛋️", name: "쿠션 더 만들기", amount: "내 방에", closed: "내 방이 가득 찼어요" }
 });
 
@@ -32,13 +33,13 @@ export function createBagView({ store, canGuide = () => false, onGuide = () => f
         row.append(el("span", "life-recipe-icon", item.icon), el("strong", "", item.name), el("span", "life-bag-count", `${bag[item.itemId]}개`), el("small", "", item.hint));
         list.append(row);
       }
-      const parts = [next, ...choices.length ? [goals] : [], held.length ? list : el("p", "shop-empty", "아직 비어 있어요. 섬유풀이나 낙엽 더미 앞에서 F(모바일은 버튼)를 길게 눌러 보세요.")];
-      if (placements.length) parts.push(el("p", "life-fine", `내 방에 놓은 시험 가구 ${placements.length}개`));
+      const parts = [next, ...choices.length ? [goals] : [], held.length ? list : el("p", "shop-empty", "아직 비어 있어요. 자원 앞에서 F나 화면 버튼을 길게 눌러 모아 보세요.")];
+      if (placements.length) parts.push(el("p", "life-fine", `내 방에 놓은 시험 가구 ${placements.length}개 · 전시 중인 엽서 ${Object.keys(store.state.postcardByPlacementId).length}장`));
       if (!store.persistent) parts.push(el("p", "life-need-hint", "이 브라우저에 저장할 수 없어서 새로고침하면 사라져요."));
       const times = TIMES.map(([name, text]) => [text, timeUntil(milestones, name)]).filter(([, time]) => time);
       if (times.length) parts.push(el("p", "life-fine", `시작부터 걸린 시간 · ${times.map(([text, time]) => `${text} ${time}`).join(" · ")}`));
       const reset = el("div", "life-reset");
-      if (asking) reset.append(el("p", "", "시험 재료, 놓은 쿠션, 모의 건설 기록을 모두 지울까요? 되돌릴 수 없어요."),
+      if (asking) reset.append(el("p", "", "시험 재료, 가구와 엽서, 모의 건설 기록을 모두 지울까요? 되돌릴 수 없어요."),
         button("shop-retry", "지우기", () => { asking = false; store.reset(); say("처음부터 다시 시작해요."); }, { key: "reset-yes" }), button("shop-retry", "취소", () => { asking = false; refresh(); }, { key: "reset" }));
       else reset.append(button("life-link", "시험 기록 처음부터", () => { asking = true; refresh(); }, { key: "reset" }));
       return [...parts, reset];

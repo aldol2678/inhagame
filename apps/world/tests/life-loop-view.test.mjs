@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LIFE_ITEM, LIFE_PROJECT } from '../src/life-loop/life-loop-catalog.js';
 import { LIFE_NODES, LIFE_NODE_KIND, LIFE_PROJECT_BOARD, LIFE_WORKBENCH, LIFE_YARD } from '../src/life-loop/life-loop-places.js';
+import { axe, ironShard, logPile, oreVein, pickaxe, remnants, woodChip } from '../src/life-loop/harvest-shapes.js';
 import * as shapes from '../src/life-loop/life-loop-shapes.js';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { lifeLoopPage } from './helpers/life-loop-page.mjs';
@@ -13,6 +14,8 @@ const [{ blockGeometry, blockEntity, blockMaterial }, { createLifeLoopWorldView,
 ]);
 const project = (stage, received = {}, finishedAt = null) => ({ stage, received, contributed: 0, finishedAt });
 const PARTS = Object.freeze({
+  logPile: logPile(), oreVein: oreVein(), axe: axe(), pickaxe: pickaxe(), wood: woodChip(), iron: ironShard(),
+  splinters: remnants(woodChip), rubble: remnants(ironShard), deskFrame: shapes.madeItem(LIFE_ITEM.FRAME),
   tuft: shapes.fiberTuft(0), stubble: shapes.fiberStubble(0), pile: shapes.leafPile(0), rest: shapes.leafRest(0), bitLeaf: shapes.harvestBit(true), bitFibre: shapes.harvestBit(false), marker: shapes.readyMarker(),
   bench: shapes.workbench(), board: shapes.projectBoard(), frame: shapes.dormFrame(), shell: shapes.dormShell(), panel: shapes.loungePanel(0), finished: shapes.dormFinished(), sign: shapes.yardSign(), basketLeaf: shapes.basket(true), basketFibre: shapes.basket(false),
   cushion: shapes.madeItem(LIFE_ITEM.CUSHION), cloth: shapes.madeItem(LIFE_ITEM.FABRIC), dye: shapes.madeItem(LIFE_ITEM.DYE)
@@ -130,7 +133,7 @@ test('the basket is in hand only while gathering, and the body moves with it', (
   const tool = createHarvestTool({ app, character: { getEquipmentAnchor: slot => slot === 'ACCESSORY' ? anchor : null } }), baskets = () => body.find(entity => entity.name === 'Life_Gathering_Basket').length;
   tool.hide();
   assert.deepEqual([tool.shown, baskets()], [false, 0]);
-  assert.equal(tool.show(true), true); tool.show(false);
+  assert.equal(tool.show(LIFE_NODE_KIND.LEAF), true); tool.show(LIFE_NODE_KIND.FIBER);
   assert.deepEqual([tool.shown, baskets()], [true, 1]);
   const poses = Array.from({ length: 40 }, () => tool.update(.05));
   assert.ok(new Set(poses.map(({ bodyPitch }) => bodyPitch.toFixed(2))).size > 5, 'it dips again and again');
@@ -140,7 +143,7 @@ test('the basket is in hand only while gathering, and the body moves with it', (
   tool.hide();
   assert.deepEqual([tool.shown, baskets()], [false, 0]);
   const bare = createHarvestTool({ app, character: {} });
-  assert.equal(bare.show(true), false, 'a body without that anchor simply gathers without a basket');
+  assert.equal(bare.show(LIFE_NODE_KIND.LEAF), false, 'a body without that anchor simply gathers without a basket');
   assert.ok(Number.isFinite(bare.update(.05).bodyPitch));
   tool.dispose(); bare.dispose(); body.destroy();
 });
@@ -196,4 +199,35 @@ test('a block entity owns its mesh and shares its material', () => {
   assert.equal(entity.render.meshInstances[0].material, material);
   entity.destroy(); material.destroy();
   assert.ok(LIFE_NODES.every(({ kind }) => Object.values(LIFE_NODE_KIND).includes(kind)));
+});
+
+test('wood and ore have their own tools, strokes, rest states and gain effects', () => {
+  const { view, campusRoot } = yard(), parent = new pc.Entity('body', app);
+  app.root.addChild(parent);
+  let still = false;
+  const tool = createHarvestTool({ app, character: { getEquipmentAnchor: () => ({ parent }) }, reducedMotion: () => still });
+  for (const [kind, name] of [[LIFE_NODE_KIND.LOG, 'Life_Logging_Axe'], [LIFE_NODE_KIND.ORE, 'Life_Mining_Pickaxe']]) {
+    const node = LIFE_NODES.find(node => node.kind === kind);
+    const pile = view.root.findByName('Life_Node_' + node.nodeId.split('.').pop()), part = name => pile.findByName(name);
+    view.setGrowth(node.nodeId, 1); view.update(.016, node.position);
+    assert.ok(part('marker').enabled && part('full').enabled);
+    assert.ok(tool.show(kind));
+    const item = parent.findByName(name);
+    still = false;
+    const poses = Array.from({ length: 15 }, () => [tool.update(.05).bodyPitch, item.getLocalPosition().y]);
+    for (const i of [0, 1]) assert.ok(new Set(poses.map(row => row[i].toFixed(3))).size > 5);
+    still = true;
+    assert.deepEqual(tool.update(.05), tool.update(.2));
+    tool.hide();
+    assert.equal(parent.findByName(name), null);
+    view.setGrowth(node.nodeId, 0); view.flyBits(node.nodeId, { ...node.position, y: 0 }); view.update(.3, node.position);
+    assert.ok(!part('marker').enabled && !part('full').enabled && part('rest').enabled);
+    const bits = () => view.root.find(entity => entity.name.startsWith('bit-') && entity.enabled);
+    assert.equal(bits().length, 4);
+    assert.ok(bits().every(entity => entity.name.includes(kind)));
+    view.setGrowth(node.nodeId, 1); view.update(.6, node.position);
+    assert.ok(part('full').enabled && part('marker').enabled && !part('rest').enabled);
+    assert.equal(bits().length, 0);
+  }
+  tool.dispose(); parent.destroy(); view.dispose(); campusRoot.destroy();
 });

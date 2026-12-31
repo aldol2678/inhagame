@@ -20,11 +20,13 @@ test('the campus leaf is the game’s own item; every other id is new and collid
   }
 });
 
-test('the recipes are the drafted ones: 2 fibres, 3 leaves, 2 fabrics', () => {
-  assert.deepEqual(LIFE_RECIPES.map(({ recipeId }) => recipeId), ['recipe.plant_fiber_fabric', 'recipe.campus_leaf_dye', 'recipe.fabric_cushion']);
+test('the three original recipes keep their inputs and order, followed by the desk frame', () => {
+  assert.deepEqual(LIFE_RECIPES.map(({ recipeId }) => recipeId), ['recipe.plant_fiber_fabric', 'recipe.campus_leaf_dye', 'recipe.fabric_cushion', 'recipe.desk_frame']);
   assert.deepEqual(consumes('recipe.plant_fiber_fabric'), [{ itemId: LIFE_ITEM.FIBER, quantity: 2 }]);
   assert.deepEqual(consumes('recipe.campus_leaf_dye'), [{ itemId: LIFE_ITEM.LEAF, quantity: 3 }]);
   assert.deepEqual(consumes('recipe.fabric_cushion'), [{ itemId: LIFE_ITEM.FABRIC, quantity: 2 }]);
+  assert.deepEqual(consumes('recipe.desk_frame'), [{ itemId: LIFE_ITEM.HARDWARE, quantity: 1 }, { itemId: LIFE_ITEM.TIMBER, quantity: 1 }]);
+  assert.deepEqual(LIFE_RECIPE_BY_ID.get('recipe.desk_frame').output, { itemId: LIFE_ITEM.FRAME, quantity: 1 });
   for (const recipe of LIFE_RECIPES) {
     assert.ok(Object.isFrozen(recipe));
     assert.deepEqual(recipe.plan.grants, [{ itemId: recipe.output.itemId, quantity: 1 }]);
@@ -33,12 +35,16 @@ test('the recipes are the drafted ones: 2 fibres, 3 leaves, 2 fabrics', () => {
   assert.ok(CARP_RECIPE.recipeId && LIFE_RECIPES.every(({ recipeId }) => recipeId !== CARP_RECIPE.recipeId), 'not the id of the kitchen');
 });
 
-test('leaves and fibres alone lead to one finished piece of furniture', () => {
-  const gathered = new Set(LIFE_NODES.map(({ itemId }) => itemId)), made = new Set(gathered);
-  for (let round = 0; round < LIFE_RECIPES.length; round++) for (const { plan, output } of LIFE_RECIPES) if (plan.consumes.every(({ itemId }) => made.has(itemId))) made.add(output.itemId);
-  assert.deepEqual([...gathered].sort(), [LIFE_ITEM.FIBER, LIFE_ITEM.LEAF].sort());
-  assert.ok(made.has(LIFE_ITEM.CUSHION));
-  assert.equal(LIFE_ITEM_BY_ID.get(LIFE_ITEM.CUSHION).kind, LIFE_ITEM_KIND.FURNITURE);
+test('the original plants still lead to a cushion alone, the log and ore to a frame', () => {
+  function furnitureFrom(kinds, expected) {
+    const made = new Set(LIFE_NODES.filter(node => kinds.includes(node.kind)).map(({ itemId }) => itemId));
+    assert.deepEqual([...made].sort(), expected.sort());
+    for (let round = 0; round < LIFE_RECIPES.length; round++) for (const { plan, output } of LIFE_RECIPES) if (plan.consumes.every(({ itemId }) => made.has(itemId))) made.add(output.itemId);
+    return [...made].filter(id => LIFE_ITEM_BY_ID.get(id).kind === LIFE_ITEM_KIND.FURNITURE);
+  }
+  assert.deepEqual(furnitureFrom([LIFE_NODE_KIND.FIBER, LIFE_NODE_KIND.LEAF], [LIFE_ITEM.FIBER, LIFE_ITEM.LEAF]), [LIFE_ITEM.CUSHION]);
+  assert.deepEqual(furnitureFrom([LIFE_NODE_KIND.LOG, LIFE_NODE_KIND.ORE], [LIFE_ITEM.TIMBER, LIFE_ITEM.HARDWARE]), [LIFE_ITEM.FRAME]);
+  assert.deepEqual(furnitureFrom(Object.values(LIFE_NODE_KIND), [LIFE_ITEM.FIBER, LIFE_ITEM.LEAF, LIFE_ITEM.TIMBER, LIFE_ITEM.HARDWARE]), [LIFE_ITEM.CUSHION, LIFE_ITEM.FRAME]);
   // Even somebody who waits for a single plant again and again is far inside the first fifteen minutes.
   const { holdMs, regrowMs } = LIFE_NODE_RULES[LIFE_NODE_KIND.FIBER];
   assert.ok(4 * (holdMs + regrowMs) < 15 * 60_000);

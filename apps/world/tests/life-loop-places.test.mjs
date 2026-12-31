@@ -52,8 +52,18 @@ const places = [
   { name: LIFE_YARD_SIGN.id, ...LIFE_YARD_SIGN.position, free: .5 }
 ];
 
-test('the plants are one closed list of gathering sources that takes nothing from the game’s own', () => {
-  assert.equal(LIFE_NODES.length, 9);
+test('the yard nodes are one closed list of gathering sources that takes nothing from the game’s own', () => {
+  const plants = LIFE_NODES.filter(node => [LIFE_NODE_KIND.FIBER, LIFE_NODE_KIND.LEAF].includes(node.kind));
+  assert.equal(plants.length, 9);
+  assert.deepEqual(plants.map(node => node.nodeId), ['fiber_tuft_01', 'fiber_tuft_02', 'fiber_tuft_03', 'fiber_tuft_04', 'fiber_tuft_05',
+    'leaf_pile_01', 'leaf_pile_02', 'leaf_pile_03', 'leaf_pile_04'].map(id => 'gathering.practice_yard.' + id));
+  assert.equal(LIFE_NODES.length, 11);
+  for (const [kind, itemId] of [[LIFE_NODE_KIND.LOG, 'material.timber'], [LIFE_NODE_KIND.ORE, 'material.iron_hardware']]) {
+    const nodes = LIFE_NODES.filter(node => node.kind === kind);
+    assert.equal(nodes.length, 1);
+    const node = nodes[0];
+    assert.deepEqual([node.zoneId, node.itemId, node.holdMs, node.regrowMs], ['AREA_CENTRAL_LAWN', itemId, 1800, 60_000]);
+  }
   assert.equal(LIFE_NODE_BY_ID.size, LIFE_NODES.length);
   assert.equal(LIFE_NODES.filter(node => node.kind === LIFE_NODE_KIND.FIBER).length, 5, 'four fibres make the first cushion, so one plant may still be growing');
   for (const node of LIFE_NODES) {
@@ -147,7 +157,7 @@ test('one walks from the main gate straight to everything there, at any frame ra
 
 /** Goes only where the arrow of the chip points, as roughly as it is drawn, and at the end to the thing itself. Tells whether that gets within reach. */
 function followArrow(list, from, stepId, reach, step, only = null) {
-  const store = { nodeReady: id => !only || id === only, nodeReadyAt: () => 0 }, round = ARROW_STEP * Math.PI / 180;
+  const store = { held: () => 0, nodeReady: id => !only || id === only, nodeReadyAt: () => 0 }, round = ARROW_STEP * Math.PI / 180;
   let at = { x: from.x, y: PLAYER_ORIGIN_Y, z: from.z };
   for (let gone = 0; gone < 90; gone += step) {
     const place = placeOfStep(stepId, { store, position: at, space: 'campus' }), left = flat(at, place.position), way = wayTo(place, at, 0);
@@ -161,11 +171,16 @@ function followArrow(list, from, stepId, reach, step, only = null) {
 const STEPS = [.12, .35, .7, 1.2], [house] = FACILITIES.find(({ id }) => id === 'bldg_continuing').rings;
 test('whoever only follows the arrow gets from the yard to the dormitory and back, past the house in between', () => {
   const door = [LIFE_STEP.PLACE, 1.7], out = DORM_1_CAMPUS_RETURN.position, legs = [
-    ...[front(LIFE_WORKBENCH), front(LIFE_PROJECT_BOARD), ...LIFE_NODES.map(node => node.position)].map(from => [from, ...door]),
+    ...[front(LIFE_WORKBENCH), front(LIFE_PROJECT_BOARD), ...LIFE_NODES.filter(node => [LIFE_NODE_KIND.FIBER, LIFE_NODE_KIND.LEAF].includes(node.kind)).map(node => node.position)].map(from => [from, ...door]),
     [out, LIFE_STEP.WEAVE, LIFE_WORKBENCH.reach], [out, LIFE_STEP.BUILD, LIFE_PROJECT_BOARD.reach],
     ...LIFE_NODES.filter(node => node.kind === LIFE_NODE_KIND.FIBER).map(node => [out, LIFE_STEP.GATHER, node.reach, node.nodeId])
   ];
   assert.equal(legs.length, 18);
+  const [log, ore] = LIFE_NODES.filter(node => [LIFE_NODE_KIND.LOG, LIFE_NODE_KIND.ORE].includes(node.kind));
+  for (const [a, b] of [[log, ore], [ore, log]]) legs.push(
+    [a.position, ...door], [out, LIFE_STEP.SUPPLIES, a.reach, a.nodeId],
+    [a.position, LIFE_STEP.SUPPLIES, b.reach, b.nodeId], [a.position, LIFE_STEP.CRAFT, LIFE_WORKBENCH.reach]);
+  assert.equal(legs.length, 26);
   for (const [look, list] of Object.entries(looks)) {
     for (const [from, stepId, reach, only] of legs) for (const step of STEPS) {
       const { there, gone, at } = followArrow(list, from, stepId, reach, step, only), what = `${look} look, ${stepId} from ${from.x}, ${from.z} in steps of ${step}`;
@@ -222,4 +237,62 @@ test('the workbench, the board and the sign are solid, and nobody is left inside
     assert.ok(flat(before, prop.position) < prop.reach, prop.id);
     assert.ok(LIFE_NODES.every(node => flat(node.position, before) > node.reach), `${prop.id} is used without a plant in reach`);
   }
+});
+
+test('the label no longer stops guidance outside F range, even with another resource nearby', () => {
+  const store = { held: () => 0, nodeReady: () => true };
+  for (const [stepId, space] of [[LIFE_STEP.GATHER, 'campus'], [LIFE_STEP.SUPPLIES, 'campus'], [LIFE_STEP.WEAVE, 'campus'],
+    [LIFE_STEP.PLACE, 'campus'], [LIFE_STEP.PLACE, 'ROOM_DORM1_LOBBY'], [LIFE_STEP.SUPPLIES, 'ROOM_DORM1_LOBBY'],
+    [LIFE_STEP.SUPPLIES, 'ROOM_PERSONAL_BASIC']]) {
+    const place = placeOfStep(stepId, { store, space, position: LIFE_NODES[0].position });
+    const arrowAt = distance => wayTo(place, { ...place.position, x: place.position.x + distance }, 0);
+    assert.ok(arrowAt(place.reach + .01));
+    assert.equal(arrowAt(place.reach - .01), null);
+  }
+});
+
+test('the arrows lead through the lobby to the desk only for an unlocked frame goal', () => {
+  const store = { state: { milestones: {}, goal: 'FRAME' } }, space = 'ROOM_PERSONAL_BASIC';
+  const place = stepId => placeOfStep(stepId, { store, space });
+  assert.equal(place(LIFE_STEP.PLACE), null);
+  store.state.milestones.firstPlacedAt = 1;
+  for (const stepId of [LIFE_STEP.PLACE, LIFE_STEP.DISPLAY]) {
+    const desk = place(stepId);
+    assert.deepEqual(desk.position, { x: 2.05, z: .5 });
+    assert.ok(wayTo(desk, { x: 2, z: .2 }, 0), 'a few centimetres short of the desk placement range');
+    assert.equal(wayTo(desk, { x: 2, z: .4 }, 0), null);
+    assert.equal(placeOfStep(stepId, { store, space: 'ROOM_DORM1_LOBBY' }).name, '내 방 문');
+  }
+  store.state.goal = 'CUSHION';
+  assert.equal(place(LIFE_STEP.PLACE), null);
+});
+
+test('from either side of the yard, take the arrow around the board or bench to each frame material', () => {
+  for (const [look, list] of Object.entries(looks)) {
+    for (const target of LIFE_NODES.filter(node => [LIFE_NODE_KIND.LOG, LIFE_NODE_KIND.ORE].includes(node.kind))) {
+      for (const { position, nodeId } of LIFE_NODES) for (const step of STEPS) {
+        const result = followArrow(list, position, LIFE_STEP.SUPPLIES, target.reach, step, target.nodeId);
+        assert.ok(result.there, `${look}: ${nodeId} to ${target.nodeId} at ${step}`);
+      }
+    }
+  }
+});
+
+test('supply routing uses the missing ingredient and the nearest available node or earliest regeneration', () => {
+  const [log, ore] = LIFE_NODES.filter(node => [LIFE_NODE_KIND.LOG, LIFE_NODE_KIND.ORE].includes(node.kind));
+  const stock = {}, readyAt = {};
+  const store = { held: id => stock[id] ?? 0, nodeReadyAt: id => readyAt[id] ?? 0, nodeReady: id => !readyAt[id] };
+  const target = position => placeOfStep(LIFE_STEP.SUPPLIES, { store, position, space: 'campus' })?.nodeId;
+  assert.equal(target(DORM_1_CAMPUS_RETURN.position), log.nodeId);
+  assert.equal(target(ore.position), ore.nodeId);
+  readyAt[ore.nodeId] = 20;
+  assert.equal(target(ore.position), log.nodeId);
+  readyAt[log.nodeId] = 25;
+  assert.equal(target(log.position), ore.nodeId);
+  stock[ore.itemId] = 1;
+  assert.equal(target(ore.position), log.nodeId);
+  stock[log.itemId] = 1;
+  assert.equal(target(ore.position), undefined, 'both supplies, no more gathering');
+  stock[ore.itemId] = 0;
+  assert.equal(target(log.position), ore.nodeId);
 });

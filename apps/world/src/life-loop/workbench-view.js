@@ -1,5 +1,5 @@
 // The workbench: choose a recipe, compare what it takes with what is in the bag, look at the result, confirm.
-import { LIFE_ITEM_BY_ID, LIFE_RECIPE_BY_ID, LIFE_RECIPES, lifeItemName, lifeItemSubject } from "./life-loop-catalog.js";
+import { LIFE_GOAL, LIFE_ITEM, LIFE_ITEM_BY_ID, LIFE_RECIPE_BY_ID, LIFE_RECIPES, lifeItemName, lifeItemSubject } from "./life-loop-catalog.js";
 import { LIFE_STEP, nextLifeStep } from "./life-loop-progress.js";
 
 const SETTLE_MS = 350; // a double click is one wish, not two
@@ -20,14 +20,17 @@ export function createWorkbenchView({ store, createId, preview, onCrafted = () =
     }
     resting = true;
     setTimer(() => { resting = false; refresh(); }, SETTLE_MS);
-    say(`${recipe.doneText} 가방에 ${lifeItemName(recipe.output.itemId)} ${store.held(recipe.output.itemId)}개가 있어요.`);
+    const ready = recipe.output.itemId === LIFE_ITEM.FABRIC && nextLifeStep(store.state).id === LIFE_STEP.CRAFT;
+    say(ready ? "직물 2개가 모였어요. 위에서 ‘직물 쿠션’을 골라 만드세요." : `${recipe.doneText} 가방에 ${lifeItemName(recipe.output.itemId)} ${store.held(recipe.output.itemId)}개가 있어요.`);
     onCrafted({ recipe, receipt: result.receipt, close });
   }
   return Object.freeze({
     title: "🧵 생활 작업대",
     note: "시험 재료로 만들어요. 계정의 재화나 가방은 쓰지 않아요.",
     onOpen() {
-      const step = nextLifeStep(store.state).id, wanted = step === LIFE_STEP.CRAFT ? "recipe.fabric_cushion" : "recipe.plant_fiber_fabric";
+      const step = nextLifeStep(store.state).id;
+      const frame = step === LIFE_STEP.SUPPLIES || (step === LIFE_STEP.CRAFT && store.state.goal === LIFE_GOAL.FRAME && store.state.milestones.firstPlacedAt);
+      const wanted = frame ? "recipe.desk_frame" : step === LIFE_STEP.CRAFT ? "recipe.fabric_cushion" : "recipe.plant_fiber_fabric";
       recipeId = LIFE_RECIPE_BY_ID.has(wanted) ? wanted : recipeId;
       preview.open(LIFE_RECIPE_BY_ID.get(recipeId).output.itemId);
     },
