@@ -156,6 +156,7 @@ test('local visibility guard follows GLB loading, equipment, bike, helicopter an
   const text = readFileSync(new URL('../src/character-model.js', import.meta.url), 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export function createCharacter', 'function createCharacter');
   const prototypeDefinitions = [
+    ['WINTER_SLED_ID', 'mount.winter_sled', 'createWinterSled'],
     ['CAMPUS_KICKBOARD_ID', 'mount.campus_kickboard.prototype', 'createCampusKickboard'],
     ['CAMPUS_KART_ID', 'mount.campus_kart.prototype', 'createCampusKart'],
     ['DUCK_BOAT_ID', 'mount.inkyung_duckboat.prototype', 'createDuckBoat'],

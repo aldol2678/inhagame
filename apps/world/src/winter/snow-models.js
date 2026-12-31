@@ -7,7 +7,7 @@ const WOOL = { berry: '#d63356', pine: '#158365', sky: '#338cd5', aurora: '#6f5b
 const SMALL = { sides: 7, rows: 4 };
 const ROUND = { sides: 20, rows: 12 };
 
-function snowball() {
+export function snowball() {
   const shape = new VehicleShape();
   shape.ball([0, 1, 0], [1, 1, 1], SNOW, ROUND);
   // Small clumps make the spin visible even when lighting is flat.

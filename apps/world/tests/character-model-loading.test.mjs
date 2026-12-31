@@ -34,6 +34,7 @@ class Entity {
 }
 const makeChild = (player, name) => { const root = new Entity(name); player.addChild(root); return root; };
 const prototypes = Object.fromEntries([
+  ['WINTER_SLED_ID', 'createWinterSled'],
   ['CAMPUS_KICKBOARD_ID', 'createCampusKickboard'], ['CAMPUS_KART_ID', 'createCampusKart'],
   ['DUCK_BOAT_ID', 'createDuckBoat'], ['CAMPUS_SHUTTLE_ID', 'createCampusShuttle'], ['CAMPUS_BALLOON_ID', 'createCampusBalloon']
 ].flatMap(([id, factory]) => [[id, id], [factory, player => makeChild(player, id)]]));

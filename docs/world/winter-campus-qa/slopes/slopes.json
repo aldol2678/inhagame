@@ -1,0 +1,664 @@
+{
+  "chromium": "156.0.8078.79",
+  "time": "2026-12-31T07:52:51.189Z",
+  "probes": [
+    {
+      "look": "today",
+      "riding": {
+        "xyz": [
+          6,
+          1.5357,
+          -24
+        ],
+        "speed": 0,
+        "mounted": true,
+        "visual": true,
+        "camera": 3.7,
+        "zone": "AREA_CENTRAL_LAWN",
+        "anime": false
+      }
+    },
+    {
+      "look": "today",
+      "name": "down",
+      "fps": 10,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.5357,
+        -24,
+        2.5
+      ],
+      "end": [
+        6,
+        1.3696,
+        -26.875,
+        3.2687
+      ],
+      "peak": 3.2687
+    },
+    {
+      "look": "today",
+      "name": "down",
+      "fps": 60,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.5357,
+        -24,
+        2.5
+      ],
+      "end": [
+        6,
+        1.3696,
+        -26.875,
+        3.2687
+      ],
+      "peak": 3.2687
+    },
+    {
+      "look": "today",
+      "name": "flat",
+      "fps": 10,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.15,
+        -31,
+        2.5
+      ],
+      "end": [
+        6,
+        1.15,
+        -33.1155,
+        1.7514
+      ],
+      "peak": 2.4229
+    },
+    {
+      "look": "today",
+      "name": "flat",
+      "fps": 60,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.15,
+        -31,
+        2.5
+      ],
+      "end": [
+        6,
+        1.15,
+        -33.1155,
+        1.7514
+      ],
+      "peak": 2.4871
+    },
+    {
+      "look": "today",
+      "name": "up",
+      "fps": 10,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.2208,
+        -29,
+        2.5
+      ],
+      "end": [
+        6,
+        1.3012,
+        -27.8633,
+        0
+      ],
+      "peak": 2.2262
+    },
+    {
+      "look": "today",
+      "name": "up",
+      "fps": 60,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.2208,
+        -29,
+        2.5
+      ],
+      "end": [
+        6,
+        1.3012,
+        -27.8633,
+        0
+      ],
+      "peak": 2.4542
+    },
+    {
+      "look": "today",
+      "name": "stop",
+      "fps": 10,
+      "seconds": 5,
+      "keys": [],
+      "initial": [
+        6,
+        1.15,
+        -31,
+        2.5
+      ],
+      "end": [
+        6,
+        1.15,
+        -35.2826,
+        0
+      ],
+      "peak": 2.4229
+    },
+    {
+      "look": "today",
+      "name": "stop",
+      "fps": 60,
+      "seconds": 5,
+      "keys": [],
+      "initial": [
+        6,
+        1.15,
+        -31,
+        2.5
+      ],
+      "end": [
+        6,
+        1.15,
+        -35.2826,
+        0
+      ],
+      "peak": 2.4871
+    },
+    {
+      "look": "today",
+      "name": "building",
+      "fps": 10,
+      "seconds": 0.7,
+      "keys": [],
+      "initial": [
+        73.4588,
+        1.15,
+        54.0198,
+        13
+      ],
+      "end": [
+        78.0609,
+        1.15,
+        56.3311,
+        5.8077
+      ],
+      "peak": 12.6836
+    },
+    {
+      "look": "today",
+      "name": "building",
+      "fps": 60,
+      "seconds": 0.7,
+      "keys": [],
+      "initial": [
+        73.4588,
+        1.15,
+        54.0198,
+        13
+      ],
+      "end": [
+        78.0609,
+        1.15,
+        56.3311,
+        5.8077
+      ],
+      "peak": 12.9464
+    },
+    {
+      "look": "today",
+      "name": "tree",
+      "fps": 10,
+      "seconds": 0.7,
+      "keys": [],
+      "initial": [
+        101,
+        1.15,
+        16.9428,
+        13
+      ],
+      "end": [
+        104.4561,
+        1.15,
+        16.9428,
+        0
+      ],
+      "peak": 12.6836
+    },
+    {
+      "look": "today",
+      "name": "tree",
+      "fps": 60,
+      "seconds": 0.7,
+      "keys": [],
+      "initial": [
+        101,
+        1.15,
+        16.9428,
+        13
+      ],
+      "end": [
+        104.4561,
+        1.15,
+        16.9428,
+        0
+      ],
+      "peak": 12.9464
+    },
+    {
+      "look": "today",
+      "name": "pond",
+      "fps": 10,
+      "seconds": 0.7,
+      "keys": [],
+      "initial": [
+        100,
+        1.15,
+        5,
+        13
+      ],
+      "end": [
+        103.146,
+        1.15,
+        5,
+        0
+      ],
+      "peak": 12.6836
+    },
+    {
+      "look": "today",
+      "name": "pond",
+      "fps": 60,
+      "seconds": 0.7,
+      "keys": [],
+      "initial": [
+        100,
+        1.15,
+        5,
+        13
+      ],
+      "end": [
+        103.146,
+        1.15,
+        5,
+        0
+      ],
+      "peak": 12.9464
+    },
+    {
+      "look": "today",
+      "name": "steps",
+      "fps": 10,
+      "seconds": 0.7,
+      "keys": [],
+      "initial": [
+        89.4632,
+        1.15,
+        -70.4628,
+        13
+      ],
+      "end": [
+        92.239,
+        1.15,
+        -71.9434,
+        0
+      ],
+      "peak": 12.6836
+    },
+    {
+      "look": "today",
+      "name": "steps",
+      "fps": 60,
+      "seconds": 0.7,
+      "keys": [],
+      "initial": [
+        89.4632,
+        1.15,
+        -70.4628,
+        13
+      ],
+      "end": [
+        92.239,
+        1.15,
+        -71.9434,
+        0
+      ],
+      "peak": 12.9464
+    },
+    {
+      "look": "today",
+      "push": {
+        "fps": 60,
+        "seconds": 0.5,
+        "keys": [
+          "KeyW"
+        ],
+        "initial": [
+          6,
+          1.15,
+          -31,
+          0
+        ],
+        "end": [
+          6,
+          1.15,
+          -32.1848,
+          4.3557
+        ],
+        "peak": 4.3557
+      },
+      "brake": {
+        "fps": 10,
+        "seconds": 0.5,
+        "keys": [
+          "Space"
+        ],
+        "initial": [
+          6,
+          1.15,
+          -32.1848,
+          4.3557
+        ],
+        "end": [
+          6,
+          1.15,
+          -32.5465,
+          0
+        ],
+        "peak": 1.9701
+      }
+    },
+    {
+      "look": "today",
+      "arrival": {
+        "xyz": [
+          6,
+          1.15,
+          -32.5465
+        ],
+        "speed": 0,
+        "mounted": false,
+        "visual": false,
+        "camera": 3.7,
+        "zone": "AREA_CENTRAL_LAWN",
+        "anime": false
+      },
+      "walk": {
+        "xyz": [
+          6,
+          1.15,
+          -33.0134
+        ],
+        "speed": 0,
+        "mounted": false,
+        "visual": false,
+        "camera": 3.7,
+        "zone": "AREA_CENTRAL_LAWN",
+        "anime": false
+      },
+      "pageErrors": 0
+    },
+    {
+      "look": "anime",
+      "riding": {
+        "xyz": [
+          6,
+          1.5357,
+          -24
+        ],
+        "speed": 0,
+        "mounted": true,
+        "visual": true,
+        "camera": 3.7,
+        "zone": "AREA_CENTRAL_LAWN",
+        "anime": true
+      }
+    },
+    {
+      "look": "anime",
+      "name": "down",
+      "fps": 10,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.5357,
+        -24,
+        2.5
+      ],
+      "end": [
+        6,
+        1.3581,
+        -27.0602,
+        3.5968
+      ],
+      "peak": 3.5968
+    },
+    {
+      "look": "anime",
+      "name": "down",
+      "fps": 60,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.5357,
+        -24,
+        2.5
+      ],
+      "end": [
+        6,
+        1.3581,
+        -27.0602,
+        3.5968
+      ],
+      "peak": 3.5968
+    },
+    {
+      "look": "anime",
+      "name": "flat",
+      "fps": 10,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.15,
+        -31,
+        2.5
+      ],
+      "end": [
+        6,
+        1.15,
+        -33.1989,
+        1.8842
+      ],
+      "peak": 2.444
+    },
+    {
+      "look": "anime",
+      "name": "flat",
+      "fps": 60,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.15,
+        -31,
+        2.5
+      ],
+      "end": [
+        6,
+        1.15,
+        -33.1989,
+        1.8842
+      ],
+      "peak": 2.4906
+    },
+    {
+      "look": "anime",
+      "name": "up",
+      "fps": 10,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.2208,
+        -29,
+        2.5
+      ],
+      "end": [
+        6,
+        1.2954,
+        -27.9463,
+        0
+      ],
+      "peak": 2.2055
+    },
+    {
+      "look": "anime",
+      "name": "up",
+      "fps": 60,
+      "seconds": 1,
+      "keys": [],
+      "initial": [
+        6,
+        1.2208,
+        -29,
+        2.5
+      ],
+      "end": [
+        6,
+        1.2954,
+        -27.9463,
+        0
+      ],
+      "peak": 2.4508
+    },
+    {
+      "look": "anime",
+      "name": "stop",
+      "fps": 10,
+      "seconds": 5,
+      "keys": [],
+      "initial": [
+        6,
+        1.15,
+        -31,
+        2.5
+      ],
+      "end": [
+        6,
+        1.15,
+        -36.0261,
+        0
+      ],
+      "peak": 2.444
+    },
+    {
+      "look": "anime",
+      "name": "stop",
+      "fps": 60,
+      "seconds": 5,
+      "keys": [],
+      "initial": [
+        6,
+        1.15,
+        -31,
+        2.5
+      ],
+      "end": [
+        6,
+        1.15,
+        -36.0261,
+        0
+      ],
+      "peak": 2.4906
+    },
+    {
+      "look": "anime",
+      "push": {
+        "fps": 60,
+        "seconds": 0.5,
+        "keys": [
+          "KeyW"
+        ],
+        "initial": [
+          6,
+          1.15,
+          -31,
+          0
+        ],
+        "end": [
+          6,
+          1.15,
+          -32.2087,
+          4.4127
+        ],
+        "peak": 4.4127
+      },
+      "brake": {
+        "fps": 10,
+        "seconds": 0.5,
+        "keys": [
+          "Space"
+        ],
+        "initial": [
+          6,
+          1.15,
+          -32.2087,
+          4.4127
+        ],
+        "end": [
+          6,
+          1.15,
+          -32.5823,
+          0
+        ],
+        "peak": 2.0355
+      }
+    },
+    {
+      "look": "anime",
+      "arrival": {
+        "xyz": [
+          6,
+          1.15,
+          -32.5823
+        ],
+        "speed": 0,
+        "mounted": false,
+        "visual": false,
+        "camera": 3.7,
+        "zone": "AREA_CENTRAL_LAWN",
+        "anime": true
+      },
+      "walk": {
+        "xyz": [
+          6,
+          1.15,
+          -33.0492
+        ],
+        "speed": 0,
+        "mounted": false,
+        "visual": false,
+        "camera": 3.7,
+        "zone": "AREA_CENTRAL_LAWN",
+        "anime": true
+      },
+      "pageErrors": 0
+    }
+  ]
+}

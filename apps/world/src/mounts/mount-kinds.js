@@ -10,12 +10,14 @@ import { Anim, Mount, mountOf } from "../network/protocol.js";
 import { CAMPUS_BIKE_ID } from "./campus-bike-world.js";
 import { CAMPUS_HELICOPTER_ID } from "./campus-helicopter-world.js";
 
+export const WINTER_SLED_ID = "mount.winter_sled";
 export const DRAGON_MOUNT_ID = "annyongi";
 
 // What the local player broadcasts: null on foot, otherwise one stable wire mount kind.
 export function wireMountFor({ mounted = false, mountId = null } = {}) {
   if (!mounted) return null;
   if (mountId === CAMPUS_KICKBOARD_ID) return Mount.KICKBOARD;
+  if (mountId === WINTER_SLED_ID) return Mount.SLED;
   if (mountId === CAMPUS_KART_ID) return Mount.KART;
   if (mountId === DUCK_BOAT_ID) return Mount.DUCK_BOAT;
   if (mountId === CAMPUS_SHUTTLE_ID) return Mount.SHUTTLE;
@@ -32,6 +34,7 @@ export function wireMountFor({ mounted = false, mountId = null } = {}) {
 // Local mount id for a network mount kind.
 export function mountIdForWire(mount) {
   if (mount === Mount.KICKBOARD) return CAMPUS_KICKBOARD_ID;
+  if (mount === Mount.SLED) return WINTER_SLED_ID;
   if (mount === Mount.KART) return CAMPUS_KART_ID;
   if (mount === Mount.DUCK_BOAT) return DUCK_BOAT_ID;
   if (mount === Mount.SHUTTLE) return CAMPUS_SHUTTLE_ID;

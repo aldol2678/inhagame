@@ -155,7 +155,7 @@ export class CloudflareLiveTransport {
       if (message.self?.userId !== room.userId) { this.denied = "account_changed"; this.#lost(this.denied); return; }
       clearTimeout(room.joinTimer);
       room.welcomed = true;
-      if (room.channel === "winter") room.winter = { sid: message.self.sessionId };
+      if (room.channel === "winter") room.winter = { sid: message.self.sessionId, zone: placeZoneId };
       room.pingTimer = setInterval(() => this.#ping(room), this.config.pingMs);
       for (const member of message.members) room.others.add(member.sessionId);
       if (room.equipment || room.npcTalk) this.#send(room, { t: "pres", equipment: room.equipment, npcTalk: room.npcTalk });
@@ -168,6 +168,13 @@ export class CloudflareLiveTransport {
     } else if (room.winter && message.t === "winter" && Array.isArray(message.objects)) {
       room.winter.scene = message;
       room.winter.received = this.now();
+    } else if (room.winter && message.t === "campus-join") {
+      if (message.seq > (room.winter.consent?.seq ?? 0)) room.winter.consent = message;
+    } else if (room.winter && (message.t === "campus-shot" || message.t === "campus-impact")) {
+      // A hidden tab can miss many render frames. Never replay a backlog on resume.
+      const queue = room.winter.events ??= [];
+      if (queue.length >= 48) queue.shift();
+      queue.push({ ...message, received: this.now() });
     } else if (room.winter && message.t === "festival") {
       room.winter.festival = message;
       room.winter.festivalReceived = this.now();
@@ -177,7 +184,7 @@ export class CloudflareLiveTransport {
       room.winter.match = message;
       room.winter.matchReceived = this.now();
     } else if (room.winter && message.t === "winter-deny") {
-      room.winter.denial = { text: message.reason, join: message.join, at: this.now() };
+      room.winter.denial = { text: message.reason, join: message.join, at: this.now(), op: message.op, seq: message.seq };
     } else if (message.t === "join") {
       room.others.add(message.m.sessionId);
       this.#emit("presence", { type: "join", placeZoneId, presences: [message.m] });

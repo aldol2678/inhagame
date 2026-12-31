@@ -1,3 +1,5 @@
+import { WINTER_SLED_ID } from "./mounts/mount-kinds.js";
+import { createWinterSled } from "./mounts/winter-sled-render.js";
 import { CAMPUS_BALLOON_ID } from "./mounts/campus-balloon-world.js";
 import { createCampusBalloon } from "./mounts/campus-balloon-render.js";
 import { CAMPUS_SHUTTLE_ID } from "./mounts/campus-shuttle-world.js";
@@ -184,9 +186,9 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
   // The light rides are made when this player first takes one, so that a crowd on foot does not carry them.
   const rides = new Map();
   function campusRide(id) {
-    if (!CAMPUS_RIDE_IDS.includes(id)) return null;
+    if (id !== WINTER_SLED_ID && !CAMPUS_RIDE_IDS.includes(id)) return null;
     if (!rides.has(id)) {
-      const visual = createCampusRide(player, id, { rider: true });
+      const visual = id === WINTER_SLED_ID ? createWinterSled(player) : createCampusRide(player, id, { rider: true });
       rides.set(id, visual);
       if (visual.riderFit) riderFits.set(id, visual.riderFit);
     }
@@ -466,7 +468,7 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
     : Promise.all([duckReady, loadDragon()]).then(() => modelState);
   const fliesOnDragon = mounted => mounted && !ridingBike(player) && !ridingHelicopter(player)
     && ![CAMPUS_KICKBOARD_ID, CAMPUS_KART_ID, DUCK_BOAT_ID, CAMPUS_SHUTTLE_ID, CAMPUS_BALLOON_ID].includes(player.mountKind)
-    && !CAMPUS_RIDE_IDS.includes(player.mountKind);
+    && player.mountKind !== WINTER_SLED_ID && !CAMPUS_RIDE_IDS.includes(player.mountKind);
   return {
     // Render AABBs are world-space and include the authored rider seat and full vehicle.
     // Bounds remain readable in first person; visibility must not decide photo support.
@@ -595,6 +597,10 @@ export function createCharacter(app, player, { assetShadow = null, assetCanary =
         legs: bike ? [BIKE_LEG_BEND + pedal, BIKE_LEG_BEND - pedal]
           : helicopter ? [28, 28] : [legSwing, -legSwing]
       };
+      if (mounted && player.mountKind === WINTER_SLED_ID) {
+        fit?.align?.();
+        base.bodyEuler = [duckBaseEuler[0] - 8, duckBaseEuler[1], duckBaseEuler[2]];
+      }
       const offsets = seated && !mounted ? SIT_OFFSETS
         : poseOffsets && !mounted ? poseOffsets
         : emote && !mounted ? emoteOffsets(emote.id, emote.elapsedMs) : REST_OFFSETS;

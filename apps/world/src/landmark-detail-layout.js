@@ -57,7 +57,7 @@ export function overPondWater(x,z){
 const canal = SITE_FEATURES.find(feature => feature.id === 'site_218220690').vertices;
 const canalBounds = { minX: Math.min(...canal.map(p => p.x)), maxX: Math.max(...canal.map(p => p.x)),
   minZ: Math.min(...canal.map(p => p.z)), maxZ: Math.max(...canal.map(p => p.z)) };
-function insideCanal(x, z) {
+export function insideCanal(x, z) {
   return x >= canalBounds.minX && x <= canalBounds.maxX && z >= canalBounds.minZ && z <= canalBounds.maxZ
     && polygonOverlap(x, z, canal);
 }

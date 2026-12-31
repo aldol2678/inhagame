@@ -1,3 +1,4 @@
+import { drawSledFrame } from '../mounts/winter-sled-render.js';
 import * as pc from 'playcanvas';
 import { both } from '../mounts/vehicle-shape.js';
 import { createWinterStage, snowPine } from './arena.js';
@@ -78,13 +79,7 @@ function gate(s, passed) {
 
 function sled(s, tint, mine) {
   s.ball([0, .055, .1], [.63, .044, 1], '#83b0d6', SMOOTH);
-  both(side => {
-    const x = side * .39;
-    s.tube([[x, .13, .83], [x, .13, -.59], [x, .22, -.85], [x, .44, -.96]], .078, INK);
-    s.tube([[x, .42, -.96], [x, .49, -.77]], .071, GOLD);
-  });
-  s.block([0, .23, .02], [1.03, .17, 1.5], mine ? GOLD : tint, .072);
-  for (let i = -2; i <= 2; i++) s.block([0, .33, i * .28], [.93, .1, .23], '#b8734a', .03);
+  drawSledFrame(s, mine ? GOLD : tint);
   s.ball([0, .67, .05], [.395, .36, .43], WHITE);
   s.tube([[0, .89, .02], [0, 1.05, .02]], .36, tint, 12);
   s.ball([0, 1.205, .045], [.36, .327, .36], WHITE);

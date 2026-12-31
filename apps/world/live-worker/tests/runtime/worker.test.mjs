@@ -366,3 +366,36 @@ test("isolated rehearsal refuses new winter joins without blocking normal rooms,
   const reopened = await open({ path, protocols }).until(x => x.of("winter").length);
   reopened.ws.close();
 });
+
+test("campus snow in workerd: three sessions see a single shot, no timer packets or reward", async t => {
+  const connect = async () => {
+    const c = open({ path: WINTER_LIVE_PATH + "AREA_CENTRAL_LAWN", protocols: sessionProtocols(login()) });
+    t.after(() => c.ws.close());
+    await c.until(x => x.of("album").length);
+    assert.equal(c.of("winter")[0].campus, 1);
+    return c;
+  };
+  const a = await connect(), b = await connect(), spectator = await connect();
+  for (const [c, x] of [[a, 6], [b, 1]]) {
+    const ride = c === a ? { anim: "fly", mount: "kart", mountExact: "sled" } : {};
+    c.send({ t: "pose", p: { ...pose(1, x, -33), y: 1.15, yaw: 90, ...ride } });
+    c.send({ t: "winter", op: "campus-join", enabled: true, seq: 1 });
+    await c.until(x => x.of("campus-join").length);
+  }
+  const request = { t: "winter", op: "campus-throw", seq: 2, dir: { x: .995, y: .1, z: 0 } };
+  b.send(request);
+  b.send(request);
+  const clients = [a, b, spectator];
+  await Promise.all(clients.map(c => c.until(x => x.of("campus-impact").length)));
+  for (const client of clients) {
+    assert.deepEqual(client.of("campus-shot"), b.of("campus-shot"));
+    assert.deepEqual(client.of("campus-impact"), b.of("campus-impact"));
+    assert.equal(client.of("campus-shot").length, 1);
+    assert.equal(client.of("campus-impact").length, 1);
+    const [hit] = client.of("campus-impact");
+    assert.equal(hit.id, client.of("campus-shot")[0].id);
+    assert.equal(hit.hit, a.of("welcome")[0].self.sessionId);
+    assert.equal(client.of("album").length, 1);
+    assert.equal(client.of("match").length, 0);
+  }
+});

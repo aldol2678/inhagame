@@ -6,7 +6,7 @@ import { RemotePlayerManager } from "../../src/network/remote-player-manager.js"
 import { TestRoom, ZONE } from "./support.mjs";
 
 const legacy = ["balloon", "shuttle", "duckboat", "kart", "kickboard", "bike", "dragon", "helicopter"];
-const rides = { scooter: "kickboard", skateboard: "kickboard", basketbike: "bike", car: "kart" };
+const rides = { scooter: "kickboard", skateboard: "kickboard", basketbike: "bike", car: "kart", sled: "kart" };
 const sample = { x: 1, y: 2, z: 3, yaw: 4, vx: 5, vz: 6, anim: "fly" };
 const packet = (seq, mount, anim = "fly") => encodePose(seq, { ...sample, anim, mount });
 const show = p => {
@@ -19,7 +19,7 @@ const oldShow = p => p.anim !== "fly" ? null : legacy.includes(p.mount) ? p.moun
 
 for (const [exact, base] of Object.entries(rides)) {
   test(exact + ": direct, relayed, restored, dismounted and reconnected", () => {
-    const room = new TestRoom();
+    const room = new TestRoom({ winter: exact === "sled" });
     const a = room.join("rider"), b = room.join("viewer");
     const mounted = packet(1, exact);
     assert.deepEqual(mounted, { v: 1, seq: 1, ...sample, mount: base, mountExact: exact });
@@ -88,7 +88,7 @@ test("only matching pairs survive, unrelated fields never propagate", () => {
 test("same-base switches and dismount stay paired through interpolation", () => {
   const manager = new RemotePlayerManager({ localSessionId: "local", localUserId: "me", interpolation: { delayMs: 600 } });
   manager.upsertPresence({ v: 1, userId: "rider", sessionId: "peer", placeZoneId: ZONE, joinedAt: 1 }, 0);
-  const steps = ["scooter", "skateboard", "kickboard", "car", "dragon", null];
+  const steps = ["scooter", "skateboard", "kickboard", "car", "sled", "dragon", null];
   steps.forEach((kind, seq) => {
     const p = packet(seq, kind, kind ? "fly" : "walk");
     assert.ok(manager.receivePose("peer", p, seq * 250, ZONE).accepted);
@@ -99,4 +99,14 @@ test("same-base switches and dismount stay paired through interpolation", () => 
     assert.equal(s.mount, want, "ms=" + t);
     assert.equal(s.anim, want ? "fly" : "walk");
   }
+});
+
+test("the normal channel does not relay or replay winter mount details", () => {
+  const room = new TestRoom();
+  const a = room.join("rider"), b = room.join("viewer");
+  room.say(a, { t: "pose", p: packet(1, "sled") });
+  assert.equal(b.of("pose").length, 0);
+  assert.deepEqual(room.join("late").of("welcome")[0].poses, []);
+  room.say(a, { t: "pose", p: packet(2, "kart") });
+  assert.equal(show(b.of("pose").at(-1).p), "kart");
 });

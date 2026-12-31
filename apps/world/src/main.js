@@ -3121,7 +3121,11 @@ bindWorldChannels({
 });
 
 bindWinterPlay({
-  app, root: campusRoot, online, player, controller, inputFocus, doc: document,
+  app, root: campusRoot, online, player, controller, inputFocus, doc: document, orbit,
+  conflict: () => seats.isSeated ? '자리에서 일어난 뒤 이용해 주세요.' :
+    combatRuntime.active ? '전투를 마친 뒤 이용해 주세요.' :
+    accompany.session || follow.active ? '동행이나 따라가기를 먼저 멈춰 주세요.' :
+    playerAutoMove?.active ? '자동 이동을 먼저 멈춰 주세요.' : '',
   getCameraYaw: () => orbit.yaw,
   outside: () => !lobbyWorld.active && !lobbyTransition.active && !rooms.insideRoom &&
     biryongRealm?.inCampus && !online.campusPaused,

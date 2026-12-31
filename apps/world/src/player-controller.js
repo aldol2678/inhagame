@@ -25,7 +25,8 @@ import {
   parkCampusHelicopterAt, setCampusHelicopterPropVisible
 } from './mounts/campus-helicopter-world.js';
 import { createHelicopterFlightState, HELICOPTER_FLIGHT_LIMITS, stepHelicopterFlight } from './mounts/helicopter-flight.js';
-import { DRAGON_MOUNT_ID } from './mounts/mount-kinds.js';
+import { DRAGON_MOUNT_ID, WINTER_SLED_ID } from './mounts/mount-kinds.js';
+import { canBoardSled, canLeaveSled, stepSled } from './mounts/winter-sled.js';
 
 export const MOVEMENT_HUD_STATES = Object.freeze({
   WALK: "WALK",
@@ -180,7 +181,9 @@ export class PlayerController {
   /** The rides that are steered like a car: the kart and the car. */
   get onLightCar() { return this.onKart || (this.onCampusRide && getMobilityByMountId(this.mountId).physicsProfile in LIGHT_CAR_PROFILES); }
   get onGroundMount() { return this.onBike || this.onKickboard || this.onKart || this.onCampusRide; }
-  get onSurfaceMount() { return this.onGroundMount || this.onDuckBoat || this.onShuttle; }
+  // Auto Move uses onGroundMount for assisted steering. Sled and boat are manual surface rides.
+  get onSurfaceMount() { return this.onGroundMount || this.onDuckBoat || this.onShuttle || this.onSled; }
+  get onSled() { return this.mounted && this.mountId === WINTER_SLED_ID; }
 
   get onKart() { return this.mounted && this.mountId === CAMPUS_KART_ID; }
   get onDuckBoat() { return this.mounted && this.mountId===DUCK_BOAT_ID; }
@@ -206,7 +209,7 @@ export class PlayerController {
       this.keys.add(event.code);
       if (event.code === "Space") {
         event.preventDefault();
-        if (!this.onSurfaceMount) {
+        if (!this.onSurfaceMount && !event.repeat) {
           this.jumpQueued = true;
           this.ascendHeld = true;
         }
@@ -374,6 +377,7 @@ export class PlayerController {
     if (this.inputEnabled) return;
     this.#resetTouchPad?.();
     this.keys.clear();
+    this.sledBrake = false;
     this.touchVector.x = 0;
     this.touchVector.y = 0;
     this.jumpQueued = false;
@@ -388,7 +392,7 @@ export class PlayerController {
   // Local locomotion authority supplies a lease, never a second vehicle controller.
   // Transit/creature/balloon mounts intentionally have no photo-hold contract yet.
   getPhotoHoldTarget() {
-    const supported = this.onBike || this.onKickboard || this.onKart || this.onCampusRide || this.onDuckBoat || this.onHelicopter;
+    const supported = this.onSled || this.onBike || this.onKickboard || this.onKart || this.onCampusRide || this.onDuckBoat || this.onHelicopter;
     const runtimeValid = () => {
       const motion = this.onHelicopter ? this.helicopterFlight : this.onDuckBoat ? this.boatMotion : this.groundMotion;
       return motion && ['yaw','vx','vz'].every(key => Number.isFinite(motion[key])) &&
@@ -665,8 +669,58 @@ export class PlayerController {
     this.mounted=false;this.mountId=null;this.velocityY=0;this.balloonFlight=createBalloonState();
     this.#updateMovementHud();return true;
   }
+  boardSled() {
+    if (this.mounted || !this.inputEnabled || this.space.id !== "campus" || !this.allowMountHere ||
+        !this.grounded || this.assist || this.transportGate?.() === false ||
+        this.transportLocks.size || this.groundMovementLocks.size) return false;
+    const p = this.entity.getLocalPosition();
+    if (!canBoardSled(p, this.space)) return false;
+    // Parked props that aren't part of the static campus collision set.
+    const parked = [
+      getCampusKartParkedPose(), getCampusKickboardParkedPose(), getCampusBalloonParkedPose(),
+      getCampusHelicopterParkedPose(), ...CAMPUS_RIDE_IDS.map(getCampusRideParkedPose),
+      this.campusShuttleEnabled && this.shuttle.pose
+    ];
+    if (parked.some(a => a && Math.abs(p.y - this.groundY - a.y) < 1 &&
+      Math.hypot(p.x - a.x, p.z - a.z) < 1.25)) return false;
+    const q = this.entity.getLocalRotation?.();
+    const yaw = q ? Math.atan2(q.y, q.w) * 360 / Math.PI : this.entity.getLocalEulerAngles().y;
+    this.groundMotion = { yaw: ((yaw + 540) % 360) - 180, speed: 0, vx: 0, vz: 0 };
+    this.velocityY = 0;
+    this.landing = this.mountBlocked = this.sledBrake = this.jumpQueued = this.ascendHeld = false;
+    this.mounted = true;
+    this.mountId = WINTER_SLED_ID;
+    this.#updateMovementHud();
+    return true;
+  }
+
+  setSledBrake(held) {
+    this.sledBrake = this.onSled && this.inputEnabled && held === true;
+  }
+
+  dismountSled({ force = false } = {}) {
+    if (!this.onSled) return false;
+    this.groundMotion = { yaw: this.groundMotion.yaw, speed: 0, vx: 0, vz: 0 };
+    this.moving = false;
+    // Every sled step fits a walker. If a scene changes under us, brake and allow retry.
+    // Session/space teardown must always release the mount to the ordinary controller.
+    if (!force && !canLeaveSled(this.entity.getLocalPosition(), this.space)) {
+      this.sledBrake = true;
+      return false;
+    }
+    this.sledBrake = this.mounted = this.touchSprint = this.jumpQueued = this.ascendHeld = false;
+    this.mountId = null;
+    this.velocityY = 0;
+    this.#updateMovementHud();
+    return true;
+  }
+
   getMountContextAction() {
     if (!this.inputEnabled) return null;
+    if (this.onSled) return {
+      id: "mount", icon: "🛷", label: "썰매에서 내리기", compactLabel: "내리기",
+      shortcut: "M", priority: 340, pressed: true, trigger: () => this.dismountSled()
+    };
     const actions = [];
     if(this.onBalloon||(!this.mounted&&this.grounded&&this.allowMountHere&&this.#nearBalloon())){
       actions.push({ mobilityId: CAMPUS_BALLOON_ID, id:"mount",icon:"🎈",label:this.onBalloon?(this.grounded?"열기구에서 내리기":"육지에 내려온 뒤 하차해 주세요"):"열기구 타기",
@@ -789,6 +843,7 @@ export class PlayerController {
   }
 
   setMovementSpace(space = CAMPUS_MOVEMENT_SPACE) {
+    if (this.onSled && space?.id !== "campus") this.dismountSled({ force: true });
     this.space = space ?? CAMPUS_MOVEMENT_SPACE;
     this.bounds = this.space.bounds ?? WORLD_BOUNDS;
   }
@@ -916,6 +971,7 @@ export class PlayerController {
 
   toggleMount() {
     if (!this.inputEnabled) return;
+    if (this.onSled) { this.dismountSled(); return; }
     if(this.onBalloon){this.dismountBalloon();return;}
 
     if(this.onShuttle){this.dismountShuttle();return;}
@@ -1079,6 +1135,20 @@ export class PlayerController {
     if (mag > 1) {
       x /= mag;
       z /= mag;
+    }
+
+    if (this.onSled) {
+      const sin = Math.sin(cameraYaw), cos = Math.cos(cameraYaw);
+      const { position, motion } = stepSled(this.groundMotion, this.entity.getLocalPosition(), {
+        x: x * cos - z * sin, z: x * sin + z * cos,
+        brake: this.sledBrake || this.keys.has("Space"),
+        boost: this.touchSprint || this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")
+      }, dt, this.space);
+      this.entity.setLocalPosition(position.x, position.y, position.z);
+      this.entity.setLocalEulerAngles(0, motion.yaw, 0);
+      this.groundMotion = motion;
+      this.moving = motion.speed > .01;
+      return;
     }
 
     if(this.onDuckBoat) {

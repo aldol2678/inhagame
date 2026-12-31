@@ -128,7 +128,7 @@ body[data-winter-match=play] #joystick { z-index:102; visibility:visible }
 #winter-panel button[data-kind]::before { content:'❄ '; }
 #winter-panel .winter-actions:has([data-kind]) button:not([data-kind]) { flex:1 0 46% }
 @media (max-width:680px) and (orientation:portrait) {
-  #winter-panel { max-height:34dvh; bottom:calc(60dvh - 42px) }
+  #winter-panel { max-height:34dvh; bottom:calc(55dvh - 42px) }
 }
 @media (orientation:landscape) and (max-height:510px) {
   #winter-panel { max-height:64dvh; width:min(365px,calc(100vw - 270px)) }
@@ -144,3 +144,112 @@ body[data-winter-match=play] #joystick { z-index:102; visibility:visible }
 #winter-match .match-together { background:#bcf0ff }
 .match-footer:has(.match-together:not([hidden])) { flex-wrap:wrap; justify-content:center; gap:6px }
 .match-footer:has(.match-together:not([hidden])) .match-status { flex-basis:100% }
+
+#winter-play:has(#winter-panel:not([hidden])) { z-index:31 }
+
+/* Only the local decorative name yields to a rider or the aiming reticle. */
+html[data-world-channel=winter] body:has(
+  > .remote-nameplate[data-sled-behind-label]:not([hidden]),
+  > #winter-free:not([hidden]) [data-op=campus-sight]:not([hidden])
+) > #nameplate { visibility:hidden }
+
+/* Keep the campus controls independent of the folded menu and the movement pad. */
+#winter-panel button:is([data-op=campus-join],[data-op=campus-ride],[data-op=campus-dismount]) {
+  flex: 1 0 46%; background:#bceaff; color:#0b3855;
+}
+#winter-panel button[data-op=campus-ride] { background:#ffdb70 }
+#winter-free {
+  position:fixed; inset:0; z-index:15; pointer-events:none;
+  font:750 13px/1.35 system-ui,sans-serif; color:#effaff; text-align:center;
+  --pad:max(20px,env(safe-area-inset-right),env(safe-area-inset-left));
+  --base:max(24px,env(safe-area-inset-bottom));
+}
+#winter-free[hidden], #winter-free [hidden], html:not([data-world-channel=winter]) #winter-free { display:none }
+#winter-free button, #winter-free div {
+  position:absolute; background:#102e46ef; color:#fff;
+  border:1px solid #d2edff85; border-radius:16px; box-shadow:0 4px 12px #091e3540;
+  font:inherit; padding:6px 10px;
+}
+#winter-free button {
+  pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none;
+  cursor:pointer; min-height:44px; min-width:54px; right:var(--pad); bottom:var(--base);
+}
+#winter-free button:is([data-op=campus-aim],[data-op=campus-brake]) {
+  width:72px; height:72px; border-radius:50%; padding:6px; word-break:keep-all;
+  background:#ffdb70; color:#102e46; font-size:15px; font-weight:800; border:3px solid #fff9;
+}
+#winter-free button:active { box-shadow:0 0 0 4px #a0e5ff99 }
+#winter-free [data-op=campus-dismount] { bottom:calc(var(--base) + 82px) }
+#winter-free [data-op=campus-cancel] { right:calc(var(--pad) + 88px); bottom:calc(var(--base) + 10px) }
+#winter-free [data-op=campus-sight] {
+  position:absolute; top:38%; left:50%; transform:translate(-50%,-50%);
+  width:22px; height:22px; border:2px solid #fff; border-radius:50%;
+  box-shadow:0 0 2px 1px #10314f, inset 0 0 2px 1px #10314f;
+}
+#winter-free [data-op=campus-sight]::after {
+  content:''; display:block; margin:9px; width:4px; height:4px; border-radius:50%; background:#ffdb70;
+  box-shadow:0 0 0 1px #16334d;
+}
+#winter-free div { left:50%; transform:translateX(-50%); width:max-content; max-width:76vw; }
+#winter-free [data-op=campus-status] { top:23%; word-break:keep-all; }
+#winter-free [data-op=campus-meter] { bottom:calc(var(--base) + 87px); font-variant-numeric:tabular-nums; white-space:nowrap; }
+@media (pointer:fine) {
+  #winter-free [data-op=campus-meter] { right:var(--pad); left:auto; transform:none; bottom:calc(var(--base) + 136px) }
+  #winter-free button[data-op=campus-aim] { bottom:calc(var(--base) + 62px) }
+  #winter-free button[data-op=campus-cancel] { bottom:calc(var(--base) + 74px) }
+  #winter-free [data-op=campus-aim]::after { content:'R'; display:block; font-size:12px }
+  #winter-free [data-op=campus-brake]::after { content:'Space'; display:block; font-size:12px }
+}
+/* Keep hit feedback above the central line of sight and the rider's name. */
+@media (pointer:fine) and (min-width:800px) and (min-height:480px) {
+  #winter-free [data-op=campus-status] { top:calc(env(safe-area-inset-top, 0px) + 64px) }
+}
+/* M and the campus HUD address the same controller action. Keep one touch target. */
+body:has(#winter-free:not([hidden]) [data-op=campus-dismount]:not([hidden])) > #transport-action { display:none }
+body[data-mount-id="mount.winter_sled"] #jump { display:none !important }
+
+@media (pointer:coarse) {
+  #winter-free { --pad:max(36px,env(safe-area-inset-left),env(safe-area-inset-right)) }
+  #winter-free button { --offset:var(--pad); right:var(--offset) }
+  body.joystick-right #winter-free button { right:auto; left:var(--offset) }
+  #winter-free button:is([data-op=campus-aim],[data-op=campus-brake]) {
+    --offset:calc(var(--pad) + 78px); bottom:calc(var(--base) + 92px);
+    width:64px; height:64px; font-size:14px;
+  }
+  #winter-free button[data-op=campus-cancel] {
+    --offset:calc(var(--pad) + 78px); right:var(--offset); bottom:calc(var(--base) + 8px)
+  }
+  #winter-free button[data-op=campus-dismount] { bottom:calc(var(--base) + 190px) }
+  #winter-free [data-op=campus-meter] { bottom:calc(var(--base) + 50px); padding:5px 7px; font-size:12px }
+}
+/* Stack the cancel button in the gap between the menu and the throwing hand. */
+@media (pointer:coarse) and (orientation:portrait) and (max-width:420px) {
+  #winter-free { --pad:max(26px,env(safe-area-inset-left),env(safe-area-inset-right)) }
+  #winter-free button[data-op=campus-cancel] { bottom:calc(var(--base) + 46px) }
+  #winter-free [data-op=campus-meter] { bottom:calc(var(--base) + 166px); font-size:11px; padding:4px 5px }
+}
+@media (pointer:coarse) and (orientation:portrait) and (max-width:390px) {
+  #winter-play > button[aria-expanded=false] { width:60px; padding-inline:2px; font-size:12px; transform:translateX(26px) }
+  body.joystick-right #winter-play > button[aria-expanded=false] { transform:translateX(-26px) }
+}
+/* On short screens use the same two rows and handedness as the campus HUD. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px) {
+  #winter-free { --pad:var(--ls-edge-r) }
+  body.joystick-right #winter-free { --pad:var(--ls-edge-l) }
+  #winter-free button:is([data-op=campus-aim],[data-op=campus-brake]) {
+    --offset:calc(var(--pad) + var(--ls-btn) * 2 + 18px); bottom:var(--base)
+  }
+  #winter-free button[data-op=campus-cancel] {
+    --offset:calc(var(--pad) + var(--ls-btn) + 156px); bottom:var(--ls-row2)
+  }
+  #winter-free button[data-op=campus-dismount] { bottom:var(--ls-row2) }
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-width:640px) {
+  #winter-play > button[aria-expanded=false] { transform:translateX(-32px) }
+  #winter-free [data-op=campus-meter] { left:calc(50% - 32px) }
+  /* With the pad on the right the chat buttons are also in this row. */
+  body.joystick-right #winter-play > button[aria-expanded=false] {
+    width:46px; padding-inline:1px; font-size:11px; transform:translateX(6px)
+  }
+  body.joystick-right #winter-free [data-op=campus-meter] { left:calc(50% + 32px) }
+}
