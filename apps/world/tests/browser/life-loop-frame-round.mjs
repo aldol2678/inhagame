@@ -19,6 +19,30 @@ export async function playFrames(driver) {
   });
   const placed = n => until("placed pieces", n => window.__INHAGAME_LIFE_LOOP__.store.state.placements.length === n, n);
   const panel = name => until("panel " + name, name => window.__INHAGAME_LIFE_LOOP__.panel.view === name, name);
+  // The walk journal only records 'arrived' events. Check that desk changes
+  // never produce one, and count photo metadata without reading any images.
+  const observeVisits = () => page.evaluate(() => {
+    window.__WALK__.arrivals = 0;
+    window.__INHAGAME_P0__.navigation.onChange((_, event) => {
+      if (event === "arrived") window.__WALK__.arrivals++;
+    });
+  });
+  const checkVisits = async () => {
+    const counts = await page.evaluate(async () => {
+      const arrivals = window.__WALK__.arrivals;
+      const name = "inha-world-phone-v1";
+      if (!(await indexedDB.databases()).some(db => db.name === name)) return { arrivals, photos: 0 };
+      const done = request => new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const db = await done(indexedDB.open(name));
+      try { return { arrivals, photos: await done(db.transaction("records").objectStore("records").count()) }; }
+      finally { db.close(); }
+    });
+    assert.deepEqual(counts, { arrivals: 0, photos: 0 });
+    (result.journalAndAlbum ??= []).push(counts);
+  };
   const atDesk = async () => { await walkTo(2.05, .8, .3); await look(-.15); await page.waitForTimeout(450); };
   async function enterRoom() {
     await offered("내 방 "); await press(); await arrive("ROOM_PERSONAL_BASIC");
@@ -103,6 +127,7 @@ export async function playFrames(driver) {
   await bench(); await confirm(); await panel(null); await photo("crafted");
   assert.deepEqual((await info()).bag, { [CUSHION]: 1, [FRAME]: 1 });
   await followArrow("carry frame home"); await home();
+  await observeVisits();
 
   const select = async selector => {
     await press(); await panel("room");
@@ -190,7 +215,9 @@ export async function playFrames(driver) {
   await leaveRoom(); await walkTo(5.25,4.9,.8); await enterRoom(); await atDesk();
   await displayed(id, pond); await photo("reentry");
   assert.deepEqual((await pieces()).cards, { [id]: pond });
+  await checkVisits();
   await open(() => page.reload({ waitUntil: "domcontentloaded", timeout: Number(process.env.WORLD_SMOKE_TIMEOUT_MS || 90_000) }));
+  await observeVisits();
   await walkTo(24.5,-125.5,1.5); await walkTo(21.2065,-132.2601,1.5); await home(); await atDesk();
   assert.deepEqual((await pieces()).placements, [saved]);
   assert.deepEqual((await pieces()).cards, { [id]: pond });
@@ -232,4 +259,5 @@ export async function playFrames(driver) {
   }
   await recover(0);
   await inventory("return", repeat ? 2 : 1); await openBag(); await photo("returned"); await closePanel();
+  await checkVisits();
 }
