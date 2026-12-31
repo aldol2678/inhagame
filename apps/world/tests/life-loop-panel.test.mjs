@@ -95,6 +95,7 @@ test('the workbench: compare, look, confirm once', () => {
   assert.equal(d.store.held(LIFE_ITEM.FABRIC), 1);
   d.rest(); d.key('KeyF');
   assert.deepEqual([d.store.held(LIFE_ITEM.FABRIC), d.store.held(LIFE_ITEM.FIBER)], [2, 1]);
+  assert.match(d.status(), /직물 2개가 모였어요.*직물 쿠션/);
   d.rest();
   assert.equal(d.confirm().disabled, true, 'one fibre is not enough');
   assert.match(d.confirm().textContent, /식물섬유 1개가 더 필요해요/);
@@ -113,6 +114,25 @@ test('the workbench opens with what comes next', () => {
   assert.match(d.confirm().textContent, /쿠션 만들기/);
   assert.equal(d.find('[aria-pressed="true"]').textContent.includes('직물 쿠션'), true);
   assert.equal(craftableTimes({ plan: { consumes: [{ itemId: 'a', quantity: 2 }, { itemId: 'b', quantity: 1 }] } }, { a: 5, b: 1 }), 1);
+});
+
+test('weaving while a desk frame is ready reports the fabric count without a cushion prompt', () => {
+  const d = desk({ fabric: 2, fibre: 4 });
+  assert.ok(d.store.craft({ requestId: 'cushion-1', recipeId: 'recipe.fabric_cushion' }).ok);
+  assert.ok(d.store.place({ requestId: 'place-1', placement: { id: '00000000-0000-4000-8000-0000000000aa', itemId: LIFE_ITEM.CUSHION, surface: 'floor', x: -1.5, z: -.25, yaw: 0 } }).ok);
+  d.store.chooseGoal(LIFE_GOAL.FRAME);
+  for (const kind of [LIFE_NODE_KIND.LOG, LIFE_NODE_KIND.ORE]) {
+    const { nodeId } = LIFE_NODES.find(node => node.kind === kind);
+    assert.ok(d.store.settleHarvest({ attemptId: 'gather-' + kind, nodeId }).ok);
+  }
+  d.panel.open('workbench');
+  assert.match(d.confirm().textContent, /탁상 액자 만들기/);
+  d.find('[data-focus="recipe.plant_fiber_fabric"]').click();
+  d.key('KeyF');
+  assert.match(d.status(), /직물 1개가 있어요/);
+  d.rest(); d.key('KeyF');
+  assert.match(d.status(), /직물 2개가 있어요/);
+  assert.match(nextLifeStep(d.store.state).text, /액자 만들기/);
 });
 
 test('the notice board: a deliberate amount, never everything by itself and never too much', () => {

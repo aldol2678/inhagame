@@ -44,7 +44,11 @@ function campusPlace(stepId, store, position) {
     const node = nextNode(store, position, stepId === LIFE_STEP.SUPPLIES);
     return node && { ...destination(node.name, node), nodeId: node.nodeId };
   }
-  if (stepId === LIFE_STEP.WEAVE || stepId === LIFE_STEP.CRAFT) return destination("작업대", LIFE_WORKBENCH);
+  if (stepId === LIFE_STEP.WEAVE || stepId === LIFE_STEP.CRAFT) {
+    // A ready tuft beside the bench takes the shared F action until we step past it.
+    const canAct = at => !LIFE_NODES.some(node => node.enabled && flat(at, node.position) <= node.reach && store.nodeReady(node.nodeId));
+    return { ...destination("작업대", LIFE_WORKBENCH), canAct };
+  }
   if (stepId === LIFE_STEP.BUILD) return destination("건설 게시판", LIFE_PROJECT_BOARD);
   return inRoom(stepId) ? destination("제1생활관", DORM_1_ENTRANCE) : null;
 }

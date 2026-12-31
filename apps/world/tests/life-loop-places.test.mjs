@@ -251,6 +251,20 @@ test('the label no longer stops guidance outside F range, even with another reso
   }
 });
 
+test('the workbench arrow stays up while a ready tuft takes the F action at the edge of both ranges', () => {
+  const position = { x: 35.82, z: -77.24 }, tuft = LIFE_NODE_BY_ID.get('gathering.practice_yard.fiber_tuft_03');
+  assert.ok(flat(position, LIFE_WORKBENCH.position) <= LIFE_WORKBENCH.reach);
+  assert.ok(flat(position, tuft.position) <= tuft.reach);
+  for (const step of [LIFE_STEP.WEAVE, LIFE_STEP.CRAFT]) {
+    const arrow = ready => {
+      const store = { nodeReady: id => id !== tuft.nodeId || ready };
+      return wayTo(placeOfStep(step, { store, position, space: 'campus' }), position, 0);
+    };
+    assert.equal(arrow(true)?.name, '작업대');
+    assert.equal(arrow(false), null, 'a regrowing tuft yields the action to the bench');
+  }
+});
+
 test('the arrows lead through the lobby to the desk only for an unlocked frame goal', () => {
   const store = { state: { milestones: {}, goal: 'FRAME' } }, space = 'ROOM_PERSONAL_BASIC';
   const place = stepId => placeOfStep(stepId, { store, space });

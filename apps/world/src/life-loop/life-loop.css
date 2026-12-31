@@ -201,3 +201,15 @@ body[data-lobby-transition="true"] > :is(.life-chip, .life-marks, .life-place-ba
 /* Noninteractive, persistent notice when another tab owns the local rehearsal. */
 .life-session-notice { cursor: default; pointer-events: none; font-size: 13px; line-height: 1.4; }
 .life-session-notice::after { content: none !important; }
+
+/* Releasing the mouse for a recipe or gallery brings back the pointer hint.
+   Keep it above the mount button and clear of the action and placement bar. */
+@media (pointer: fine) and (min-width: 700px) {
+  body:has(> .life-marks:not([hidden])):has(> #context-action:not([hidden])) > .pointer-lock-hint {
+    left: auto;
+    right: 16px;
+    bottom: max(76px, calc(env(safe-area-inset-bottom) + 68px));
+    transform: none;
+    max-width: min(288px, calc(50vw - 224px));
+  }
+}
