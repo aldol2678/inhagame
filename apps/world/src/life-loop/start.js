@@ -39,7 +39,7 @@ import { createWorkbenchView } from "./workbench-view.js";
 const MY_ROOM = "ROOM_PERSONAL_BASIC", LOBBY = "ROOM_DORM1_LOBBY";
 const PROP_PRIORITY = 205; // just below the plants: a ready plant beside the bench goes first
 const DAY_CHECK_SECONDS = 1;
-const TALK_SIDE = .72, TALK_TURN_SECONDS = .7; // radians beside the senior, who would stand hidden behind the player
+const TALK_SIDE = .72, TALK_SIDE_UPRIGHT = .4, TALK_TURN_SECONDS = .7; // radians beside the senior, who would stand hidden behind the player; an upright screen is too narrow for as much
 const NAME_REACH = 4.5, PROP_HEIGHT = 2; // names appear on the way there; whoever flies over is not stopped
 const SENIOR_HINTS = Object.freeze({ [QUEST_STATUS.OFFERED]: "부탁할 일이 있어요", [QUEST_STATUS.READY]: "소식을 기다려요" });
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -189,7 +189,7 @@ function startLifeLoopRuntime({
   /** The camera steps aside once as the talk begins, so that both are in the picture left of the panel. */
   function turnToTalk(seconds) {
     if (talkTurn <= 0 || orbit.firstPerson) return;
-    const { x, z } = player.getLocalPosition(), wanted = -Math.atan2(LIFE_SENIOR.position.x - x, LIFE_SENIOR.position.z - z) - TALK_SIDE;
+    const { x, z } = player.getLocalPosition(), wanted = -Math.atan2(LIFE_SENIOR.position.x - x, LIFE_SENIOR.position.z - z) - (windowRef.innerWidth < windowRef.innerHeight ? TALK_SIDE_UPRIGHT : TALK_SIDE);
     const gap = Math.atan2(Math.sin(wanted - orbit.yaw), Math.cos(wanted - orbit.yaw));
     talkTurn -= seconds;
     orbit.yaw += still() || talkTurn <= 0 ? gap : gap * (1 - Math.exp(-9 * seconds));
