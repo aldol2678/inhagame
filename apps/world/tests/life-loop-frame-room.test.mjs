@@ -62,7 +62,7 @@ function room(t, bag = { [FRAME]: 1 }) {
     assert.deepEqual([windowRef.listeners.length, doc.listeners.length, layer.pictureCount], [0, 0, 0]);
   });
   frame();
-  return { store, layer, panel, root, situation, furniture, placement, frame, press, find, click, key, changeRoom, drawing };
+  return { store, layer, panel, root, situation, furniture, placement, contextActions, frame, press, find, click, key, changeRoom, drawing };
 }
 
 test('the wood, brass fittings and foot of the frame fit its rotated envelope', () => {
@@ -135,6 +135,46 @@ test('a postcard updates the same mesh in place, moves with the frame and surviv
   assert.equal(r.store.held(FRAME), 0);
   r.changeRoom(true); r.press(); r.key('KeyX');
   assert.deepEqual([r.store.held(FRAME), r.store.state.postcardByPlacementId], [1, {}]);
+});
+
+test('visiting another room cancels a move and invalidates old frame controls even after returning home', t => {
+  const r = room(t);
+  r.press(); r.press();
+  const openGallery = r.contextActions.active.trigger;
+  r.press(); r.click(postcard(pond));
+  const saved = r.store.state, [piece] = saved.placements;
+  const oldControls = [postcard(hall), '.life-clear-postcard', '.life-take-back', '.life-confirm'].map(r.find);
+  const replayClicks = () => { for (const button of oldControls) button.click(); r.frame(); };
+
+  r.changeRoom(false);
+  assert.equal(openGallery(), false);
+  replayClicks(); r.key('KeyX'); r.press();
+  assert.equal(r.panel.view, null);
+  assert.equal(r.store.state, saved);
+  r.changeRoom(true); r.press();
+  replayClicks();
+  assert.equal(r.panel.view, 'room');
+  assert.equal(r.store.state, saved);
+
+  r.press(); r.key('KeyZ'); r.key('KeyR');
+  assert.equal(r.layer.status().ghost, true);
+  assert.notEqual(r.placement.status.placement.x, piece.x);
+  const confirmMove = r.contextActions.active.trigger;
+  r.changeRoom(false);
+  // Furniture at the same coordinates in the other room must not displace our frame.
+  r.furniture.push({ ...piece, id: uuid(900), itemId: 'furniture.dorm_monitor' });
+  assert.equal(confirmMove(), false);
+  r.key('KeyX'); r.press();
+  assert.equal(r.contextActions.active, null);
+  assert.equal(r.placement.active, false);
+  assert.equal(r.find('.life-place-bar').hidden, true);
+  assert.deepEqual(r.layer.status(), { visible: false, pieces: 0, boxes: 0, ghost: false });
+  assert.equal(r.layer.pictureCount, 0);
+  assert.equal(r.root.find(node => node.render).length, 0);
+  r.furniture.pop(); r.changeRoom(true);
+  assert.equal(confirmMove(), false);
+  assert.equal(r.store.state, saved);
+  assert.equal(r.root.findByName('life-postcard').render.meshInstances[0].material.name, pond);
 });
 
 test('failed illustration can be retried without losing the prior picture or blocking recovery', t => {

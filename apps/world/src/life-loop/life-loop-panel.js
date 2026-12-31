@@ -50,7 +50,7 @@ export function createLifeLoopPanel({ doc = document, focus, views, onOpenChange
   // On the document: these keys also have to work when a tap on the scene took the focus away. F is the key
   // of the World's one action, so here it presses the main button, as in the fishing panel.
   const onKey = event => {
-    if (!view) return;
+    if (!view || event.isComposing || event.target?.closest?.("input, textarea, select, [contenteditable]")) return;
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return; }
     if (event.code === "KeyF" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); event.stopPropagation(); panel.querySelector(".life-confirm:not(:disabled)")?.click(); return; }
     if (event.key !== "Tab") return;

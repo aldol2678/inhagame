@@ -66,6 +66,19 @@ test('Tab goes round inside the window', () => {
   assert.equal(d.key('Tab').defaultPrevented, false, 'in between the browser goes on');
 });
 
+test('typing in a focused field never crafts with F or closes the workbench with Escape', () => {
+  const d = desk({ fibre: 2 });
+  d.panel.open('workbench');
+  const input = d.doc.createElement('input');
+  d.doc.body.append(input);
+  assert.equal(d.key('KeyF', { target: input }).defaultPrevented, false);
+  assert.equal(d.key('Escape', { target: input }).defaultPrevented, false);
+  assert.equal(d.panel.view, 'workbench');
+  assert.equal(d.store.held(LIFE_ITEM.FIBER), 2);
+  d.key('KeyF');
+  assert.equal(d.store.held(LIFE_ITEM.FABRIC), 1);
+});
+
 test('the workbench: compare, look, confirm once', () => {
   const d = desk({ fibre: 5 });
   d.panel.open('workbench');
