@@ -29,7 +29,7 @@ function nextNode(store, position, supplies) {
 }
 /** Follow the same objective through each doorway in either direction. */
 export function placeOfStep(stepId, { store, position, space }) {
-  if (stepId === LIFE_STEP.DONE) return null;
+  if (stepId === LIFE_STEP.CHOOSE || stepId === LIFE_STEP.DONE) return null;
   if (space === "ROOM_DORM1_LOBBY") return inRoom(stepId) ? destination("내 방 문", DORM_1_LOBBY_MY_ROOM) : destination("캠퍼스 출구", DORM_1_LOBBY_EXIT);
   if (space === "ROOM_PERSONAL_BASIC") {
     if (!inRoom(stepId)) return destination("로비 출구", PERSONAL_ROOM_BASIC_EXIT);

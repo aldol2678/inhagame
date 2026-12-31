@@ -3,12 +3,28 @@
 import { LIFE_GOAL, LIFE_ITEMS } from "./life-loop-catalog.js";
 import { lifeGoals, nextLifeStep, timeUntil } from "./life-loop-progress.js";
 
-const TIMES = Object.freeze([["firstHarvestAt", "첫 채집"], ["firstCushionAt", "첫 쿠션 제작"], ["firstPlacedAt", "첫 배치"], ["projectFinishedAt", "모의 건설 완료"]]);
+const TIMES = Object.freeze([["firstHarvestAt", "첫 채집"], ["firstCushionAt", "첫 쿠션 제작"], ["firstPlacedAt", "첫 배치"], ["firstFrameAt", "첫 액자 제작"], ["firstExhibitedAt", "첫 작품 전시"], ["projectFinishedAt", "모의 건설 완료"]]);
 const GOALS = Object.freeze({
   [LIFE_GOAL.BUILD]: { icon: "🏗️", name: "모의 건설에 보태기", amount: "직물", closed: "모두 끝났어요" },
   [LIFE_GOAL.FRAME]: { icon: "🖼️", name: "탁상 액자 만들기", amount: "내 방에", closed: "내 방이 가득 찼어요" },
   [LIFE_GOAL.CUSHION]: { icon: "🛋️", name: "쿠션 더 만들기", amount: "내 방에", closed: "내 방이 가득 찼어요" }
 });
+
+export function goalButtons(store, { el, button }, onChosen) {
+  const choices = lifeGoals(store.state);
+  if (!choices.length) return null;
+  const goals = el("div", "life-goals");
+  goals.setAttribute("role", "group"); goals.setAttribute("aria-label", "다음 목표");
+  for (const { goal, chosen, open, done, total } of choices) {
+    const { icon, name, amount, closed } = GOALS[goal], card = button("life-recipe", null, () => {
+      if (card.isConnected && store.chooseGoal(goal)) onChosen?.();
+    }, { disabled: !open, key: `goal-${goal}` });
+    card.setAttribute("aria-pressed", String(chosen));
+    card.append(el("span", "life-recipe-icon", icon), el("strong", "", store.state.awaitingGoal && goal === LIFE_GOAL.FRAME ? "액자 더 만들기" : name), el("small", "", open ? `${amount} ${done}/${total}` : closed));
+    goals.append(card);
+  }
+  return goals;
+}
 
 export function createBagView({ store, canGuide = () => false, onGuide = () => false }) {
   let asking = false;
@@ -19,21 +35,14 @@ export function createBagView({ store, canGuide = () => false, onGuide = () => f
     render({ el, button, refresh, say }) {
       const { bag, placements, milestones } = store.state, step = nextLifeStep(store.state);
       const next = el("p", "life-next", `${step.icon} 다음: ${step.text}${step.total ? ` ${step.done}/${step.total}` : ""}`);
-      const goals = el("div", "life-goals"), choices = lifeGoals(store.state);
-      goals.setAttribute("role", "group"); goals.setAttribute("aria-label", "다음 목표");
-      for (const { goal, chosen, open, done, total } of choices) {
-        const { icon, name, amount, closed } = GOALS[goal], card = button("life-recipe", null, () => store.chooseGoal(goal), { disabled: !open, key: `goal-${goal}` });
-        card.setAttribute("aria-pressed", String(chosen));
-        card.append(el("span", "life-recipe-icon", icon), el("strong", "", name), el("small", "", open ? `${amount} ${done}/${total}` : closed));
-        goals.append(card);
-      }
+      const goals = goalButtons(store, { el, button });
       const list = el("ul", "life-bag"), held = LIFE_ITEMS.filter(item => bag[item.itemId]);
       for (const item of held) {
         const row = el("li");
         row.append(el("span", "life-recipe-icon", item.icon), el("strong", "", item.name), el("span", "life-bag-count", `${bag[item.itemId]}개`), el("small", "", item.hint));
         list.append(row);
       }
-      const parts = [next, ...choices.length ? [goals] : [], held.length ? list : el("p", "shop-empty", "아직 비어 있어요. 자원 앞에서 F나 화면 버튼을 길게 눌러 모아 보세요.")];
+      const parts = [next, ...goals ? [goals] : [], held.length ? list : el("p", "shop-empty", "아직 비어 있어요. 자원 앞에서 F나 화면 버튼을 길게 눌러 모아 보세요.")];
       if (placements.length) parts.push(el("p", "life-fine", `내 방에 놓은 시험 가구 ${placements.length}개 · 전시 중인 엽서 ${Object.keys(store.state.postcardByPlacementId).length}장`));
       if (!store.persistent) parts.push(el("p", "life-need-hint", "이 브라우저에 저장할 수 없어서 새로고침하면 사라져요."));
       const times = TIMES.map(([name, text]) => [text, timeUntil(milestones, name)]).filter(([, time]) => time);

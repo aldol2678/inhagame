@@ -174,3 +174,18 @@ test('the frame route follows either order and counts only matching pieces', () 
   assert.equal(step({}, ledger)[0], LIFE_STEP.DISPLAY);
   assert.equal(step({}, { ...ledger, postcardByPlacementId: { desk: 'poi.inkyung-pond' } })[0], LIFE_STEP.SUPPLIES);
 });
+
+test('a first exhibition pauses the route until the player chooses a goal, even across room changes', () => {
+  const ledger = { ...later({ goal: LIFE_GOAL.FRAME }), awaitingGoal: true };
+  assert.equal(nextLifeStep(ledger).id, LIFE_STEP.CHOOSE);
+  assert.ok(lifeGoals(ledger).every(choice => !choice.chosen));
+  for (const space of ['ROOM_PERSONAL_BASIC', 'ROOM_DORM1_LOBBY', 'campus'])
+    assert.equal(placeOfStep(LIFE_STEP.CHOOSE, { space }), null);
+  assert.equal(nextLifeStep({ ...ledger, awaitingGoal: false }).id, LIFE_STEP.SUPPLIES);
+});
+
+test('no choice is advertised when the room is full and the build is complete', () => {
+  const ledger = { ...later({ goal: LIFE_GOAL.FRAME, cushions: CRAFTED_PLACEMENT_LIMIT, finishedAt: 5 }), awaitingGoal: true };
+  assert.equal(nextLifeStep(ledger).id, LIFE_STEP.DONE);
+  assert.equal(nextLifeStep({ ...ledger, placements: ledger.placements.slice(1) }).id, LIFE_STEP.CHOOSE);
+});

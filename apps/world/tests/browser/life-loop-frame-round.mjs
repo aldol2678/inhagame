@@ -207,7 +207,20 @@ export async function playFrames(driver) {
   await atDesk(); await offered("가구 선택"); await selectFrame(); await confirm(); await offered("여기에 놓기"); await photo("desk-preview");
   await confirmDesk(1); await inventory("empty", 1);
   const saved = (await pieces()).placements[0], id = saved.id;
-  await edit(id); await paint(pond); await photo("pond-picker"); await closePanel(); await photo("pond");
+  await edit(id); await paint(pond);
+  assert.match(await page.locator(".life-panel-status").textContent(), /첫 작품 완성/);
+  await photo("pond-picker");
+  await click(".life-enjoy");
+  await page.locator(".life-exhibit canvas").waitFor();
+  assert.equal(await page.locator(".life-exhibit figcaption").textContent(), "인경호");
+  await photo("exhibit");
+  await control("Escape", '[data-focus="back"]');
+  await panel("room"); await closePanel();
+  await until("first work waits for a choice", () => {
+    const chip = document.querySelector("#life-loop-chip");
+    return !chip.hidden && chip.textContent.includes("다음 목표") && chip.querySelector(".life-chip-arrow").hidden;
+  });
+  await photo("pond");
   if (!mobile) {
     // V is the World’s own eye-level camera. Look at the print without moving the player.
     await until("the camera is free", () => window.__INHAGAME_P0__.orbit.inputEnabled);
@@ -237,7 +250,13 @@ export async function playFrames(driver) {
   await walkTo(24.5,-125.5,1.5); await walkTo(21.2065,-132.2601,1.5); await home(); await atDesk();
   assert.deepEqual((await pieces()).placements, [saved]);
   assert.deepEqual((await pieces()).cards, { [id]: pond });
-  await displayed(id, pond); await photo("reload"); await edit(id); await paint(hall); await photo("hall-picker");
+  await displayed(id, pond); await photo("reload"); await edit(id);
+  assert.ok(await page.locator(".life-panel-status").isHidden());
+  await click(".life-enjoy"); await click('[data-focus="goal-FRAME"]'); await panel(null);
+  await until("another frame only after choosing", () => window.__INHAGAME_LIFE_LOOP__.store.state.awaitingGoal === false);
+  await edit(id); await paint(hall);
+  assert.ok(await page.locator(".life-panel-status").isHidden());
+  await photo("hall-picker");
   await confirm(); await offered("여기에 놓기"); await nextSlot(); await rotate(); await cancel();
   assert.deepEqual((await pieces()).placements, [saved]);
   await edit(id); await confirm(); await offered("여기에 놓기"); await nextSlot(); await rotate();

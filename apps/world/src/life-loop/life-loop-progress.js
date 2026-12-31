@@ -6,7 +6,7 @@
 import { CRAFTED_PLACEMENT_LIMIT } from "./crafted-furniture-rules.js";
 import { LIFE_GOAL, LIFE_ITEM, LIFE_PROJECT, LIFE_RECIPE_BY_ID, projectStage } from "./life-loop-catalog.js";
 
-export const LIFE_STEP = Object.freeze({ GATHER: "GATHER", SUPPLIES: "SUPPLIES", DISPLAY: "DISPLAY", WEAVE: "WEAVE", CRAFT: "CRAFT", PLACE: "PLACE", BUILD: "BUILD", DONE: "DONE" });
+export const LIFE_STEP = Object.freeze({ GATHER: "GATHER", SUPPLIES: "SUPPLIES", DISPLAY: "DISPLAY", CHOOSE: "CHOOSE", WEAVE: "WEAVE", CRAFT: "CRAFT", PLACE: "PLACE", BUILD: "BUILD", DONE: "DONE" });
 const uses = (recipeId, itemId) => LIFE_RECIPE_BY_ID.get(recipeId).plan.consumes.find(entry => entry.itemId === itemId).quantity;
 export const FIBER_PER_FABRIC = uses("recipe.plant_fiber_fabric", LIFE_ITEM.FIBER);
 export const FABRIC_PER_CUSHION = uses("recipe.fabric_cushion", LIFE_ITEM.FABRIC);
@@ -21,10 +21,10 @@ function fabricOfStage({ stage, received }) {
   return { done: received[LIFE_ITEM.FABRIC] ?? 0, total: quantity };
 }
 /** What there is to choose from, in the order it is shown; nothing before the first cushion lies in the room. */
-export function lifeGoals({ goal, placements, project, milestones }) {
+export function lifeGoals({ goal, placements, project, milestones, awaitingGoal }) {
   if (!milestones.firstPlacedAt) return [];
   // A full room has no place for one more: then the build is what goes on.
-  const full = placements.length >= CRAFTED_PLACEMENT_LIMIT, selected = full ? LIFE_GOAL.BUILD : goal;
+  const full = placements.length >= CRAFTED_PLACEMENT_LIMIT, selected = awaitingGoal ? null : full ? LIFE_GOAL.BUILD : goal;
   const placed = itemId => placements.filter(piece => piece.itemId === itemId).length;
   return [
     { goal: LIFE_GOAL.BUILD, chosen: selected === LIFE_GOAL.BUILD, open: !project.finishedAt, ...fabricOfStage(project) },
@@ -33,7 +33,11 @@ export function lifeGoals({ goal, placements, project, milestones }) {
   ];
 }
 export function nextLifeStep(ledger) {
-  const { bag, project } = ledger, held = itemId => bag[itemId] ?? 0, goal = lifeGoals(ledger).find(({ chosen }) => chosen)?.goal;
+  const { bag, project } = ledger, held = itemId => bag[itemId] ?? 0;
+  const choices = lifeGoals(ledger), goal = choices.find(({ chosen }) => chosen)?.goal;
+  if (ledger.awaitingGoal && choices.length) return choices.some(choice => choice.open)
+    ? step(LIFE_STEP.CHOOSE, "✨", "가방에서 다음 목표 고르기")
+    : step(LIFE_STEP.DONE, "✨", "첫 전시 완료 · 내 방이 가득 찼어요");
   if (goal === LIFE_GOAL.BUILD) return buildStep(held, project);
   if (goal === LIFE_GOAL.FRAME) {
     if (held(LIFE_ITEM.FRAME)) return step(LIFE_STEP.PLACE, "🖼️", "내 방 책상에 액자 놓기");

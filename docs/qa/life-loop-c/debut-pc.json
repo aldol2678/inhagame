@@ -1,0 +1,892 @@
+{
+  "name": "pc",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "steps": [
+    {
+      "file": null,
+      "title": "enter",
+      "seconds": 41,
+      "space": "campus",
+      "at": [
+        0,
+        -98
+      ],
+      "step": "GATHER",
+      "bag": {},
+      "placed": 0,
+      "receipts": 0,
+      "f": null,
+      "chip": "🌿기기 저장섬유풀 71m섬유풀 채집하기0/4",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "arrow-stopped",
+      "seconds": 72,
+      "space": "campus",
+      "at": [
+        30.5,
+        -81.3
+      ],
+      "step": "GATHER",
+      "bag": {},
+      "placed": 0,
+      "receipts": 0,
+      "f": "🧺 섬유 채집 (길게)",
+      "chip": "🌿기기 저장생활 실습 · 시험판섬유풀 채집하기0/4",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "third",
+      "seconds": 103,
+      "space": "campus",
+      "at": [
+        36.2,
+        -76.7
+      ],
+      "step": "GATHER",
+      "bag": {
+        "material.plant_fiber": 3
+      },
+      "placed": 0,
+      "receipts": 3,
+      "f": "🌱 다시 자라는 중 60초",
+      "chip": "🌿기기 저장섬유풀 17m섬유풀 채집하기3/4",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "woven",
+      "seconds": 115,
+      "space": "campus",
+      "at": [
+        34.5,
+        -79.1
+      ],
+      "step": "CRAFT",
+      "bag": {
+        "material.woven_fabric": 2
+      },
+      "placed": 0,
+      "receipts": 6,
+      "f": null,
+      "chip": null,
+      "panel": "workbench"
+    },
+    {
+      "file": null,
+      "title": "dorm",
+      "seconds": 139,
+      "space": "campus",
+      "at": [
+        21.4,
+        -131.3
+      ],
+      "step": "PLACE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 7,
+      "f": "🚪 제1생활관 들어가기",
+      "chip": "🏠기기 저장생활 실습 · 시험판내 방에 쿠션 놓기",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "room",
+      "seconds": 145,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        0,
+        -2.6
+      ],
+      "step": "PLACE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 7,
+      "f": "🛋️ 쿠션 놓기",
+      "chip": "🏠기기 저장생활 실습 · 시험판내 방에 쿠션 놓기",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "placed",
+      "seconds": 146,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        -0.8,
+        -1.2
+      ],
+      "step": "GATHER",
+      "bag": {},
+      "placed": 1,
+      "receipts": 8,
+      "f": null,
+      "chip": "🌿기기 저장로비 출구 6m모의 건설용 섬유 채집0/4",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "back",
+      "seconds": 150,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        1.7,
+        -0.9
+      ],
+      "step": "GATHER",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 10,
+      "f": null,
+      "chip": null,
+      "panel": "bag"
+    },
+    {
+      "file": null,
+      "title": "log-near",
+      "seconds": 182,
+      "space": "campus",
+      "at": [
+        34.3,
+        -83.7
+      ],
+      "step": "SUPPLIES",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 10,
+      "f": "🪓 목재 벌목 (길게)",
+      "chip": "🪓기기 저장생활 실습 · 시험판목재와 철물 모으기0/2",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "log-hold",
+      "seconds": 182,
+      "space": "campus",
+      "at": [
+        34.3,
+        -83.7
+      ],
+      "step": "SUPPLIES",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 10,
+      "f": "🪓 목재 벌목 중…",
+      "chip": "🪓기기 저장생활 실습 · 시험판목재와 철물 모으기0/2",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "log-gain",
+      "seconds": 184,
+      "space": "campus",
+      "at": [
+        34.3,
+        -83.7
+      ],
+      "step": "SUPPLIES",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.timber": 1
+      },
+      "placed": 0,
+      "receipts": 11,
+      "f": "⌛ 다시 준비 중 60초",
+      "chip": "⛏️기기 저장철광석 26m채광해 철물 얻기1/2",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "missing",
+      "seconds": 187,
+      "space": "campus",
+      "at": [
+        34.2,
+        -79.1
+      ],
+      "step": "SUPPLIES",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.timber": 1
+      },
+      "placed": 0,
+      "receipts": 11,
+      "f": null,
+      "chip": null,
+      "panel": "workbench"
+    },
+    {
+      "file": null,
+      "title": "ore-near",
+      "seconds": 202,
+      "space": "campus",
+      "at": [
+        26.8,
+        -73.7
+      ],
+      "step": "SUPPLIES",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.timber": 1
+      },
+      "placed": 0,
+      "receipts": 11,
+      "f": "⛏️ 철물 채광 (길게)",
+      "chip": "⛏️기기 저장생활 실습 · 시험판채광해 철물 얻기1/2",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "ore-hold",
+      "seconds": 202,
+      "space": "campus",
+      "at": [
+        26.8,
+        -73.7
+      ],
+      "step": "SUPPLIES",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.timber": 1
+      },
+      "placed": 0,
+      "receipts": 11,
+      "f": "⛏️ 철물 채광 중…",
+      "chip": "⛏️기기 저장생활 실습 · 시험판채광해 철물 얻기1/2",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "ore-gain",
+      "seconds": 204,
+      "space": "campus",
+      "at": [
+        26.8,
+        -73.7
+      ],
+      "step": "CRAFT",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.timber": 1,
+        "material.iron_hardware": 1
+      },
+      "placed": 0,
+      "receipts": 12,
+      "f": "⌛ 다시 준비 중 60초",
+      "chip": "🖼️기기 저장작업대 17m작업대에서 액자 만들기",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "recipe",
+      "seconds": 211,
+      "space": "campus",
+      "at": [
+        34.1,
+        -78.9
+      ],
+      "step": "CRAFT",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "material.timber": 1,
+        "material.iron_hardware": 1
+      },
+      "placed": 0,
+      "receipts": 12,
+      "f": null,
+      "chip": null,
+      "panel": "workbench"
+    },
+    {
+      "file": null,
+      "title": "crafted",
+      "seconds": 213,
+      "space": "campus",
+      "at": [
+        34.1,
+        -78.9
+      ],
+      "step": "PLACE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "furniture.crafted_desk_frame": 1
+      },
+      "placed": 0,
+      "receipts": 13,
+      "f": "🧵 작업대 쓰기",
+      "chip": "🖼️기기 저장제1생활관 110m내 방 책상에 액자 놓기",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "too-far",
+      "seconds": 243,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        0,
+        -2.6
+      ],
+      "step": "PLACE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "furniture.crafted_desk_frame": 1
+      },
+      "placed": 0,
+      "receipts": 13,
+      "f": "🖼️ 여기엔 놓을 수 없어요",
+      "chip": null,
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "desk-preview",
+      "seconds": 249,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "PLACE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "furniture.crafted_desk_frame": 1
+      },
+      "placed": 0,
+      "receipts": 13,
+      "f": "🖼️ 여기에 놓기",
+      "chip": null,
+      "panel": null
+    },
+    {
+      "file": "20-pond-picker.png",
+      "seconds": 258,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "CHOOSE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 15,
+      "f": null,
+      "chip": null,
+      "panel": "room"
+    },
+    {
+      "file": "21-exhibit.png",
+      "seconds": 262,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "CHOOSE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 15,
+      "f": null,
+      "chip": null,
+      "panel": "room"
+    },
+    {
+      "file": "22-pond.png",
+      "seconds": 264,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "CHOOSE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 15,
+      "f": "🖼️ 액자 · 엽서 보기",
+      "chip": "✨기기 저장생활 실습 · 시험판가방에서 다음 목표 고르기",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "pond-detail",
+      "seconds": 264,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "CHOOSE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 15,
+      "f": "🖼️ 액자 · 엽서 보기",
+      "chip": "✨기기 저장생활 실습 · 시험판가방에서 다음 목표 고르기",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "reentry",
+      "seconds": 270,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2.2,
+        1
+      ],
+      "step": "CHOOSE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 15,
+      "f": "🖼️ 액자 · 엽서 보기",
+      "chip": "✨기기 저장생활 실습 · 시험판가방에서 다음 목표 고르기",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "reload",
+      "seconds": 327,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "CHOOSE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 15,
+      "f": "🖼️ 액자 · 엽서 보기",
+      "chip": "✨기기 저장생활 실습 · 시험판가방에서 다음 목표 고르기",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "hall-picker",
+      "seconds": 331,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "SUPPLIES",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 16,
+      "f": null,
+      "chip": null,
+      "panel": "room"
+    },
+    {
+      "file": null,
+      "title": "hall-moved",
+      "seconds": 337,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "SUPPLIES",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 17,
+      "f": "🖼️ 액자 · 엽서 보기",
+      "chip": "🪓기기 저장로비 출구 10m목재와 철물 모으기0/2",
+      "panel": null
+    },
+    {
+      "file": null,
+      "title": "blank",
+      "seconds": 338,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "DISPLAY",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 18,
+      "f": null,
+      "chip": null,
+      "panel": "room"
+    },
+    {
+      "file": null,
+      "title": "building5",
+      "seconds": 338,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "SUPPLIES",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 1,
+      "receipts": 20,
+      "f": null,
+      "chip": null,
+      "panel": "room"
+    },
+    {
+      "file": "30-returned.png",
+      "seconds": 341,
+      "space": "ROOM_PERSONAL_BASIC",
+      "at": [
+        2,
+        0.8
+      ],
+      "step": "PLACE",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1,
+        "furniture.crafted_desk_frame": 1
+      },
+      "placed": 0,
+      "receipts": 21,
+      "f": null,
+      "chip": null,
+      "panel": "bag"
+    }
+  ],
+  "arrow": [
+    {
+      "what": "from the gate to the first tuft",
+      "from": [
+        0,
+        -98
+      ],
+      "to": [
+        30.5,
+        -81.3
+      ],
+      "straight": 35,
+      "seconds": 31
+    },
+    {
+      "what": "to dorm",
+      "from": [
+        34.5,
+        -79.1
+      ],
+      "to": [
+        21.4,
+        -131.3
+      ],
+      "straight": 54,
+      "seconds": 22
+    },
+    {
+      "what": "return to the practice log",
+      "from": [
+        22.5,
+        -129.7
+      ],
+      "to": [
+        34.1,
+        -84.3
+      ],
+      "straight": 47,
+      "seconds": 11
+    },
+    {
+      "what": "carry frame home",
+      "from": [
+        34.1,
+        -78.9
+      ],
+      "to": [
+        21.4,
+        -130.5
+      ],
+      "straight": 53,
+      "seconds": 23
+    }
+  ],
+  "hintChecks": [
+    "room",
+    "log-near",
+    "log-hold",
+    "log-gain",
+    "ore-near",
+    "ore-hold",
+    "ore-gain",
+    "pond",
+    "pond-detail",
+    "reentry",
+    "reload"
+  ],
+  "firstPlacedSeconds": 105,
+  "interruptions": {
+    "목재 벌목": {
+      "release": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 10
+      },
+      "blurEvent": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 10
+      },
+      "visibilityEvent": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 10
+      },
+      "perspectiveV": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 10
+      },
+      "walk": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 10
+      }
+    },
+    "철물 채광": {
+      "release": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 11
+      },
+      "blurEvent": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 11
+      },
+      "visibilityEvent": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 11
+      },
+      "perspectiveV": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 11
+      },
+      "walk": {
+        "held": 0,
+        "readyAt": 0,
+        "receipts": 11
+      }
+    }
+  },
+  "tools": [
+    "Life_Logging_Axe",
+    "Life_Mining_Pickaxe"
+  ],
+  "inventory": [
+    {
+      "title": "outside desk",
+      "held": 1,
+      "placed": 0,
+      "cards": [],
+      "textures": 0
+    },
+    {
+      "title": "empty",
+      "held": 0,
+      "placed": 1,
+      "cards": [],
+      "textures": 0
+    },
+    {
+      "title": "pond",
+      "held": 0,
+      "placed": 1,
+      "cards": [
+        "poi.inkyung-pond"
+      ],
+      "textures": 1
+    },
+    {
+      "title": "moved",
+      "held": 0,
+      "placed": 1,
+      "cards": [
+        "poi.main-hall"
+      ],
+      "textures": 2
+    },
+    {
+      "title": "return",
+      "held": 1,
+      "placed": 0,
+      "cards": [],
+      "textures": 4
+    }
+  ],
+  "journalAndAlbum": [
+    {
+      "arrivals": 0,
+      "photos": 0
+    },
+    {
+      "arrivals": 0,
+      "photos": 0
+    }
+  ],
+  "clocks": [
+    {
+      "events": [
+        {
+          "id": 1,
+          "type": "start",
+          "atMs": 9044.20000000298,
+          "signalAborted": false
+        },
+        {
+          "id": 1,
+          "type": "headers",
+          "atMs": 11872.60000000894,
+          "status": 200,
+          "elapsedMs": 2828.6000000089407
+        },
+        {
+          "id": 2,
+          "type": "start",
+          "atMs": 16900.5,
+          "signalAborted": false
+        },
+        {
+          "id": 2,
+          "type": "headers",
+          "atMs": 16934.90000000596,
+          "status": 200,
+          "elapsedMs": 34.400000005960464
+        },
+        {
+          "id": 3,
+          "type": "start",
+          "atMs": 76965.60000000894,
+          "signalAborted": false
+        },
+        {
+          "id": 3,
+          "type": "headers",
+          "atMs": 76978.10000000894,
+          "status": 200,
+          "elapsedMs": 12.5
+        },
+        {
+          "id": 4,
+          "type": "start",
+          "atMs": 137009.20000000298,
+          "signalAborted": false
+        },
+        {
+          "id": 4,
+          "type": "headers",
+          "atMs": 137154.80000001192,
+          "status": 200,
+          "elapsedMs": 145.70000000298023
+        },
+        {
+          "id": 5,
+          "type": "start",
+          "atMs": 197191.20000000298,
+          "signalAborted": false
+        },
+        {
+          "id": 5,
+          "type": "headers",
+          "atMs": 197207.80000001192,
+          "status": 200,
+          "elapsedMs": 16.700000002980232
+        },
+        {
+          "id": 6,
+          "type": "start",
+          "atMs": 257297.90000000596,
+          "signalAborted": false
+        },
+        {
+          "id": 6,
+          "type": "headers",
+          "atMs": 257351.40000000596,
+          "status": 200,
+          "elapsedMs": 55
+        }
+      ],
+      "dropped": 0
+    },
+    {
+      "events": [
+        {
+          "id": 1,
+          "type": "start",
+          "atMs": 3789.2999999970198,
+          "signalAborted": false
+        },
+        {
+          "id": 1,
+          "type": "headers",
+          "atMs": 4801.100000008941,
+          "status": 200,
+          "elapsedMs": 1011.8000000119209
+        },
+        {
+          "id": 2,
+          "type": "start",
+          "atMs": 64866.60000000894,
+          "signalAborted": false
+        },
+        {
+          "id": 2,
+          "type": "headers",
+          "atMs": 64888.79999999702,
+          "status": 200,
+          "elapsedMs": 22.19999998807907
+        }
+      ],
+      "dropped": 0
+    }
+  ],
+  "writes": [
+    "/api/hub-event",
+    "/api/hub-event",
+    "/api/hub-event",
+    "/api/brand-asset",
+    "/api/hub-event",
+    "/api/hub-event",
+    "/api/brand-asset",
+    "/api/brand-asset",
+    "/api/public-supabase-config",
+    "/api/hub-event",
+    "/api/hub-event",
+    "/api/brand-asset"
+  ],
+  "minutes": 5.7,
+  "problems": []
+}

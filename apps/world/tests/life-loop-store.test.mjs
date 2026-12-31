@@ -550,3 +550,74 @@ test('a disposed writer cannot change a resumed session, even if a delayed callb
   assert.equal(storage.writes, writes);
   assert.deepEqual(ledger({ storage }).store.state, next.state);
 });
+
+test('first craft and exhibition are committed once, survive recovery and reload, and clear on reset', () => {
+  const { store, storage, clock, id } = ledger({ bag: {
+    [LIFE_ITEM.CUSHION]: 1, [LIFE_ITEM.TIMBER]: 2, [LIFE_ITEM.HARDWARE]: 2
+  } });
+  const placement = frameAt(2);
+  const craft = { requestId: id(), recipeId: 'recipe.desk_frame' };
+  const display = { requestId: id(), placementId: placement.id, postcardId: pond };
+  assert.ok(store.place({ requestId: id(), placement: cushionAt(1, -2.75, -1.5) }).ok);
+  assert.ok(store.chooseGoal(LIFE_GOAL.FRAME));
+  assert.equal(store.setPostcard(display).code, 'NOT_PLACED');
+  assert.equal(store.state.milestones.firstExhibitedAt, null);
+  clock.at += 1250;
+  assert.ok(store.craft(craft).ok);
+  assert.ok(store.place({ requestId: id(), placement }).ok);
+  assert.ok(store.setPostcard({ ...display, requestId: id(), postcardId: null }).ok);
+  assert.equal(store.state.milestones.firstExhibitedAt, null);
+  clock.at += 500;
+  assert.equal(store.setPostcard(display).receipt.firstExhibit, true);
+  assert.equal(store.state.awaitingGoal, true);
+  clock.at += 1500;
+  assert.ok(store.craft(craft).replayed && store.setPostcard(display).replayed);
+  assert.ok(store.craft({ ...craft, requestId: id() }).ok);
+  assert.equal(store.setPostcard({ ...display, requestId: id(), postcardId: hall }).receipt.firstExhibit, false);
+  assert.ok(store.takeBack({ requestId: id(), placementId: placement.id }).ok);
+  const saved = ledger({ storage, at: clock.at }).store;
+  assert.deepEqual(saved.state.postcardByPlacementId, {});
+  assert.equal(saved.held(LIFE_ITEM.FRAME), 2);
+  assert.equal(saved.state.milestones.firstFrameAt, START + 1250);
+  assert.equal(saved.state.milestones.firstExhibitedAt, START + 1750);
+  assert.equal(saved.state.awaitingGoal, true);
+  assert.equal(saved.chooseGoal('bogus'), false);
+  assert.ok(saved.chooseGoal(LIFE_GOAL.FRAME), 'explicit repeat resumes the same goal');
+  assert.equal(ledger({ storage, at: clock.at }).store.state.awaitingGoal, false);
+  assert.equal(saved.setPostcard(display).replayed, true);
+  assert.equal(saved.state.awaitingGoal, false);
+  saved.reset();
+  assert.deepEqual(saved.state, freshLifeState(clock.at));
+});
+
+test('an earlier v1 display loads quietly and preserves the first retained dates without replacing the active task', () => {
+  const { store, storage, clock, id } = ledger({ bag: { [LIFE_ITEM.TIMBER]: 1, [LIFE_ITEM.HARDWARE]: 1 } });
+  store.craft({ requestId: id(), recipeId: 'recipe.desk_frame' });
+  store.place({ requestId: id(), placement: frameAt(1) });
+  clock.at += 400;
+  store.setPostcard({ requestId: id(), placementId: piece(1), postcardId: pond });
+  assert.equal(store.state.awaitingGoal, false);
+  const old = JSON.parse(storage.getItem(LIFE_LOOP_STORAGE_KEY));
+  delete old.milestones.firstFrameAt;
+  delete old.milestones.firstExhibitedAt;
+  delete old.awaitingGoal;
+  storage.setItem(LIFE_LOOP_STORAGE_KEY, JSON.stringify(old));
+  const restored = ledger({ storage, at: START + 900 }).store;
+  assert.equal(restored.state.milestones.firstFrameAt, START);
+  assert.equal(restored.state.milestones.firstExhibitedAt, START + 400);
+  assert.equal(restored.setPostcard({ requestId: id(), placementId: piece(1), postcardId: hall }).receipt.firstExhibit, false);
+  assert.equal(restored.state.awaitingGoal, false);
+});
+
+test('an undated legacy exhibition does not celebrate again after recovery and re-entry', () => {
+  const storage = memoryStorage();
+  const old = { version: 1, placements: [frameAt(1)], postcardByPlacementId: { [piece(1)]: pond } };
+  storage.setItem(LIFE_LOOP_STORAGE_KEY, JSON.stringify(old));
+  const first = ledger({ storage }).store;
+  first.takeBack({ requestId: 'recover-old', placementId: piece(1) });
+  const { store, id } = ledger({ storage });
+  assert.deepEqual(store.state.postcardByPlacementId, {});
+  assert.ok(store.place({ requestId: id(), placement: frameAt(2) }).ok);
+  assert.equal(store.setPostcard({ requestId: id(), placementId: piece(2), postcardId: hall }).receipt.firstExhibit, false);
+  assert.equal(store.state.milestones.firstExhibitedAt, null);
+});

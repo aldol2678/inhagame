@@ -27,13 +27,13 @@ const count = (value, limit) => Number.isSafeInteger(value) && value > 0 ? Math.
 const time = value => Number.isFinite(value) && value > 0 ? value : null;
 const record = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const isGoal = value => Object.values(LIFE_GOAL).includes(value);
-const MILESTONES = Object.freeze(["startedAt", "firstHarvestAt", "firstCushionAt", "firstPlacedAt", "projectFinishedAt"]);
+const MILESTONES = Object.freeze(["startedAt", "firstHarvestAt", "firstCushionAt", "firstPlacedAt", "firstFrameAt", "firstExhibitedAt", "projectFinishedAt"]);
 
 export function freshLifeState(now) {
   return {
-    version: LIFE_LOOP_VERSION, goal: LIFE_GOAL.BUILD, bag: {}, readyAt: {}, placements: [], postcardByPlacementId: {},
+    version: LIFE_LOOP_VERSION, goal: LIFE_GOAL.BUILD, awaitingGoal: false, bag: {}, readyAt: {}, placements: [], postcardByPlacementId: {},
     project: { projectId: LIFE_PROJECT.projectId, stage: LIFE_PROJECT.start.stage, received: { ...LIFE_PROJECT.start.received }, contributed: 0, finishedAt: null },
-    milestones: { startedAt: now, firstHarvestAt: null, firstCushionAt: null, firstPlacedAt: null, projectFinishedAt: null },
+    milestones: { startedAt: now, firstHarvestAt: null, firstCushionAt: null, firstPlacedAt: null, firstFrameAt: null, firstExhibitedAt: null, projectFinishedAt: null },
     receipts: []
   };
 }
@@ -72,6 +72,22 @@ export function readLifeState(raw, now) {
   for (const name of MILESTONES) state.milestones[name] = time(record(source.milestones)[name]) ?? state.milestones[name];
   if (Array.isArray(source.receipts)) state.receipts = source.receipts.filter(entry =>
     typeof entry?.key === "string" && typeof entry.print === "string" && entry.receipt && typeof entry.receipt === "object").slice(-LIFE_RECEIPT_LIMIT);
+  // Older v1 ledgers can predate these milestones. Only recover dates from a
+  // complete history. Reloading an existing display must never fire a celebration.
+  if (!Object.hasOwn(record(source.milestones), "firstExhibitedAt") && state.receipts.length < LIFE_RECEIPT_LIMIT) {
+    for (const { receipt } of state.receipts) {
+      if (receipt.type === "CRAFT" && receipt.recipeId === "recipe.desk_frame") state.milestones.firstFrameAt ??= time(receipt.at);
+      if (receipt.type === "POSTCARD" && LIFE_POSTCARD_IDS.includes(receipt.postcardId)) state.milestones.firstExhibitedAt ??= time(receipt.at);
+    }
+  }
+  // A migrated room may still have art but no surviving date for its first display.
+  // Keep that fact through removal, without inventing a timestamp or keeping a link.
+  if (source.exhibitedBeforeTracking === true || (!Object.hasOwn(record(source.milestones), "firstExhibitedAt") &&
+      !state.milestones.firstExhibitedAt && (Object.keys(state.postcardByPlacementId).length ||
+        state.receipts.some(({ receipt }) => receipt.type === "POSTCARD" && LIFE_POSTCARD_IDS.includes(receipt.postcardId))))) {
+    state.exhibitedBeforeTracking = true;
+  }
+  state.awaitingGoal = Boolean(source.awaitingGoal === true && state.milestones.firstExhibitedAt && state.milestones.firstPlacedAt && state.goal === LIFE_GOAL.FRAME);
   return state;
 }
 
@@ -172,6 +188,7 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
       for (const { itemId, quantity } of plan.consumes) add(draft, itemId, -quantity);
       for (const { itemId, quantity } of plan.grants) add(draft, itemId, quantity);
       if (recipe.output.itemId === LIFE_ITEM.CUSHION) draft.milestones.firstCushionAt ??= at;
+      if (recipe.output.itemId === LIFE_ITEM.FRAME) draft.milestones.firstFrameAt ??= at;
       return { recipeId, revision: recipe.revision, consumes: plan.consumes, grants: plan.grants };
     });
   }
@@ -218,13 +235,19 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
   /** An illustration belongs to one placement. A null selection leaves that frame empty. */
   function setPostcard({ requestId, placementId, postcardId } = {}) {
     if (postcardId !== null && !LIFE_POSTCARD_IDS.includes(postcardId)) return { ok: false, code: "INVALID_POSTCARD" };
-    return transact("POSTCARD", requestId, { placementId, postcardId }, draft => {
+    return transact("POSTCARD", requestId, { placementId, postcardId }, (draft, at) => {
       const piece = draft.placements.find(other => other.id === placementId);
       if (!piece) return refuse("NOT_PLACED");
       if (piece.itemId !== LIFE_ITEM.FRAME) return refuse("NOT_FRAME");
+      const firstExhibit = postcardId !== null && !draft.milestones.firstExhibitedAt && !draft.exhibitedBeforeTracking && !Object.keys(draft.postcardByPlacementId).length;
+      if (firstExhibit) {
+        draft.milestones.firstExhibitedAt = at;
+        // An optional project must not interrupt the introductory cushion or a different goal.
+        draft.awaitingGoal = Boolean(draft.milestones.firstPlacedAt && draft.goal === LIFE_GOAL.FRAME);
+      }
       if (postcardId === null) delete draft.postcardByPlacementId[placementId];
       else draft.postcardByPlacementId[placementId] = postcardId;
-      return { placementId, postcardId };
+      return { placementId, postcardId, firstExhibit };
     });
   }
   /** Back into the bag, always: a full stack must not make a piece disappear. */
@@ -242,8 +265,8 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
   function chooseGoal(goal) {
     if (disposed) return false;
     const current = read();
-    if (!isGoal(goal) || goal === current.goal) return false;
-    write({ ...structuredClone(current), goal });
+    if (!isGoal(goal) || (goal === current.goal && !current.awaitingGoal)) return false;
+    write({ ...structuredClone(current), goal, awaitingGoal: false });
     tell({ type: "GOAL", receipt: null });
     return true;
   }

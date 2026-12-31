@@ -234,3 +234,35 @@ test('no slot remains when official objects occupy both rows and the isolated ri
   r.key('Escape'); r.press(); r.press();
   assert.equal(r.store.state.placements[0].x, 3.75, 'last legal position fits only sideways');
 });
+
+test('the first exhibition celebrates once and the enlarged print owns focus without moving or taking a frame', t => {
+  const r = room(t);
+  r.press(); r.press(); r.press();
+  r.click(postcard(pond));
+  assert.match(r.find('.life-panel-status').textContent, /첫 작품 완성.*인경호/);
+  const saved = r.store.state, before = r.layer.pictureCount;
+  const original = r.find('canvas');
+  r.click('.life-enjoy');
+  assert.equal(r.find('figcaption').textContent, '인경호');
+  assert.equal(r.find('canvas'), original);
+  assert.equal(r.find('.life-take-back'), null);
+  r.key('KeyX'); r.key('KeyR'); r.key('KeyZ');
+  assert.equal(r.store.state, saved);
+  r.key('Escape');
+  assert.equal(r.panel.view, 'room');
+  assert.ok(r.find('.life-enjoy'));
+  r.click('.life-enjoy'); r.press();
+  assert.equal(r.layer.pictureCount, before);
+  assert.equal(r.placement.active, false);
+  assert.ok(r.find('.life-panel-status').hidden);
+  r.click(postcard(hall));
+  assert.ok(r.find('.life-panel-status').hidden);
+  r.click('.life-enjoy');
+  assert.equal(r.find('figcaption').textContent, '본관');
+  const back = r.find('[data-focus="back"]');
+  r.changeRoom(false); back.click();
+  assert.equal(r.panel.view, null);
+  assert.equal(r.layer.pictureCount, 0);
+  r.changeRoom(true); r.press();
+  assert.ok(r.find('.life-panel-status').hidden && r.find('.life-enjoy'));
+});
