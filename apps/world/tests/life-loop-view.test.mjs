@@ -70,6 +70,41 @@ test('the yard stands on the ground, costs little and is only there when somebod
   view.dispose(); campusRoot.destroy();
 });
 
+test('only the overlapping log or ore fades, without moving the pile or tinting the rest of the yard', t => {
+  const { campusRoot, view } = yard();
+  for (const node of LIFE_NODES) view.setGrowth(node.nodeId, 1);
+  const full = node => view.root.findByName('Life_Node_' + node.nodeId.split('.').pop()).findByName('full').render.meshInstances[0];
+  const opaque = full(LIFE_NODES[0]).material;
+  let faded;
+  for (const node of LIFE_NODES.filter(({ kind }) => kind === LIFE_NODE_KIND.LOG || kind === LIFE_NODE_KIND.ORE)) {
+    const anchor = view.anchor(node.nodeId), pile = full(node);
+    const approach = distance => view.update(.016, { x: node.position.x + distance, z: node.position.z });
+    approach(.66);
+    assert.ok(pile.material === opaque);
+    approach(.55);
+    const edge = pile.material.opacity;
+    approach(.4);
+    const middle = pile.material.opacity;
+    approach(0);
+    faded ??= pile.material;
+    assert.ok(pile.material === faded && faded.blendType === pc.BLEND_NORMAL);
+    assert.ok(0 < faded.opacity && faded.opacity < middle && middle < edge && edge < 1);
+    assert.ok(LIFE_NODES.every(other => other === node || full(other).material === opaque));
+    assert.equal(opaque.opacity, 1);
+    assert.deepEqual(view.anchor(node.nodeId), anchor);
+    approach(.4);
+    assert.equal(pile.material.opacity, middle, 'same fade on the way out');
+    approach(.66);
+    assert.ok(pile.material === opaque);
+    approach(0);
+    view.update(.016, { x: 0, z: 400 });
+    assert.ok(pile.material === opaque, 'leaving the yard restores the original material');
+  }
+  const destroy = t.mock.method(faded, 'destroy');
+  view.dispose(); campusRoot.destroy();
+  assert.equal(destroy.mock.callCount(), 1);
+});
+
 test('a harvested plant goes to its rest, grows back and only then shows its mark', () => {
   const { campusRoot, view } = yard({ still: true }), [node] = LIFE_NODES, plant = campusRoot.findByName(`Life_Node_${node.nodeId.split('.').pop()}`), part = name => plant.findByName(name);
   view.setGrowth(node.nodeId, 1); view.update(.016, node.position);

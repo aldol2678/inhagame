@@ -67,6 +67,22 @@ export async function playFrames(driver) {
     if (Math.hypot(at[0] - node.x, at[1] - node.z) > 1.18) await walkTo(node.x, node.z, 1.1);
     await offered(node.verb);
     if (testCancel) await interruptHarvest({ ...driver, verb: node.verb });
+    if (process.env.LIFE_LOOP_CLOSE === "1") {
+      // Walk through the normal interaction radius into the footprint itself.
+      const { at } = await info();
+      if (Math.hypot(at[0] - node.x, at[1] - node.z) > .32) await walkTo(node.x, node.z, .27);
+      await offered(node.verb);
+      const near = await page.evaluate(() => {
+        const { view, gathering } = window.__INHAGAME_LIFE_LOOP__;
+        const target = gathering.near.node;
+        const p = window.__INHAGAME_P0__.player.getLocalPosition();
+        const entity = view.root.findByName("Life_Node_" + target.nodeId.split(".").pop());
+        const material = entity.findByName("full").render.meshInstances[0].material;
+        return { distance: Math.hypot(p.x - target.position.x, p.z - target.position.z), opacity: material.opacity };
+      });
+      assert.ok(near.distance < .65 && near.opacity > 0 && near.opacity < 1, JSON.stringify(near));
+      (result.closeUp ??= {})[node.name] = near;
+    }
     // Rotate the chase camera to see the swing from the side and clear the
     // character's silhouette. This does not change where the player stands.
     await page.evaluate(({ x, z }) => {

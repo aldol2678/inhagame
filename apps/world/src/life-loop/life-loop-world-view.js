@@ -10,9 +10,10 @@ import { projectStage } from "./life-loop-catalog.js";
 const RESOURCES = {
   [LIFE_NODE_KIND.FIBER]: { full: fiberTuft, rest: fiberStubble, bit: () => harvestBit(false), markerY: .92, swing: 5 },
   [LIFE_NODE_KIND.LEAF]: { full: leafPile, rest: leafRest, bit: () => harvestBit(true), markerY: .48, swing: 1.5 },
-  [LIFE_NODE_KIND.LOG]: { full: logPile, rest: () => remnants(woodChip), bit: woodChip, markerY: .76, swing: 2.5 },
-  [LIFE_NODE_KIND.ORE]: { full: oreVein, rest: () => remnants(ironShard), bit: ironShard, markerY: .89, swing: 2 }
+  [LIFE_NODE_KIND.LOG]: { full: logPile, rest: () => remnants(woodChip), bit: woodChip, markerY: .76, swing: 2.5, bulky: true },
+  [LIFE_NODE_KIND.ORE]: { full: oreVein, rest: () => remnants(ironShard), bit: ironShard, markerY: .89, swing: 2, bulky: true }
 };
+const FADE_RADIUS = .65;
 const MARKER_REACH = 15, BITS = 4, BIT_SECONDS = .5, MADE_SECONDS = 5;
 const BENCH_TOP = Object.freeze([.05, .48, .1]);
 const clamp01 = value => Math.max(0, Math.min(1, value));
@@ -28,6 +29,10 @@ export function modelShares(project) {
 
 export function createLifeLoopWorldView({ app, campusRoot, groundAt = () => 0, reducedMotion = () => false }) {
   const blocks = blockMaterial("life-loop-blocks"), lights = blockMaterial("life-loop-lights", { glow: .85 });
+  const faded = blockMaterial("life-loop-close");
+  faded.blendType = pc.BLEND_NORMAL;
+  faded.opacity = .2;
+  faded.update();
   const root = new pc.Entity("Life_Loop_Yard", app);
   campusRoot.addChild(root);
   const add = (parent, name, parts, { at = [0, 0, 0], material = blocks, castShadows = false } = {}) => {
@@ -98,14 +103,33 @@ export function createLifeLoopWorldView({ app, campusRoot, groundAt = () => 0, r
   /** The resource being worked on trembles a little. */
   function shake(nodeId, on) { const resource = nodes.get(nodeId); if (resource) resource.shaking = on; }
 
+  // Piles are walkable. Fade just the one over the player's feet, keeping the
+  // marker and tool solid. Smoothstep meets the opaque material at zero slope.
+  let overlap = null;
+  function fadePile(mesh, distance) {
+    if (mesh !== overlap) {
+      if (overlap) overlap.material = blocks;
+      if (mesh) mesh.material = faded;
+      overlap = mesh;
+    }
+    if (!mesh) return;
+    const t = distance / FADE_RADIUS, opacity = .2 + .8 * t * t * (3 - 2 * t);
+    if (faded.opacity !== opacity) { faded.opacity = opacity; faded.update(); }
+  }
+
   function update(dt, playerPosition) {
     const near = Math.hypot(playerPosition.x - LIFE_YARD.center.x, playerPosition.z - LIFE_YARD.center.z) <= LIFE_YARD.radius;
     if (root.enabled !== near) root.enabled = near;
-    if (!near) return false;
+    if (!near) { fadePile(null); return false; }
     seconds += dt;
     const still = reducedMotion();
+    let pile = null, gap = FADE_RADIUS;
     for (const resource of nodes.values()) {
       const ready = resource.growth >= 1, { x, z } = resource.node.position, distance = Math.hypot(playerPosition.x - x, playerPosition.z - z);
+      if (resource.shape.bulky && resource.full.enabled && distance < gap) {
+        pile = resource.full.render.meshInstances[0];
+        gap = distance;
+      }
       const marked = ready && distance <= MARKER_REACH;
       if (resource.marker.enabled !== marked) resource.marker.enabled = marked;
       if (marked) {
@@ -116,6 +140,7 @@ export function createLifeLoopWorldView({ app, campusRoot, groundAt = () => 0, r
       const sway = still ? 0 : resource.shaking ? Math.sin(seconds * 30) * resource.shape.swing : resource.node.kind === LIFE_NODE_KIND.FIBER ? Math.sin(seconds * 1.3 + resource.phase) * 1.6 : 0;
       resource.full.setLocalEulerAngles(sway, 0, sway * .6);
     }
+    fadePile(pile, gap);
     for (let i = flights.length - 1; i >= 0; i--) {
       const flight = flights[i], t = (flight.age += dt) / BIT_SECONDS;
       if (t >= 1) { flight.entity.enabled = false; flights.splice(i, 1); continue; }
@@ -142,6 +167,6 @@ export function createLifeLoopWorldView({ app, campusRoot, groundAt = () => 0, r
     anchor(nodeId, out = new pc.Vec3()) { const resource = nodes.get(nodeId); if (!resource) return null; out.copy(resource.entity.getPosition()); out.y += Math.max(.7, resource.shape.markerY - .14); return out; },
     anchorOf(prop, height, out = new pc.Vec3()) { out.copy((prop === LIFE_WORKBENCH ? bench : board).getPosition()); out.y += height; return out; },
     counts: () => ({ entities: root.find(() => true).length, visible: root.enabled }),
-    dispose() { root.destroy(); blocks.destroy(); lights.destroy(); }
+    dispose() { root.destroy(); blocks.destroy(); lights.destroy(); faded.destroy(); }
   });
 }
