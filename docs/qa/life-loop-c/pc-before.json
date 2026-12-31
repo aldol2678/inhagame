@@ -1,0 +1,144 @@
+{
+  "name": "pc",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "firstPlacedSeconds": 208,
+  "arrow": [
+    {
+      "what": "from the gate to the first tuft",
+      "from": [
+        0,
+        -98
+      ],
+      "to": [
+        28,
+        -82.3
+      ],
+      "straight": 32,
+      "seconds": 34
+    },
+    {
+      "what": "to dorm",
+      "from": [
+        34.4,
+        -79.1
+      ],
+      "to": [
+        21.6,
+        -127.9
+      ],
+      "straight": 50,
+      "seconds": 19
+    }
+  ],
+  "minutes": 5.3,
+  "steps": [
+    {
+      "step": "enter",
+      "at": [
+        0,
+        -98
+      ],
+      "space": "campus",
+      "bag": {},
+      "placed": 0,
+      "receipts": 0
+    },
+    {
+      "step": "arrow-stopped",
+      "at": [
+        28,
+        -82.3
+      ],
+      "space": "campus",
+      "bag": {},
+      "placed": 0,
+      "receipts": 0
+    },
+    {
+      "step": "third",
+      "at": [
+        36.3,
+        -76.7
+      ],
+      "space": "campus",
+      "bag": {
+        "material.plant_fiber": 3
+      },
+      "placed": 0,
+      "receipts": 3
+    },
+    {
+      "step": "woven",
+      "at": [
+        34.4,
+        -79.1
+      ],
+      "space": "campus",
+      "bag": {
+        "material.woven_fabric": 2
+      },
+      "placed": 0,
+      "receipts": 6
+    },
+    {
+      "step": "dorm",
+      "at": [
+        21.6,
+        -127.9
+      ],
+      "space": "campus",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 7
+    },
+    {
+      "step": "room",
+      "at": [
+        0,
+        -2.6
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 7
+    },
+    {
+      "step": "placed",
+      "at": [
+        -1.4,
+        -0.2
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {},
+      "placed": 1,
+      "receipts": 8
+    },
+    {
+      "step": "back",
+      "at": [
+        1.5,
+        -0.7
+      ],
+      "space": "ROOM_PERSONAL_BASIC",
+      "bag": {
+        "furniture.crafted_fabric_cushion": 1
+      },
+      "placed": 0,
+      "receipts": 10
+    }
+  ],
+  "problems": 0,
+  "clock": {
+    "start": 6,
+    "headers": 6,
+    "fetch-reject": 0,
+    "signal-abort": 0
+  }
+}
