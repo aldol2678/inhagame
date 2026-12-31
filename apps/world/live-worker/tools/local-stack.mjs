@@ -18,7 +18,7 @@ const FRONT = `export default { fetch(request, env) {
   return (pathname.startsWith("/api/world-live/") ? env.LIVE : pathname.startsWith("/api/") ? env.API : env.SITE).fetch(request);
 } }`;
 
-export async function startLocalStack({ port = 0, site = false, liveEnabled = "1" } = {}) {
+export async function startLocalStack({ port = 0, site = false, liveEnabled = "1", legacyRoot } = {}) {
   const scratch = mkdtempSync(join(tmpdir(), "inha-live-stack-"));
   // Bundled by the deploy command itself, so the shipped config is what gets checked.
   execFileSync(process.execPath, [join(worker, "node_modules/wrangler/bin/wrangler.js"), "deploy", "--dry-run", "--outdir", join(scratch, "worker")],
@@ -56,7 +56,10 @@ export async function startLocalStack({ port = 0, site = false, liveEnabled = "1
   const serve = (request) => {
     let path = normalize(decodeURIComponent(new URL(request.url).pathname));
     if (path.endsWith("/")) path += "index.html";
-    const file = join(root, path);
+    // In compatibility runs only the static site varies between browser
+    // contexts. Both releases use the same identity service and live Worker.
+    const legacy = legacyRoot && /(?:^|;\s*)campus-legacy=1(?:;|$)/.test(request.headers.get("cookie") ?? "");
+    const file = join(legacy ? legacyRoot : root, path);
     try {
       if (!statSync(file).isFile()) throw new Error("not a file");
       return new Response(readFileSync(file), { headers: { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream" } });

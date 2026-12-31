@@ -5,8 +5,8 @@ import { startLocalStack } from '../../tools/local-stack.mjs';
 
 const { chromium } = createRequire(new URL('../../../tests/browser/package.json', import.meta.url))('playwright');
 
-export async function startCampus() {
-  const stack = await startLocalStack({ site: true });
+export async function startCampus({ legacyRoot } = {}) {
+  const stack = await startLocalStack({ site: true, legacyRoot });
   const captureOnly = process.env.WINTER_CAPTURE_ONLY === '1';
   const browser = await chromium.launch({
     executablePath: process.env.WORLD_SMOKE_EXECUTABLE || process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
@@ -14,7 +14,7 @@ export async function startCampus() {
       '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
   }).catch(async error => { await stack.stop(); throw error; });
 
-  async function open(nickname, { mobile = false, look = 'today', channel = 'winter', npcTest = false,
+  async function open(nickname, { mobile = false, look = 'today', channel = 'winter', npcTest = false, legacy = false,
     viewport = mobile ? { width: 390, height: 844 } : { width: 960, height: 540 } } = {}) {
     const id = randomUUID();
     stack.accounts.set(id, { userId: randomUUID(), nickname });
@@ -22,6 +22,10 @@ export async function startCampus() {
       viewport, hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block', reducedMotion: 'reduce'
     });
     await context.route(url => url.origin !== stack.origin, route => route.abort());
+    if (legacy) {
+      if (!legacyRoot) throw new Error('Pass the legacy static build to startCampus');
+      await context.addCookies([{ name: 'campus-legacy', value: '1', url: stack.origin }]);
+    }
     await context.addInitScript(sessionId => {
       localStorage.setItem('inhaworld-firebase-session-v1', sessionId);
       localStorage.setItem('inha-world-graphics-quality-v1', 'very_low');
@@ -45,8 +49,12 @@ export async function startCampus() {
       const progress = setInterval(async () => {
         const state = await page.evaluate(() => {
           const game = window.__INHAGAME_P0__;
+          const live = game?.online, status = live?.status();
           return [game?.getStatus?.().loading?.finished, game?.lobbyWorld?.active, game?.controller?.inputEnabled,
-            game?.online?.status().state, window.__INHA_WORLD_BOOT_RECOVERY__?.status?.()];
+            status?.state, window.__INHA_WORLD_BOOT_RECOVERY__?.status?.(),
+            status?.state === 'OFFLINE' ? { signedIn: status.signedIn, guest: status.guest,
+              attempts: live.transport?.stats?.opened, denied: live.transport?.denied,
+              errors: live.errors.map(e => e.where).slice(-3) } : null];
         }).catch(() => null);
         if (state) console.log(nickname, 'loading', state);
       }, 20_000);
