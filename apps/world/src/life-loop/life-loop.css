@@ -57,9 +57,9 @@ body[data-lobby-transition="true"] > :is(.life-chip, .life-marks, .life-place-ba
 .life-ring circle { fill: #0f2233c4; stroke: #ffffff38; stroke-width: 5; }
 .life-ring .life-ring-fill { fill: none; stroke: #8ef0b0; stroke-linecap: round; }
 .life-ring span { position: relative; font-size: 22px; line-height: 1; } /* else the turned circle lies over it */
-.life-gain {
-  position: absolute; transform: translate(-50%, -100%); padding: 5px 11px; border-radius: 999px; background: #17573ce8; color: #f2fff6;
-  font-size: 14px; font-weight: 850; white-space: nowrap; animation: life-gain 1.5s ease-out both;
+.life-gain { /* what was gained, and the XP on a line of its own */
+  position: absolute; box-sizing: border-box; width: max-content; max-width: min(300px, 80vw); transform: translate(-50%, -100%); padding: 5px 12px; border-radius: 16px;
+  background: #17573ce8; color: #f2fff6; font-size: 14px; font-weight: 850; line-height: 1.35; text-align: center; white-space: pre-line; animation: life-gain 1.5s ease-out both;
 }
 .life-gain[data-still="true"] { animation: none; }
 @keyframes life-gain { 0% { margin-top: 8px; opacity: 0; } 14% { margin-top: -6px; opacity: 1; } 70% { opacity: 1; } 100% { margin-top: -58px; opacity: 0; } }

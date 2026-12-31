@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createContextActionController } from '../src/context-action.js';
 import { createBagView } from '../src/life-loop/bag-view.js';
 import { frameSlots } from '../src/life-loop/frame-slots.js';
@@ -278,4 +279,18 @@ test('without room for the extra piece everything stays, and the reason names it
   const refused = store.settleHarvest({ attemptId: 'full-1', nodeId: log.nodeId });
   assert.deepEqual([refused.code, refused.onlyBonus, store.state], ['BAG_FULL', true, before]);
   assert.match(HARVEST_END_TEXT.NO_ROOM_FOR_BONUS, /보너스 차례는 그대로/);
+});
+
+test('the sheets of the frame and the growth are not undone by the sheet that loads them', async () => {
+  const declared = async name => {
+    const text = (await readFile(new URL(`../src/life-loop/${name}`, import.meta.url), 'utf8')).replace(/\/\*[^]*?\*\//g, ''), found = new Set();
+    for (const [, selectors, body] of text.matchAll(/([^{};]+)\{([^{}]*)\}/g)) for (const selector of selectors.split(',')) for (const line of body.split(';')) {
+      if (line.includes(':')) found.add(`${selector.trim()} { ${line.split(':')[0].trim()} }`);
+    }
+    return found;
+  };
+  // An @import comes before everything else in its sheet: of two equal selectors the one in life-loop.css wins.
+  const after = await declared('life-loop.css');
+  assert.ok(after.size > 100);
+  for (const name of ['frame.css', 'growth.css']) assert.deepEqual([...await declared(name)].filter(rule => after.has(rule)), [], name);
 });
