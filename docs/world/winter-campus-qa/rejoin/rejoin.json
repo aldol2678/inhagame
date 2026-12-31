@@ -1,0 +1,221 @@
+{
+  "chromium": "156.0.8078.79",
+  "events": [
+    {
+      "event": "board",
+      "time": "2026-12-31T07:54:18.194Z",
+      "xyz": [
+        6,
+        1.15,
+        -53
+      ],
+      "sled": true,
+      "remotes": [],
+      "channel": "winter",
+      "zone": "AREA_CENTRAL_LAWN",
+      "joined": true,
+      "connected": "ONLINE",
+      "input": true,
+      "hud": true
+    },
+    {
+      "event": "late",
+      "time": "2026-12-31T07:54:37.943Z",
+      "xyz": [
+        9,
+        1.15,
+        -53
+      ],
+      "sled": false,
+      "remotes": [
+        {
+          "xyz": [
+            6,
+            1.15,
+            -53
+          ],
+          "sled": true
+        }
+      ],
+      "channel": "winter",
+      "zone": "AREA_CENTRAL_LAWN",
+      "joined": false,
+      "connected": "ONLINE",
+      "input": true,
+      "hud": false
+    },
+    {
+      "event": "reload",
+      "time": "2026-12-31T07:54:50.386Z",
+      "xyz": [
+        9,
+        1.15,
+        -53
+      ],
+      "sled": false,
+      "remotes": [
+        {
+          "xyz": [
+            6,
+            1.15,
+            -53
+          ],
+          "sled": true
+        }
+      ],
+      "channel": "winter",
+      "zone": "AREA_CENTRAL_LAWN",
+      "joined": false,
+      "connected": "ONLINE",
+      "input": true,
+      "hud": false
+    },
+    {
+      "event": "handoff",
+      "time": "2026-12-31T07:54:53.480Z",
+      "moved": {
+        "xyz": [
+          6,
+          1.15,
+          -63.796
+        ],
+        "sled": true,
+        "remotes": [],
+        "channel": "winter",
+        "zone": "AREA_MAIN_GATE",
+        "joined": true,
+        "connected": "ONLINE",
+        "input": true,
+        "hud": true
+      },
+      "empty": {
+        "xyz": [
+          9,
+          1.15,
+          -53
+        ],
+        "sled": false,
+        "remotes": [],
+        "channel": "winter",
+        "zone": "AREA_CENTRAL_LAWN",
+        "joined": false,
+        "connected": "ONLINE",
+        "input": true,
+        "hud": false
+      },
+      "staleCommandSent": false
+    },
+    {
+      "event": "restored-at-gate",
+      "time": "2026-12-31T07:54:54.091Z",
+      "xyz": [
+        9,
+        1.15,
+        -63.796
+      ],
+      "sled": false,
+      "remotes": [
+        {
+          "xyz": [
+            6,
+            1.15,
+            -63.8
+          ],
+          "sled": true
+        }
+      ],
+      "channel": "winter",
+      "zone": "AREA_MAIN_GATE",
+      "joined": false,
+      "connected": "ONLINE",
+      "input": true,
+      "hud": false
+    },
+    {
+      "event": "offline",
+      "time": "2026-12-31T07:54:54.761Z",
+      "xyz": [
+        6,
+        1.15,
+        -63.796
+      ],
+      "sled": false,
+      "remotes": [],
+      "channel": "winter",
+      "zone": "AREA_MAIN_GATE",
+      "joined": false,
+      "connected": "RECONNECTING",
+      "input": true,
+      "hud": false
+    },
+    {
+      "event": "new-socket",
+      "time": "2026-12-31T07:54:56.902Z",
+      "xyz": [
+        6,
+        1.15,
+        -63.796
+      ],
+      "sled": false,
+      "remotes": [],
+      "channel": "winter",
+      "zone": "AREA_MAIN_GATE",
+      "joined": false,
+      "connected": "ONLINE",
+      "input": true,
+      "hud": false
+    },
+    {
+      "event": "reboarded",
+      "time": "2026-12-31T07:54:58.004Z",
+      "xyz": [
+        6,
+        1.15,
+        -63.796
+      ],
+      "sled": true,
+      "remotes": [],
+      "channel": "winter",
+      "zone": "AREA_MAIN_GATE",
+      "joined": true,
+      "connected": "ONLINE",
+      "input": true,
+      "hud": true
+    },
+    {
+      "event": "ended",
+      "time": "2026-12-31T07:55:25.666Z",
+      "normal": {
+        "xyz": [
+          6,
+          1.15,
+          -63.796
+        ],
+        "sled": false,
+        "remotes": [],
+        "channel": "normal",
+        "zone": "AREA_MAIN_GATE",
+        "joined": false,
+        "connected": "ONLINE",
+        "input": true,
+        "hud": false
+      },
+      "walking": {
+        "xyz": [
+          6,
+          1.15,
+          -64.379
+        ],
+        "sled": false,
+        "remotes": [],
+        "channel": "normal",
+        "zone": "AREA_MAIN_GATE",
+        "joined": false,
+        "connected": "ONLINE",
+        "input": true,
+        "hud": false
+      },
+      "pageErrors": 0
+    }
+  ]
+}

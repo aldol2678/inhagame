@@ -1,0 +1,106 @@
+{
+  "time": "2026-12-31T07:49:39.051Z",
+  "base": "a581cd890133d8e25aab76094dd28cbaf1a4a053",
+  "runtime": "v24.22.3",
+  "engine": "2.22.4",
+  "device": "NullGraphicsDevice",
+  "scope": "in-memory sockets, legacy fallback avatar, no pixels",
+  "log": [
+    {
+      "case": "walk",
+      "seq": 1,
+      "x": 10,
+      "anim": "walk",
+      "wire": [
+        null,
+        null
+      ],
+      "legacyMount": null,
+      "kartVisible": false
+    },
+    {
+      "case": "mount",
+      "seq": 2,
+      "x": 11,
+      "anim": "fly",
+      "wire": [
+        "kart",
+        "sled"
+      ],
+      "legacyMount": "mount.campus_kart.prototype",
+      "kartVisible": true
+    },
+    {
+      "case": "moving",
+      "seq": 3,
+      "x": 12,
+      "anim": "fly",
+      "wire": [
+        "kart",
+        "sled"
+      ],
+      "legacyMount": "mount.campus_kart.prototype",
+      "kartVisible": true
+    },
+    {
+      "case": "late-after-awake",
+      "seq": 3,
+      "x": 12,
+      "anim": "fly",
+      "wire": [
+        "kart",
+        "sled"
+      ],
+      "legacyMount": "mount.campus_kart.prototype",
+      "kartVisible": true
+    },
+    {
+      "case": "dismount",
+      "seq": 4,
+      "x": 13,
+      "anim": "walk",
+      "wire": [
+        null,
+        null
+      ],
+      "legacyMount": null,
+      "kartVisible": false
+    },
+    {
+      "case": "late-dismount",
+      "seq": 4,
+      "x": 13,
+      "anim": "walk",
+      "wire": [
+        null,
+        null
+      ],
+      "legacyMount": null,
+      "kartVisible": false
+    },
+    {
+      "case": "remount",
+      "seq": 5,
+      "x": 14,
+      "anim": "fly",
+      "wire": [
+        "kart",
+        "sled"
+      ],
+      "legacyMount": "mount.campus_kart.prototype",
+      "kartVisible": true
+    },
+    {
+      "case": "stop",
+      "seq": 6,
+      "x": 15,
+      "anim": "idle",
+      "wire": [
+        null,
+        null
+      ],
+      "legacyMount": null,
+      "kartVisible": false
+    }
+  ]
+}
