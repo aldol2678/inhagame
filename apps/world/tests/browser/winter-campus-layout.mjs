@@ -12,6 +12,20 @@ const styles = ['styles.css', 'phone.css', 'ui-icon-runtime.css', 'src/ui/campus
 const sizes = [[320, 568], [360, 800], [375, 667], [390, 844], [412, 915], [430, 932], [768, 1024]];
 const browser = await chromium.launch({ executablePath: process.env.WORLD_SMOKE_EXECUTABLE });
 try {
+  const desktop = await browser.newPage();
+  await desktop.route('**/*', r => r.abort());
+  await desktop.setContent(`<!doctype html><html lang="ko" data-world-channel="winter">
+    <style>${styles}</style><body><section id="winter-free">
+      <div data-op="campus-status">❄ 눈에 맞았어요!</div>
+    </section>`);
+  for (const [width, height] of [[800,480], [960,540], [1440,900]]) {
+    await desktop.setViewportSize({ width, height });
+    const rect = await desktop.locator('[data-op=campus-status]').boundingBox();
+    // Below the top bar and above the row of names observed at the lawn.
+    assert.ok(rect.y >= 56 && rect.y + rect.height < height * .23, JSON.stringify(rect));
+  }
+  await desktop.close();
+  console.log('3 desktop hit feedback layouts');
   const page = await browser.newPage({ hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   await page.route('**/*', r => r.abort());
   await page.setContent(`<!doctype html><html lang="ko" data-campus-walk data-world-channel="winter">

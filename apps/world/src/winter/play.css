@@ -200,6 +200,10 @@ html[data-world-channel=winter] body:has(
   #winter-free [data-op=campus-aim]::after { content:'R'; display:block; font-size:12px }
   #winter-free [data-op=campus-brake]::after { content:'Space'; display:block; font-size:12px }
 }
+/* Keep hit feedback above the central line of sight and the rider's name. */
+@media (pointer:fine) and (min-width:800px) and (min-height:480px) {
+  #winter-free [data-op=campus-status] { top:calc(env(safe-area-inset-top, 0px) + 64px) }
+}
 /* M and the campus HUD address the same controller action. Keep one touch target. */
 body:has(#winter-free:not([hidden]) [data-op=campus-dismount]:not([hidden])) > #transport-action { display:none }
 body[data-mount-id="mount.winter_sled"] #jump { display:none !important }
