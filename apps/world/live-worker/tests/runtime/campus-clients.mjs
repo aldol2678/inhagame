@@ -14,7 +14,7 @@ export async function startCampus() {
       '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
   }).catch(async error => { await stack.stop(); throw error; });
 
-  async function open(nickname, { mobile = false, look = 'today', channel = 'winter',
+  async function open(nickname, { mobile = false, look = 'today', channel = 'winter', npcTest = false,
     viewport = mobile ? { width: 390, height: 844 } : { width: 960, height: 540 } } = {}) {
     const id = randomUUID();
     stack.accounts.set(id, { userId: randomUUID(), nickname });
@@ -38,7 +38,9 @@ export async function startCampus() {
       }
     });
     page.setDefaultTimeout(90_000);
-    await page.goto(stack.origin + '/campus/?' + new URLSearchParams({ look, channel }), { waitUntil: 'domcontentloaded' });
+    const query = new URLSearchParams({ look, channel });
+    if (npcTest) query.set('npcTest', 'a-r1');
+    await page.goto(stack.origin + '/campus/?' + query, { waitUntil: 'domcontentloaded' });
     async function enter() {
       const progress = setInterval(async () => {
         const state = await page.evaluate(() => {
