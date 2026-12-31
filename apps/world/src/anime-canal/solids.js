@@ -131,7 +131,7 @@ export function createSolids({ hills = true, raise = null, solids = addedSolids(
     setActive(active) {
       const { x, y, z } = getPlayerPosition();
       on = active; stood = Math.abs(y - PLAYER_ORIGIN_Y - ownGroundHeight(x, z)) < .02; open(); last = null;
-      setAddedObstacles(active ? near : null);
+      setAddedObstacles(active ? near : null, hills);
       setRaisedGround(active ? raisedWalk({ hills, feet }) : null, active ? raise : null);
       setDetours(active ? points => leadAround(points, { hills }) : null);
       setShownTower(active && hills ? SHOWN_TOWER : null);

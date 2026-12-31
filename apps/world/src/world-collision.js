@@ -9,7 +9,12 @@ const EPSILON = 0.001;
 // A look of the campus may draw more than today's campus has. While it is shown it
 // answers what stands within `reach` of a place, given today's list; by default nobody does.
 let added = null;
-export function setAddedObstacles(near = null) { added = near; }
+let activeLook = 'today';
+export const campusCollisionLook = () => activeLook;
+export function setAddedObstacles(near = null, hills = true) {
+  added = near;
+  activeLook = !near ? 'today' : hills ? 'anime' : 'anime-flat';
+}
 export const campusObstacles = (place, reach = 0, own = OBSTACLES) => added ? added(own, place, reach) : own;
 
 function horizontalOverlap(x, z, box, radius = RADIUS) {

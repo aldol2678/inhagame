@@ -1,4 +1,6 @@
 import { winterAdmissionClosed, winterPlayEnded } from '../ui/world-channels.js';
+import { campusCollisionLook } from '../world-collision.js';
+import { yawFromQuaternion } from '../online/pose-source.js';
 import { COOLDOWN_MS } from './campus-ballistics.js';
 import { cameraAim } from './campus-aim.js';
 import { createCampusSnow } from './campus-snow.js';
@@ -49,7 +51,8 @@ export function bindCampusPlay({ doc, online, app, root, orbit, controller, play
   const send = input => connected() && online.transport.sendWinter(session, { ...input, seq: ++sequence });
   function consent(value) {
     if (value && winterAdmissionClosed(doc)) return;
-    if (send({ op: 'campus-join', enabled: value })) {
+    const extra = value && session?.scene?.campusLook === 1 ? { look: campusCollisionLook() } : {};
+    if (send({ op: 'campus-join', enabled: value, ...extra })) {
       pending = { seq: sequence, enabled: value };
       if (value && Date.now() - online.network?.publisher.lastSentAt > 3500) online.network.publisher.forceSnapshot();
       if (!value) resetInput();
@@ -70,17 +73,24 @@ export function bindCampusPlay({ doc, online, app, root, orbit, controller, play
   }
   function release(id) {
     if (aimInput?.id !== id) return;
-    const { start } = aimInput;
+    const { start, dragged } = aimInput;
     aimInput = null;
     if (!canAim()) return;
     if (Date.now() - start < PACK_MS) return say('조금 더 길게 눌러 눈을 뭉쳐 주세요.');
     const p = player.getLocalPosition();
-    // Wait for this drag to reach the camera, and let the existing publisher
-    // flush a moving pose before sending the direction. Never send an origin.
     const publisher = online.network.publisher;
-    if (publisher.last?.mount || controller.moving ||
-        Math.hypot(publisher.last?.x - p.x, publisher.last?.z - p.z) > .1) publisher.forceSnapshot();
-    throwing = { at: Date.now() };
+    const now = Date.now();
+    if (!publisher.last || publisher.last.mount || controller.moving || now - publisher.lastSentAt > 3500 ||
+        Math.hypot(publisher.last.x - p.x, publisher.last.z - p.z) > .1) publisher.forceSnapshot();
+    // A static throw does not depend on the next GPU frame. A fresh pose or
+    // touch drag needs one update. Never resubmit an accepted command.
+    if (publisher.forced || dragged) throwing = { at: now };
+    else dispatch({ x: p.x, y: p.y, z: p.z, yaw: yawFromQuaternion(player.getLocalRotation()) }, now);
+  }
+  function dispatch(local, now) {
+    const dir = cameraAim(orbit, local, online.network.sampleRemotes());
+    if (send({ op: 'campus-throw', dir })) readyAt = now + COOLDOWN_MS;
+    else say('연결을 확인한 뒤 다시 던져 주세요.');
   }
   function disembark() {
     if (!controller.onSled) return;
@@ -125,6 +135,7 @@ export function bindCampusPlay({ doc, online, app, root, orbit, controller, play
   listen(aim, 'pointermove', e => {
     if (aimInput?.id !== e.pointerId) return;
     orbit.dragLook(e.clientX - aimInput.x, e.clientY - aimInput.y, e.pointerType === 'mouse');
+    aimInput.dragged = true;
     aimInput.x = e.clientX;
     aimInput.y = e.clientY;
   });
@@ -182,14 +193,20 @@ export function bindCampusPlay({ doc, online, app, root, orbit, controller, play
     if ((enabled() || pending?.enabled) && (conflict() || busy() || carrying() || (controller.mounted && !controller.onSled))) stopFight();
     if (controller.onSled && conflict()) controller.dismountSled({ force: true });
     const publisher = online.network?.publisher;
+    if (enabled() && session.consent.look && session.consent.look !== campusCollisionLook()) {
+      stopFight();
+      say('풍경이 바뀌어 눈싸움을 껐어요. 다시 켜 주세요.');
+    }
     if (enabled() && publisher && now - publisher.lastSentAt > 3500) publisher.forceSnapshot();
     const riding = Boolean(controller.onSled), aiming = canAim();
     if (throwing) {
-      if (!aiming || now - throwing.at >= 500) throwing = null;
-      else if (!publisher.forced) {
-        const dir = cameraAim(orbit, local, online.network.sampleRemotes());
-        if (send({ op: 'campus-throw', dir })) readyAt = now + COOLDOWN_MS;
+      if (!aiming) throwing = null;
+      else if (now - throwing.at >= 3500) {
         throwing = null;
+        say('연결이 지연됐어요. 다시 던져 주세요.');
+      } else if (!publisher.forced) {
+        throwing = null;
+        dispatch(local, now);
       }
     }
     if ((aimInput && !aiming) || (brakeId != null && (!riding || !available() || menuOpen()))) resetInput();

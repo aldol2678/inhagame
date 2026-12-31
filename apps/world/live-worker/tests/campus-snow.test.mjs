@@ -324,3 +324,49 @@ test("W09 sustained play gives two events per throw, no per-frame messages, deni
   assert.equal(c.sent.filter(m => m.t.startsWith("campus-")).length, 40);
   assert.equal(new Set(c.of("campus-impact").map(m => m.id)).size, 20);
 });
+
+// Actual campus coordinates, not artificial obstacles. Same-view participants
+// should see a hit. The other layout still protects someone behind its cover.
+const freePlayCases = [
+  ["anime", "AREA_MAIN_GATE", -6.09, -84.61, -2.09, -84.61, 250],
+  ["anime", "AREA_INKYUNG_STUDENT_CENTER", 125.85, 36.95, 125.85, 40.95, 250],
+  ["anime", "AREA_JUNGSEOK_WOONAM", -17.56, -3.27, -17.56, .73, 250],
+  ["anime", "AREA_MAIN_HALL", 88.61, -9.57, 92.61, -9.57, 250],
+  ["today", "AREA_BUILDING_5_WEST", 24.05, 53.05, 31.05, 53.05, 470],
+  ["today", "AREA_LAWSCHOOL", -75.81, -100.95, -75.81, -93.95, 470],
+  ["today", "AREA_BACK_MARKET_67", 95.28, 148.88, 102.28, 148.88, 470],
+  ["today", "AREA_SPORTS", -67.38, 17.61, -63.38, 17.61, 250]
+];
+for (const [look, zone, x, z, tx, tz, duration] of freePlayCases) {
+  test('W04 current cover, protected mixed target and neutral spectator: ' + zone, async () => {
+    const { raisedWalk } = await import('../../src/anime-canal/solids.js');
+    const raised = raisedWalk({feet:()=>-Infinity});
+    const other = look === "today" ? "anime" : "today";
+    const height = (view,x,z) => (view === "anime" ? raised(x,z) : null) ?? ownGroundHeight(x,z);
+    for (const targetLook of [look, other]) {
+      const room = winter(zone), b = room.join("thrower"), a = room.join("target"), c = room.join("observer");
+      for (const [socket, view, px, pz] of [[b,look,x,z],[a,targetLook,tx,tz],[c,other,x,z]]) {
+        move(room, socket, px, pz, {yaw:Math.atan2(tx-x,tz-z)*180/Math.PI, y:PLAYER_ORIGIN_Y+height(view,px,pz)});
+        room.say(socket, {t:"winter", op:"campus-join", seq:1, enabled:true, look:view});
+        assert.equal(socket.of("campus-join").at(-1)?.look, view);
+      }
+      consent(room,c,false,2);
+      shoot(room,b,{x:tx,y:height(look,tx,tz)+.5,z:tz});
+      for (let ms=0;ms<FLIGHT_MS;ms+=40) tick(room,40);
+      const result = impact(b);
+      assert.equal(result.hit, targetLook === look ? a.attachment.sid : null);
+      const elapsed = result.now - b.of("campus-shot")[0].now;
+      if (targetLook === look) assert.ok(Math.abs(duration-elapsed) <= 1);
+      else assert.ok(elapsed >= duration);
+      for (const socket of [a,b,c]) assert.deepEqual(socket.of("campus-impact"),[result]);
+    }
+  });
+}
+
+test("W04 no arbitrary geometry or mid-shot layout override", () => {
+  const { room, b } = pair();
+  room.say(b,{t:"winter",op:"campus-join",enabled:true,seq:2,look:"custom"});
+  send(room,b,{x:1,y:0,z:0},3,{look:"today"});
+  assert.equal(b.of("winter-deny").length,2);
+  assert.equal(b.of("campus-shot").length,0);
+});

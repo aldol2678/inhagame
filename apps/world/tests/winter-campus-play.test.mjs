@@ -119,3 +119,57 @@ test('no capability, conflicts, ordinary zone handoff, reconnect and channel exi
   assert.equal(doc.getElementById('winter-free').hidden,true);
   free.destroy();
 });
+
+test('campus release survives slow frames, flushes a moving pose once, never crosses a session', t => {
+  t.mock.timers.enable({ apis:['Date'], now:100000 });
+  const doc = fakeDocument(), create = doc.createElement;
+  const win = doc.defaultView = new Element('window');
+  doc.createElement = tag => Object.assign(create(tag), { dataset:{} });
+  const local = { x:6, y:1.15, z:-33, yaw:0 };
+  const player = { getLocalPosition:()=>local, getLocalRotation:()=>({y:0,w:1}) };
+  const orbit = { canvas:new Element('canvas'), camera:{
+    getPosition:()=>({x:6,y:2,z:35}), camera:{screenToWorld:()=>({x:6,y:1.8,z:34})}
+  }};
+  const sent = [];
+  const publisher = { last:local, lastSentAt:Date.now(), forceSnapshot(){ this.forced = true; } };
+  const room = sid => ({sid,zone:'lawn',scene:{objects:[],campus:1,campusLook:1},consent:{enabled:true,seq:1}});
+  const transport = { winter:room('one'), sendWinter(s,input){ sent.push(input); return true; } };
+  const online = { channel:'winter',transport,network:{publisher,sampleRemotes:()=>[]} };
+  const controller = { grounded:true };
+  const free = bindCampusPlay({ doc, online, player, controller, orbit, outside:()=>true, available:()=>true,
+    conflict:()=>false, menuOpen:()=>false, closeMenu(){}, busy:()=>false });
+  const tick = dt => { t.mock.timers.tick(dt); free.update(transport.winter, local, Date.now()); };
+  const release = () => {
+    win.fire('keydown',{code:'KeyR'});
+    t.mock.timers.tick(320);
+    win.fire('keyup',{code:'KeyR'});
+    win.fire('keyup',{code:'KeyR'});
+  };
+  tick(0);
+  release();
+  tick(740);
+  tick(50);
+  assert.deepEqual(sent.map(x=>x.op),['campus-throw']);
+  tick(900);
+  controller.moving = true;
+  release();
+  tick(800);
+  assert.equal(sent.length,1);
+  publisher.forced = false;
+  publisher.lastSentAt = Date.now();
+  tick(50);
+  tick(70);
+  assert.equal(sent.length,2);
+  tick(950);
+  release();
+  transport.winter = room('two');
+  publisher.forced = false;
+  tick(50);
+  assert.equal(sent.length,2);
+  release();
+  win.fire('blur');
+  publisher.forced = false;
+  tick(50);
+  assert.equal(sent.length,2);
+  free.destroy();
+});

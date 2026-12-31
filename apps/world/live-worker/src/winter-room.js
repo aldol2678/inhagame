@@ -46,7 +46,7 @@ export class WinterRoom {
 
   snapshot(now) {
     return {
-      t: "winter", now, campus: 1,
+      t: "winter", now, campus: 1, campusLook: 1,
       objects: this.objects.filter(item => item.expiresAt > now).map(({ id, kind, x, y, z, yaw, radius, holder, mode, style, expiresAt }) =>
         ({ id, kind, x, y, z, yaw, radius, holder, mode, style, expiresAt }))
     };

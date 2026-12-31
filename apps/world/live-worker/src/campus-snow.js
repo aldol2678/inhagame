@@ -1,7 +1,8 @@
 // Ephemeral winter play. No marks, rewards, participant list or storage writes.
 // Positions are the same visual claims as ordinary walking. A pose can never
 // confer anything more than a snow puff on a consenting, visible avatar.
-import { addedSolids, raisedWalk } from "../../src/anime-canal/solids.js";
+import { station4Plan, stationSolids } from "../../src/anime-canal/station-plan.js";
+import { addedSolids, keptSolids, raisedWalk } from "../../src/anime-canal/solids.js";
 import { OBSTACLES } from "../../src/campus-layout.js";
 import { insideCanal, overPondWater } from "../../src/landmark-detail-layout.js";
 import { getPlaceZoneAt } from "../../src/place-zone-registry.js";
@@ -19,13 +20,49 @@ const ON_FOOT = new Set(["idle", "walk", "run"]);
 const BAD_INPUT = "눈싸움 조작을 다시 확인해 주세요.";
 const BAD_POSITION = "같은 겨울 구역의 야외 지면에서 다시 시도해 주세요.";
 
-// No PlayCanvas, scene entities or per-frame network updates. The two looks
-// can disagree about cover. Use the union of their solid footprints and the
-// higher ground there, preferring an early burst to a hit behind a wall.
-let solids;
-const campusSolids = () => solids ??= [...OBSTACLES, ...addedSolids()];
+// Pin the actual collision layout at opt-in. A spectator using a different
+// layout must never add a wall to the trajectory. Old clients lack this flag.
+const layouts = new Map();
 const anime = raisedWalk({ feet: () => -Infinity });
-const ground = (x, z) => Math.max(ownGroundHeight(x, z), anime(x, z) ?? -Infinity);
+function layout(look = "legacy") {
+  if (layouts.has(look)) return layouts.get(look);
+  let solids = OBSTACLES, ground = ownGroundHeight;
+  if (look === "legacy") {
+    solids = [...OBSTACLES, ...addedSolids()];
+    ground = (x, z) => Math.max(ownGroundHeight(x, z), anime(x, z) ?? -Infinity);
+  } else if (look !== "today") {
+    const hills = look === "anime";
+    const raised = hills ? anime : raisedWalk({ hills });
+    solids = [...keptSolids(OBSTACLES, { hills }), ...addedSolids({ hills }), ...stationSolids(station4Plan())];
+    ground = (x, z) => raised(x, z) ?? ownGroundHeight(x, z);
+  }
+  const value = { solids, ground };
+  layouts.set(look, value);
+  return value;
+}
+
+function coverAlong(shot, look) {
+  const { solids, ground } = layout(look);
+  const end = snowPosition(shot, FLIGHT_MS), start = shot.origin;
+  const reach = Math.hypot(end.x - start.x, end.z - start.z) / 2 + 1;
+  return { cover: cameraObstaclesNear(between(start, end, .5), reach, solids), ground };
+}
+
+// A player behind cover in their own layout stays safe. Only test this
+// alternative path for a potential hit, never on behalf of bystanders.
+function sheltered(flight, look, at, point, centre) {
+  const { shot, chest } = flight;
+  const { cover, ground } = coverAlong(shot, look);
+  let prev = shot.origin;
+  if (firstCover(chest, prev, cover, ground) <= 1) return true;
+  for (let t = STEP_MS; t < at; t += STEP_MS) {
+    const next = snowPosition(shot, t);
+    if (firstCover(prev, next, cover, ground) <= 1) return true;
+    prev = next;
+  }
+  return firstCover(prev, point, cover, ground) <= 1 ||
+    firstCover(point, centre, cover, ground, 0) <= 1;
+}
 const checked = new WeakMap();
 function zoneAtFeet(pose) {
   if (checked.has(pose)) return checked.get(pose);
@@ -74,7 +111,10 @@ export class CampusSnow {
 
   command(ws, member, message, now) {
     const { op, seq, enabled, dir } = message;
-    if (!Number.isSafeInteger(seq) || seq <= (member.campusSeq ?? 0) || Object.keys(message).length !== 4) return BAD_INPUT;
+    const withLook = op === "campus-join" && enabled === true && Object.hasOwn(message, "look");
+    if (withLook && !["today", "anime", "anime-flat"].includes(message.look)) return BAD_INPUT;
+    if (!Number.isSafeInteger(seq) || seq <= (member.campusSeq ?? 0) ||
+        Object.keys(message).length !== (withLook ? 5 : 4)) return BAD_INPUT;
     if (enabled !== false && latestSessions(this.members).get(member.userId) !== member) {
       return "이 구역에서 가장 최근에 연 탭으로 참여해 주세요.";
     }
@@ -84,9 +124,10 @@ export class CampusSnow {
       if (enabled && (this.busy(member, now) || !member.pose || zoneAtFeet(member.pose) !== member.zone ||
         !(ON_FOOT.has(member.pose.anim) || member.pose.mount === "sled"))) return BAD_POSITION;
       // Prepare the static geometry once before the first throw clock starts.
-      if (enabled) campusSolids();
-      this.save(ws, { ...member, campusSeq: seq, consent: enabled ? seq : null });
-      this.send(ws, { t: "campus-join", enabled, seq, now });
+      const look = withLook ? message.look : "legacy";
+      if (enabled) layout(look);
+      this.save(ws, { ...member, campusSeq: seq, consent: enabled ? seq : null, snowLook: look });
+      this.send(ws, { t: "campus-join", enabled, seq, now, ...(withLook ? { look } : {}) });
       return;
     }
     if (!validDirection(dir)) return BAD_INPUT;
@@ -114,13 +155,11 @@ export class CampusSnow {
       audience.set(socket, other.consent);
       this.send(socket, text);
     }
-    const end = snowPosition(shot, FLIGHT_MS);
-    const reach = Math.hypot(end.x - origin.x, end.z - origin.z) / 2 + 1;
-    // Hibernated members can already have consent but a fresh isolate has no map.
-    const cover = cameraObstaclesNear(between(origin, end, .5), reach, campusSolids());
-    const flight = { shot, audience, cover, ws, age: 0 };
-    // A shoulder-side camera can see around the wall; the arm cannot.
+    const look = member.snowLook ?? "legacy";
+    const { cover, ground } = coverAlong(shot, look);
     const chest = { x: pose.x, y: origin.y, z: pose.z };
+    const flight = { shot, audience, look, cover, ground, chest, ws, age: 0 };
+    // A shoulder-side camera can see around the wall; the arm cannot.
     const contact = firstCover(chest, origin, cover, ground);
     if (contact <= 1) return this.#burst(flight, between(chest, origin, contact), null, now);
     this.flights.add(flight);
@@ -142,7 +181,7 @@ export class CampusSnow {
   }
 
   #advance(flight, now, latest) {
-    const { shot, ws, cover, audience } = flight;
+    const { shot, ws, cover, ground, audience } = flight;
     const shooter = this.members.get(ws);
     const play = shooter.consent && shooter.consent === audience.get(ws) &&
       latest.get(shooter.userId) === shooter && validPose(shooter, now) && !this.busy(shooter, now);
@@ -165,7 +204,10 @@ export class CampusSnow {
           const point = between(from, to, t);
           // A capsule may just protrude through a thin wall. Require an
           // unobstructed last segment up to the person's centre as well.
-          if (firstCover(point, { ...other.pose, y: point.y }, cover, ground, 0) <= 1) continue;
+          const centre = { ...other.pose, y: point.y };
+          if (firstCover(point, centre, cover, ground, 0) <= 1) continue;
+          const look = other.snowLook ?? "legacy";
+          if (look !== flight.look && sheltered(flight, look, flight.age + t * (next - flight.age), point, centre)) continue;
           first = t;
           target = other;
         }
