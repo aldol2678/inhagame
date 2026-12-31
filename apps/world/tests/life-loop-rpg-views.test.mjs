@@ -8,6 +8,7 @@ import { createGrowthPage } from '../src/life-loop/growth-view.js';
 import { LIFE_GOAL, LIFE_ITEM, LIFE_POSTCARD_IDS, LIFE_STACK_LIMIT } from '../src/life-loop/life-loop-catalog.js';
 import { createLifeLoopChip } from '../src/life-loop/life-loop-chip.js';
 import { createLifeLoopGathering, HARVEST_END_TEXT } from '../src/life-loop/life-loop-gathering.js';
+import { createLifeLoopMarks } from '../src/life-loop/life-loop-marks.js';
 import { createLifeLoopPanel } from '../src/life-loop/life-loop-panel.js';
 import { LIFE_NODE_KIND, LIFE_NODES } from '../src/life-loop/life-loop-places.js';
 import { createLifeLoopStore, freshLifeState, LIFE_LOOP_STORAGE_KEY } from '../src/life-loop/life-loop-store.js';
@@ -293,4 +294,17 @@ test('the sheets of the frame and the growth are not undone by the sheet that lo
   const after = await declared('life-loop.css');
   assert.ok(after.size > 100);
   for (const name of ['frame.css', 'growth.css']) assert.deepEqual([...await declared(name)].filter(rule => after.has(rule)), [], name);
+});
+
+test('a gain that is wide with a new level keeps its whole width on the screen', () => {
+  const page = lifeLoopPage(), { doc } = page, create = doc.createElement, point = { clone: () => point };
+  doc.createElement = tag => Object.assign(create(tag), { offsetWidth: 300 });
+  const marks = createLifeLoopMarks({
+    doc, camera: { camera: { worldToScreen: () => ({ x: 386, y: 300, z: 5 }) } }, reducedMotion: () => true,
+    canvas: { clientWidth: 390, clientHeight: 844, getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 844 }) }
+  });
+  marks.gain(point, '🪵 목재 +1\n벌목 XP +100 · 벌목 Lv.2 · 1점 획득'); marks.name({ point, icon: '🪵', title: '통나무', hint: '', near: true }); marks.update(.1);
+  assert.equal(doc.querySelector('.life-gain').style.left, 'clamp(max(var(--life-side), 158px), 386px, calc(100% - max(var(--life-side), 158px)))');
+  marks.update(1.5); marks.update(.1);
+  assert.equal(doc.querySelector('.life-mark').style.left, 'clamp(var(--life-side), 386px, calc(100% - var(--life-side)))', 'a name keeps its place');
 });

@@ -25,12 +25,12 @@ export function createLifeLoopMarks({ doc = document, camera, canvas, reducedMot
     if (at.z > 0 && (always || at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height)) return { x: at.x + rect.left, y: at.y + rect.top };
     return always ? { x: rect.left + width / 2, y: rect.top + height / 2 } : null;
   }
-  function follow(node, point, always = false) {
+  function follow(node, point, always = false, side = "var(--life-side)") {
     const at = point ? project(point, always) : null;
     if (node.hidden !== !at) node.hidden = !at;
     if (!at) return;
     // The edges of the screen belong to others: the map and the place above, the F button below. See life-loop.css.
-    node.style.left = `clamp(var(--life-side), ${Math.round(at.x)}px, calc(100% - var(--life-side)))`;
+    node.style.left = `clamp(${side}, ${Math.round(at.x)}px, calc(100% - ${side}))`;
     node.style.top = `clamp(var(--life-top), ${Math.round(at.y)}px, calc(100% - var(--life-lane)))`;
   }
   const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -44,7 +44,8 @@ export function createLifeLoopMarks({ doc = document, camera, canvas, reducedMot
       const node = el("div", "life-gain", text);
       node.dataset.still = String(reducedMotion());
       root.append(node);
-      gains.push({ node, point: point.clone(), age: 0 });
+      // With a new level it is wider than a name, and still has to stay on a narrow screen.
+      gains.push({ node, point: point.clone(), age: 0, side: `max(var(--life-side), ${Math.ceil(node.offsetWidth / 2) + 8}px)` });
     },
     update(dt, visible = true) {
       if (root.hidden === visible) root.hidden = !visible;
@@ -54,7 +55,7 @@ export function createLifeLoopMarks({ doc = document, camera, canvas, reducedMot
       if (!ring.hidden) { write(ringIcon, held.icon); fill.style.strokeDashoffset = String(RING * (1 - held.progress)); }
       for (let i = gains.length - 1; i >= 0; i--) {
         const gain = gains[i];
-        if ((gain.age += dt) >= GAIN_SECONDS) { gain.node.remove(); gains.splice(i, 1); } else follow(gain.node, gain.point);
+        if ((gain.age += dt) >= GAIN_SECONDS) { gain.node.remove(); gains.splice(i, 1); } else follow(gain.node, gain.point, false, gain.side);
       }
     },
     dispose() { root.remove(); gains.length = 0; }

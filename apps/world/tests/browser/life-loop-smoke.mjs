@@ -196,8 +196,11 @@ try {
       (result.frameGapRetries ??= []).push({ item, receipts: after.receipts });
       console.log("Long frame, releasing and pressing again", item);
     }
-    const spilled = await page.evaluate(() => [...document.querySelectorAll(".life-gain:not([hidden])")].filter(node => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight).map(node => node.textContent));
-    assert.deepEqual(spilled, [], "what was gained stays inside its own background");
+    const spilled = await page.evaluate(() => [...document.querySelectorAll(".life-gain:not([hidden])")].filter(node => {
+      const { left, right } = node.getBoundingClientRect();
+      return node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight || left < 0 || right > innerWidth;
+    }).map(node => node.textContent));
+    assert.deepEqual(spilled, [], "what was gained stays inside its own background and the screen");
     if (title) await photo(title + "-gain");
     await page.waitForTimeout(550); await hold(false);
     assert.equal((await info()).receipts, before.receipts + 1);
