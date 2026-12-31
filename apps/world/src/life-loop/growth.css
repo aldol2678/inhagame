@@ -1,0 +1,85 @@
+/* Growth and errands: pages of the practice bag and the talk with the senior. Loaded with life-loop.css. */
+.life-panel-status, .life-gain { white-space: pre-line; }
+.life-gain { max-width: min(300px, 80vw); border-radius: 16px; line-height: 1.35; text-align: center; }
+.life-dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ffd35c; box-shadow: 0 0 0 2px #10283c; }
+.life-dot[hidden] { display: none; }
+.life-chip > .life-dot { position: absolute; top: -3px; right: -3px; }
+.life-tabs { position: sticky; z-index: 1; top: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; padding-bottom: 2px; }
+.life-tab {
+  position: relative; min-height: 44px; border: 1px solid #b2dcef55; border-radius: 12px; background: #1b3347; color: #cfe4f1;
+  font: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+}
+.life-tab[aria-pressed="true"] { border-color: #8fe2d3; background: #196d65; color: #fff; }
+.life-tab .life-dot { position: absolute; top: 6px; right: 8px; }
+
+.life-growth-words { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.life-growth-words strong { font-size: 15px; }
+.life-growth-words small, .life-skill-head small { margin-left: auto; color: #acc3d1; font-size: 12px; font-variant-numeric: tabular-nums; }
+.life-title { color: #ffdf90; font-size: 12.5px; font-weight: 700; }
+.life-xp { height: 8px; margin-top: 6px; }
+.life-skills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 12px 0; }
+.life-skill strong { font-size: 12px; letter-spacing: -.4px; white-space: nowrap; }
+.life-points { color: #acc3d1; }
+.life-skill:not([data-points="0"]) .life-points, .life-daily .life-points { color: #ffdf90 !important; font-weight: 800; }
+.life-skill-head { display: flex; align-items: baseline; gap: 8px; }
+.life-panel .life-skill-head h3 { margin: 0; }
+.life-techniques { display: grid; gap: 8px; }
+.life-xp + .life-techniques { margin-top: 10px; }
+.life-technique, .life-errand { padding: 10px 11px; border: 1px solid #b2dcef33; border-radius: 12px; background: #ffffff08; }
+.life-technique[data-branch] { position: relative; margin-left: 14px; }
+.life-technique[data-branch]::before { content: ""; position: absolute; top: -9px; left: -9px; width: 8px; height: 30px; border: solid #b2dcef66; border-width: 0 0 2px 2px; border-radius: 0 0 0 7px; }
+.life-technique[data-state="open"] { border-color: #ffdf90; background: #ffdf9012; }
+.life-technique[data-state="learned"] { border-color: #8ef0b0; background: #17573c55; }
+.life-technique-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.life-technique-head strong { font-size: 14px; }
+.life-technique-state { flex: none; color: #acc3d1; font-size: 12px; font-weight: 800; }
+[data-state="open"] > .life-technique-head .life-technique-state, [data-state="offered"] > .life-technique-head .life-technique-state { color: #ffdf90; }
+:is([data-state="learned"], [data-state="ready"], [data-state="reported"]) > .life-technique-head .life-technique-state { color: #8ef0b0; }
+.life-technique-text { margin: 4px 0 0; color: #d6ebf9; font-size: 12.5px; line-height: 1.45; }
+.life-effect { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 6px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.life-effect > :first-child { color: #acc3d1; font-size: 12px; }
+.life-effect strong { color: #8ef0b0; }
+.life-technique .life-fine, .life-errand .life-fine { margin-top: 6px; }
+.life-panel .life-conditions { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; }
+.life-conditions li { color: #ffb3a6; font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.life-conditions li[data-done="true"] { color: #8ef0b0; }
+.life-learn, .life-track {
+  width: 100%; min-height: 44px; margin-top: 9px; padding: 6px 10px; border: 1px solid #ffdf90; border-radius: 12px; background: #51401f; color: #ffe9b4;
+  font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+}
+.life-learn:disabled { opacity: .55; cursor: default; }
+.life-track { border-color: #b2dcef66; background: #ffffff0d; color: #eef8ff; }
+.life-track[aria-pressed="true"] { border-color: #8fe2d3; background: #196d6588; }
+
+.life-errands { display: grid; gap: 8px; }
+.life-errand[data-state="ready"] { border-color: #8ef0b0; }
+.life-errand[data-state="locked"] { opacity: .75; }
+.life-stamp { display: inline-block; margin: 8px 0 0; padding: 4px 12px; border: 2px solid #ffb86b; border-radius: 999px; color: #ffcf96; font-size: 12.5px; font-weight: 850; transform: rotate(-2deg); }
+.life-speech { position: relative; margin: 0 0 10px; padding: 11px 13px; border-radius: 14px 14px 14px 4px; background: #eef7ff; color: #14293a; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.life-dailies { display: grid; gap: 7px; }
+.life-daily { grid-template-columns: 30px minmax(0, 1fr); align-items: center; min-height: 58px; padding: 8px 10px; justify-items: start; text-align: left; }
+.life-daily-words { display: grid; gap: 1px; }
+.life-senior-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 12px; flex: none; }
+.life-panel .life-senior-actions .life-confirm { margin: 0; padding-inline: 8px; }
+.life-panel .life-senior-actions .life-confirm:only-child { grid-column: 1 / -1; }
+.life-panel .life-later { min-width: 96px; padding: 4px 12px; }
+.life-panel .life-later::before { content: none; }
+.life-goals:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .life-technique[data-fresh] { animation: life-learned .5s ease-out both; }
+  @keyframes life-learned { from { box-shadow: 0 0 0 0 #8ef0b0aa; } to { box-shadow: 0 0 0 12px #8ef0b000; } }
+}
+@media (max-width: 360px) {
+  .life-skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .life-skill { min-height: 62px; }
+  .life-panel .life-later { min-width: 84px; padding-inline: 8px; }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .life-panel:is([data-view="bag"], [data-view="senior"]) { max-height: calc(100dvh - 20px); }
+  .life-speech { padding: 9px 11px; font-size: 13.5px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .life-senior-actions { margin-top: 8px; }
+  .life-panel[data-view="senior"] .life-panel-note { display: none; }
+}

@@ -266,3 +266,24 @@ test('wood and ore have their own tools, strokes, rest states and gain effects',
   }
   tool.dispose(); parent.destroy(); view.dispose(); campusRoot.destroy();
 });
+
+test('the senior stands at the gate, calls while something waits, and is there even when the model is not', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const { createLifeSenior } = await import('../src/life-loop/life-senior.js'), { LIFE_SENIOR } = await import('../src/life-loop/life-loop-places.js');
+  const campusRoot = new pc.Entity('campus', app), asked = [];
+  app.root.addChild(campusRoot);
+  const senior = createLifeSenior({ app, campusRoot, groundAt: () => .25, load: async url => { asked.push(url); throw new Error('gone'); } }), { x, z } = LIFE_SENIOR.position;
+  senior.update(.1, { x: x + 70, z }, { calls: true });
+  assert.deepEqual([asked.length, senior.status().shown], [0, false], 'nothing is loaded from afar');
+  senior.update(.1, { x: x + 20, z }, { calls: true });
+  await new Promise(resolve => setTimeout(resolve));
+  senior.update(.1, { x: x + 20, z }, { calls: true });
+  assert.deepEqual([asked.length, senior.status().state, senior.status().marked], [1, 'PLAIN', true]);
+  assert.match(asked[0], /\/assets\/npcs\/inkyung-daily-v031\/phone-walk\.glb$/);
+  for (let k = 0; k < 20; k++) senior.update(.1, { x: x + 2, z }, { calls: true, talking: true });
+  assert.deepEqual([Math.round(((senior.status().yaw % 360) + 360) % 360), senior.status().marked], [90, false], 'it turns to whoever talks, and the sign rests meanwhile');
+  assert.equal(senior.root.getLocalPosition().y, .25);
+  senior.dispose();
+  assert.equal(campusRoot.children.length, 0);
+  campusRoot.destroy();
+});

@@ -87,7 +87,9 @@ export function seniorHas(state, at) {
   const all = [questStatus(state, LIFE_QUEST.ROOM), questStatus(state, LIFE_QUEST.CLUB), dailyStatus(state, at)];
   return all.includes(QUEST_STATUS.READY) ? QUEST_STATUS.READY : all.includes(QUEST_STATUS.OFFERED) ? QUEST_STATUS.OFFERED : null;
 }
-export const canTrack = (state, id, at) => [QUEST_STATUS.ACTIVE, QUEST_STATUS.READY].includes(id === TRACK_DAILY ? dailyStatus(state, at) : QUEST_INFO[id] ? questStatus(state, id) : null);
+export const statusOf = (state, id, at) => id === TRACK_DAILY ? dailyStatus(state, at) : QUEST_INFO[id] ? questStatus(state, id) : null;
+/** What is offered can be followed too: then the way leads to the senior, who alone hands it out. */
+export const canTrack = (state, id, at) => [QUEST_STATUS.OFFERED, QUEST_STATUS.ACTIVE, QUEST_STATUS.READY].includes(statusOf(state, id, at));
 
 // ---- the next step of a tracked errand -----------------------------------------------------------------------
 const forQuest = (made, quest, extra = {}) => Object.freeze({ ...made, quest, ...extra });
@@ -118,6 +120,7 @@ function dailyStep(state) {
 export function currentLifeStep(state, at) {
   const { tracking } = state.rpg;
   if (!tracking || !canTrack(state, tracking, at)) return nextLifeStep(state);
+  if (statusOf(state, tracking, at) === QUEST_STATUS.OFFERED) return report(tracking, tracking === TRACK_DAILY ? "정문 선배에게 오늘의 부탁 받기" : "정문 선배에게 의뢰 받기");
   const made = tracking === LIFE_QUEST.ROOM ? roomStep(state) : tracking === LIFE_QUEST.CLUB ? clubStep(state) : dailyStep(state);
   return made.quest ? made : forQuest(made, tracking);
 }
@@ -150,7 +153,7 @@ export function readQuests(source) {
     const expired = record(daily.expired);
     if (DAILY_BY_ID.has(expired.questId) && isDay(expired.day)) read.daily.expired = { questId: expired.questId, day: expired.day };
   }
-  const open = { Q1: Q1.acceptedAt && !Q1.reportedAt, Q2: Q2.acceptedAt && !Q2.reportedAt, [TRACK_DAILY]: read.daily.questId && !read.daily.reportedAt };
+  const open = { Q1: !Q1.reportedAt, Q2: Q1.reportedAt && !Q2.reportedAt, [TRACK_DAILY]: Q2.reportedAt && !read.daily.reportedAt };
   if (Object.hasOwn(open, String(stored.tracking)) && open[stored.tracking]) read.tracking = stored.tracking;
   return read;
 }

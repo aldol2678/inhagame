@@ -429,7 +429,10 @@ test('the day does not depend on the time zone of the browser', () => {
 
 test('tracking leads along an errand without choosing for the player, and lets go for the first look at the picture', () => {
   const p = player(), { store, clock } = p, now = () => { const { id, quest } = currentLifeStep(store.state, clock.at); return [id, quest ?? null]; };
-  assert.equal(store.track('Q1'), false, 'only what was accepted');
+  assert.deepEqual([store.track('Q2'), store.track(TRACK_DAILY)], [false, false], 'nothing that is still locked');
+  assert.ok(store.track('Q1'));
+  assert.deepEqual(now(), [LIFE_STEP.REPORT, 'Q1'], 'what is offered is handed out at the gate');
+  store.track(null);
   p.accept('Q1');
   assert.equal(store.state.rpg.tracking, null, 'accepting is not tracking');
   assert.ok(store.track('Q1'));

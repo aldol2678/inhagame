@@ -1,4 +1,5 @@
 @import "./frame.css";
+@import "./growth.css";
 /* Life loop trial. Only src/life-loop/start.js loads this file; nothing here styles anything else. */
 
 /* Korean breaks between words, not inside them. */

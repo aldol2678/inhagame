@@ -197,7 +197,7 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
       if (rule && (rule.holdMs !== plan.holdMs || rule.regrowMs !== plan.regrowMs)) return refuse("EFFECT_CHANGED");
       const grant = { itemId: node.itemId, quantity: node.quantity + (bonus?.quantity ?? 0) };
       // No room for the extra piece either: then nothing at all happens and the turn is kept.
-      if (isFull(draft, grant)) return refuse("BAG_FULL", { itemId: grant.itemId });
+      if (isFull(draft, grant)) return refuse("BAG_FULL", { itemId: grant.itemId, onlyBonus: Boolean(bonus) && !isFull(draft, { itemId: node.itemId, quantity: node.quantity }) });
       add(draft, grant.itemId, grant.quantity);
       draft.readyAt[nodeId] = at + plan.regrowMs;
       if (plan.regrowMs === node.regrowMs) delete rpg.growing[nodeId]; else rpg.growing[nodeId] = plan.regrowMs;
@@ -220,7 +220,7 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
       // All of the cost has to be there first. What comes back is part of the same change.
       for (const { itemId, quantity } of plan.consumes) add(draft, itemId, -quantity);
       for (const entry of returned ? [...plan.grants, returned] : plan.grants) {
-        if (isFull(draft, entry)) return refuse("BAG_FULL", { itemId: entry.itemId });
+        if (isFull(draft, entry)) return refuse("BAG_FULL", { itemId: entry.itemId, onlyBonus: entry === returned });
         add(draft, entry.itemId, entry.quantity);
       }
       countTurn(draft.rpg, growth.returned);

@@ -21,7 +21,9 @@ export const HARVEST_END_TEXT = Object.freeze({
   RELEASED: "손을 떼서 채집을 멈췄어요. 끝날 때까지 누르고 있어 주세요.", FRAME_GAP: "화면이 잠시 멈춰서 채집을 멈췄어요. 다시 눌러 주세요.",
   OTHER_ACTION: "다른 동작을 시작해 채집을 멈췄어요.",
   POINTER_CANCELLED: "터치가 끊겨서 채집을 멈췄어요. 다시 눌러 주세요.", SCREEN_TURNED: "화면이 돌아가 채집을 멈췄어요. 다시 눌러 주세요.",
-  NODE_EMPTY: "이미 채집한 자리예요. 다시 이용할 수 있을 때까지 기다려 주세요.", BAG_FULL: "가방이 가득 찼어요. 작업대에서 재료를 써 보세요."
+  EFFECT_CHANGED: "기술이 바뀌어 채집을 멈췄어요. 다시 눌러 주세요.",
+  NODE_EMPTY: "이미 채집한 자리예요. 다시 이용할 수 있을 때까지 기다려 주세요.", BAG_FULL: "가방이 가득 찼어요. 작업대에서 재료를 써 보세요.",
+  NO_ROOM_FOR_BONUS: "보너스까지 담을 자리가 없어요. 자원과 보너스 차례는 그대로이니 재료를 먼저 써 보세요."
 });
 
 export function createLifeLoopGathering({ store, view, tool, contextActions, getSituation, holdSource, facePoint = () => {}, applyPose = () => {}, basketPoint, createId, now = Date.now,
@@ -37,7 +39,7 @@ export function createLifeLoopGathering({ store, view, tool, contextActions, get
       tool.hide(); view.shake(node.nodeId, false); onHold(null);
       if (outcome.state === STATE.SUCCEEDED) {
         view.flyBits(node.nodeId, basketPoint());
-        onGain({ node, grants: outcome.receipt.grants });
+        onGain({ node, ...outcome.receipt });
       } else if (HARVEST_END_TEXT[outcome.code]) onStatus(HARVEST_END_TEXT[outcome.code]);
     }
   });
@@ -50,12 +52,13 @@ export function createLifeLoopGathering({ store, view, tool, contextActions, get
     // Asked again here: the slot may still show what was true a frame ago.
     const situation = getSituation(), target = situation.blocked || !situation.grounded ? null : nodeInReach(situation);
     if (!target?.ready) return false;
-    if (!attempts.begin(target.node, holdSource())) return false;
+    const node = store.nodeRule(target.node.nodeId); // what was learned counts from here to the end of this harvest
+    if (!attempts.begin(node, holdSource())) return false;
     start = { x: situation.position.x, z: situation.position.z, firstPerson: situation.firstPerson, settled: !situation.moving };
-    facePoint(target.node.position);
-    tool.show(target.node.kind);
-    view.shake(target.node.nodeId, true);
-    onHold({ node: target.node, progress: 0 });
+    facePoint(node.position);
+    tool.show(node.kind, node.holdMs);
+    view.shake(node.nodeId, true);
+    onHold({ node, progress: 0 });
     return true;
   }
   function reasonToStop(situation, node) {
@@ -95,7 +98,7 @@ export function createLifeLoopGathering({ store, view, tool, contextActions, get
         else if (!attempts.advance(dt * 1000)) { applyPose(tool.update(dt)); onHold({ node, progress: attempts.progress }); }
       }
       const at = now();
-      for (const node of LIFE_NODES) view.setGrowth(node.nodeId, growth(store.nodeReadyAt(node.nodeId), node.regrowMs, at));
+      for (const node of LIFE_NODES) view.setGrowth(node.nodeId, growth(store.nodeReadyAt(node.nodeId), store.nodeRegrowMs(node.nodeId), at));
       offer(situation);
       return situation;
     },

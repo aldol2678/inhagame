@@ -53,6 +53,9 @@ export const LIFE_WORKBENCH = prop("life-workbench", 34.2, -77.7, 1.5, .7, 1.7);
 export const LIFE_PROJECT_BOARD = prop("life-project-board", 38.5, -82.4, 1.7, 1.1, 1.9);
 export const LIFE_YARD_SIGN = prop("life-yard-sign", 28.6, -81.5, .5, .12, 0);
 export const LIFE_SOLID_PROPS = Object.freeze([LIFE_WORKBENCH, LIFE_PROJECT_BOARD, LIFE_YARD_SIGN]);
+/** Who hands out the errands: on the open square west of the main gate, off its walk and roads, in sight of whoever
+ * arrives. Not solid, like every other character of the campus. */
+export const LIFE_SENIOR = Object.freeze({ id: "life-senior", name: "생활동아리 선배", position: at(-10.75, -90.5), yaw: 125, reach: 2.2, release: 3.6 });
 /** Middle of the yard and how far from it anything of the yard is worth drawing. */
 export const LIFE_YARD = Object.freeze({ center: at(40, -78), radius: 60 });
 

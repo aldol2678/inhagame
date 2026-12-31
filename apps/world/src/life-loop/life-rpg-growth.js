@@ -162,3 +162,13 @@ export function newTitle(xpAfter, { skillId, amount }) {
   const before = overallPosition({ ...xpAfter, [skillId]: xpAfter[skillId] - amount }), after = overallPosition(xpAfter);
   return after.title !== before.title ? after.title : null;
 }
+/** All of it in one line: "벌목 XP +100 · 벌목 Lv.2 · 1점 획득 · 호칭 ‘생활 새내기’". Empty when nothing was gained. */
+export function gainWords(gain, xpAfter) {
+  if (!gain?.amount) return "";
+  const title = newTitle(xpAfter, gain);
+  return [xpWords(gain), levelWords(gain), title && `호칭 ‘${title}’`].filter(Boolean).join(" · ");
+}
+/** "이번엔 하나 더" or in how many successes that comes; null without such a technique. */
+export const turnWords = turn => turn && (turn.due ? `이번엔 +${turn.quantity}` : `${turn.left}번째에 +${turn.quantity}`);
+/** Where a learned technique that counts stands now. */
+export const turnOfTechnique = (rpg, techniqueId) => { const technique = TECHNIQUE_BY_ID.get(techniqueId); return technique.effect.every && rpg.learned.includes(techniqueId) ? turnOf(rpg, technique) : null; };
