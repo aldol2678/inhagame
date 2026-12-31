@@ -8,7 +8,7 @@ import { createInputFocusManager, INPUT_FOCUS_POLICY } from '../src/input/input-
 import { createFakeDocument } from './support/fake-dom.mjs';
 import { createFakeCameraEntity } from './support/fake-camera.mjs';
 
-function fixture({ capture = null, downloadFailure = false, downloadSupported = true, pose = 'started', coarsePointer = () => false,
+function fixture({ beginCapture = null, capture = null, downloadFailure = false, downloadSupported = true, pose = 'started', coarsePointer = () => false,
   getAlbumLatest = null, onCaptured = null, onOpenAlbum = null } = {}) {
   const urls = [], revoked = [], downloads = [], timers = [];
   const doc = createFakeDocument(); doc.body = doc.createElement('body');
@@ -38,7 +38,7 @@ function fixture({ capture = null, downloadFailure = false, downloadSupported = 
     requestPose: () => pose });
   const input = createPhotoInput({ mode, rig, canvas, doc, win });
   const ui = createPhotoModePanel({ mode, rig, input, doc, win, fallbackFocus: canvas, capture, coarsePointer,
-    getAlbumLatest, onCaptured, onOpenAlbum,
+    beginCapture, getAlbumLatest, onCaptured, onOpenAlbum,
     setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimer: () => {},
     urlApi: { createObjectURL(blob) { const url = `blob:photo-${urls.length}`; urls.push({ url, blob }); return url; }, revokeObjectURL(url) { revoked.push(url); } } });
   const nodes = () => { const walk = n => [n, ...n.children.flatMap(walk)]; return walk(ui.root); };
@@ -328,4 +328,20 @@ test('album stage cannot claim PNG cancellation or a 30-second album deadline; f
   assert.match(h.control('status').textContent, /앨범 저장은 실패/);
   assert.equal(h.control('preview').hidden, false); assert.equal(h.ui.status().busy, false);
   h.ui.destroy(); assert.deepEqual(h.revoked, h.urls.map(x => x.url));
+});
+
+test('lake result takes the PNG before album I/O and owns the delayed failure callback',async()=>{
+  const capture=deferredCapture(), events=[];
+  let finish;
+  const h=fixture({capture, beginCapture:()=>({
+    png(){events.push('png');},
+    saving(requested){events.push(['saving',requested]);h.mode.close('lake-result');return true;},
+    album(stored,requested){events.push(['album',stored,requested]);}
+  }),onCaptured:()=>new Promise(resolve=>{finish=resolve;})});
+  h.mode.open();h.control('capture').click();capture.resolve();await flush();
+  assert.equal(h.mode.active,false);
+  assert.deepEqual(events,['png',['saving',true]]);
+  finish(null);await flush();
+  assert.deepEqual(events.at(-1),['album',null,true]);
+  assert.equal(h.downloads.length,1);
 });

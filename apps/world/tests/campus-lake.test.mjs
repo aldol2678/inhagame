@@ -230,3 +230,34 @@ test('lake topics select different framing points without moving the guide targe
     assert.deepEqual(target,before);
   }
 });
+
+test('a pending album never hides the PNG or reports a premature save',()=>{
+  const {walk,press,state,counts}=fixture({here:true});
+  walk.start();press('topic-0');
+  const shot=walk.beginCapture({});
+  shot.png(image);
+  assert.equal(shot.saving(true),true);
+  assert.equal(state.card.blob,image.blob);
+  assert.match(state.card.status,/저장 중/);
+  assert.equal(counts().albumSaved,0);
+  assert.ok(!state.card.actions.some(([name])=>name==='retry'));
+  shot.album(null,true);shot.album({},true);
+  assert.match(state.card.status,/저장하지 못/);
+  assert.equal(counts().albumFailed,1);
+  assert.equal(counts().albumSaved,0);
+});
+
+test('delayed album settlement cannot resurrect a finished or superseded card',()=>{
+  for(const invalidate of [h=>h.press('finish'),h=>h.press('retake'),h=>{h.state.owner='other';h.walk.sync();},
+    h=>h.hall(),h=>h.walk.clear()]){
+    const h=fixture({here:true});
+    h.walk.start();h.press('topic-0');
+    const shot=h.walk.beginCapture({});
+    shot.png(image);shot.saving(true);
+    invalidate(h);
+    const before=h.state.card;
+    shot.album({},true);
+    assert.equal(h.counts().albumSaved,0);
+    assert.equal(h.state.card,before);
+  }
+});

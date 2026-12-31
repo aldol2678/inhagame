@@ -168,11 +168,23 @@ export function createLakeWalk(ctx) {
         shot.result = result;
         if (!s.captured) { s.captured = true; count('captured'); }
       },
-      album(stored, requested) {
-        if (!current() || !shot.result) return;
-        count(stored ? 'albumSaved' : 'albumFailed');
+      // The PNG already exists. Hand off from the camera before awaiting
+      // thumbnail generation and the IndexedDB transaction/readback.
+      saving(requested) {
+        if (!current() || !shot.result) return false;
         s.stage = 'result';
         mode.close('lake-result');
+        resultCard(s, shot, false, requested, true);
+        return true;
+      },
+      album(stored, requested) {
+        if (shot.settled || !shot.result || s.shot !== shot || !valid(s)) return;
+        if (s.stage === 'camera' && mode.active) {
+          s.stage = 'result';
+          mode.close('lake-result');
+        } else if (s.stage !== 'result') return;
+        shot.settled = true;
+        count(stored ? 'albumSaved' : 'albumFailed');
         resultCard(s, shot, Boolean(stored), requested);
       }
     };

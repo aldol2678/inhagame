@@ -239,9 +239,16 @@ export function createPhotoModePanel({ mode, rig, input, doc = globalThis.docume
       if (onCaptured) {
         capturePhase = 'album'; root.dataset.captureStage = 'album';
         say('앨범 저장 중… PNG 생성은 끝났어요. 이미 요청한 다운로드는 취소되지 않아요', { sticky: true });
+        // Lake shots own their result dialog and validate their own account,
+        // route and shot identity even after the camera session has closed.
+        const handedOff = ticket?.saving?.(requested);
         let stored;
         try { stored = await onCaptured(result, context); }
         catch { stored = null; }
+        if (handedOff) {
+          if (!destroyed) ticket.album(stored, requested);
+          return;
+        }
         if (destroyed || current !== session || !mode.update()) return;
         if (!stored) say('앨범 저장은 실패했어요. 찍은 사진을 눌러 원본 PNG를 직접 저장해 주세요', { sticky: true });
         else { albumRecord = stored; say('앨범에 저장했어요 · 찍은 사진을 눌러 앨범 열기'); }

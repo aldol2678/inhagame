@@ -171,3 +171,20 @@ test('Korean composition cannot submit chat or propagate Escape to the world',()
   assert.ok(input.dispatch('keydown',{code:'Escape'}).stopped);assert.ok(!panel.open);
   assert.equal(count,0);
 });
+
+test('arrival accepts mouse-only activation and rejects a cancelled or replaced pointer press',()=>{
+  for (const change of ['none','cancel','replace']) {
+    const f=fixture();
+    f.fire(route());
+    const reveal=f.cue.children[0];
+    if (change!=='none') {
+      reveal.dispatch('pointerdown');
+      if (change==='replace') f.fire(route(lake));
+      else reveal.dispatch('pointercancel');
+    }
+    reveal.dispatch('mousedown',{button:0});
+    reveal.dispatch('mouseup');
+    reveal.dispatch('click',{detail:1});
+    assert.equal(f.doc.body.children.length,change==='none'?2:1);
+  }
+});

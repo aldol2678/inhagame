@@ -162,13 +162,19 @@ export function createCampusStops({ doc, navigation, inputFocus, enabled, accoun
     try { dialog.showModal(); } catch { clear(); }
   }
   for (const button of [reveal, dismiss]) {
-    button.addEventListener('pointerdown', e => { e.stopPropagation(); pressed = offer; });
+    // Only fall back to mouse events when no pointer sequence was seen.
+    let pointer = false;
+    button.addEventListener('pointerdown', e => { e.stopPropagation(); pointer = true; pressed = offer; });
+    button.addEventListener('mousedown', e => {
+      if (e.button === 0 && !pointer) pressed = offer;
+    });
     button.addEventListener('pointercancel', () => { pressed = null; });
     button.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
     });
     button.addEventListener('click', e => {
       e.stopPropagation();
+      pointer = false;
       const valid = !e.detail || pressed === offer;
       pressed = null;
       if (!valid || cue.hidden) return;

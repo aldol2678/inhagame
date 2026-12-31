@@ -72,10 +72,12 @@ async function exercise(width,height) {
     }));
     await scene('camera-'+topic);
     const download = p.waitForEvent('download');
+    const shutterAt = Date.now();
     await hit('[data-photo-control=capture]');
     const bytes = await readFile(await (await download).path());
     assert.equal(bytes.subarray(1,4).toString(),'PNG');
     await p.waitForFunction(()=>document.querySelector('.lake-result .walk-scene')?.naturalWidth > 0);
+    console.log('shutter to decoded result (ms)',Date.now()-shutterAt);
     assert.match(await p.locator('.lake-result').innerText(),topic ? /반대편 건물에서/ : /무슨 색이었어/);
     await scene('result-'+topic);
   };
@@ -128,12 +130,13 @@ async function exercise(width,height) {
       };
     });
     await take(0);
-    assert.match(await p.locator('.lake-status').innerText(),/앨범에 저장하지 못했어요/);
+    await p.locator('.lake-status').filter({hasText:'앨범에 저장하지 못했어요'}).waitFor();
     await hit('[data-lake=retry]');
     await p.locator('.lake-status').filter({hasText:'앨범에 저장했어요'}).waitFor();
     await scene('recovered');
     await hit('[data-lake=retake]');
     await take(1);
+    await p.locator('.lake-status').filter({hasText:'앨범에 저장했어요'}).waitFor();
     await hit('[data-lake=finish]');
     await p.waitForFunction(()=>window.__INHAGAME_P0__.controller.inputEnabled);
     await scene('finish');

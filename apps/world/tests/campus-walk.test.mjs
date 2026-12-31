@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, copyFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { walkAction, walkShortcut } from '../src/ui/campus-walk.js';
+import { createWalkHud, walkAction, walkShortcut } from '../src/ui/campus-walk.js';
 import { campusWalkEnabled, campusWalkSettings, updateCampusEntry } from '../src/ui/campus-mode.js';
 import { createQuestRuntime } from '../src/quest/quest-runtime.js';
 import { createAttendanceClient } from '../src/attendance/attendance-client.js';
@@ -206,4 +206,35 @@ test('UI 24 and individual overrides survive a hub round trip without unrelated 
       getElementById:()=>null,querySelectorAll:()=>[play]},'phone');
     assert.equal(play.href,'/campus/?lobby=1&'+expected);
   }
+});
+
+test('walk HUD accepts mouse-only clicks without reviving a cancelled or changed destination',async()=>{
+  const {createFakeDocument}=await import('./support/fake-dom.mjs');
+  const doc=createFakeDocument(), root=doc.createElement('div');
+  doc.documentElement={dataset:{campusWalk:'1'}};
+  let button, goal=route, starts=0;
+  root.before=el=>{button=el;};
+  root.toggleAttribute=()=>{};
+  doc.getElementById=()=>root;
+  const hud=createWalkHud({doc,navigation:{getSnapshot:()=>goal},autoMove:{snapshot:()=>({})},
+    canMove:()=>true,canAct:()=>true,start:()=>starts++});
+  hud.sync();
+  const activate=()=>{
+    button.dispatch('mousedown',{button:0});
+    button.dispatch('mouseup');
+    button.dispatch('click',{detail:1});
+  };
+  activate();
+  assert.equal(starts,1);
+  button.dispatch('pointerdown');
+  button.dispatch('pointercancel');
+  activate();
+  button.dispatch('pointerdown');
+  goal={...route,destination:{...destination,id:'poi:poi.inkyung-pond'}};
+  hud.sync();
+  activate();
+  assert.equal(starts,1);
+  button.dispatch('pointerdown'); activate();
+  button.click();
+  assert.equal(starts,3);
 });
