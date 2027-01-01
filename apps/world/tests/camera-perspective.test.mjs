@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOUSE_DRAG_LOOK, OrbitCameraController, POINTER_LOCK_LOOK } from '../src/orbit-camera-controller.js';
+import { CAMPUS_BALLOON_ID } from '../src/mounts/campus-balloon-world.js';
+import { CAMPUS_BIKE_ID } from '../src/mounts/campus-bike-world.js';
+import { CAMPUS_HELICOPTER_ID } from '../src/mounts/campus-helicopter-world.js';
+import { CAMPUS_KART_ID } from '../src/mounts/campus-kart-world.js';
+import { CAMPUS_KICKBOARD_ID } from '../src/mounts/campus-kickboard-world.js';
+import { CAMPUS_BASKET_BIKE_ID, CAMPUS_CAR_ID, CAMPUS_SCOOTER_ID, CAMPUS_SKATEBOARD_ID } from '../src/mounts/campus-rides-world.js';
+import { DUCK_BOAT_ID } from '../src/mounts/duck-boat-world.js';
 
 function fixture({ canUseGameplayShortcut = () => true } = {}) {
   const events = new Map(), keys = new Map();
@@ -183,6 +190,20 @@ test('Annyongi frames the compact mascot without changing other flight cameras o
   orbit.apply({x:0,y:3,z:-98});assert.equal(orbit.target.y,5.1);
   orbit.setMounted(false);globalThis.document.body.dataset.mountId='annyongi';orbit.setMounted(true);assert.equal(orbit.distance,7.4*1.4);
   orbit.togglePerspective();orbit.apply({x:0,y:3,z:-98},1);assert.equal(camera.position[1],4);
+});
+
+test('small rides keep the walking camera; the larger ones step back', () => {
+  for (const id of [CAMPUS_BIKE_ID, CAMPUS_KICKBOARD_ID, CAMPUS_SCOOTER_ID, CAMPUS_SKATEBOARD_ID, CAMPUS_BASKET_BIKE_ID]) {
+    const { orbit } = fixture(); globalThis.document.body = { dataset: { mountId: id } };
+    orbit.zoom(1.2); const chosen = orbit.distance;
+    orbit.setMounted(true);
+    assert.equal(orbit.distance, chosen, id); assert.deepEqual(orbit.zoomLimits, { initial: 3.5, min: 1.5, max: 7 }, id);
+    orbit.setMounted(false); assert.equal(orbit.distance, chosen, id);
+  }
+  for (const id of [CAMPUS_KART_ID, CAMPUS_CAR_ID, DUCK_BOAT_ID, CAMPUS_BALLOON_ID, CAMPUS_HELICOPTER_ID]) {
+    const { orbit } = fixture(); globalThis.document.body = { dataset: { mountId: id } };
+    orbit.setMounted(true); assert.equal(orbit.distance, Math.hypot(7.3, 18.5), id);
+  }
 });
 
 test('Annyongi portrait framing adds bounded wing room, keeps zoom memory and restores walking', () => {

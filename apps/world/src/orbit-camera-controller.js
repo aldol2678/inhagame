@@ -3,6 +3,8 @@ import {WALK_SHAPE} from './player-dimensions.js';
 import { cameraSafeFraction } from "./world-collision.js";
 import { WINTER_SLED_ID } from "./mounts/mount-kinds.js";
 import { CAMPUS_BIKE_ID } from "./mounts/campus-bike-world.js";
+import { CAMPUS_KICKBOARD_ID } from "./mounts/campus-kickboard-world.js";
+import { CAMPUS_BASKET_BIKE_ID, CAMPUS_SCOOTER_ID, CAMPUS_SKATEBOARD_ID } from "./mounts/campus-rides-world.js";
 import { inMainGateCameraArea } from './main-gate-camera-collision.js';
 
 const WALK = { initial: 3.5, min: 1.5, max: 7 };
@@ -16,9 +18,12 @@ export const MOUSE_DRAG_LOOK = Object.freeze({ yaw: 0.006, pitch: 0.005 });
 export const MOUSE_SENSITIVITY_LIMITS = Object.freeze({ min: 0.5, max: 2 });
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+// Rides about as large as their rider keep the camera and the zoom of walking.
+const WALKING_CAMERA_MOUNTS = new Set([CAMPUS_BIKE_ID, CAMPUS_KICKBOARD_ID, CAMPUS_SCOOTER_ID, CAMPUS_SKATEBOARD_ID,
+  CAMPUS_BASKET_BIKE_ID, WINTER_SLED_ID]);
+
 function flightMount() {
-  const id = typeof document !== "undefined" && document.body?.dataset?.mountId;
-  return id !== CAMPUS_BIKE_ID && id !== WINTER_SLED_ID;
+  return !WALKING_CAMERA_MOUNTS.has(typeof document !== "undefined" && document.body?.dataset?.mountId);
 }
 
 export class OrbitCameraController {
