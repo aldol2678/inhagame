@@ -67,10 +67,11 @@ function makeLabel(name, role) {
 export function createBiryongVillageNpcRuntime({
   app, root, player, camera,
   getActive = () => true,
-  clock = createNpcWorldClock()
+  clock: sharedClock = null
 } = {}) {
   if (!app || !root || !player || !camera?.camera) throw new TypeError("Biryong NPC runtime dependencies required");
 
+  const clock = sharedClock ?? createNpcWorldClock();
   const navigator = createBiryongVillageNpcNavigator();
   const destinations = Object.fromEntries(Object.entries(BIRYONG_VILLAGE_NPC_DESTINATIONS)
     .map(([key, value]) => [key, { ...value, position: { ...value.position } }]));
@@ -213,7 +214,9 @@ export function createBiryongVillageNpcRuntime({
     }
   }
 
-  void clock.sync().then(() => syncPeriod());
+  // Ask only when due: a clock that already has its answer needs no second question here.
+  clock.refreshIfDue();
+  syncPeriod();
   app.on("update", update);
   app.on("postrender", drawNameplates);
 
@@ -301,7 +304,7 @@ export function createBiryongVillageNpcRuntime({
       disposed = true;
       app.off("update", update);
       app.off("postrender", drawNameplates);
-      clock.dispose();
+      if (!sharedClock) clock.dispose();
       for (const actor of actors) {
         actor.visual.avatar.destroy();
         actor.label.remove();

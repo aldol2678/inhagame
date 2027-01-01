@@ -198,9 +198,9 @@ export function createNpcNavigator(batch, { additionalAnchors = [] } = {}) {
         const next = nz * width + nx;
         if (!openCells[next] || closed[next]) continue;
         if (dx && dz && (!openCells[z * width + nx] || !openCells[nz * width + x])) continue;
-        if (!segmentSafe(cellPoint(current), cellPoint(next))) continue;
         const candidate = score[current] + cellSize * (dx && dz ? Math.SQRT2 : 1);
         if (candidate >= score[next]) continue;
+        if (!segmentSafe(cellPoint(current), cellPoint(next))) continue;
         score[next] = candidate;
         previous[next] = current;
         push(next, candidate + pointDistance(cellPoint(next), cellPoint(goal)));

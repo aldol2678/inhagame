@@ -23,10 +23,20 @@ export function polygonOverlap(x,z,polygon,radius=0) {
   if(!Array.isArray(polygon)||Object.getPrototypeOf(polygon)!==Array.prototype)return overlapViaEdges(x,z,polygon,radius);
   // Validate the whole footprint before early exits. Unusual geometry uses
   // the old path (including its errors). Coordinates may change between calls.
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
   for(let i=0;i<polygon.length;i++){
     const p=polygon[i];
     if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return overlapViaEdges(x,z,polygon,radius);
+    if(p.x<minX)minX=p.x;
+    if(p.x>maxX)maxX=p.x;
+    if(p.z<minZ)minZ=p.z;
+    if(p.z>maxZ)maxZ=p.z;
   }
+  // Nearly every call asks about a footprint far away: beyond its bounds grown by the
+  // radius it is never inside and no edge is within reach. The margin is far above any
+  // rounding of campus coordinates, so contact itself is still decided by the edges below.
+  const reach=Math.max(0,radius)+1e-6;
+  if(x<minX-reach||x>maxX+reach||z<minZ-reach||z>maxZ+reach)return false;
   let inside=false;
   for(let i=0;i<polygon.length;i++){
     const a=polygon[i],b=polygon[(i+1)%polygon.length];

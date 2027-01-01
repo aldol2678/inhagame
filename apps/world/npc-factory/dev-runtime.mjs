@@ -166,6 +166,21 @@ function addPanel(production = false, externalContextAction = false) {
   if (!production) document.getElementById('tour').hidden = true;
   return panel;
 }
+// Gives way to the browser between the steps of a long start. Behind the lobby it does so after every step,
+// and START answers at once. Whoever entered already is waiting for the people: for them the steps go on for as
+// long as the browser needed for the rest when it last had its turn, but no longer than fills the quarter of a
+// second the arrival shot counts of one frame (cinematic-director.js), or 50 ms where the rest alone fills it.
+// The people, and the stall when they are first drawn, then come within the shot wherever there is time for that.
+export function createStartupPace(held, { now = () => performance.now(), turn = () => new Promise(resolve => setTimeout(resolve, 0)) } = {}) {
+  let sliceEnds = 0;
+  return () => {
+    if (held()) return turn();
+    const from = now();
+    if (from < sliceEnds) return null;
+    return turn().then(() => { const back = now(), rest = back - from; sliceEnds = back + Math.min(rest, Math.max(50, 250 - rest)); });
+  };
+}
+
 export async function createNpcDevRuntime({ app, campusRoot, player, orbit, production = false, aiPilot = false,
   sharedSchedulePreview = false, worldClock = null, studentCenterVendors = false,
   sharedAuthorityEnabled = false, sharedAuthorityEndpoint = '/api/npc-shared-state',
@@ -224,9 +239,12 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
   const rosterById = new Map(roster.npcs.map(entry => [entry.npc_id, entry]));
   const socialGraph = createPersistentNpcSocialGraph(batch, roster, hash, browserStorage);
   // Behind the lobby, build the one-time NPC anchor tables period by period so no single task
-  // holds the main thread long enough to delay the START tap.
-  const yieldWhileHeld = () => isSimulationHeld() ? new Promise(resolve => setTimeout(resolve, 0)) : null;
-  if (isSimulationHeld()) for (const period of PERIODS) { snapshotForPeriod(batch, period); await yieldWhileHeld(); }
+  // holds the main thread long enough to delay the START tap. Whoever taps START before this
+  // runtime is here, or visits without a lobby, already walks: the public world starts its
+  // people in slices then, too, instead of in one stall of a second and more.
+  const startsInSlices = () => production || isSimulationHeld();
+  const pace = createStartupPace(isSimulationHeld), yieldWhileStarting = () => startsInSlices() ? pace() : null;
+  if (startsInSlices()) for (const period of PERIODS) { snapshotForPeriod(batch, period); await yieldWhileStarting(); }
   const first = snapshotForPeriod(batch, sharedFrameNow === null ? PULSE_PERIODS[0] : worldScheduleAt(sharedFrameNow).period);
   const canonicalNavigator = createNpcNavigator(batch);
   const navigator = createRecastRuntimeShadowNavigator(canonicalNavigator, { enabled: recastRuntimeShadowEnabled });
@@ -236,9 +254,9 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
       if (!event.persisted) navigator.recastRuntimeShadow.destroy();
     });
   }
-  await yieldWhileHeld();
+  await yieldWhileStarting();
   const purposefulRoster = createPurposefulRoster(batch, navigator);
-  await yieldWhileHeld();
+  await yieldWhileStarting();
   if (worldClock) bindSharedSchedule(purposefulRoster, navigator, () => sharedFrameNow);
   let meetingGroups = null;
   if (worldClock) {
@@ -246,7 +264,7 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
     const seed = seedSharedMeetingGroups({ batch, profiles: roster });
     for (let step = seed.next(); ; step = seed.next()) {
       if (step.done) { meetingGroups = step.value.filter(group => !group.memberNpcIds.some(assignedVendor)); break; }
-      await yieldWhileHeld();
+      await yieldWhileStarting();
     }
   }
   const sharedMeetings = worldClock ? createSharedMeetings({ batch, profiles: roster,
@@ -1537,8 +1555,11 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
       : '근처에 NPC가 없습니다.';
   }
 
-  if (isSimulationHeld()) for (const id of purposefulRoster.keys()) startupDeferred.add(id);
+  if (startsInSlices()) for (const id of purposefulRoster.keys()) startupDeferred.add(id);
   applySnapshot(first, true);
+  // Behind the lobby the people wait for START. Whoever walks already gets them now, still in slices, and
+  // this runtime is handed over when they all stand there: to a walking visitor READY has always meant that.
+  while (production && !isSimulationHeld() && !stepStartup()) await yieldWhileStarting();
   if (!production) focusSelected();
   drawStatus();
   app.on('update', update);

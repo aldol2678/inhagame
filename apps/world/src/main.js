@@ -362,6 +362,13 @@ const assetProductionCanary = createProductionAssetCanary({
 const assetCanaryTelemetry = createAssetCanaryTelemetry();
 if (assetProductionCanary.selected) assetCanaryTelemetry.selected();
 
+// The village people live by the shared clock below. A preview host has none, because its sky is
+// set by hand, so they keep one of their own there. Ask it before the long part of the start: an
+// answer that has to wait behind that part counts as late, and the clock would ask again in the
+// first steps of the visit.
+const previewVillageClock = previewHost ? createNpcWorldClock() : null;
+if (previewVillageClock) await previewVillageClock.sync();
+
 worldLoading?.setPhase("WORLD");
 
 window.addEventListener("resize", () => app.resizeCanvas());
@@ -1687,6 +1694,7 @@ biryongVillageNpcs = createBiryongVillageNpcRuntime({
   root: biryongRealmScene.root,
   player,
   camera,
+  clock: worldClock ?? previewVillageClock,
   getActive: () => biryongRealm?.inBiryong === true
 });
 biryongVillageDialogue = createBiryongVillageDialogueRuntime({

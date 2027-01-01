@@ -76,6 +76,25 @@ test('preset switches reconcile incrementally without rebuilding near handles or
   assert.ok(renderer.destroyed.length>0,'short range actually releases distant dynamic handles');
 });
 
+test('the saved distance is laid out at once before anything stands, and paced ever after',()=>{
+  const position={x:49,z:-5};
+  for(const preset of Object.values(presets)){
+    const {renderer,stream,settle}=fixture();
+    stream.setPolicy(preset);                 // the boot applies the saved setting first ...
+    assert.equal(renderer.created.length,0);
+    stream.update(1,position);                // ... and then places the campus behind the loading screen
+    assert.equal(stream.pending.length,0,'the first picture waits for no further frame');
+    const placed=stream.snapshot(),created=renderer.created.length;
+    settle(position);
+    assert.deepEqual(stream.snapshot(),placed,'the same campus as placed chunk by chunk');
+    assert.equal(renderer.created.length,created);
+    const other=preset===presets.MAX?presets.SHORT:presets.MAX;
+    stream.setPolicy(other);
+    stream.update(1/60,position);
+    assert.ok(stream.pending.length>0,'a change during play still takes one frame per chunk');
+  }
+});
+
 test('MAX keeps distant campus vista from all corners without enabling every detail',()=>{
   const {stream,renderer,settle}=fixture(),b=FACILITY_BOUNDS;
   stream.setPolicy(presets.MAX);

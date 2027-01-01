@@ -74,8 +74,17 @@ export const POND_TRUNK_COLLIDERS = Object.freeze([
   ...pondSeatTrees().map(({center,index}) => pondTrunkCollider(center,true,index)),
   ...pondBankTrees().map((center,index) => pondTrunkCollider(center,false,index))
 ]);
+// All trunks stand around the pond, but the whole campus asks: the same test as for each
+// trunk below, once for all of them.
+const TRUNKS=POND_TRUNK_COLLIDERS.reduce((all,{center,radius})=>({
+  minX:Math.min(all.minX,center.x),maxX:Math.max(all.maxX,center.x),
+  minZ:Math.min(all.minZ,center.z),maxZ:Math.max(all.maxZ,center.z),radius:Math.max(all.radius,radius)
+}),{minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity,radius:0});
 // Use continuous segment distance so even short grazing crossings are rejected.
 export function hitsPondTrunk(from, to = from, clearance = 0) {
+  const reachOfAll=TRUNKS.radius+clearance;
+  if(TRUNKS.maxX<Math.min(from.x,to.x)-reachOfAll || TRUNKS.minX>Math.max(from.x,to.x)+reachOfAll ||
+     TRUNKS.maxZ<Math.min(from.z,to.z)-reachOfAll || TRUNKS.minZ>Math.max(from.z,to.z)+reachOfAll) return false;
   const dx=to.x-from.x, dz=to.z-from.z, lengthSq=dx*dx+dz*dz;
   return POND_TRUNK_COLLIDERS.some(({center,radius}) => {
     const reach=radius+clearance;
