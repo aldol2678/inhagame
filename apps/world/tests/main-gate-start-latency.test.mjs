@@ -202,7 +202,9 @@ test("whoever walks before the people are there gets them in the same slices, no
   assert.match(runtime, /const startsInSlices = \(\) => production \|\| isSimulationHeld\(\);/);
   assert.match(runtime, /if \(startsInSlices\(\)\) for \(const id of purposefulRoster\.keys\(\)\) startupDeferred\.add\(id\);\n\s+applySnapshot\(first, true\);/,
     "nobody's way is computed before the first frame with the people");
-  assert.equal(runtime.match(/await yieldWhileStarting\(\);/g).length, 4, "the one-time tables are made one per task");
+  assert.match(runtime, /applySnapshot\(first, true\);\n(?:\s+\/\/.*\n)+\s+while \(production && !isSimulationHeld\(\) && !stepStartup\(\)\) await yieldWhileStarting\(\);/,
+    "READY still tells that everyone stands there");
+  assert.equal(runtime.match(/await yieldWhileStarting\(\);/g).length, 5, "the one-time tables are made one per task, and so are the ways");
 });
 
 test("NPC dwell bounds prefilter is exactly equivalent to the full polygon check", () => {

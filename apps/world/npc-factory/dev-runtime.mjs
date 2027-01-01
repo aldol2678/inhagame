@@ -1542,6 +1542,9 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
 
   if (startsInSlices()) for (const id of purposefulRoster.keys()) startupDeferred.add(id);
   applySnapshot(first, true);
+  // Behind the lobby the people wait for START. Whoever walks already gets them now, still in slices, and
+  // this runtime is handed over when they all stand there: to a walking visitor READY has always meant that.
+  while (production && !isSimulationHeld() && !stepStartup()) await yieldWhileStarting();
   if (!production) focusSelected();
   drawStatus();
   app.on('update', update);
