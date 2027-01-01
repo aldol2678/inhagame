@@ -1264,7 +1264,7 @@
     "src/reality-adapter.js": "dba88e7a9390a489444ca18237a2ea9ad03dddc87804dfc407d79bc052efbcad",
     "src/regions/world-region-registry.js": "6b7ee0a235d80788b41be276c5578803adecdc1de3111150f6e4b62c89ed8be9",
     "src/render-chunk-registry.js": "f76bf1c4c1c3dc914097676b197d45300d1bfb09629244f28e569623d9f81290",
-    "src/render-chunk-streaming.js": "87dfde73143bf237d890fe83f0e1774bd00dfe7a4897aafb7ff463200ce54299",
+    "src/render-chunk-streaming.js": "f6ff6af18a4a229554605deba92b63687aee417d6bdbf269171efe6bfdbd9ba3",
     "src/road-pole-clearance.js": "22ed2e98cdc3e769e28f387d4b52adadd549412467e9fd80af01899f44da42b3",
     "src/roadview-details.js": "4e8dbe9cdba3fe51d998ef3a7f33939fd99704a0254aea434492749a128153b6",
     "src/roadview-layout.js": "6e6573c967ba1dc18e3bc9839a7968121eb50dd65e3b06916b22a1c7c5d48990",

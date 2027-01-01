@@ -24,7 +24,9 @@ export class RenderChunkStreaming {
     this.policy=policy;
     this.renderer.setViewPolicy?.(policy);
     // Keep live handles. Reconcile only differences, at most one chunk per frame.
-    this.policyDirty=true;this.pending=[];this.elapsedMs=this.intervalMs;
+    // Before the first placement there is nothing to keep smooth: the boot sets the saved
+    // distance first, and the loading screen would wait one drawn frame for every chunk.
+    this.policyDirty=this.metrics.evaluations>0;this.pending=[];this.elapsedMs=this.intervalMs;
   }
   update(dt,position,interestPoints=[]) {
     const supplemental=Array.isArray(interestPoints)
