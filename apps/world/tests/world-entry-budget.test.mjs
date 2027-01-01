@@ -53,8 +53,8 @@ const weather = { getRainIntensity: () => 0, getArtificialLightFactor: () => 0, 
 const entity = (name, component, data) => { const made = new pc.Entity(name); if (component) made.addComponent(component, data); app.root.addChild(made); return made; };
 
 test('before the world begins a visitor fetches no more than today', () => {
-  const read = path => readFileSync(world + path.replace(/^\//, ''), 'utf8'), steps = campusModules(read('campus/index.html'), read);
-  const files = steps.flat().map(name => name === 'playcanvas' ? ENGINE : name.replace(/^\/|\?.*$/g, ''));
+  const read = path => readFileSync(world + path.replace(/^\//, ''), 'utf8'), scripts = campusModules(read('campus/index.html'), read);
+  const files = scripts.flat().map(name => name === 'playcanvas' ? ENGINE : name.replace(/^\/|\?.*$/g, ''));
   assert.ok(files.includes('src/main.js') && files.includes(ENGINE), 'the page still begins with the world and its engine');
   const sizes = files.map(file => [file, brotliCompressSync(readFileSync(world + file), { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }).length / 1024]).sort((a, b) => b[1] - a[1]);
   const kilobytes = sizes.reduce((sum, [, size]) => sum + size, 0), largest = sizes.slice(0, 8).map(([file, size]) => `${Math.round(size)} ${file}`).join(', ');

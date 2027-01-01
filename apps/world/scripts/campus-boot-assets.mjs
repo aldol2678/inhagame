@@ -40,39 +40,47 @@ export function campusBootAssets(html) {
 const IMPORT = /(?:^|[;\n}])\s*(?:import|export)\s*(?:[\w*\s{},$]*?\s*from\s*)?["']([^"']+)["']/g;
 
 /**
- * All modules the campus page starts with, step by step as a browser finds them: first those the page
- * names itself, then what these import, and so on. Every one is given by the name its import map knows.
- * `read` answers with the text of a path.
+ * All modules the campus page starts with, in the order it needs them: for each script of the page, as
+ * they run one after another, the script itself and then what it imports, step by step as a browser finds
+ * it. So the lobby never waits for the world, and when the world's entry fails the visitor hears of it at
+ * once. Every module is given once, by the name its import map knows. `read` answers with the text of a path.
  */
 export function campusModules(html, read) {
   const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
-  const address = name => imports[name] ?? name, known = new Set(), steps = [];
-  let step = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\s(?:data-)?src="([^"]+)"/g)].map(([, url]) => url);
-  while (step.length) {
-    steps.push(step);
-    for (const name of step) known.add(address(name));
-    const next = new Map();
-    for (const name of step) {
-      if (name === 'playcanvas') continue;                     // the engine is one file
-      const path = address(name).replace(/[?#].*$/, '');
-      for (const [, asked] of read(path).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(IMPORT)) {
-        const found = asked.startsWith('.') ? posix.join(posix.dirname(path), asked) : asked;
-        if (!known.has(address(found))) next.set(address(found), found);
+  const address = name => imports[name] ?? name;
+  const scripts = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\s(?:data-)?src="([^"]+)"/g)].map(([, url]) => url);
+  const known = new Set(scripts.map(address));
+  return scripts.map(script => {
+    const names = [];
+    for (let step = [script]; step.length;) {
+      names.push(...step);
+      const next = new Map();
+      for (const name of step) {
+        if (name === 'playcanvas') continue;                   // the engine is one file
+        const path = address(name).replace(/[?#].*$/, '');
+        for (const [, asked] of read(path).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(IMPORT)) {
+          const found = asked.startsWith('.') ? posix.join(posix.dirname(path), asked) : asked;
+          if (!known.has(address(found))) next.set(address(found), found);
+        }
       }
+      step = [...next.values()];
+      for (const name of step) known.add(address(name));
     }
-    step = [...next.values()];
-  }
-  return steps;
+    return names;
+  });
 }
 
 /**
  * The build writes this into the public page, so it may use nothing from outside. A browser finds the
  * modules one import after another, and every step costs a round trip; here it hears of all of them at
  * once, as soon as the two pictures of the loading screen are there. It only fetches them: what runs,
- * and when, is still decided by the imports. Where this is not understood they are found as ever.
+ * and when, is still decided by the imports. Only Chrome and its relatives do so. WebKit gives what was
+ * asked for ahead to the next page, too, without a word to the server, so that loading the page again
+ * after an error would meet the same broken module. There, and everywhere else, they are found as ever.
  */
 export function askForModules(names) {
   try {
+    if (!navigator.vendor.startsWith('Google')) return;
     const { imports } = JSON.parse(document.querySelector('script[type="importmap"]').textContent);
     const pictures = new Set(), watch = new PerformanceObserver(list => {
       for (const { name } of list.getEntries()) if (/\/lobby\/loading-[\w-]+\.webp/.test(name)) pictures.add(name);

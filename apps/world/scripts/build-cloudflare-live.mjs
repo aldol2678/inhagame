@@ -108,9 +108,9 @@ try {
   for (const path of geometry) requireGeometry(join(stage, path.slice(1)));
   rmSync(packages, { recursive: true });
 
-  // The page names every module the campus starts with. Its tags ask for the first ones themselves, all but the entry.
-  const [tags, ...found] = campusModules(html, path => readFileSync(join(stage, path), 'utf8'));
-  const modules = [...tags.filter(name => name.startsWith('/src/main.js?v=')), ...found.flat()];
+  // The page names every module the campus starts with. Its tags ask for their own scripts, all but the entry.
+  const modules = campusModules(html, path => readFileSync(join(stage, path), 'utf8'))
+    .flatMap(([script, ...found]) => script.startsWith('/src/main.js?v=') ? [script, ...found] : found);
   for (const name of modules) assert.ok(files.includes((name === 'playcanvas' ? engine : name).slice(1).replace(/\?.*$/, '')), 'Missing campus module: ' + name);
   const shell = '<script type="module" src="/src/lobby/lobby-shell.js"></script>';
   assert.equal(html.split(shell).length, 2, 'Expected one campus reference to src/lobby/lobby-shell.js');
