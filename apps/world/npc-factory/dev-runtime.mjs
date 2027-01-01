@@ -167,16 +167,17 @@ function addPanel(production = false, externalContextAction = false) {
   return panel;
 }
 // Gives way to the browser between the steps of a long start. Behind the lobby it does so after every step,
-// and START answers at once. Whoever walks already is waiting for the people: for them the steps go on for as
-// long as the browser needed for the rest when it last had its turn, 50 ms at most. Where a frame takes long,
-// a few milliseconds in each would bring the people seconds later and make the walk no smoother.
+// and START answers at once. Whoever entered already is waiting for the people: for them the steps go on for as
+// long as the browser needed for the rest when it last had its turn, but no longer than fills the quarter of a
+// second the arrival shot counts of one frame (cinematic-director.js), or 50 ms where the rest alone fills it.
+// The people, and the stall when they are first drawn, then come within the shot wherever there is time for that.
 export function createStartupPace(held, { now = () => performance.now(), turn = () => new Promise(resolve => setTimeout(resolve, 0)) } = {}) {
   let sliceEnds = 0;
   return () => {
     if (held()) return turn();
     const from = now();
     if (from < sliceEnds) return null;
-    return turn().then(() => { const back = now(); sliceEnds = back + Math.min(50, back - from); });
+    return turn().then(() => { const back = now(), rest = back - from; sliceEnds = back + Math.min(rest, Math.max(50, 250 - rest)); });
   };
 }
 

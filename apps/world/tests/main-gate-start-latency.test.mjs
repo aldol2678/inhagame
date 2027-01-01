@@ -219,13 +219,16 @@ test("the slices of the people's start leave the browser its time, and take no l
     return { turns, longest, took: clock - 1000 };
   };
   assert.deepEqual(await start(16, true), { turns: 300, longest: 1, took: 300 + 300 * 16 }, "behind the lobby START is answered after every step");
-  for (const rest of [1, 4, 16, 50]) {
+  for (const rest of [1, 4, 16, 50, 125]) {
     const { longest, took } = await start(rest, false);
     assert.ok(longest <= rest, `with ${rest} ms for the rest no slice is longer: ${longest}`);
     assert.ok(took <= 650 + rest, `with ${rest} ms for the rest the people are there after twice the work: ${took}`);
   }
-  const slow = await start(110, false);
-  assert.ok(slow.longest <= 50 && slow.turns <= 7, "where a frame takes long there are few slices, and none is a long task");
+  for (const rest of [150, 200, 300]) {
+    const { longest, turns } = await start(rest, false);
+    assert.ok(longest <= Math.max(50, 250 - rest), `a frame of ${rest} ms is filled up to 250 ms or stretched by 50: ${longest}`);
+    assert.ok(turns <= 7, `a frame of ${rest} ms does enough of the work: ${turns}`);
+  }
 });
 
 test("NPC dwell bounds prefilter is exactly equivalent to the full polygon check", () => {
