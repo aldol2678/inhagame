@@ -202,9 +202,17 @@ export function waitForWorldRender({
     let timeout;
     const abortError = () => Object.assign(new Error("World boot cancelled"), { name: "AbortError", code: "BOOT_CANCELLED" });
     const onAbort = () => finish(abortError());
+    // Every picture drawn while the graphics queue is drained is one more the next upload has to
+    // wait for, and the opaque loader hides them all. The world itself goes on; only its drawing
+    // waits. Both flags are put back in the same frame: the quality settings write them, too.
+    let kept = null;
+    const skipPicture = () => { kept = [app.autoRender, app.renderNextFrame]; app.autoRender = app.renderNextFrame = false; };
+    const putBack = () => { if (kept) [app.autoRender, app.renderNextFrame] = kept; kept = null; };
+    const drawAgain = () => { app.off("framerender", skipPicture); app.off("frameend", putBack); putBack(); };
     const cleanup = () => {
       timers.clearTimeout(timeout);
       app.off("postrender", onRender);
+      drawAgain();
       signal?.removeEventListener("abort", onAbort);
       if (paintFrame !== undefined) cancelFrame?.(paintFrame);
     };
@@ -225,9 +233,12 @@ export function waitForWorldRender({
         draining = true;
         Promise.resolve().then(async () => {
           if (settled) return;
+          app.on("framerender", skipPicture);
+          app.on("frameend", putBack);
           await app.graphicsDevice?.wgpu?.queue?.onSubmittedWorkDone?.();
           // Leave a browser paint opportunity while the opaque loader is still present.
           if (settled) return;
+          drawAgain();
           paintFrame = requestFrame(() => {
             if (settled) return;
             paintFrame = requestFrame(() => finish());

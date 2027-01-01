@@ -135,3 +135,67 @@ test('cancelling one of two render waiters leaves the other waiter intact', asyn
   assert.deepEqual(await next, { renderedFrames: 3 });
   assert.equal(app.listenerCount('postrender'), 0);
 });
+
+// One frame as PlayCanvas runs it: the drawing is decided between framerender and frameend.
+function engine() {
+  const app = new EventEmitter();
+  Object.assign(app, { autoRender: true, renderNextFrame: false, pictures: 0 });
+  app.frame = () => {
+    app.emit('update');
+    app.emit('framerender');
+    if (app.autoRender || app.renderNextFrame) { app.renderNextFrame = false; app.pictures++; app.emit('postrender'); }
+    app.emit('frameend');
+  };
+  app.listeners0 = () => ['framerender', 'postrender', 'frameend'].map(name => app.listenerCount(name));
+  return app;
+}
+
+test('no further picture is queued behind the loader while the graphics queue drains', async () => {
+  const app = engine(), paints = [];
+  let gpuDone;
+  app.graphicsDevice = { wgpu: { queue: { onSubmittedWorkDone: () => new Promise(resolve => { gpuDone = resolve; }) } } };
+  // The quality settings write this flag in every update, so it must be skipped frame by frame.
+  let updates = 0;
+  app.on('update', () => { updates++; app.autoRender = true; });
+  const pending = waitForWorldRender({ app, requestFrame: callback => paints.push(callback) });
+  await Promise.resolve();
+  for (let i = 0; i < 3; i++) app.frame();
+  await Promise.resolve();
+  for (let i = 0; i < 200; i++) { app.frame(); assert.equal(app.autoRender, true, 'the flag is back after the frame'); }
+  assert.equal(app.pictures, 3, 'only the counted pictures are in the queue');
+  assert.equal(updates, 203, 'the world itself goes on');
+  assert.equal(paints.length, 0);
+  gpuDone();
+  await Promise.resolve();
+  app.frame();
+  assert.equal(app.pictures, 4, 'pictures go on before the loader may leave');
+  paints.shift()(); paints.shift()();
+  assert.deepEqual(await pending, { renderedFrames: 3 });
+  assert.deepEqual(app.listeners0(), [0, 0, 0]);
+});
+
+for (const end of ['timeout', 'abort', 'device lost']) {
+  test(`drawing goes on and nothing stays behind when the drain ends by ${end}`, async () => {
+    const app = engine(), controller = new AbortController();
+    let deadline, lose;
+    app.graphicsDevice = { wgpu: { queue: { onSubmittedWorkDone: () => new Promise((_, reject) => { lose = reject; }) } } };
+    const timers = { setTimeout(callback) { deadline = callback; return 1; }, clearTimeout() {} };
+    const ended = assert.rejects(waitForWorldRender({ app, signal: controller.signal, timers, requestFrame: () => 1 }));
+    await Promise.resolve();
+    for (let i = 0; i < 3; i++) app.frame();
+    await Promise.resolve();
+    // A capped frame rate draws by request; a request made during the drain is not lost.
+    app.autoRender = false;
+    app.renderNextFrame = true;
+    app.frame();
+    assert.equal(app.pictures, 3);
+    // The end may come in the middle of a frame, after the drawing was put off.
+    app.once('framerender', () => { if (end === 'timeout') deadline(); else if (end === 'abort') controller.abort(); else lose(Error('device lost')); });
+    app.emit('framerender');
+    await ended;
+    assert.deepEqual([app.autoRender, app.renderNextFrame], [false, true]);
+    assert.deepEqual(app.listeners0(), [0, 0, 0]);
+    app.frame();
+    assert.equal(app.pictures, 4);
+  });
+}
