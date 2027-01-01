@@ -17,18 +17,28 @@ const ORDER = [LIFE_QUEST.ROOM, LIFE_QUEST.CLUB, TRACK_DAILY];
 
 export function createSeniorView({ store, createId, inReach = () => true, onDone = () => {}, otherGuidance = () => false, setTimer = setTimeout }) {
   // `asked` is one question on the screen: its key and what it was about. Pressing it twice is one answer.
-  let asked = null, confirming = false, picked = null, resting = false, accepted = null;
+  let asked = null, confirming = false, picked = null, resting = null, accepted = null;
 
   const topic = () => ORDER.find(id => statusOf(store.state, id, store.now()) !== REPORTED) ?? TRACK_DAILY;
   const frames = state => state.placements.filter(piece => piece.itemId === LIFE_ITEM.FRAME);
-  function forget() { asked = null; confirming = false; picked = null; accepted = null; }
+  function cancelHandover() { asked = null; confirming = false; resting = null; }
+  function forget() { cancelHandover(); picked = null; accepted = null; }
   /** The same question keeps its key as long as it stands there; another one gets a new key. */
   function question(kind, about) {
     const print = JSON.stringify([kind, about]);
     if (asked?.print !== print) asked = { print, request: Object.freeze({ requestId: createId(), ...about }) };
     return asked.request;
   }
-  function rest(refresh) { resting = true; setTimer(() => { resting = false; refresh(); }, SETTLE_MS); }
+  function rest(refresh) {
+    // Cancel, blur or closing and reopening can leave an older timer in flight.
+    const token = {};
+    resting = token;
+    setTimer(() => {
+      if (resting !== token) return;
+      resting = null;
+      refresh();
+    }, SETTLE_MS);
+  }
   /** Runs one confirmed press: here, now, and only if it still is the question on the screen. */
   function answer(run, request, button, tools, done) {
     if (resting || !button.isConnected || asked?.request !== request) return;
@@ -78,18 +88,25 @@ export function createSeniorView({ store, createId, inReach = () => true, onDone
   return Object.freeze({
     title: `💬 ${LIFE_SENIOR.name}`,
     note: "생활 실습 의뢰예요. 진행과 보상은 이 기기에만 남아요.",
-    onOpen() { forget(); resting = false; store.observeDay(); },
+    onOpen() { forget(); store.observeDay(); },
     onClose: forget,
     /** Another window came in front: nothing half confirmed waits behind it. */
-    interrupt() { if (!confirming && !asked) return false; asked = null; confirming = false; return true; },
+    interrupt() {
+      if (!confirming && !asked) return false;
+      if (confirming) cancelHandover();
+      else asked = null;
+      return true;
+    },
     back(say) {
       if (!confirming) return false;
-      confirming = false; asked = null;
+      cancelHandover();
       say("");
       return true;
     },
     render({ el, button, refresh }) {
       const { state } = store, at = store.now(), id = topic(), errand = errandOf(state, id, at), { status } = errand;
+      // A refresh at midnight must not turn yesterday's choice into a new request.
+      if (picked && picked.day !== dayKey(at)) { picked = null; asked = null; }
       const line = el("p", "life-speech", accepted === id && status === ACTIVE ? "고마워! 다 되면 여기로 와서 알려 줘." : speech(id, status)), parts = [line];
       line.setAttribute("aria-live", "polite");
       if (status === "CLOCK_BACK") return [...parts, el("p", "life-need-hint", clockWords(state.rpg.daily.day))];
@@ -98,8 +115,12 @@ export function createSeniorView({ store, createId, inReach = () => true, onDone
         const list = el("div", "life-dailies");
         list.setAttribute("role", "group"); list.setAttribute("aria-label", "오늘의 부탁");
         for (const quest of DAILY_QUESTS) {
-          const card = button("life-recipe life-daily", null, () => { if (!card.isConnected) return; picked = quest.questId; refresh(); }, { key: `daily-${quest.questId}` }), words = el("span", "life-daily-words");
-          card.setAttribute("aria-pressed", String(picked === quest.questId));
+          const card = button("life-recipe life-daily", null, () => {
+            if (!card.isConnected) return;
+            picked = { questId: quest.questId, day: dayKey(at) };
+            refresh();
+          }, { key: `daily-${quest.questId}` }), words = el("span", "life-daily-words");
+          card.setAttribute("aria-pressed", String(picked?.questId === quest.questId));
           card.dataset.daily = quest.questId;
           words.append(el("strong", "", quest.name), el("small", "", quest.brief), el("small", "life-points", rewardWords(quest)));
           card.append(el("span", "life-recipe-icon", quest.icon), words);
@@ -124,7 +145,7 @@ export function createSeniorView({ store, createId, inReach = () => true, onDone
     actions(tools) {
       const { el, button, close, say } = tools, { state } = store, at = store.now(), id = topic(), status = statusOf(state, id, at), row = el("div", "life-senior-actions");
       const main = (text, onPress, key, disabled = false) => {
-        const press = button("shop-offer-buy life-confirm", text, () => { if (press.isConnected) onPress(press); }, { key, disabled: disabled || resting });
+        const press = button("shop-offer-buy life-confirm", text, () => { if (press.isConnected) onPress(press); }, { key, disabled: disabled || Boolean(resting) });
         press.dataset.first = "";
         return press;
       };
@@ -134,13 +155,23 @@ export function createSeniorView({ store, createId, inReach = () => true, onDone
         onDone({ type: "TRACK", text: otherGuidance() ? "지금 켜진 길 안내가 끝나면 의뢰 화살표가 나와요." : "왼쪽 위 목표가 이 의뢰를 따라가요." });
       }, "follow");
       if (status === OFFERED) {
-        const about = id === TRACK_DAILY ? { questId: picked, day: dayKey(at) } : { questId: id }, request = question("ACCEPT", about);
-        row.append(main(id !== TRACK_DAILY ? "의뢰 받기" : picked ? `‘${DAILY_BY_ID.get(picked).name}’ 받기` : "하나를 골라 주세요", press => accept(id, request, press, tools), "accept", id === TRACK_DAILY && !picked), later());
-      } else if (status === READY && id === LIFE_QUEST.CLUB && !confirming) row.append(main(`${LIFE_ITEM_BY_ID.get(LIFE_ITEM.FRAME).name} 건네기`, () => { confirming = true; asked = null; say(""); }, "hand"), later());
-      else if (status === READY) {
+        const about = id === TRACK_DAILY ? picked : { questId: id };
+        if (!about) row.append(main("하나를 골라 주세요", () => {}, "accept", true), later());
+        else {
+          const request = question("ACCEPT", about);
+          row.append(main(id === TRACK_DAILY ? `‘${DAILY_BY_ID.get(about.questId).name}’ 받기` : "의뢰 받기", press => accept(id, request, press, tools), "accept"), later());
+        }
+      } else if (status === READY && id === LIFE_QUEST.CLUB && !confirming) {
+        row.append(main(`${LIFE_ITEM_BY_ID.get(LIFE_ITEM.FRAME).name} 건네기`, () => {
+          confirming = true;
+          asked = null;
+          rest(tools.refresh);
+          say("");
+        }, "hand"), later());
+      } else if (status === READY) {
         const about = id === TRACK_DAILY ? { questId: state.rpg.daily.questId, day: state.rpg.daily.day } : { questId: id, acceptedAt: state.rpg.quests[id].acceptedAt }, request = question("REPORT", about);
         row.append(main(id === LIFE_QUEST.CLUB ? "네, 1개를 건넬게요" : id === LIFE_QUEST.ROOM ? "첫 전시 알리기" : "오늘의 부탁 알리기", press => report(id, request, press, tools), "report"),
-          id === LIFE_QUEST.CLUB ? button("life-take-back life-later", "취소", () => { confirming = false; asked = null; say("", "hand"); }, { key: "cancel" }) : later());
+          id === LIFE_QUEST.CLUB ? button("life-take-back life-later", "취소", () => { cancelHandover(); say("", "hand"); }, { key: "cancel" }) : later());
       } else if (status === ACTIVE && state.rpg.tracking !== id) {
         const making = id === LIFE_QUEST.CLUB && !state.rpg.quests.Q2.madeAt;
         row.append(making ? follow("액자 더 만들기 · 추적", () => store.chooseGoal(LIFE_GOAL.FRAME)) : follow("이 의뢰 추적하기"), later());

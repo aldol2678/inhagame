@@ -44,7 +44,7 @@ function desk({ rpg = {}, bag = {}, placements = [], cards = {}, milestones = {}
   } });
   store.subscribe(() => panel.render());
   const find = selector => page.doc.querySelector(selector), root = () => find('#life-loop-panel');
-  return { ...page, clock, store, panel, senior, growth, done, learned, where, find, focus, createId, rest: () => { for (const { run } of timers.splice(0)) run(); },
+  return { ...page, clock, store, panel, senior, growth, done, learned, where, find, focus, createId, nextTimer: () => timers.shift().run(), rest: () => { for (const { run } of timers.splice(0)) run(); },
     text: () => root().textContent, status: () => find('.life-panel-status')?.textContent, confirm: () => find('.life-confirm'),
     press: text => root().querySelectorAll('button').find(node => node.textContent.includes(text)).click(), focusOn: key => find(`[data-focus="${key}"]`), ids: () => n };
 }
@@ -155,15 +155,15 @@ test('handing over one frame takes a second, clear answer; leaving, another wind
   d.key('KeyF');
   assert.equal(d.senior.interrupt(), true); d.panel.render();
   assert.match(d.confirm().textContent, /탁상 액자 건네기/, 'who comes back from another window is asked again');
-  d.key('KeyF'); d.where.near = false; d.key('KeyF');
+  d.key('KeyF'); d.rest(); d.where.near = false; d.key('KeyF');
   assert.deepEqual([d.panel.view, held(d)], [null, [2, false, 2]], 'too far away');
-  d.where.near = true; d.panel.open('senior'); d.key('KeyF');
+  d.where.near = true; d.panel.open('senior'); d.key('KeyF'); d.rest();
   const button = d.confirm();
   button.click(); button.click(); d.key('KeyF');
   assert.deepEqual([held(d), d.done.filter(entry => entry.type === 'REPORT').length], [[1, true, 2], 1], 'one frame, once; the room keeps both pieces');
   assert.equal(d.store.state.postcardByPlacementId[framed.id], LIFE_POSTCARD_IDS[1]);
   // The frame left the bag while the question stood there.
-  d = ready(); d.key('KeyF');
+  d = ready(); d.key('KeyF'); d.rest();
   const stale = d.confirm();
   d.store.reset(); stale.click();
   assert.deepEqual([d.store.held(LIFE_ITEM.FRAME), d.store.state.rpg.quests.Q1.acceptedAt], [0, null]);
@@ -307,4 +307,44 @@ test('a gain that is wide with a new level keeps its whole width on the screen',
   assert.equal(doc.querySelector('.life-gain').style.left, 'clamp(max(var(--life-side), 158px), 386px, calc(100% - max(var(--life-side), 158px)))');
   marks.update(1.5); marks.update(.1);
   assert.equal(doc.querySelector('.life-mark').style.left, 'clamp(var(--life-side), 386px, calc(100% - var(--life-side)))', 'a name keeps its place');
+});
+
+test('an immediate second press cannot hand over a frame, even after cancelling and opening again', () => {
+  for (const byKey of [true, false]) {
+    const d = desk({ ...exhibited, bag: { [LIFE_ITEM.FRAME]: 1 }, rpg: { quests: Q(past, { acceptedAt: START - 1, madeAt: START - 1 }) } });
+    d.panel.open('senior');
+    const press = () => byKey ? d.key('KeyF') : d.confirm().click();
+    const before = d.store.state;
+    press(); press();
+    assert.equal(d.confirm().disabled, true);
+    assert.equal(d.store.state, before);
+    d.press('취소');
+    press();
+    d.nextTimer(); // the previous question's delay expires
+    press();
+    assert.equal(d.store.state, before);
+    d.nextTimer();
+    assert.equal(d.confirm().disabled, false);
+    press(); press();
+    assert.equal(d.store.held(LIFE_ITEM.FRAME), 0);
+    assert.equal(d.store.state.rpg.xp[LIFE_SKILL.CRAFTING], 20);
+    assert.deepEqual(d.store.state.postcardByPlacementId, before.postcardByPlacementId);
+  }
+});
+
+test('a midnight redraw forgets an unconfirmed choice before binding today’s button', () => {
+  const d = desk({ rpg: { quests: Q(past, { ...past, madeAt: START - 3 }) } });
+  d.clock.at = Date.parse('2027-01-01T23:59:59.999+09:00');
+  d.panel.open('senior');
+  d.find('[data-daily="D2"]').click();
+  const old = d.confirm();
+  d.clock.at++;
+  d.store.observeDay();
+  assert.equal(d.confirm().disabled, true);
+  assert.equal(d.find('[data-daily="D2"]').getAttribute('aria-pressed'), 'false');
+  old.click(); d.key('KeyF');
+  assert.equal(d.store.state.rpg.daily.questId, null);
+  d.find('[data-daily="D3"]').click(); d.key('KeyF');
+  assert.equal(d.store.state.rpg.daily.questId, 'D3');
+  assert.equal(d.store.state.rpg.daily.day, '2027-01-02');
 });

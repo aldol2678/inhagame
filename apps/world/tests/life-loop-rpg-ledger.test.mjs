@@ -532,3 +532,32 @@ test('a technique says what it changes in numbers', () => {
   assert.equal(words.weave, '없음 → 4번째마다 1개');
   assert.equal(learningProblem(freshGrowth(), T.pick).code, 'LEVEL_TOO_LOW');
 });
+
+test('a non-string tracking value cannot select a quest or break the next step', () => {
+  for (const tracking of [['Q1'], { toString: null }, ['DAILY']]) {
+    const state = before();
+    state.rpg = { quests: { Q1: { acceptedAt: START } }, tracking };
+    const read = readLifeState(JSON.stringify(state), START);
+    assert.equal(read.rpg.tracking, null);
+    assert.doesNotThrow(() => currentLifeStep(read, START));
+    assert.deepEqual(read.placements, state.placements);
+    assert.deepEqual(read.postcardByPlacementId, state.postcardByPlacementId);
+    assert.equal(player({ state: read }).store.track(tracking), false);
+  }
+});
+
+test('invalid dates cannot lock tomorrow or reopen a paid day when its timestamp survives', () => {
+  const quests = { Q1: { reportedAt: START - 2 }, Q2: { reportedAt: START - 1 } };
+  const read = daily => readQuests({ quests, daily });
+  for (const day of ['2027-02-29', '2027-13-40', '9999-99-99', '2028-02-30']) {
+    assert.equal(read({ day }).daily.day, null);
+    const paid = read({ day, questId: 'D2', reportedAt: START });
+    assert.equal(paid.daily.day, '2027-01-01');
+    assert.equal(dailyStatus({ rpg: paid }, START), 'REPORTED');
+    const accepted = read({ day, questId: 'D3', acceptedAt: START, done: { weave: 1 } });
+    assert.equal(accepted.daily.day, '2027-01-01');
+    assert.deepEqual(accepted.daily.done, { weave: 1 });
+  }
+  assert.equal(read({ day: '2028-02-29' }).daily.day, '2028-02-29');
+  assert.equal(read({ day: 'invalid', questId: 'D1', reportedAt: 1e100 }).daily.day, null);
+});

@@ -114,16 +114,10 @@ try {
     down = type !== "touchEnd" && type !== "touchCancel";
     await touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(({ x, y }, id) => ({ x, y, id })) });
   };
-  let stick = null;
   async function walking(on) {
     if (!mobile) return page.keyboard[on ? "down" : "up"]("w");
-    if (!on) {
-      // The thumb comes to rest before it lifts. Chromium takes a flick of the stick for a fling and swallows the
-      // next tap on any button; that holds for the whole campus and is written down in docs/qa/life-rpg/README.md.
-      if (down && stick) { await fingers("touchMove", stick); await page.waitForTimeout(80); }
-      return fingers("touchEnd");
-    }
-    stick = await middle("#joystick");
+    if (!on) return fingers("touchEnd");
+    const stick = await middle("#joystick");
     await fingers("touchStart", stick); await fingers("touchMove", { x: stick.x, y: stick.y - stick.height * .45 });
   }
   async function walkTo(x, z, near) {
@@ -137,10 +131,23 @@ try {
   async function followArrow(what) {
     const from = await info(), at = Date.now();
     await sharp(false); await page.evaluate(() => { window.__WALK__.arrow = true; }); await page.waitForTimeout(400);
-    await walking(true);
-    try { await until(`the arrow leads ${what}`, () => document.querySelector(".life-chip-arrow").hidden, null, Math.max(TIMEOUT_MS, 120_000)); } finally { await walking(false); await page.evaluate(() => { window.__WALK__.arrow = false; }); }
+    // The browser may dispatch the stick release a frame past the edge of
+    // the target. Check the arrow after release, before any interaction tap.
+    const arrived = () => document.querySelector(".life-chip-arrow").hidden;
+    let corrections = 0;
+    try {
+      for (;;) {
+        await walking(true);
+        try { await until(`the arrow leads ${what}`, arrived, null, Math.max(TIMEOUT_MS, 120_000)); }
+        finally { await walking(false); }
+        if (!mobile) break;
+        await page.waitForTimeout(100);
+        if (await page.evaluate(arrived)) break;
+        assert.ok(++corrections <= 2, `could not stop at ${what}`);
+      }
+    } finally { await page.evaluate(() => { window.__WALK__.arrow = false; }); }
     const { at: to } = await info();
-    (result.arrow ??= []).push({ what, from: from.at, to, straight: Math.round(Math.hypot(to[0] - from.at[0], to[1] - from.at[1])), seconds: Math.round((Date.now() - at) / 1000) });
+    (result.arrow ??= []).push({ what, from: from.at, to, corrections, straight: Math.round(Math.hypot(to[0] - from.at[0], to[1] - from.at[1])), seconds: Math.round((Date.now() - at) / 1000) });
     console.log(name, "arrow", JSON.stringify(result.arrow.at(-1)));
   }
   const openBag = async () => { await (mobile ? page.locator("#life-loop-chip").tap() : page.keyboard.press("b")); await until("the bag opens", () => window.__INHAGAME_LIFE_LOOP__.panel.view === "bag"); await page.waitForTimeout(500); };

@@ -89,7 +89,7 @@ export function seniorHas(state, at) {
 }
 export const statusOf = (state, id, at) => id === TRACK_DAILY ? dailyStatus(state, at) : QUEST_INFO[id] ? questStatus(state, id) : null;
 /** What is offered can be followed too: then the way leads to the senior, who alone hands it out. */
-export const canTrack = (state, id, at) => [QUEST_STATUS.OFFERED, QUEST_STATUS.ACTIVE, QUEST_STATUS.READY].includes(statusOf(state, id, at));
+export const canTrack = (state, id, at) => typeof id === "string" && [QUEST_STATUS.OFFERED, QUEST_STATUS.ACTIVE, QUEST_STATUS.READY].includes(statusOf(state, id, at));
 
 // ---- the next step of a tracked errand -----------------------------------------------------------------------
 const forQuest = (made, quest, extra = {}) => Object.freeze({ ...made, quest, ...extra });
@@ -129,7 +129,22 @@ export function currentLifeStep(state, at) {
 export const freshQuests = () => ({ quests: { Q1: { acceptedAt: null, reportedAt: null }, Q2: { acceptedAt: null, madeAt: null, reportedAt: null } }, daily: freshDaily(null), tracking: null });
 const record = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const time = value => Number.isFinite(value) && value > 0 ? value : null;
-const isDay = value => typeof value === "string" && DAY_KEY.test(value);
+function isDay(value) {
+  if (typeof value !== "string" || !DAY_KEY.test(value)) return false;
+  // Date.parse normalizes some impossible dates (February 30, for example).
+  const at = Date.parse(value + "T00:00:00Z");
+  return Number.isFinite(at) && dayKey(at) === value;
+}
+function storedDay(daily, quest) {
+  if (isDay(daily.day)) return daily.day;
+  // If only the key broke, keep the date of a real report or acceptance.
+  if (quest) for (const stamp of [daily.reportedAt, daily.acceptedAt]) {
+    if (!time(stamp) || !Number.isFinite(new Date(stamp + KST).getTime())) continue;
+    const day = dayKey(stamp);
+    if (isDay(day)) return day;
+  }
+  return null;
+}
 /** What a stored entry may say. Each part needs the one before it; what was paid stays paid. */
 export function readQuests(source) {
   const read = freshQuests(), stored = record(source), quests = record(stored.quests), { Q1, Q2 } = read.quests;
@@ -141,19 +156,20 @@ export function readQuests(source) {
     if (Q2.acceptedAt) Q2.madeAt = time(record(quests.Q2).madeAt) ?? Q2.reportedAt;
   }
   const daily = record(stored.daily), quest = DAILY_BY_ID.get(daily.questId);
-  if (Q2.reportedAt && isDay(daily.day)) {
-    read.daily = freshDaily(daily.day);
+  const day = storedDay(daily, quest);
+  if (Q2.reportedAt && day) {
+    read.daily = freshDaily(day);
     if (quest) {
       read.daily.questId = quest.questId;
       read.daily.reportedAt = time(daily.reportedAt);
       read.daily.acceptedAt = time(daily.acceptedAt) ?? read.daily.reportedAt;
       for (const { key, total } of quest.parts) { const done = record(daily.done)[key]; if (Number.isSafeInteger(done) && done > 0) read.daily.done[key] = Math.min(done, total); }
-      if (!read.daily.acceptedAt) read.daily = freshDaily(daily.day);
+      if (!read.daily.acceptedAt) read.daily = freshDaily(day);
     }
     const expired = record(daily.expired);
     if (DAILY_BY_ID.has(expired.questId) && isDay(expired.day)) read.daily.expired = { questId: expired.questId, day: expired.day };
   }
   const open = { Q1: !Q1.reportedAt, Q2: Q1.reportedAt && !Q2.reportedAt, [TRACK_DAILY]: Q2.reportedAt && !read.daily.reportedAt };
-  if (Object.hasOwn(open, String(stored.tracking)) && open[stored.tracking]) read.tracking = stored.tracking;
+  if (typeof stored.tracking === "string" && Object.hasOwn(open, stored.tracking) && open[stored.tracking]) read.tracking = stored.tracking;
   return read;
 }
