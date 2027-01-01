@@ -1,0 +1,36 @@
+{
+  "status": "PASS",
+  "steps": [
+    {
+      "step": "loaded"
+    },
+    {
+      "step": "walking",
+      "from": [
+        0,
+        -98
+      ],
+      "to": [
+        0,
+        -96.95
+      ]
+    },
+    {
+      "step": "no life resources or UI"
+    },
+    {
+      "step": "PASS"
+    }
+  ],
+  "problems": [],
+  "lifeRequests": [],
+  "api": [
+    "GET /api/public-supabase-config",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event"
+  ],
+  "lifeNetworkCalls": [],
+  "sockets": []
+}

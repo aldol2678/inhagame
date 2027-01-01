@@ -1,7 +1,8 @@
 // One harvest at a time, from pressing to exactly one end. Pure: no clock, no input, no scene.
 //
 // Time only passes while frames are drawn and never more than STEP_MS at once, so a stalled page cannot
-// finish a harvest by itself. A longer gap between two frames ends the attempt: nobody can tell whether the
+// finish a harvest by itself. The rule of the resource is taken once, at the start: the bar, the movement and the
+// ledger all go by the time this harvest was begun with. A longer gap between two frames ends the attempt: nobody can tell whether the
 // button was still down. Whoever ends it first wins; every later finish, release or cancel finds nothing to end.
 import { ACTIVITY_ATTEMPT_STATE as STATE, assertActivityStateTransition } from "../activity/activity-contract.js";
 
@@ -26,6 +27,7 @@ export function createHarvestAttempts({ settle, createId, onEnd = () => {} }) {
     get node() { return attempt?.node ?? null; },
     get source() { return attempt?.source ?? null; },
     get progress() { return attempt ? Math.min(1, attempt.elapsedMs / attempt.node.holdMs) : 0; },
+    /** `node` as it is worked on now: with the hold and regrow times of what the player has learned. */
     begin(node, source) {
       if (attempt || !(node?.holdMs > 0)) return null;
       attempt = { attemptId: createId(), node, source, elapsedMs: 0, state: STATE.CREATED };
@@ -39,9 +41,10 @@ export function createHarvestAttempts({ settle, createId, onEnd = () => {} }) {
       attempt.elapsedMs += Math.min(frameMs, HARVEST_STEP_MS);
       if (attempt.elapsedMs < attempt.node.holdMs) return null;
       let result = null;
-      try { result = settle({ attemptId: attempt.attemptId, nodeId: attempt.node.nodeId }); }
+      const { attemptId, node: { nodeId, holdMs, regrowMs } } = attempt;
+      try { result = settle({ attemptId, nodeId, rule: { holdMs, regrowMs } }); }
       catch (error) { console.warn("Life loop harvest could not be settled:", error); }
-      return result?.ok ? end(STATE.SUCCEEDED, { receipt: result.receipt }) : end(STATE.FAILED, { code: result?.code ?? "UNKNOWN" });
+      return result?.ok ? end(STATE.SUCCEEDED, { receipt: result.receipt }) : end(STATE.FAILED, { code: result?.onlyBonus ? "NO_ROOM_FOR_BONUS" : result?.code ?? "UNKNOWN" });
     },
     cancel(code) { return attempt ? end(STATE.CANCELLED, { code }) : null; }
   });

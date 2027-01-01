@@ -66,6 +66,19 @@ test('Tab goes round inside the window', () => {
   assert.equal(d.key('Tab').defaultPrevented, false, 'in between the browser goes on');
 });
 
+test('typing in a focused field never crafts with F or closes the workbench with Escape', () => {
+  const d = desk({ fibre: 2 });
+  d.panel.open('workbench');
+  const input = d.doc.createElement('input');
+  d.doc.body.append(input);
+  assert.equal(d.key('KeyF', { target: input }).defaultPrevented, false);
+  assert.equal(d.key('Escape', { target: input }).defaultPrevented, false);
+  assert.equal(d.panel.view, 'workbench');
+  assert.equal(d.store.held(LIFE_ITEM.FIBER), 2);
+  d.key('KeyF');
+  assert.equal(d.store.held(LIFE_ITEM.FABRIC), 1);
+});
+
 test('the workbench: compare, look, confirm once', () => {
   const d = desk({ fibre: 5 });
   d.panel.open('workbench');
@@ -82,6 +95,7 @@ test('the workbench: compare, look, confirm once', () => {
   assert.equal(d.store.held(LIFE_ITEM.FABRIC), 1);
   d.rest(); d.key('KeyF');
   assert.deepEqual([d.store.held(LIFE_ITEM.FABRIC), d.store.held(LIFE_ITEM.FIBER)], [2, 1]);
+  assert.match(d.status(), /직물 2개가 모였어요.*직물 쿠션/);
   d.rest();
   assert.equal(d.confirm().disabled, true, 'one fibre is not enough');
   assert.match(d.confirm().textContent, /식물섬유 1개가 더 필요해요/);
@@ -100,6 +114,25 @@ test('the workbench opens with what comes next', () => {
   assert.match(d.confirm().textContent, /쿠션 만들기/);
   assert.equal(d.find('[aria-pressed="true"]').textContent.includes('직물 쿠션'), true);
   assert.equal(craftableTimes({ plan: { consumes: [{ itemId: 'a', quantity: 2 }, { itemId: 'b', quantity: 1 }] } }, { a: 5, b: 1 }), 1);
+});
+
+test('weaving while a desk frame is ready reports the fabric count without a cushion prompt', () => {
+  const d = desk({ fabric: 2, fibre: 4 });
+  assert.ok(d.store.craft({ requestId: 'cushion-1', recipeId: 'recipe.fabric_cushion' }).ok);
+  assert.ok(d.store.place({ requestId: 'place-1', placement: { id: '00000000-0000-4000-8000-0000000000aa', itemId: LIFE_ITEM.CUSHION, surface: 'floor', x: -1.5, z: -.25, yaw: 0 } }).ok);
+  d.store.chooseGoal(LIFE_GOAL.FRAME);
+  for (const kind of [LIFE_NODE_KIND.LOG, LIFE_NODE_KIND.ORE]) {
+    const { nodeId } = LIFE_NODES.find(node => node.kind === kind);
+    assert.ok(d.store.settleHarvest({ attemptId: 'gather-' + kind, nodeId }).ok);
+  }
+  d.panel.open('workbench');
+  assert.match(d.confirm().textContent, /탁상 액자 만들기/);
+  d.find('[data-focus="recipe.plant_fiber_fabric"]').click();
+  d.key('KeyF');
+  assert.match(d.status(), /직물 1개가 있어요/);
+  d.rest(); d.key('KeyF');
+  assert.match(d.status(), /직물 2개가 있어요/);
+  assert.match(nextLifeStep(d.store.state).text, /액자 만들기/);
 });
 
 test('the notice board: a deliberate amount, never everything by itself and never too much', () => {
@@ -165,11 +198,18 @@ test('once the first cushion lies in the room the bag asks what comes next: the 
   assert.deepEqual([cards(), next()], [null, '🛋️ 다음: 작업대에서 쿠션 만들기'], 'nothing to choose on the first round');
   assert.ok(d.store.craft({ requestId: 'cushion-1', recipeId: 'recipe.fabric_cushion' }).ok);
   assert.ok(d.store.place({ requestId: 'place-1', placement: { id: '00000000-0000-4000-8000-0000000000aa', itemId: LIFE_ITEM.CUSHION, surface: 'floor', x: -1.5, z: -.25, yaw: 0 } }).ok);
-  assert.deepEqual(cards(), [['🏗️모의 건설에 보태기직물 8/12', 'true', false], ['🛋️쿠션 더 만들기내 방에 1/6', 'false', false]]);
+  assert.deepEqual(cards(), [['🏗️모의 건설에 보태기직물 8/12', 'true', false], ['🛋️쿠션 더 만들기내 방에 1/6', 'false', false], ['🖼️탁상 액자 만들기내 방에 0/6', 'false', false]]);
   assert.equal(next(), '🌿 다음: 모의 건설용 섬유 채집 0/4');
   d.find('[data-focus="goal-CUSHION"]').focus(); d.press('쿠션 더 만들기');
-  assert.deepEqual([d.store.state.goal, next(), cards().map(([, pressed]) => pressed)], [LIFE_GOAL.CUSHION, '🌿 다음: 쿠션용 섬유 채집 0/4', ['false', 'true']]);
+  assert.deepEqual([d.store.state.goal, next(), cards().map(([, pressed]) => pressed)], [LIFE_GOAL.CUSHION, '🌿 다음: 쿠션용 섬유 채집 0/4', ['false', 'true', 'false']]);
   assert.equal(d.doc.activeElement.dataset.focus, 'goal-CUSHION', 'the focus stays on the card');
+  d.press('탁상 액자 만들기');
+  assert.equal(next(), '🪓 다음: 목재와 철물 모으기 0/2');
+  d.panel.close();
+  d.panel.open('workbench');
+  assert.equal(d.preview.at(-1), `open ${LIFE_ITEM.FRAME}`);
+  assert.equal(d.confirm().disabled, true);
+  d.panel.close(); d.panel.open('bag');
   d.press('모의 건설에 보태기');
   assert.equal(next(), '🌿 다음: 모의 건설용 섬유 채집 0/4');
 });

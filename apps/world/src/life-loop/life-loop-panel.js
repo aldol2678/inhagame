@@ -25,7 +25,14 @@ export function createLifeLoopPanel({ doc = document, focus, views, onOpenChange
     body.scrollTop = scroll;
     if (key) (panel.querySelector(`[data-focus="${key}"]:not(:disabled)`) ?? panel).focus({ preventScroll: true });
   }
-  function say(text) { message = text; render(); }
+  function say(text, focusKey = null) {
+    message = text;
+    render();
+    if (focusKey && view) {
+      panel.querySelector(".shop-panel-body").scrollTop = 0;
+      panel.querySelector(`[data-focus="${focusKey}"]`)?.focus({ preventScroll: true });
+    }
+  }
   function open(next) {
     if (view || !views[next] || !focus.acquire()) return false;
     view = views[next]; name = next; message = ""; before = doc.activeElement;
@@ -50,8 +57,8 @@ export function createLifeLoopPanel({ doc = document, focus, views, onOpenChange
   // On the document: these keys also have to work when a tap on the scene took the focus away. F is the key
   // of the World's one action, so here it presses the main button, as in the fishing panel.
   const onKey = event => {
-    if (!view) return;
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return; }
+    if (!view || event.isComposing || event.target?.closest?.("input, textarea, select, [contenteditable]")) return;
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (!view.back?.(say)) close(); return; }
     if (event.code === "KeyF" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); event.stopPropagation(); panel.querySelector(".life-confirm:not(:disabled)")?.click(); return; }
     if (event.key !== "Tab") return;
     const stops = [...panel.querySelectorAll("button:not(:disabled)")], first = stops[0], last = stops.at(-1), at = doc.activeElement;

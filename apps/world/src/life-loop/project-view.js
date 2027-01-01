@@ -2,6 +2,7 @@
 // player holds, and a deliberate amount to give. Never everything by itself, never more than is needed.
 import { LIFE_ITEM_BY_ID, LIFE_PROJECT, lifeItemName, lifeItemSubject, projectStage } from "./life-loop-catalog.js";
 import { projectProgress } from "./life-loop-progress.js";
+import { buildXp, gainWords } from "./life-rpg-growth.js";
 
 const SETTLE_MS = 350, percentOf = project => Math.round(projectProgress(project) * 100);
 const REFUSED = Object.freeze({ NOT_ENOUGH: "가방의 수량이 모자라요.", NOT_NEEDED: "이 재료는 이미 다 모였어요.", PROJECT_FINISHED: "모의 건설은 이미 끝났어요.", UNKNOWN: "보태지 못했어요. 재료는 그대로예요." });
@@ -27,8 +28,9 @@ export function createProjectView({ store, createId, onContributed = () => {}, s
     const { receipt } = result, name = lifeItemName(receipt.itemId), left = target();
     quantity = 1; resting = true;
     setTimer(() => { resting = false; refresh(); }, SETTLE_MS);
-    say(receipt.projectFinished ? "모의 건설이 끝났어요! 옆의 모형에 불이 켜졌어요."
-      : receipt.stageFinished ? `${name} ${receipt.quantity}개를 보태 한 단계가 끝났어요.` : `${name} ${receipt.quantity}개를 보탰어요. 앞으로 ${left?.remaining ?? 0}개 남았어요.`);
+    const words = receipt.projectFinished ? "모의 건설이 끝났어요! 옆의 모형에 불이 켜졌어요."
+      : receipt.stageFinished ? `${name} ${receipt.quantity}개를 보태 한 단계가 끝났어요.` : `${name} ${receipt.quantity}개를 보탰어요. 앞으로 ${left?.remaining ?? 0}개 남았어요.`;
+    say([words, gainWords(receipt.xp, store.state.rpg.xp)].filter(Boolean).join("\n"));
     onContributed(receipt);
   }
   return Object.freeze({
@@ -60,7 +62,7 @@ export function createProjectView({ store, createId, onContributed = () => {}, s
       const wanted = target();
       if (!wanted) return parts;
       const item = LIFE_ITEM_BY_ID.get(wanted.itemId);
-      return [...parts, wanted.most ? el("p", "life-result", `가방: ${item.icon} ${item.name} ${bag[wanted.itemId]}개`)
+      return [...parts, wanted.most ? el("p", "life-result", `가방: ${item.icon} ${item.name} ${bag[wanted.itemId]}개 · 1개 보탤 때마다 제작 XP +${buildXp(wanted.itemId, 1)}`)
         : el("p", "life-need-hint", `가방에 ${lifeItemSubject(item.itemId)} 없어요. ${item.hint}`)];
     },
     // The amount stands beside the button, not in the part that scrolls: a small screen would hide it there.

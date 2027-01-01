@@ -1,4 +1,4 @@
-// Life loop, stage A (local trial): its items, its recipes and the community project.
+// Life loop (local trial): its items, its recipes and the community project.
 //
 // These definitions live on this device only. They are deliberately not in the Item Catalog, whose
 // rows must equal the database mirror: a later stage registers them there. Until then no new ID here
@@ -13,8 +13,11 @@ export const LIFE_ITEM = Object.freeze({
   DYE: "material.leaf_dye",
   TIMBER: "material.timber",
   HARDWARE: "material.iron_hardware",
-  CUSHION: "furniture.crafted_fabric_cushion"
+  CUSHION: "furniture.crafted_fabric_cushion",
+  FRAME: "furniture.crafted_desk_frame"
 });
+// Public illustrations only. These choices do not depend on the player's journal.
+export const LIFE_POSTCARD_IDS = Object.freeze(["poi.inkyung-pond", "poi.main-hall", "poi.building-5", "poi.main-gate"]);
 export const LIFE_ITEM_KIND = Object.freeze({ RAW: "RAW", PROCESSED: "PROCESSED", FURNITURE: "FURNITURE" });
 export const LIFE_STACK_LIMIT = 99;
 
@@ -28,9 +31,9 @@ export const LIFE_ITEMS = Object.freeze([
   item(LIFE_ITEM.FABRIC, "직물", "🧵", LIFE_ITEM_KIND.PROCESSED, "작업대에서 식물섬유로 만들어요."),
   item(LIFE_ITEM.DYE, "염료", "🎨", LIFE_ITEM_KIND.PROCESSED, "작업대에서 낙엽으로 만들어요. 쓰는 곳은 다음 단계의 의상 제작이에요."),
   item(LIFE_ITEM.CUSHION, "직물 쿠션", "🛋️", LIFE_ITEM_KIND.FURNITURE, "작업대에서 직물로 만들어 내 방에 놓아요."),
-  // The project asks for these two, but felling and mining only come with the next stage.
-  item(LIFE_ITEM.TIMBER, "목재", "🪵", LIFE_ITEM_KIND.PROCESSED, "다음 단계의 벌목에서 얻을 재료예요.", false),
-  item(LIFE_ITEM.HARDWARE, "철물", "🔩", LIFE_ITEM_KIND.PROCESSED, "다음 단계의 채광에서 얻을 재료예요.", false)
+  item(LIFE_ITEM.TIMBER, "목재", "🪵", LIFE_ITEM_KIND.RAW, "중앙 잔디광장 실습용 통나무를 베어 얻어요."),
+  item(LIFE_ITEM.HARDWARE, "철물", "🔩", LIFE_ITEM_KIND.RAW, "중앙 잔디광장 실습장의 철광석을 캐서 얻어요."),
+  item(LIFE_ITEM.FRAME, "탁상 액자", "🖼️", LIFE_ITEM_KIND.FURNITURE, "내 방 책상에 놓고 캠퍼스 기본 엽서를 끼워 보세요.")
 ]);
 export const LIFE_ITEM_BY_ID = new Map(LIFE_ITEMS.map(entry => [entry.itemId, entry]));
 export const lifeItemName = itemId => LIFE_ITEM_BY_ID.get(itemId)?.name ?? itemId;
@@ -51,7 +54,10 @@ export const LIFE_RECIPES = Object.freeze([
   recipe({ recipeId: "recipe.campus_leaf_dye", name: "낙엽 염료 우리기", mutationType: "PROCESS",
     inputs: [{ itemId: LIFE_ITEM.LEAF, quantity: 3 }], output: { itemId: LIFE_ITEM.DYE, quantity: 1 }, doneText: "염료를 우렸어요." }),
   recipe({ recipeId: "recipe.fabric_cushion", name: "직물 쿠션 만들기", mutationType: "CRAFT",
-    inputs: [{ itemId: LIFE_ITEM.FABRIC, quantity: 2 }], output: { itemId: LIFE_ITEM.CUSHION, quantity: 1 }, doneText: "직물 쿠션을 만들었어요!" })
+    inputs: [{ itemId: LIFE_ITEM.FABRIC, quantity: 2 }], output: { itemId: LIFE_ITEM.CUSHION, quantity: 1 }, doneText: "직물 쿠션을 만들었어요!" }),
+  recipe({ recipeId: "recipe.desk_frame", name: "탁상 액자 만들기", mutationType: "CRAFT",
+    inputs: [{ itemId: LIFE_ITEM.TIMBER, quantity: 1 }, { itemId: LIFE_ITEM.HARDWARE, quantity: 1 }],
+    output: { itemId: LIFE_ITEM.FRAME, quantity: 1 }, doneText: "탁상 액자를 만들었어요!" })
 ]);
 export const LIFE_RECIPE_BY_ID = new Map(LIFE_RECIPES.map(entry => [entry.recipeId, entry]));
 
@@ -59,8 +65,7 @@ const need = (itemId, quantity) => Object.freeze({ itemId, quantity });
 const stage = (number, name, change, requirements) => Object.freeze({ number, name, change, requirements: Object.freeze(requirements) });
 /**
  * The community build is a rehearsal: nobody else's work is shown and nothing is sent anywhere.
- * It opens in the last stage with most of the material there, because fabric is the only thing
- * this stage can make and the finished building has to be reachable in one sitting.
+ * It opens in the last stage with only four fabrics missing, so it can be finished in one sitting.
  */
 export const LIFE_PROJECT = Object.freeze({
   projectId: "project.happy_dorm_rehearsal",
@@ -75,5 +80,5 @@ export const LIFE_PROJECT = Object.freeze({
 });
 export const projectStage = number => LIFE_PROJECT.stages.find(entry => entry.number === number) ?? null;
 
-/** What the fabric is for once the first cushion lies in the room; the player chooses. Selling comes with a later stage. */
-export const LIFE_GOAL = Object.freeze({ BUILD: "BUILD", CUSHION: "CUSHION" });
+/** The next goal is up to the player after placing the first cushion. */
+export const LIFE_GOAL = Object.freeze({ BUILD: "BUILD", CUSHION: "CUSHION", FRAME: "FRAME" });

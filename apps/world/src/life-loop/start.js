@@ -8,30 +8,40 @@ import { requestSound } from "../audio/sound-pack.js";
 import { INPUT_FOCUS_POLICY } from "../input/input-focus-manager.js";
 import { createInputFocusOwner } from "../input/input-focus-owner.js";
 import { MOUNT_SHAPE, PLAYER_ORIGIN_Y, WALK_SHAPE } from "../player-dimensions.js";
+import { journalName } from "../ui/campus-journal.js";
 import { createBagView } from "./bag-view.js";
 import { createCraftedPlacement } from "./crafted-placement.js";
 import { createCraftedPreview } from "./crafted-preview.js";
 import { createCraftedRoomLayer } from "./crafted-room-layer.js";
+import { createGrowthPage } from "./growth-view.js";
 import { GUEST_DOOR_ACTION_ID, guestRoomDoor } from "./guest-room-door.js";
 import { createHarvestTool } from "./harvest-tool.js";
 import { createHoldInput } from "./hold-input.js";
+import { createLifeSenior } from "./life-senior.js";
 import { LIFE_ITEM, LIFE_ITEM_BY_ID } from "./life-loop-catalog.js";
 import { createLifeLoopChip } from "./life-loop-chip.js";
 import { createLifeLoopGathering, nearestNode } from "./life-loop-gathering.js";
 import { createLifeLoopMarks } from "./life-loop-marks.js";
 import { createLifeLoopPanel, LIFE_PANEL_OWNER_ID } from "./life-loop-panel.js";
-import { LIFE_PROJECT_BOARD, LIFE_WORKBENCH, pushedOutOfProps } from "./life-loop-places.js";
-import { nextLifeStep, projectProgress } from "./life-loop-progress.js";
+import { LIFE_PROJECT_BOARD, LIFE_SENIOR, LIFE_WORKBENCH, pushedOffSenior, pushedOutOfProps } from "./life-loop-places.js";
+import { LIFE_STEP, projectProgress } from "./life-loop-progress.js";
 import { createLifeLoopStore } from "./life-loop-store.js";
 import { claimLifeLoopSession, LIFE_LOOP_SESSION_NOTICE } from "./life-loop-session.js";
 import { placeOfStep, wayTo } from "./life-loop-way.js";
 import { createLifeLoopWorldView } from "./life-loop-world-view.js";
+import { gainWords, harvestPlan, turnWords } from "./life-rpg-growth.js";
+import { currentLifeStep, QUEST_STATUS, seniorHas } from "./life-rpg-quests.js";
 import { createProjectView } from "./project-view.js";
+import { createQuestsPage } from "./quests-view.js";
+import { createSeniorView } from "./senior-view.js";
 import { createWorkbenchView } from "./workbench-view.js";
 
 const MY_ROOM = "ROOM_PERSONAL_BASIC", LOBBY = "ROOM_DORM1_LOBBY";
 const PROP_PRIORITY = 205; // just below the plants: a ready plant beside the bench goes first
+const DAY_CHECK_SECONDS = 1;
+const TALK_SIDE = .72, TALK_SIDE_UPRIGHT = .4, TALK_TURN_SECONDS = .7; // radians beside the senior, who would stand hidden behind the player; an upright screen is too narrow for as much
 const NAME_REACH = 4.5, PROP_HEIGHT = 2; // names appear on the way there; whoever flies over is not stopped
+const SENIOR_HINTS = Object.freeze({ [QUEST_STATUS.OFFERED]: "부탁할 일이 있어요", [QUEST_STATUS.READY]: "소식을 기다려요" });
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function loadStyle(doc) {
@@ -103,7 +113,7 @@ export async function startLifeLoop(options) {
 function startLifeLoopRuntime({
   app, canvas, camera, campusRoot, player, controller, orbit, character, contextActions, interactionAction, inputFocus,
   rooms, personalRoom, personalRoomScene, roomFurniture, seats, combatRuntime, photoMode, cinematic, lobbyWorld, lobbyTransition,
-  biryongRealm, online, showWorldStatus, guideToDorm1, reducedMotion, groundAt, doc, windowRef, style, releaseSession
+  biryongRealm, online, showWorldStatus, guideToDorm1, reducedMotion, groundAt, otherGuidance = () => false, doc, windowRef, style, releaseSession
 }) {
   const still = () => reducedMotion.matches, createId = () => windowRef.crypto.randomUUID();
   const touch = windowRef.matchMedia("(pointer: coarse)").matches, sound = id => requestSound(doc.body, id);
@@ -149,50 +159,86 @@ function startLifeLoopRuntime({
     basketPoint() { const { x, y, z } = player.getLocalPosition(), ahead = forward(); return { x: x + ahead.x * .4, y: y - PLAYER_ORIGIN_Y + .4, z: z + ahead.z * .4 }; },
     onStatus: showWorldStatus,
     onHold(next) { if (next && !holding) sound("sfx_footstep_soft_outdoor"); holding = next; },
-    onGain({ node, grants }) {
-      const [{ itemId, quantity }] = grants, { icon, name } = LIFE_ITEM_BY_ID.get(itemId);
-      marks.gain(view.anchor(node.nodeId), `${icon} ${name} +${quantity}`);
-      showWorldStatus(`${name} +${quantity} · 가방에 ${store.held(itemId)}개`);
-      sound("sfx_furniture_place");
+    onGain({ node, grants, bonus, xp }) {
+      const [{ itemId, quantity }] = grants, { icon, name } = LIFE_ITEM_BY_ID.get(itemId), words = gainWords(xp, store.state.rpg.xp), extra = bonus ? ` (보너스 +${bonus.quantity})` : "";
+      marks.gain(view.anchor(node.nodeId), `${icon} ${name} +${quantity}${extra}${words && `\n${words}`}`);
+      showWorldStatus([`${name} +${quantity}${extra}`, `가방에 ${store.held(itemId)}개`, words].filter(Boolean).join(" · "));
+      sound(xp.to > xp.from ? "sfx_level_up" : "sfx_furniture_place");
     }
   });
 
-  // ---- the workbench, the notice board and the bag ------------------------------------------------------
-  const focus = createInputFocusOwner({ manager: inputFocus, ownerId: LIFE_PANEL_OWNER_ID, policy: INPUT_FOCUS_POLICY.BLOCKING_UI });
-  const panel = createLifeLoopPanel({ doc, focus, views: {
-    workbench: createWorkbenchView({ store, createId, preview: createCraftedPreview({ doc, reducedMotion: still }),
-      onCrafted({ recipe, close }) {
-        const { itemId } = recipe.output, finished = itemId === LIFE_ITEM.CUSHION;
-        view.showMade(itemId);
-        sound(finished ? "sfx_reward" : "sfx_cook_done");
-        if (!finished) return;
-        close();
-        showWorldStatus("쿠션을 만들었어요! 내 방에 놓아 보세요.");
-      } }),
-    project: createProjectView({ store, createId, onContributed: receipt => sound(receipt.stageFinished ? "sfx_level_up" : "sfx_reward") }),
-    bag: createBagView({ store, canGuide: () => !elsewhere(), onGuide: guideToDorm1 })
-  } });
-  const openBag = () => !blocked() && panel.open("bag");
-  const chip = createLifeLoopChip({ doc, onOpen: openBag });
-  const props = [
-    { id: "life-workbench", view: "workbench", place: LIFE_WORKBENCH, height: 1.5, icon: "🧵", label: "작업대 쓰기", title: "생활 작업대", hint: () => "모은 재료로 만들어요" },
-    { id: "life-project-board", view: "project", place: LIFE_PROJECT_BOARD, height: 1.75, icon: "🏗️", label: "건설 게시판 보기", title: "행복기숙사 모의 건설", hint: () => `모의 진행 ${Math.round(projectProgress(store.state.project) * 100)}%` }
-  ];
-
   // ---- the room -----------------------------------------------------------------------------------------
-  const layer = createCraftedRoomLayer({ app, scene: personalRoomScene });
-  const placement = createCraftedPlacement({ doc, windowRef, store, layer, contextActions, createId, getSituation: () => situation(),
+  const layer = createCraftedRoomLayer({ app, doc, scene: personalRoomScene });
+  const placement = createCraftedPlacement({ doc, windowRef, store, layer, contextActions, createId, inMyRoom,
+    openRoom: () => panel.open("room"), closeRoom: () => panel.close(), getSituation: () => situation(),
     getRoomObjects: () => roomFurniture.state().objects,
     getSolids: () => personalRoomScene.ownedFurniture.obstacles.filter(({ id }) => id.startsWith("personal_decor_")),
     onStatus: showWorldStatus,
-    onPlaced({ moved }) { sound("sfx_furniture_place"); showWorldStatus(moved ? "쿠션을 옮겼어요." : "쿠션을 내 방에 놓았어요! 다음 목표는 가방에서 고를 수 있어요."); } });
+    onPlaced({ itemId, moved }) {
+      sound("sfx_furniture_place");
+      if (itemId === LIFE_ITEM.FRAME) showWorldStatus(moved ? "액자를 옮겼어요." : "책상 위 액자를 선택해 엽서를 끼워 보세요.");
+      else showWorldStatus(moved ? "쿠션을 옮겼어요." : "쿠션을 놓았어요! 가방에서 탁상 액자 만들기도 골라 보세요.");
+    } });
+
+  // ---- the workbench, the notice board and the bag ------------------------------------------------------
+  const focus = createInputFocusOwner({ manager: inputFocus, ownerId: LIFE_PANEL_OWNER_ID, policy: INPUT_FOCUS_POLICY.BLOCKING_UI });
+  const growthPage = createGrowthPage({ store, createId, onLearned: () => sound("sfx_reward") });
+  const senior = createLifeSenior({ app, campusRoot, groundAt, reducedMotion: still });
+  const withSenior = reach => rooms.currentSpace === "campus" && !elsewhere() && flat(player.getLocalPosition(), LIFE_SENIOR.position) <= reach;
+  let talkTurn = 0;
+  /** The camera steps aside once as the talk begins, so that both are in the picture left of the panel. */
+  function turnToTalk(seconds) {
+    if (talkTurn <= 0 || orbit.firstPerson) return;
+    const { x, z } = player.getLocalPosition(), wanted = -Math.atan2(LIFE_SENIOR.position.x - x, LIFE_SENIOR.position.z - z) - (windowRef.innerWidth < windowRef.innerHeight ? TALK_SIDE_UPRIGHT : TALK_SIDE);
+    const gap = Math.atan2(Math.sin(wanted - orbit.yaw), Math.cos(wanted - orbit.yaw));
+    talkTurn -= seconds;
+    orbit.yaw += still() || talkTurn <= 0 ? gap : gap * (1 - Math.exp(-9 * seconds));
+    if (still()) talkTurn = 0;
+  }
+  const seniorView = createSeniorView({ store, createId, otherGuidance, inReach: () => withSenior(LIFE_SENIOR.release),
+    onDone({ type, receipt, text }) {
+      if (type === "TRACK") return showWorldStatus(text);
+      sound(type === "ACCEPT" ? "sfx_ui_button" : receipt.xp.to > receipt.xp.from ? "sfx_level_up" : "sfx_reward");
+    } });
+  const panel = createLifeLoopPanel({ doc, focus, views: {
+    room: placement.view,
+    workbench: createWorkbenchView({ store, createId, preview: createCraftedPreview({ doc, reducedMotion: still }),
+      onCrafted({ recipe, receipt, close }) {
+        const { itemId } = recipe.output, finished = itemId === LIFE_ITEM.CUSHION || itemId === LIFE_ITEM.FRAME;
+        view.showMade(itemId);
+        sound(receipt.xp.to > receipt.xp.from ? "sfx_level_up" : finished ? "sfx_reward" : "sfx_cook_done");
+        if (!finished) return;
+        close();
+        const back = receipt.returned && `${LIFE_ITEM_BY_ID.get(receipt.returned.itemId).name} ${receipt.returned.quantity}개를 돌려받았어요.`;
+        showWorldStatus([itemId !== LIFE_ITEM.FRAME ? "쿠션을 만들었어요! 내 방에 놓아 보세요." : currentStep().step.id === LIFE_STEP.REPORT ? "탁상 액자를 만들었어요! 정문 선배에게 가져가 보세요." : "탁상 액자를 만들었어요! 내 방 책상에 놓아 보세요.",
+          back, gainWords(receipt.xp, store.state.rpg.xp)].filter(Boolean).join(" "));
+      } }),
+    project: createProjectView({ store, createId, onContributed: receipt => sound(receipt.stageFinished || receipt.xp.to > receipt.xp.from ? "sfx_level_up" : "sfx_reward") }),
+    bag: createBagView({ store, canGuide: () => !elsewhere(), onGuide: guideToDorm1, growth: growthPage, quests: createQuestsPage({ store, otherGuidance }) }),
+    senior: seniorView
+  }, onOpenChange(open, name) { talkTurn = open && name === "senior" ? TALK_TURN_SECONDS : 0; } });
+  const openBag = () => !blocked() && panel.open("bag");
+  const chip = createLifeLoopChip({ doc, onOpen: openBag, persistent: () => store.persistent });
+  const props = [
+    { id: "life-workbench", view: "workbench", place: LIFE_WORKBENCH, height: 1.5, icon: "🧵", label: "작업대 쓰기", title: "생활 작업대", hint: () => "모은 재료로 만들어요" },
+    { id: "life-project-board", view: "project", place: LIFE_PROJECT_BOARD, height: 1.75, icon: "🏗️", label: "건설 게시판 보기", title: "행복기숙사 모의 건설", hint: () => `모의 진행 ${Math.round(projectProgress(store.state.project) * 100)}%` },
+    { id: LIFE_SENIOR.id, view: "senior", place: LIFE_SENIOR, height: 1.2, icon: "💬", label: "선배와 이야기하기", title: LIFE_SENIOR.name, hint: () => SENIOR_HINTS[currentStep().has] ?? "생활 실습 의뢰" }
+  ];
+
+  let steps = { state: null };
+  /** The step on the chip and what the senior has, worked out once for every state of the ledger. */
+  function currentStep() {
+    const state = store.state;
+    if (steps.state !== state) { const at = store.now(); steps = { state, step: currentLifeStep(state, at), has: seniorHas(state, at) }; }
+    return steps;
+  }
 
   // ---- every frame, after the World's own update --------------------------------------------------------
   function keepOutOfProps() {
     if (elsewhere() || photoMode.active || lobbyWorld.active || lobbyTransition.active || cinematic.active) return;
     const position = player.getLocalPosition();
     if (position.y - PLAYER_ORIGIN_Y - groundAt(position.x, position.z) > PROP_HEIGHT) return;
-    const free = pushedOutOfProps(position, controller.mounted ? MOUNT_SHAPE.radius : WALK_SHAPE.radius);
+    const { radius } = controller.mounted ? MOUNT_SHAPE : WALK_SHAPE, free = pushedOutOfProps(position, radius) ?? pushedOffSenior(position, radius);
     if (!free) return;
     player.setLocalPosition(free.x, position.y, free.z);
     orbit.apply(player.getLocalPosition(), character.eyeHeight);
@@ -206,34 +252,49 @@ function startLifeLoopRuntime({
     }
     return nearest;
   }
+  /** The turn of a technique that counts, before the hold begins. */
+  function bonusOf(node) {
+    const { bonus } = harvestPlan(store.state.rpg, node);
+    return bonus ? ` · ${turnWords(bonus)}` : "";
+  }
   function nameNearest(now) {
     const prop = offerProps(now), plant = gathering.near ?? nearestNode(store, now.position, NAME_REACH), inReach = plant !== null && plant === gathering.near;
     if (now.blocked) return marks.name(null);
     // What F would do now comes first, then whatever is nearest on the way.
     if (plant && (inReach && plant.ready || !prop?.near && !(prop?.distance < plant.distance))) {
-      const hint = !plant.ready ? "다시 자라는 중" : !inReach ? "가까이 가면 채집할 수 있어요" : touch ? "버튼을 꾹 눌러 채집" : "F를 길게 눌러 채집";
+      const hint = !plant.ready ? `다시 준비 중 · ${Math.max(1, Math.ceil((store.nodeReadyAt(plant.node.nodeId) - Date.now()) / 1000))}초` : !inReach ? "가까이 가면 채집할 수 있어요" : `${touch ? "버튼을 꾹 눌러 채집" : "F를 길게 눌러 채집"}${bonusOf(plant.node)}`;
       return marks.name({ point: view.anchor(plant.node.nodeId), icon: LIFE_ITEM_BY_ID.get(plant.node.itemId).icon, title: plant.node.name, near: inReach && plant.ready, hint });
     }
-    return marks.name(prop && { point: view.anchorOf(prop.prop.place, prop.prop.height), icon: prop.prop.icon, title: prop.prop.title, hint: prop.prop.hint(), near: prop.near });
+    return marks.name(prop && { point: prop.prop.place === LIFE_SENIOR ? senior.anchor(prop.prop.height) : view.anchorOf(prop.prop.place, prop.prop.height), icon: prop.prop.icon, title: prop.prop.title, hint: prop.prop.hint(), near: prop.near });
   }
-  let last = windowRef.performance.now(), steps = { state: null, step: null };
+  let last = windowRef.performance.now(), untilDayCheck = 0;
   function frame(dt) {
     // The engine shortens long frames. A hold has to take as long as it says, so it counts real time.
     const at = windowRef.performance.now(), real = (at - last) / 1000, mine = inMyRoom();
     last = at;
+    // Midnight ends the request of the day, also while its window stands open.
+    if ((untilDayCheck -= real) <= 0) { untilDayCheck = DAY_CHECK_SECONDS; if (store.observeDay()) steps.state = null; }
+    if (panel.view === "senior" && !withSenior(LIFE_SENIOR.release)) panel.close({ restoreFocus: false });
+    turnToTalk(real);
     keepOutOfProps();
     const now = gathering.update(real), space = rooms.currentSpace;
     view.update(dt, player.getLocalPosition());
+    const { step, has } = currentStep();
+    if (space === "campus") senior.update(dt, player.getLocalPosition(), { calls: has !== null, talking: panel.view === "senior" });
     if (space === "campus") nameNearest(now); else { for (const { id } of props) contextActions.set(id, null); marks.name(null); }
     const piece = placement.update(dt, mine);
-    if (piece) marks.name({ point: layer.anchor(piece.id, .32), icon: "🛋️", title: "직접 만든 쿠션", hint: "옮기거나 가방에 넣기", near: true });
-    marks.hold(holding && { point: view.anchor(holding.node.nodeId), icon: "🧺", progress: holding.progress });
+    if (piece?.itemId === LIFE_ITEM.FRAME) {
+      const title = journalName(store.state.postcardByPlacementId[piece.id]) ?? "빈 탁상 액자";
+      marks.name({ point: layer.anchor(piece.id, .5), icon: "🖼️", title, hint: "엽서 · 옮기기 · 회수", near: true });
+    } else if (piece) marks.name({ point: layer.anchor(piece.id, .32), icon: "🛋️", title: "직접 만든 쿠션", hint: "옮기거나 가방에 넣기", near: true });
+    marks.hold(holding && { point: view.anchor(holding.node.nodeId), icon: holding.node.toolIcon ?? "🧺", progress: holding.progress });
     contextActions.set(GUEST_DOOR_ACTION_ID, guestRoomDoor({ rooms, hasAccount: personalRoom.available === true, position: now.position, blocked: blocked() || !now.grounded }));
-    const state = store.state, free = inputFocus.can("WORLD_ACTION") && !lobbyWorld.active && !lobbyTransition.active && !cinematic.active && !photoMode.active && !combatRuntime.active;
-    if (steps.state !== state) steps = { state, step: nextLifeStep(state) };
+    const free = inputFocus.can("WORLD_ACTION") && !lobbyWorld.active && !lobbyTransition.active && !cinematic.active && !photoMode.active && !combatRuntime.active;
     marks.update(dt, free);
-    const shown = free && !placement.active && !biryongRealm?.inBiryong && ["campus", LOBBY, MY_ROOM].includes(space);
-    chip.update(steps.step, shown, shown ? wayTo(placeOfStep(steps.step.id, { store, position: now.position, space }), now.position, orbit.yaw) : null);
+    const shown = free && (space !== MY_ROOM || mine) && !placement.active && !biryongRealm?.inBiryong && ["campus", LOBBY, MY_ROOM].includes(space);
+    // One guidance at a time: another one that is under way keeps the arrow, and the errand's comes back after it.
+    const aside = shown && Boolean(step.quest) && otherGuidance() === true;
+    chip.update(step, shown, shown && !aside ? wayTo(placeOfStep(step, { store, position: now.position, space }), now.position, orbit.yaw) : null, { aside: aside ? "다른 길 안내 중" : null, waiting: growthPage.waiting });
   }
 
   // ---- everything that ends what is under way -----------------------------------------------------------
@@ -253,22 +314,29 @@ function startLifeLoopRuntime({
     if (event.code !== "KeyB" || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.target?.closest?.("input, textarea, select, [contenteditable]")) return;
     if (panel.view === "bag") panel.close(); else if (!chip.element.hidden) openBag();
   };
+  // Whoever comes back from another window or tab reads the question again before it counts.
+  const onAway = () => { if (seniorView.interrupt()) panel.render(); };
   windowRef.addEventListener("keydown", onKey);
+  windowRef.addEventListener("blur", onAway);
+  doc.addEventListener("visibilitychange", onAway);
+  store.observeDay();
   view.setProject(store.state.project);
   app.on("update", frame);
 
   let stopped = false;
   const api = Object.freeze({
-    store, panel, gathering, placement, view, layer,
-    status: () => ({ step: nextLifeStep(store.state), panel: panel.view, holding: holding && { nodeId: holding.node.nodeId, progress: holding.progress }, placing: placement.status, room: layer.status(), yard: view.counts(), persistent: store.persistent }),
+    store, panel, gathering, placement, view, layer, senior,
+    status: () => ({ step: currentStep().step, senior: { ...senior.status(), has: currentStep().has }, panel: panel.view, holding: holding && { nodeId: holding.node.nodeId, progress: holding.progress }, placing: placement.status, room: layer.status(), yard: view.counts(), persistent: store.persistent }),
     stop() {
       if (stopped) return;
       stopped = true;
       interrupt("STOPPED");
       app.off("update", frame);
       windowRef.removeEventListener("keydown", onKey);
+      windowRef.removeEventListener("blur", onAway);
+      doc.removeEventListener("visibilitychange", onAway);
       for (const stop of stops) stop?.();
-      for (const part of [gathering, hold, placement, layer, tool, view, marks, chip, panel, store]) part.dispose();
+      for (const part of [gathering, hold, placement, layer, tool, view, senior, marks, chip, panel, store]) part.dispose();
       for (const id of [GUEST_DOOR_ACTION_ID, ...props.map(prop => prop.id)]) contextActions.clear(id);
       style.remove(); delete windowRef.__INHAGAME_LIFE_LOOP__;
       releaseSession();

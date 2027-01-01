@@ -13,7 +13,7 @@ const { FIBER, LEAF, FABRIC, CUSHION } = LIFE_ITEM, { GATHER, WEAVE, CRAFT, PLAC
 const fresh = freshLifeState(1000), { project } = fresh, here = { x: 0, z: 0 };
 /** A ledger after the first round, with so many cushions in the room and so much fabric in the build. */
 const later = ({ goal = LIFE_GOAL.BUILD, cushions = 1, fabric = 8, finishedAt = null } = {}) => ({
-  ...fresh, goal, placements: Array(cushions).fill({}), milestones: { ...fresh.milestones, firstPlacedAt: 2000 }, project: { ...project, received: { ...project.received, [FABRIC]: fabric }, finishedAt }
+  ...fresh, goal, placements: Array(cushions).fill({ itemId: CUSHION }), milestones: { ...fresh.milestones, firstPlacedAt: 2000 }, project: { ...project, received: { ...project.received, [FABRIC]: fabric }, finishedAt }
 });
 const step = (bag, ledger = fresh) => { const { id, done, total } = nextLifeStep({ ...ledger, bag }); return [id, done, total]; };
 
@@ -44,11 +44,11 @@ test('after it the build is what comes next, and an empty bag leads to the plant
 test('or one more cushion, whichever the player chooses, as long as the room has a place for it', () => {
   const more = later({ goal: LIFE_GOAL.CUSHION }), choices = ledger => lifeGoals(ledger).map(({ goal, chosen, open, done, total }) => [goal, chosen, open, `${done}/${total}`]);
   assert.deepEqual([step({}, more), step({ [FABRIC]: 2 }, more), step({ [CUSHION]: 1 }, more)], [[GATHER, 0, 4], [CRAFT, null, null], [PLACE, null, null]]);
-  assert.deepEqual(choices(later()), [['BUILD', true, true, '8/12'], ['CUSHION', false, true, '1/6']]);
-  assert.deepEqual(choices(more), [['BUILD', false, true, '8/12'], ['CUSHION', true, true, '1/6']]);
-  assert.deepEqual(choices(later({ goal: LIFE_GOAL.CUSHION, cushions: CRAFTED_PLACEMENT_LIMIT })), [['BUILD', true, true, '8/12'], ['CUSHION', false, false, '6/6']], 'a full room: the build goes on');
+  assert.deepEqual(choices(later()), [['BUILD', true, true, '8/12'], ['CUSHION', false, true, '1/6'], ['FRAME', false, true, '0/6']]);
+  assert.deepEqual(choices(more), [['BUILD', false, true, '8/12'], ['CUSHION', true, true, '1/6'], ['FRAME', false, true, '0/6']]);
+  assert.deepEqual(choices(later({ goal: LIFE_GOAL.CUSHION, cushions: CRAFTED_PLACEMENT_LIMIT })), [['BUILD', true, true, '8/12'], ['CUSHION', false, false, '6/6'], ['FRAME', false, false, '0/6']], 'a full room: the build goes on');
   const finished = later({ goal: LIFE_GOAL.CUSHION, fabric: 12, finishedAt: 1 });
-  assert.deepEqual([choices(finished), step({}, finished)], [[['BUILD', false, false, '12/12'], ['CUSHION', true, true, '1/6']], [GATHER, 0, 4]], 'a finished build: cushions go on');
+  assert.deepEqual([choices(finished), step({}, finished)], [[['BUILD', false, false, '12/12'], ['CUSHION', true, true, '1/6'], ['FRAME', false, true, '0/6']], [GATHER, 0, 4]], 'a finished build: cushions go on');
 });
 
 test('whatever the bag holds, the step can be done with it', () => {
@@ -56,6 +56,7 @@ test('whatever the bag holds, the step can be done with it', () => {
   for (const goal of Object.values(LIFE_GOAL)) for (const ledger of [{ ...fresh, goal }, ...[0, 1, 6].flatMap(cushions => [8, 9, 10, 11].map(fabric => later({ goal, cushions, fabric }))), later({ goal, fabric: 12, finishedAt: 1 })])
     for (let fiber = 0; fiber <= 5; fiber++) for (let fabric = 0; fabric <= 3; fabric++) for (let cushion = 0; cushion <= 1; cushion++) {
       const [id, done, total] = step({ [FIBER]: fiber, [FABRIC]: fabric, [CUSHION]: cushion }, ledger), what = JSON.stringify({ goal, fiber, fabric, cushion, id, done, total });
+      if (id === LIFE_STEP.SUPPLIES) assert.ok(goal === LIFE_GOAL.FRAME && ledger.milestones.firstPlacedAt && total === 2, what);
       if (id === GATHER) assert.ok(fiber < total && total <= 4, what);
       if (id === WEAVE) assert.ok(fiber >= FIBER_PER_FABRIC && fabric < total, what);
       if (id === CRAFT) assert.ok(fabric >= FABRIC_PER_CUSHION, what);
@@ -64,7 +65,7 @@ test('whatever the bag holds, the step can be done with it', () => {
       if (id === DONE) assert.ok(ledger.project.finishedAt, what);
       asked++;
     }
-  assert.equal(asked, 2 * 14 * 48);
+  assert.equal(asked, 3 * 14 * 48);
 });
 
 let ids = 0;
@@ -124,7 +125,7 @@ test('every step has a place where it goes on', () => {
   assert.equal(at(LIFE_STEP.BUILD).position, LIFE_PROJECT_BOARD.position);
   assert.equal(at(LIFE_STEP.PLACE).position, DORM_1_ENTRANCE.position);
   assert.equal(at(LIFE_STEP.PLACE, 'ROOM_DORM1_LOBBY').position, DORM_1_LOBBY_MY_ROOM.position);
-  assert.deepEqual([at(LIFE_STEP.PLACE, 'ROOM_PERSONAL_BASIC'), at(LIFE_STEP.GATHER, 'ROOM_DORM1_LOBBY'), at(LIFE_STEP.DONE)], [null, null, null]);
+  assert.deepEqual([at(LIFE_STEP.PLACE, 'ROOM_PERSONAL_BASIC'), at(LIFE_STEP.GATHER, 'ROOM_DORM1_LOBBY').name, at(LIFE_STEP.DONE)], [null, '캠퍼스 출구', null]);
 });
 
 test('the arrow leads to the nearest plant that is ready, or to the one that is back first', () => {
@@ -156,4 +157,35 @@ test('with a corner to pass the arrow points at the corner, and the distance is 
   assert.deepEqual([Math.round(straight.turn), Math.round(past.turn)], [0, 90]);
   assert.equal(past.distance, wayTo({ name: '', position: { x: 0, z: 80 } }, here, 0).distance, '30 and then 50');
   assert.equal(wayTo({ name: '', position: { x: 3, z: 3 }, way: [corner, { x: 3, z: 3 }] }, here, 0), null, 'right here, whatever the way');
+});
+
+test('the frame route follows either order and counts only matching pieces', () => {
+  const { TIMBER, HARDWARE, FRAME } = LIFE_ITEM;
+  const ledger = later({ goal: LIFE_GOAL.FRAME });
+  assert.deepEqual(step({ [FRAME]: 1 }, { ...fresh, goal: LIFE_GOAL.FRAME }), [GATHER, 0, 4]);
+  for (const first of [TIMBER, HARDWARE]) {
+    assert.deepEqual(step({ [first]: 3, [CUSHION]: 1 }, ledger), [LIFE_STEP.SUPPLIES, 1, 2]);
+    assert.match(nextLifeStep({ ...ledger, bag: { [first]: 1 } }).text, first === TIMBER ? /철물/ : /목재/);
+  }
+  assert.deepEqual(step({ [TIMBER]: 1, [HARDWARE]: 1 }, ledger), [CRAFT, null, null]);
+  assert.deepEqual(step({ [FRAME]: 1, [TIMBER]: 1, [HARDWARE]: 1 }, ledger), [PLACE, null, null]);
+  ledger.placements.push({ id: 'desk', itemId: FRAME });
+  assert.deepEqual(lifeGoals(ledger).map(choice => choice.done), [8, 1, 1]);
+  assert.equal(step({}, ledger)[0], LIFE_STEP.DISPLAY);
+  assert.equal(step({}, { ...ledger, postcardByPlacementId: { desk: 'poi.inkyung-pond' } })[0], LIFE_STEP.SUPPLIES);
+});
+
+test('a first exhibition pauses the route until the player chooses a goal, even across room changes', () => {
+  const ledger = { ...later({ goal: LIFE_GOAL.FRAME }), awaitingGoal: true };
+  assert.equal(nextLifeStep(ledger).id, LIFE_STEP.CHOOSE);
+  assert.ok(lifeGoals(ledger).every(choice => !choice.chosen));
+  for (const space of ['ROOM_PERSONAL_BASIC', 'ROOM_DORM1_LOBBY', 'campus'])
+    assert.equal(placeOfStep(LIFE_STEP.CHOOSE, { space }), null);
+  assert.equal(nextLifeStep({ ...ledger, awaitingGoal: false }).id, LIFE_STEP.SUPPLIES);
+});
+
+test('no choice is advertised when the room is full and the build is complete', () => {
+  const ledger = { ...later({ goal: LIFE_GOAL.FRAME, cushions: CRAFTED_PLACEMENT_LIMIT, finishedAt: 5 }), awaitingGoal: true };
+  assert.equal(nextLifeStep(ledger).id, LIFE_STEP.DONE);
+  assert.equal(nextLifeStep({ ...ledger, placements: ledger.placements.slice(1) }).id, LIFE_STEP.CHOOSE);
 });

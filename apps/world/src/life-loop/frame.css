@@ -1,0 +1,93 @@
+.life-room-list, .life-gallery {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+}
+.life-room-list .life-recipe { min-height: 50px; align-content: center; }
+.life-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 4px; }
+.life-gallery button, .life-panel .life-take-back {
+  min-height: 44px; padding: 4px; border: 1px solid #b2dcef66; border-radius: 10px;
+  background: #ffffff0d; color: #eef8ff; font-size: 13px; font-weight: 700; cursor: pointer; touch-action: manipulation;
+}
+.life-gallery [aria-pressed="true"] { background: #196d65; border-color: #8fe2d3; }
+.life-picture-tools { display: flex; gap: 4px; margin: 6px 0; min-height: 44px; align-items: center; justify-content: space-between; }
+.life-panel .life-picture-tools h3 { margin: 0; }
+.life-print {
+  display: grid; place-items: center; margin: auto; width: min(186px, 25dvh); aspect-ratio: 504 / 385;
+  border: 6px solid #a96c44; border-radius: 3px; padding: 5px; background: #fff3cd;
+  box-shadow: 0 3px 8px #0004; color: #815634; font-weight: 700; font-size: 14px; text-align: center;
+}
+.life-print canvas { display: block; width: 100%; }
+.life-room-actions {
+  display: grid; grid-template-columns: 3fr 2fr; gap: 6px; margin-top: 10px; flex: none;
+}
+.life-panel .life-room-actions .life-confirm { margin: 0; padding-inline: 6px; }
+@media (pointer: fine) {
+  .life-panel .life-take-back::before { content: "X · "; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .life-panel[data-view="room"] .shop-panel-body:has(.life-print) {
+    display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-content: start;
+  }
+  .life-panel[data-view="room"] .life-room-list, .life-picture-tools { grid-column: 1 / -1; }
+  .life-panel .life-print { width: 22dvh; grid-row: span 2; }
+  .life-panel .life-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+  .life-panel[data-view="room"] .life-fine { margin: 0; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .life-place-bar[data-desk="true"] .life-place-buttons { gap: 4px; }
+  .life-place-bar[data-desk="true"] button { padding: 0 7px; font-size: 12px; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .life-panel[data-view="room"] { max-height: min(82dvh, 560px); }
+}
+.life-panel[data-view="room"] .shop-panel-body button:focus-visible { outline-offset: -2px; }
+
+/* Keep the first exhibition and its controls inside the room's existing input owner. */
+.life-panel .life-enjoy {
+  min-height: 44px; padding: 5px 10px; border: 1px solid #ffd98c80; border-radius: 12px;
+  background: #493927; color: #ffe2a2; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.life-panel[data-view="room"]:has(.life-enjoy) .life-panel-status:not([hidden]) {
+  border: 1px solid #ffd78788; background: linear-gradient(110deg, #463417, #153839); color: #ffe3a8;
+}
+.life-panel:has(.life-exhibit) {
+  width: min(620px, calc(100vw - 24px)); left: 50%; right: auto; transform: translateX(-50%);
+  max-height: calc(100dvh - 48px);
+}
+.life-exhibit {
+  margin: 0 0 12px; padding: 12px 0 0; text-align: center;
+  border-radius: 14px; background: radial-gradient(ellipse at 50% 15%, #ffdb9438, transparent 72%);
+}
+.life-exhibit .life-print {
+  box-sizing: border-box; width: min(100%, 535px, 55dvh); padding: 8px;
+  border: 9px ridge #aa6e41; box-shadow: inset 0 0 0 1px #ac723b, 0 8px 19px #0006;
+}
+.life-exhibit figcaption { margin: 11px 0 0; font-size: 17px; font-weight: 700; color: #ffdea3; }
+@media (prefers-reduced-motion: no-preference) {
+  .life-panel[data-view="room"]:has(.life-enjoy) .life-panel-status:not([hidden]),
+  .life-exhibit .life-print { animation: life-unveil .46s ease-out both; }
+  @keyframes life-unveil { from { opacity: .4; transform: translateY(7px) scale(.97); } }
+}
+@media (max-width: 360px) {
+  .life-panel .life-picture-tools h3 { font-size: 12px; flex: 1; }
+  .life-panel .life-enjoy { padding-inline: 6px; }
+  .life-panel .life-picture-tools button { flex-shrink: 0; }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .life-panel[data-view="room"] { max-height: calc(100dvh - 20px); }
+  .life-panel[data-view="room"] .life-panel-note { display: none; }
+  .life-exhibit { padding-top: 2px; margin-bottom: 8px; }
+  .life-exhibit .life-print { width: min(100%, 45dvh); }
+  .life-exhibit figcaption { margin-top: 5px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .life-panel[data-view="room"] .life-panel-note { display: none; }
+  .life-panel[data-view="room"] .life-picture-tools { margin-block: 0; }
+  .life-panel[data-view="room"] .life-print + .life-fine { display: none; }
+  .life-panel[data-view="room"] .life-gallery { align-self: center; grid-row: span 2; }
+  .life-panel[data-view="room"]:has(.life-exhibit) { max-height: calc(100dvh - 16px); width: min(740px, 95vw); }
+  .life-panel[data-view="room"] .shop-panel-body:has(.life-exhibit) { grid-template-columns: 1fr 1fr; }
+  .life-panel .life-exhibit { grid-row: span 2; margin: 0; padding: 0; }
+  .life-panel .life-exhibit:only-child { grid-column: 1 / -1; }
+  .life-panel .life-exhibit .life-print { width: min(100%, 56dvh); }
+  .life-panel .life-exhibit figcaption { margin: 4px 0 0; font-size: 14px; }
+}

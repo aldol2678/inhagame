@@ -3183,7 +3183,8 @@ if (lifeLoopPreview) {
       app, canvas, camera, campusRoot, player, controller, orbit, character, contextActions, interactionAction,
       inputFocus, rooms, personalRoom, personalRoomScene, roomFurniture, seats, combatRuntime, photoMode, cinematic,
       lobbyWorld, lobbyTransition, biryongRealm, online, showWorldStatus, guideToDorm1, reducedMotion,
-      groundAt: roadviewGroundHeight
+      groundAt: roadviewGroundHeight,
+      otherGuidance: () => navigation.status === 'GUIDING' || playerAutoMove?.active === true
     }))
     .catch(error => console.warn("Life loop trial unavailable:", error));
 }

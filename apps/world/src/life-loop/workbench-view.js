@@ -1,12 +1,20 @@
 // The workbench: choose a recipe, compare what it takes with what is in the bag, look at the result, confirm.
-import { LIFE_ITEM_BY_ID, LIFE_RECIPE_BY_ID, LIFE_RECIPES, lifeItemName, lifeItemSubject } from "./life-loop-catalog.js";
-import { LIFE_STEP, nextLifeStep } from "./life-loop-progress.js";
+import { LIFE_GOAL, LIFE_ITEM, LIFE_ITEM_BY_ID, LIFE_RECIPE_BY_ID, LIFE_RECIPES, lifeItemName, lifeItemSubject } from "./life-loop-catalog.js";
+import { FABRIC_PER_CUSHION, LIFE_STEP } from "./life-loop-progress.js";
+import { craftPlan, gainWords, LIFE_SKILL_BY_ID, turnWords } from "./life-rpg-growth.js";
+import { currentLifeStep, LIFE_QUEST } from "./life-rpg-quests.js";
 
 const SETTLE_MS = 350; // a double click is one wish, not two
-const REFUSED = Object.freeze({ BAG_FULL: "가방이 가득 차서 만들 수 없어요.", UNKNOWN: "만들지 못했어요. 재료는 그대로예요." });
+const REFUSED = Object.freeze({ BAG_FULL: "가방이 가득 차서 만들 수 없어요.", NO_ROOM_FOR_BONUS: "돌려받을 재료를 담을 자리가 없어요. 재료와 보너스 차례는 그대로예요.", UNKNOWN: "만들지 못했어요. 재료는 그대로예요." });
 
 /** How often the bag allows a recipe right now. */
 export const craftableTimes = (recipe, bag) => Math.min(...recipe.plan.consumes.map(({ itemId, quantity }) => Math.floor((bag[itemId] ?? 0) / quantity)));
+
+function recommendedRecipe(state, at) {
+  const { id: step, quest } = currentLifeStep(state, at), frame = quest === LIFE_QUEST.CLUB || state.goal === LIFE_GOAL.FRAME;
+  if (step === LIFE_STEP.SUPPLIES || (step === LIFE_STEP.CRAFT && frame && state.milestones.firstPlacedAt)) return "recipe.desk_frame";
+  return step === LIFE_STEP.CRAFT ? "recipe.fabric_cushion" : "recipe.plant_fiber_fabric";
+}
 
 export function createWorkbenchView({ store, createId, preview, onCrafted = () => {}, setTimer = setTimeout }) {
   let recipeId = LIFE_RECIPES[0].recipeId, resting = false;
@@ -15,19 +23,22 @@ export function createWorkbenchView({ store, createId, preview, onCrafted = () =
     if (resting) return;
     const recipe = LIFE_RECIPE_BY_ID.get(recipeId), result = store.craft({ requestId: createId(), recipeId });
     if (!result.ok) {
-      say(result.code === "NOT_ENOUGH" ? `${lifeItemSubject(result.itemIds[0])} 모자라요.` : REFUSED[result.code] ?? REFUSED.UNKNOWN);
+      say(result.code === "NOT_ENOUGH" ? `${lifeItemSubject(result.itemIds[0])} 모자라요.` : REFUSED[result.onlyBonus ? "NO_ROOM_FOR_BONUS" : result.code] ?? REFUSED.UNKNOWN);
       return;
     }
     resting = true;
     setTimer(() => { resting = false; refresh(); }, SETTLE_MS);
-    say(`${recipe.doneText} 가방에 ${lifeItemName(recipe.output.itemId)} ${store.held(recipe.output.itemId)}개가 있어요.`);
+    const ready = recipe.output.itemId === LIFE_ITEM.FABRIC && store.held(LIFE_ITEM.FABRIC) === FABRIC_PER_CUSHION
+      && recommendedRecipe(store.state, store.now()) === "recipe.fabric_cushion";
+    const { returned, xp } = result.receipt, back = returned && `${lifeItemName(returned.itemId)} ${returned.quantity}개를 돌려받았어요.`;
+    say([ready ? `직물 ${FABRIC_PER_CUSHION}개가 모였어요. 위에서 ‘직물 쿠션’을 골라 만드세요.` : `${recipe.doneText} 가방에 ${lifeItemName(recipe.output.itemId)} ${store.held(recipe.output.itemId)}개가 있어요.`, back, gainWords(xp, store.state.rpg.xp)].filter(Boolean).join("\n"));
     onCrafted({ recipe, receipt: result.receipt, close });
   }
   return Object.freeze({
     title: "🧵 생활 작업대",
     note: "시험 재료로 만들어요. 계정의 재화나 가방은 쓰지 않아요.",
     onOpen() {
-      const step = nextLifeStep(store.state).id, wanted = step === LIFE_STEP.CRAFT ? "recipe.fabric_cushion" : "recipe.plant_fiber_fabric";
+      const wanted = recommendedRecipe(store.state, store.now());
       recipeId = LIFE_RECIPE_BY_ID.has(wanted) ? wanted : recipeId;
       preview.open(LIFE_RECIPE_BY_ID.get(recipeId).output.itemId);
     },
@@ -53,6 +64,8 @@ export function createWorkbenchView({ store, createId, preview, onCrafted = () =
         if (held < quantity) needs.append(el("li", "life-need-hint", item.hint));
       }
       facts.append(el("h3", "", recipe.name), needs, el("p", "life-result", `결과: ${output.icon} ${output.name} ${recipe.output.quantity}개 · 지금 ${bag[output.itemId] ?? 0}개`));
+      const { skillId, xp, returned } = craftPlan(store.state.rpg, recipeId);
+      facts.append(el("p", "life-fine life-gain-plan", `${LIFE_SKILL_BY_ID.get(skillId).name} XP +${xp}${returned ? ` · ${lifeItemName(returned.itemId)} 절약 ${turnWords(returned)}` : ""}`));
       detail.append(preview.element, facts);
       return [list, detail, el("p", "life-fine", output.hint)];
     },

@@ -265,3 +265,24 @@ for (const [id,field] of [['jump','ascendHeld'],['descend','descendHeld']]) {
     assert.equal(controller[field], false);
   });
 }
+
+test("only a captured, enabled joystick claims its cancelable touchstart", t => {
+  const r = rig(t);
+  let claimed = 0;
+  const start = (cancelable = true) => r.pad.dispatch("touchstart", { cancelable, preventDefault() { claimed++; } });
+  start();
+  assert.equal(claimed, 0);
+  r.pad.dispatch("pointerdown", right(0));
+  start(false);
+  assert.equal(claimed, 0);
+  start();
+  assert.equal(claimed, 1);
+  assert.equal(r.controller.touchVector.x, 1);
+  r.pad.dispatch("pointerup", right(0));
+  assertReleased(r);
+  r.controller.setInputEnabled(false);
+  r.pad.dispatch("pointerdown", right(1));
+  start();
+  assert.equal(claimed, 1);
+  assertReleased(r);
+});

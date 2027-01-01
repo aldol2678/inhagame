@@ -1,0 +1,1285 @@
+{
+ "run": "phone",
+ "viewport": {
+  "width": 390,
+  "height": 844
+ },
+ "emulated": "Chromium touch emulation, no real device",
+ "minutes": 4,
+ "order_of_xp": [
+  "채집",
+  "벌목",
+  "채광",
+  "제작"
+ ],
+ "table": [
+  {
+   "title": "Q1 수락",
+   "xp": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "levels": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "points": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "total": 0,
+   "overall": 1,
+   "learned": [],
+   "quests": [
+    "ACTIVE",
+    "LOCKED"
+   ],
+   "daily": null,
+   "tracking": "Q1",
+   "framesHeld": 0,
+   "framesPlaced": [],
+   "cards": {},
+   "goal": "BUILD",
+   "awaitingGoal": false
+  },
+  {
+   "title": "섬유 4",
+   "xp": [
+    100,
+    0,
+    0,
+    0
+   ],
+   "levels": [
+    2,
+    1,
+    1,
+    1
+   ],
+   "points": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "total": 100,
+   "overall": 1,
+   "learned": [],
+   "quests": [
+    "ACTIVE",
+    "LOCKED"
+   ],
+   "daily": null,
+   "tracking": "Q1",
+   "framesHeld": 0,
+   "framesPlaced": [],
+   "cards": {},
+   "goal": "BUILD",
+   "awaitingGoal": false
+  },
+  {
+   "title": "직물 2 · 쿠션 1",
+   "xp": [
+    100,
+    0,
+    0,
+    100
+   ],
+   "levels": [
+    2,
+    1,
+    1,
+    2
+   ],
+   "points": [
+    1,
+    0,
+    0,
+    1
+   ],
+   "total": 200,
+   "overall": 2,
+   "learned": [],
+   "quests": [
+    "ACTIVE",
+    "LOCKED"
+   ],
+   "daily": null,
+   "tracking": "Q1",
+   "framesHeld": 0,
+   "framesPlaced": [],
+   "cards": {},
+   "goal": "BUILD",
+   "awaitingGoal": false
+  },
+  {
+   "title": "목재 · 철물",
+   "xp": [
+    100,
+    100,
+    100,
+    100
+   ],
+   "levels": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "points": [
+    1,
+    1,
+    0,
+    1
+   ],
+   "total": 400,
+   "overall": 2,
+   "learned": [
+    "trial.mining.strike"
+   ],
+   "quests": [
+    "ACTIVE",
+    "LOCKED"
+   ],
+   "daily": null,
+   "tracking": "Q1",
+   "framesHeld": 0,
+   "framesPlaced": [],
+   "cards": {},
+   "goal": "FRAME",
+   "awaitingGoal": false
+  },
+  {
+   "title": "첫 액자",
+   "xp": [
+    100,
+    100,
+    100,
+    180
+   ],
+   "levels": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "points": [
+    1,
+    1,
+    0,
+    1
+   ],
+   "total": 480,
+   "overall": 2,
+   "learned": [
+    "trial.mining.strike"
+   ],
+   "quests": [
+    "ACTIVE",
+    "LOCKED"
+   ],
+   "daily": null,
+   "tracking": "Q1",
+   "framesHeld": 1,
+   "framesPlaced": [],
+   "cards": {},
+   "goal": "FRAME",
+   "awaitingGoal": false
+  },
+  {
+   "title": "첫 보고",
+   "xp": [
+    100,
+    100,
+    100,
+    200
+   ],
+   "levels": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "points": [
+    1,
+    1,
+    0,
+    1
+   ],
+   "total": 500,
+   "overall": 2,
+   "learned": [
+    "trial.mining.strike"
+   ],
+   "quests": [
+    "REPORTED",
+    "OFFERED"
+   ],
+   "daily": null,
+   "tracking": null,
+   "framesHeld": 0,
+   "framesPlaced": [
+    "액자 1 (d7b50494)"
+   ],
+   "cards": {
+    "액자 1 (d7b50494)": "poi.main-hall"
+   },
+   "goal": "FRAME",
+   "awaitingGoal": true
+  },
+  {
+   "title": "두 번째 벌목 · 채광 · 액자",
+   "xp": [
+    100,
+    120,
+    120,
+    280
+   ],
+   "levels": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "points": [
+    1,
+    1,
+    0,
+    1
+   ],
+   "total": 620,
+   "overall": 3,
+   "learned": [
+    "trial.mining.strike"
+   ],
+   "quests": [
+    "REPORTED",
+    "READY"
+   ],
+   "daily": null,
+   "tracking": "Q2",
+   "framesHeld": 1,
+   "framesPlaced": [
+    "액자 1 (d7b50494)"
+   ],
+   "cards": {
+    "액자 1 (d7b50494)": "poi.main-hall"
+   },
+   "goal": "FRAME",
+   "awaitingGoal": false
+  },
+  {
+   "title": "납품",
+   "xp": [
+    100,
+    120,
+    120,
+    300
+   ],
+   "levels": [
+    2,
+    2,
+    2,
+    3
+   ],
+   "points": [
+    1,
+    1,
+    0,
+    2
+   ],
+   "total": 640,
+   "overall": 3,
+   "learned": [
+    "trial.mining.strike"
+   ],
+   "quests": [
+    "REPORTED",
+    "REPORTED"
+   ],
+   "daily": null,
+   "tracking": null,
+   "framesHeld": 0,
+   "framesPlaced": [
+    "액자 1 (d7b50494)"
+   ],
+   "cards": {
+    "액자 1 (d7b50494)": "poi.main-hall"
+   },
+   "goal": "FRAME",
+   "awaitingGoal": false
+  },
+  {
+   "title": "오늘의 부탁",
+   "xp": [
+    200,
+    120,
+    120,
+    360
+   ],
+   "levels": [
+    2,
+    2,
+    2,
+    3
+   ],
+   "points": [
+    1,
+    1,
+    0,
+    2
+   ],
+   "total": 800,
+   "overall": 3,
+   "learned": [
+    "trial.mining.strike"
+   ],
+   "quests": [
+    "REPORTED",
+    "REPORTED"
+   ],
+   "daily": "REPORTED",
+   "tracking": null,
+   "framesHeld": 0,
+   "framesPlaced": [
+    "액자 1 (d7b50494)"
+   ],
+   "cards": {
+    "액자 1 (d7b50494)": "poi.main-hall"
+   },
+   "goal": "FRAME",
+   "awaitingGoal": false
+  }
+ ],
+ "firstFrame": {
+  "placement": {
+   "id": "액자 1 (d7b50494)",
+   "itemId": "furniture.crafted_desk_frame",
+   "surface": "desk",
+   "x": 2.5,
+   "z": 1.75,
+   "yaw": 180
+  },
+  "card": "poi.main-hall"
+ },
+ "holds": [
+  {
+   "node": "fiber_tuft_01",
+   "ruleMs": 1800,
+   "countedMs": 1771,
+   "progress": 0.98,
+   "wallMs": 1780
+  },
+  {
+   "node": "fiber_tuft_02",
+   "ruleMs": 1800,
+   "countedMs": 1767,
+   "progress": 0.98,
+   "wallMs": 1768
+  },
+  {
+   "node": "fiber_tuft_03",
+   "ruleMs": 1800,
+   "countedMs": 1767,
+   "progress": 0.98,
+   "wallMs": 1770
+  },
+  {
+   "node": "fiber_tuft_04",
+   "ruleMs": 1800,
+   "countedMs": 1797,
+   "progress": 1,
+   "wallMs": 1802
+  },
+  {
+   "node": "iron_ore_01",
+   "ruleMs": 1800,
+   "countedMs": 1767,
+   "progress": 0.98,
+   "wallMs": 1769
+  },
+  {
+   "node": "practice_log_01",
+   "ruleMs": 1800,
+   "countedMs": 1767,
+   "progress": 0.98,
+   "wallMs": 1770
+  },
+  {
+   "node": "iron_ore_01",
+   "ruleMs": 1600,
+   "countedMs": 1566,
+   "progress": 0.98,
+   "wallMs": 1571
+  },
+  {
+   "node": "practice_log_01",
+   "ruleMs": 1800,
+   "countedMs": 1769,
+   "progress": 0.98,
+   "wallMs": 1772
+  },
+  {
+   "node": "fiber_tuft_01",
+   "ruleMs": 1800,
+   "countedMs": 1767,
+   "progress": 0.98,
+   "wallMs": 1771
+  },
+  {
+   "node": "fiber_tuft_02",
+   "ruleMs": 1800,
+   "countedMs": 1768,
+   "progress": 0.98,
+   "wallMs": 1771
+  },
+  {
+   "node": "fiber_tuft_03",
+   "ruleMs": 1800,
+   "countedMs": 1767,
+   "progress": 0.98,
+   "wallMs": 1768
+  },
+  {
+   "node": "fiber_tuft_04",
+   "ruleMs": 1800,
+   "countedMs": 1769,
+   "progress": 0.98,
+   "wallMs": 1770
+  }
+ ],
+ "regrow": [
+  {
+   "name": "ore",
+   "regrowMs": 60000,
+   "readyInMs": 59003
+  },
+  {
+   "name": "log",
+   "regrowMs": 60000,
+   "readyInMs": 58790
+  },
+  {
+   "name": "ore",
+   "regrowMs": 60000,
+   "readyInMs": 58605
+  },
+  {
+   "name": "log",
+   "regrowMs": 60000,
+   "readyInMs": 58658
+  }
+ ],
+ "retryAfterHandover": {
+  "again": [
+   true,
+   true,
+   null
+  ],
+  "anew": [
+   false,
+   "ALREADY_REPORTED"
+  ],
+  "unchanged": true
+ },
+ "conserved": {
+  "held": 0,
+  "inRoom": 1,
+  "given": 1,
+  "made": 2
+ },
+ "frameGapRetries": [],
+ "arrow": [
+  {
+   "what": "from the gate to the senior",
+   "from": [
+    0,
+    -98
+   ],
+   "to": [
+    -9.2,
+    -91.6
+   ],
+   "straight": 11,
+   "seconds": 2
+  },
+  {
+   "what": "to the dorm",
+   "from": [
+    34.2,
+    -79
+   ],
+   "to": [
+    21.3,
+    -131
+   ],
+   "straight": 54,
+   "seconds": 8
+  },
+  {
+   "what": "the frame goes home",
+   "from": [
+    34.2,
+    -79
+   ],
+   "to": [
+    21.3,
+    -130.8
+   ],
+   "straight": 53,
+   "seconds": 8
+  },
+  {
+   "what": "to the senior",
+   "from": [
+    0,
+    -98
+   ],
+   "to": [
+    -9.3,
+    -91.6
+   ],
+   "straight": 11,
+   "seconds": 2
+  },
+  {
+   "what": "back to the yard",
+   "from": [
+    -9.3,
+    -91.6
+   ],
+   "to": [
+    26.1,
+    -73.8
+   ],
+   "straight": 40,
+   "seconds": 6
+  },
+  {
+   "what": "the frame to the senior",
+   "from": [
+    34.2,
+    -79.2
+   ],
+   "to": [
+    -8.8,
+    -90
+   ],
+   "straight": 44,
+   "seconds": 7
+  },
+  {
+   "what": "to a tuft",
+   "from": [
+    -8.8,
+    -90
+   ],
+   "to": [
+    30.1,
+    -80.8
+   ],
+   "straight": 40,
+   "seconds": 6
+  },
+  {
+   "what": "the request to the senior",
+   "from": [
+    34.1,
+    -79
+   ],
+   "to": [
+    -8.9,
+    -90.1
+   ],
+   "straight": 44,
+   "seconds": 7
+  }
+ ],
+ "problems": [],
+ "steps": [
+  {
+   "file": "01-enter.png",
+   "seconds": 14,
+   "space": "campus",
+   "at": [
+    0,
+    -98
+   ],
+   "step": "GATHER",
+   "bag": {},
+   "placed": 0,
+   "receipts": 0
+  },
+  {
+   "file": "02-errands.png",
+   "seconds": 16,
+   "space": "campus",
+   "at": [
+    0,
+    -98
+   ],
+   "step": "GATHER",
+   "bag": {},
+   "placed": 0,
+   "receipts": 0
+  },
+  {
+   "file": "03-senior.png",
+   "seconds": 19,
+   "space": "campus",
+   "at": [
+    -9.2,
+    -91.6
+   ],
+   "step": "REPORT",
+   "bag": {},
+   "placed": 0,
+   "receipts": 0
+  },
+  {
+   "file": "04-offer.png",
+   "seconds": 21,
+   "space": "campus",
+   "at": [
+    -9.2,
+    -91.6
+   ],
+   "step": "REPORT",
+   "bag": {},
+   "placed": 0,
+   "receipts": 0
+  },
+  {
+   "file": "05-offer-320x568.png",
+   "seconds": 23,
+   "space": "campus",
+   "at": [
+    -9.2,
+    -91.6
+   ],
+   "step": "REPORT",
+   "bag": {},
+   "placed": 0,
+   "receipts": 0
+  },
+  {
+   "file": "06-offer-390x844.png",
+   "seconds": 24,
+   "space": "campus",
+   "at": [
+    -9.2,
+    -91.6
+   ],
+   "step": "REPORT",
+   "bag": {},
+   "placed": 0,
+   "receipts": 0
+  },
+  {
+   "file": "07-offer-844x390.png",
+   "seconds": 26,
+   "space": "campus",
+   "at": [
+    -9.2,
+    -91.6
+   ],
+   "step": "REPORT",
+   "bag": {},
+   "placed": 0,
+   "receipts": 0
+  },
+  {
+   "file": "08-accepted.png",
+   "seconds": 27,
+   "space": "campus",
+   "at": [
+    -9.2,
+    -91.6
+   ],
+   "step": "GATHER",
+   "bag": {},
+   "placed": 0,
+   "receipts": 1
+  },
+  {
+   "file": "09-first-level-near.png",
+   "seconds": 47,
+   "space": "campus",
+   "at": [
+    41.7,
+    -81.4
+   ],
+   "step": "GATHER",
+   "bag": {
+    "material.plant_fiber": 3
+   },
+   "placed": 0,
+   "receipts": 4
+  },
+  {
+   "file": "10-first-level-hold.png",
+   "seconds": 48,
+   "space": "campus",
+   "at": [
+    41.7,
+    -81.4
+   ],
+   "step": "GATHER",
+   "bag": {
+    "material.plant_fiber": 3
+   },
+   "placed": 0,
+   "receipts": 4
+  },
+  {
+   "file": "11-first-level-gain.png",
+   "seconds": 49,
+   "space": "campus",
+   "at": [
+    41.7,
+    -81.4
+   ],
+   "step": "WEAVE",
+   "bag": {
+    "material.plant_fiber": 4
+   },
+   "placed": 0,
+   "receipts": 5
+  },
+  {
+   "file": "12-cushion.png",
+   "seconds": 54,
+   "space": "campus",
+   "at": [
+    34.2,
+    -79
+   ],
+   "step": "PLACE",
+   "bag": {
+    "furniture.crafted_fabric_cushion": 1
+   },
+   "placed": 0,
+   "receipts": 8
+  },
+  {
+   "file": "13-bag-320x568.png",
+   "seconds": 71,
+   "space": "ROOM_PERSONAL_BASIC",
+   "at": [
+    -0.9,
+    -1.1
+   ],
+   "step": "CHOOSE",
+   "bag": {},
+   "placed": 1,
+   "receipts": 9
+  },
+  {
+   "file": "14-bag-390x844.png",
+   "seconds": 72,
+   "space": "ROOM_PERSONAL_BASIC",
+   "at": [
+    -0.9,
+    -1.1
+   ],
+   "step": "CHOOSE",
+   "bag": {},
+   "placed": 1,
+   "receipts": 9
+  },
+  {
+   "file": "15-bag-844x390.png",
+   "seconds": 73,
+   "space": "ROOM_PERSONAL_BASIC",
+   "at": [
+    -0.9,
+    -1.1
+   ],
+   "step": "CHOOSE",
+   "bag": {},
+   "placed": 1,
+   "receipts": 9
+  },
+  {
+   "title": "ore-hold",
+   "seconds": 89,
+   "space": "campus",
+   "at": [
+    26.4,
+    -74.2
+   ],
+   "step": "SUPPLIES",
+   "bag": {},
+   "placed": 1,
+   "receipts": 9
+  },
+  {
+   "file": "17-ore-gain.png",
+   "seconds": 91,
+   "space": "campus",
+   "at": [
+    26.4,
+    -74.2
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.iron_hardware": 1
+   },
+   "placed": 1,
+   "receipts": 10
+  },
+  {
+   "file": "18-first-tree-level.png",
+   "seconds": 93,
+   "space": "campus",
+   "at": [
+    26.4,
+    -74.2
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.iron_hardware": 1
+   },
+   "placed": 1,
+   "receipts": 10
+  },
+  {
+   "file": "19-learn-before.png",
+   "seconds": 94,
+   "space": "campus",
+   "at": [
+    26.4,
+    -74.2
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.iron_hardware": 1
+   },
+   "placed": 1,
+   "receipts": 10
+  },
+  {
+   "file": "20-learn-after.png",
+   "seconds": 95,
+   "space": "campus",
+   "at": [
+    26.4,
+    -74.2
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.iron_hardware": 1
+   },
+   "placed": 1,
+   "receipts": 11
+  },
+  {
+   "title": "log-hold",
+   "seconds": 98,
+   "space": "campus",
+   "at": [
+    34.1,
+    -83.1
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.iron_hardware": 1
+   },
+   "placed": 1,
+   "receipts": 11
+  },
+  {
+   "file": "22-log-gain.png",
+   "seconds": 100,
+   "space": "campus",
+   "at": [
+    34.1,
+    -83.1
+   ],
+   "step": "CRAFT",
+   "bag": {
+    "material.iron_hardware": 1,
+    "material.timber": 1
+   },
+   "placed": 1,
+   "receipts": 12
+  },
+  {
+   "file": "23-frame-made.png",
+   "seconds": 104,
+   "space": "campus",
+   "at": [
+    34.2,
+    -79
+   ],
+   "step": "PLACE",
+   "bag": {
+    "furniture.crafted_desk_frame": 1
+   },
+   "placed": 1,
+   "receipts": 13
+  },
+  {
+   "file": "24-exhibited.png",
+   "seconds": 120,
+   "space": "ROOM_PERSONAL_BASIC",
+   "at": [
+    2.2,
+    1
+   ],
+   "step": "CHOOSE",
+   "bag": {},
+   "placed": 2,
+   "receipts": 15
+  },
+  {
+   "file": "25-enjoy.png",
+   "seconds": 120,
+   "space": "ROOM_PERSONAL_BASIC",
+   "at": [
+    2.2,
+    1
+   ],
+   "step": "CHOOSE",
+   "bag": {},
+   "placed": 2,
+   "receipts": 15
+  },
+  {
+   "file": "26-report-first.png",
+   "seconds": 144,
+   "space": "campus",
+   "at": [
+    -9.3,
+    -91.6
+   ],
+   "step": "REPORT",
+   "bag": {},
+   "placed": 2,
+   "receipts": 15
+  },
+  {
+   "file": "27-first-stamp.png",
+   "seconds": 146,
+   "space": "campus",
+   "at": [
+    -9.3,
+    -91.6
+   ],
+   "step": "CHOOSE",
+   "bag": {},
+   "placed": 2,
+   "receipts": 16
+  },
+  {
+   "title": "ore-hold",
+   "seconds": 153,
+   "space": "campus",
+   "at": [
+    26.1,
+    -73.8
+   ],
+   "step": "SUPPLIES",
+   "bag": {},
+   "placed": 2,
+   "receipts": 17
+  },
+  {
+   "file": "29-ore-gain.png",
+   "seconds": 155,
+   "space": "campus",
+   "at": [
+    26.1,
+    -73.8
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.iron_hardware": 1
+   },
+   "placed": 2,
+   "receipts": 18
+  },
+  {
+   "file": "30-second-tree.png",
+   "seconds": 157,
+   "space": "campus",
+   "at": [
+    26.1,
+    -73.8
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.iron_hardware": 1
+   },
+   "placed": 2,
+   "receipts": 18
+  },
+  {
+   "title": "log-hold",
+   "seconds": 160,
+   "space": "campus",
+   "at": [
+    34.2,
+    -83.2
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.iron_hardware": 1
+   },
+   "placed": 2,
+   "receipts": 18
+  },
+  {
+   "file": "32-log-gain.png",
+   "seconds": 163,
+   "space": "campus",
+   "at": [
+    34.2,
+    -83.2
+   ],
+   "step": "CRAFT",
+   "bag": {
+    "material.iron_hardware": 1,
+    "material.timber": 1
+   },
+   "placed": 2,
+   "receipts": 19
+  },
+  {
+   "file": "33-handover-320x568.png",
+   "seconds": 175,
+   "space": "campus",
+   "at": [
+    -8.8,
+    -90
+   ],
+   "step": "REPORT",
+   "bag": {
+    "furniture.crafted_desk_frame": 1
+   },
+   "placed": 2,
+   "receipts": 20
+  },
+  {
+   "file": "34-handover-390x844.png",
+   "seconds": 176,
+   "space": "campus",
+   "at": [
+    -8.8,
+    -90
+   ],
+   "step": "REPORT",
+   "bag": {
+    "furniture.crafted_desk_frame": 1
+   },
+   "placed": 2,
+   "receipts": 20
+  },
+  {
+   "file": "35-handover-844x390.png",
+   "seconds": 177,
+   "space": "campus",
+   "at": [
+    -8.8,
+    -90
+   ],
+   "step": "REPORT",
+   "bag": {
+    "furniture.crafted_desk_frame": 1
+   },
+   "placed": 2,
+   "receipts": 20
+  },
+  {
+   "file": "36-handover.png",
+   "seconds": 178,
+   "space": "campus",
+   "at": [
+    -8.8,
+    -90
+   ],
+   "step": "REPORT",
+   "bag": {
+    "furniture.crafted_desk_frame": 1
+   },
+   "placed": 2,
+   "receipts": 20
+  },
+  {
+   "file": "37-neighbour-stamp.png",
+   "seconds": 179,
+   "space": "campus",
+   "at": [
+    -8.8,
+    -90
+   ],
+   "step": "SUPPLIES",
+   "bag": {},
+   "placed": 2,
+   "receipts": 21
+  },
+  {
+   "file": "38-daily-320x568.png",
+   "seconds": 181,
+   "space": "campus",
+   "at": [
+    -8.8,
+    -90
+   ],
+   "step": "SUPPLIES",
+   "bag": {},
+   "placed": 2,
+   "receipts": 21
+  },
+  {
+   "file": "39-daily-390x844.png",
+   "seconds": 182,
+   "space": "campus",
+   "at": [
+    -8.8,
+    -90
+   ],
+   "step": "SUPPLIES",
+   "bag": {},
+   "placed": 2,
+   "receipts": 21
+  },
+  {
+   "file": "40-daily-844x390.png",
+   "seconds": 183,
+   "space": "campus",
+   "at": [
+    -8.8,
+    -90
+   ],
+   "step": "SUPPLIES",
+   "bag": {},
+   "placed": 2,
+   "receipts": 21
+  },
+  {
+   "file": "41-daily-accepted.png",
+   "seconds": 184,
+   "space": "campus",
+   "at": [
+    -8.8,
+    -90
+   ],
+   "step": "SUPPLIES",
+   "bag": {},
+   "placed": 2,
+   "receipts": 22
+  },
+  {
+   "file": "42-daily-ready.png",
+   "seconds": 217,
+   "space": "campus",
+   "at": [
+    -8.9,
+    -90.1
+   ],
+   "step": "REPORT",
+   "bag": {
+    "material.woven_fabric": 2
+   },
+   "placed": 2,
+   "receipts": 28
+  },
+  {
+   "file": "43-daily-done.png",
+   "seconds": 218,
+   "space": "campus",
+   "at": [
+    -8.9,
+    -90.1
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.woven_fabric": 2
+   },
+   "placed": 2,
+   "receipts": 29
+  },
+  {
+   "file": "44-growth-320x568.png",
+   "seconds": 220,
+   "space": "campus",
+   "at": [
+    -8.9,
+    -90.1
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.woven_fabric": 2
+   },
+   "placed": 2,
+   "receipts": 29
+  },
+  {
+   "file": "45-growth-390x844.png",
+   "seconds": 221,
+   "space": "campus",
+   "at": [
+    -8.9,
+    -90.1
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.woven_fabric": 2
+   },
+   "placed": 2,
+   "receipts": 29
+  },
+  {
+   "file": "46-growth-844x390.png",
+   "seconds": 222,
+   "space": "campus",
+   "at": [
+    -8.9,
+    -90.1
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.woven_fabric": 2
+   },
+   "placed": 2,
+   "receipts": 29
+  },
+  {
+   "file": "47-errands-done.png",
+   "seconds": 224,
+   "space": "campus",
+   "at": [
+    -8.9,
+    -90.1
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.woven_fabric": 2
+   },
+   "placed": 2,
+   "receipts": 29
+  },
+  {
+   "file": "48-first-work-stays.png",
+   "seconds": 241,
+   "space": "ROOM_PERSONAL_BASIC",
+   "at": [
+    2.2,
+    1
+   ],
+   "step": "SUPPLIES",
+   "bag": {
+    "material.woven_fabric": 2
+   },
+   "placed": 2,
+   "receipts": 29
+  }
+ ]
+}

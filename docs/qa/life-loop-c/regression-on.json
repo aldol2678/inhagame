@@ -1,0 +1,116 @@
+{
+  "status": "PASS",
+  "steps": [
+    {
+      "step": "loaded"
+    },
+    {
+      "step": "walking",
+      "from": [
+        0,
+        -98
+      ],
+      "to": [
+        0,
+        -96.6
+      ]
+    },
+    {
+      "step": "kickboard",
+      "from": [
+        0,
+        -96.6
+      ],
+      "to": [
+        0,
+        -94.92
+      ]
+    },
+    {
+      "step": "bag and lake cancellation preserve the walk"
+    },
+    {
+      "step": "lake arrival by in-game guidance",
+      "from": [
+        3.03,
+        -90.52
+      ],
+      "to": [
+        101.83,
+        23.94
+      ]
+    },
+    {
+      "step": "lake-photo",
+      "size": [
+        1280,
+        720
+      ],
+      "bytes": 152806
+    },
+    {
+      "step": "walk-postcard",
+      "size": [
+        1080,
+        1350
+      ],
+      "bytes": 233659
+    },
+    {
+      "step": "PASS"
+    }
+  ],
+  "problems": [],
+  "lifeRequests": [
+    "/src/life-loop/start.js",
+    "/src/life-loop/bag-view.js",
+    "/src/life-loop/crafted-placement.js",
+    "/src/life-loop/crafted-preview.js",
+    "/src/life-loop/crafted-room-layer.js",
+    "/src/life-loop/guest-room-door.js",
+    "/src/life-loop/harvest-tool.js",
+    "/src/life-loop/hold-input.js",
+    "/src/life-loop/life-loop-catalog.js",
+    "/src/life-loop/life-loop-chip.js",
+    "/src/life-loop/life-loop-gathering.js",
+    "/src/life-loop/life-loop-marks.js",
+    "/src/life-loop/life-loop-panel.js",
+    "/src/life-loop/life-loop-places.js",
+    "/src/life-loop/life-loop-progress.js",
+    "/src/life-loop/life-loop-store.js",
+    "/src/life-loop/life-loop-session.js",
+    "/src/life-loop/life-loop-way.js",
+    "/src/life-loop/life-loop-world-view.js",
+    "/src/life-loop/project-view.js",
+    "/src/life-loop/workbench-view.js",
+    "/src/life-loop/crafted-furniture-rules.js",
+    "/src/life-loop/crafted-room-view.js",
+    "/src/life-loop/frame-slots.js",
+    "/src/life-loop/life-loop-dom.js",
+    "/src/life-loop/block-mesh.js",
+    "/src/life-loop/life-loop-shapes.js",
+    "/src/life-loop/frame-pictures.js",
+    "/src/life-loop/harvest-shapes.js",
+    "/src/life-loop/harvest-attempt.js",
+    "/src/life-loop/life-loop-detour.js",
+    "/src/life-loop/desk-frame.js",
+    "/src/life-loop/life-loop.css",
+    "/src/life-loop/frame.css"
+  ],
+  "api": [
+    "GET /api/public-supabase-config",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event",
+    "POST /api/hub-event"
+  ],
+  "lifeNetworkCalls": [],
+  "sockets": []
+}

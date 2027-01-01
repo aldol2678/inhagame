@@ -24,7 +24,7 @@ class Target {
 class Node extends Target {
   constructor(page, tag) {
     super();
-    Object.assign(this, { page, tagName: tag.toUpperCase(), children: [], parent: null, id: '', className: '', dataset: {}, style: {}, attributes: {}, hidden: false, disabled: false, tabIndex: 0, scrollTop: 0, text: '' });
+    Object.assign(this, { page, tagName: tag.toUpperCase(), children: [], parent: null, id: '', className: '', dataset: {}, style: {}, attributes: {}, hidden: false, disabled: false, tabIndex: 0, scrollTop: 0, offsetWidth: 0, text: '' });
     const node = this, names = () => node.className.split(/\s+/).filter(Boolean);
     this.classList = { contains: name => names().includes(name), toggle(name, on = !names().includes(name)) { node.className = [...names().filter(entry => entry !== name), ...on ? [name] : []].join(' '); return on; } };
   }

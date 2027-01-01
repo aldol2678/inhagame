@@ -22,6 +22,11 @@ export function createHoldInput({ windowRef = window, documentRef = document, bu
   // Capture on the window comes before the World's own F handler, which then asks for `source`.
   listen(windowRef, "keydown", event => { if (event.code === "KeyF" && !event.repeat) keyDown = true; }, true);
   listen(windowRef, "keyup", event => { if (event.code === "KeyF") releaseKey("RELEASED"); }, true);
+  // Another control can be pressed and released between simulation frames. Interrupt here,
+  // before it acts; a second finger on this same button still neither starts nor ends the hold.
+  listen(windowRef, "pointerdown", event => {
+    if (!button.contains(event.target)) releaseAll("OTHER_ACTION");
+  }, true);
   listen(button, "pointerdown", event => {
     if (pointerId !== null || event.isPrimary === false && event.pointerType === "mouse" || event.button > 0) return;
     pressHeld = isHoldAction();

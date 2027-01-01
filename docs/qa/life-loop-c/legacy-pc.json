@@ -1,0 +1,53 @@
+{
+  "name": "pc",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "secondsTo": {
+    "firstHarvest": 132,
+    "firstCushion": 246,
+    "firstPlaced": 327
+  },
+  "minutes": 9.7,
+  "problems": [],
+  "project": {
+    "contributed": 4,
+    "fabric": 12,
+    "finished": true
+  },
+  "checks": [
+    "enter",
+    "guided-1280x720",
+    "guided-900x480",
+    "gather-near",
+    "gather-hold",
+    "gather-gain",
+    "workbench",
+    "weave",
+    "workbench-1280x720",
+    "workbench-900x480",
+    "cushion",
+    "made",
+    "board",
+    "board-1280x720",
+    "board-900x480",
+    "given",
+    "bag",
+    "arrow",
+    "dorm",
+    "lobby",
+    "room",
+    "placing-1280x720",
+    "placing-900x480",
+    "place",
+    "placed",
+    "back",
+    "goals-1280x720",
+    "goals-900x480",
+    "goal-chosen",
+    "build-complete",
+    "build-lit",
+    "other-window-denied"
+  ]
+}

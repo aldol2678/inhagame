@@ -265,6 +265,12 @@ export class PlayerController {
     };
     this.#resetTouchPad = resetPad;
 
+    // A stick flick can start a browser fling even with touch-action:none.
+    // Claim only the pad's own gesture, so the next tap still gets its native
+    // click (including F/M). Movement and release stay on the pointer path.
+    pad.addEventListener("touchstart", event => {
+      if (this.inputEnabled && pointerId !== null && event.cancelable) event.preventDefault();
+    }, { passive: false });
     pad.addEventListener("pointerdown", (event) => {
       if (!this.inputEnabled || pointerId !== null) return;
       pointerId = event.pointerId;

@@ -7,7 +7,7 @@ import { LIFE_ITEM, LIFE_ITEM_BY_ID } from "./life-loop-catalog.js";
 import { madeItem } from "./life-loop-shapes.js";
 
 const WIDTH = 256, HEIGHT = 192, TURN = 32;
-const VIEW = Object.freeze({ [LIFE_ITEM.CUSHION]: { height: .34, middle: .07 } }), SMALL = Object.freeze({ height: .2, middle: .06 });
+const VIEW = Object.freeze({ [LIFE_ITEM.FRAME]: { height: .265, middle: .175 }, [LIFE_ITEM.CUSHION]: { height: .34, middle: .07 } }), SMALL = Object.freeze({ height: .2, middle: .06 });
 
 const webgl2 = canvas => pc.createGraphicsDevice(canvas, { deviceTypes: [pc.DEVICETYPE_WEBGL2], antialias: true, alpha: false });
 
@@ -50,7 +50,7 @@ export async function createPreviewStage(canvas, reducedMotion, createDevice = w
       },
       turn(degrees) { angle += degrees; },
       hold(value) { held = value; },
-      dispose() { cancelAnimationFrame(request); app.destroy(); }
+      dispose() { cancelAnimationFrame(request); table.destroy(); material.destroy(); app.destroy(); }
     };
   } catch (error) { app.destroy(); throw error; }
 }

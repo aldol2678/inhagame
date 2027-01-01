@@ -2,6 +2,7 @@
 // person is .875 tall and one unit is about two metres. Plain shapes on purpose, made for this stage: no
 // model, texture or photograph from elsewhere, so there is no licence to clear.
 import { LIFE_ITEM } from "./life-loop-catalog.js";
+import { deskFrame } from "./desk-frame.js";
 
 /** The same plant every time: a small seeded sequence instead of Math.random. */
 function sequence(seed) {
@@ -121,6 +122,6 @@ export const cushion = () => [{ shape: "pillow", at: [0, 0, 0], size: [.45, .14,
   { shape: "prism", sides: 10, at: [0, .132, 0], size: [.022, .014, .018], color: "#8a6233" }];
 const cloth = () => [{ at: [0, 0, 0], size: [.24, .035, .18], color: CLOTH }, { at: [0, .035, 0], size: [.235, .035, .175], color: CLOTH_DARK }, { at: [0, .07, 0], size: [.23, .03, .17], color: CLOTH }];
 const dyeJar = () => [{ shape: "prism", sides: 10, at: [0, 0, 0], size: [.07, .12, .06], color: "#c9622b" }, { shape: "prism", sides: 10, at: [0, .12, 0], size: [.05, .03, .05], color: "#8a6233" }];
-const MADE = Object.freeze({ [LIFE_ITEM.CUSHION]: cushion, [LIFE_ITEM.FABRIC]: cloth, [LIFE_ITEM.DYE]: dyeJar });
+const MADE = Object.freeze({ [LIFE_ITEM.FRAME]: deskFrame, [LIFE_ITEM.CUSHION]: cushion, [LIFE_ITEM.FABRIC]: cloth, [LIFE_ITEM.DYE]: dyeJar });
 /** What a recipe makes, for the bench, the preview and the room. */
 export const madeItem = itemId => MADE[itemId]?.() ?? null;
