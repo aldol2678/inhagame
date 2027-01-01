@@ -1,0 +1,36 @@
+{
+  "kind": "proposal_expected_values",
+  "base": "8314f8660b597190cd571e29c1538bdef77feab7",
+  "skillOrder": ["life.gathering", "life.woodcutting", "life.mining", "life.crafting"],
+  "thresholdColumns": ["level", "skillXp", "earnedSp", "aggregateXp"],
+  "thresholds": [
+    [1, 0, 0, 0],
+    [2, 100, 1, 200],
+    [3, 300, 2, 600],
+    [4, 600, 3, 1200],
+    [5, 1000, 5, 2000],
+    [10, 4500, 11, 9000],
+    [20, 19000, 23, 38000]
+  ],
+  "story": [
+    {"after": "cushion", "xp": [100, 0, 0, 100], "total": 200, "level": 2, "availableSp": [1, 0, 0, 1], "frames": {"bag": 0, "desk": 0, "delivered": 0}},
+    {"after": "logAndOreAndLearnCleanCut", "xp": [100, 100, 100, 100], "total": 400, "level": 2, "availableSp": [1, 0, 1, 1], "frames": {"bag": 0, "desk": 0, "delivered": 0}},
+    {"after": "firstExhibition", "xp": [100, 100, 100, 180], "total": 480, "level": 2, "availableSp": [1, 0, 1, 1], "frames": {"bag": 0, "desk": 1, "delivered": 0}},
+    {"after": "Q1", "xp": [100, 100, 100, 200], "total": 500, "level": 2, "availableSp": [1, 0, 1, 1], "frames": {"bag": 0, "desk": 1, "delivered": 0}},
+    {"after": "secondFrame", "xp": [100, 120, 120, 280], "total": 620, "level": 3, "availableSp": [1, 0, 1, 1], "frames": {"bag": 1, "desk": 1, "delivered": 0}},
+    {"after": "Q2", "xp": [100, 120, 120, 300], "total": 640, "level": 3, "availableSp": [1, 0, 1, 2], "frames": {"bag": 0, "desk": 1, "delivered": 1}},
+    {"after": "D1", "xp": [220, 120, 120, 300], "total": 760, "level": 3, "availableSp": [1, 0, 1, 2], "frames": {"bag": 0, "desk": 1, "delivered": 1}}
+  ],
+  "timingMs": [
+    {"node": "practice_log_01", "hold": [1800, 1600], "regrow": [60000, 50000]},
+    {"node": "iron_ore_01", "hold": [1800, 1600], "regrow": [60000, 50000]},
+    {"node": "fiber_tuft_01", "hold": [1800, 1600], "regrow": [60000, 50000]},
+    {"node": "leaf_pile_01", "hold": [1300, 1100], "regrow": [45000, 35000]}
+  ],
+  "daily": [
+    {"utc": "2027-01-01T14:59:59.999Z", "kstDay": "2027-01-01", "action": "reportD1", "rewardXp": 20},
+    {"utc": "2027-01-01T15:00:00.000Z", "kstDay": "2027-01-02", "action": "staleD1Report", "rewardXp": 0},
+    {"utc": "2027-01-01T15:00:01.000Z", "kstDay": "2027-01-02", "action": "acceptD2", "rewardXp": 0},
+    {"utc": "2027-01-01T14:59:58.000Z", "kstDay": "2027-01-01", "action": "clockRollbackReport", "rewardXp": 0}
+  ]
+}
