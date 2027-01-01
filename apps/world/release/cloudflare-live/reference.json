@@ -470,7 +470,7 @@
     "npc-factory/dev-appearance.mjs": "f068874c203fd6749c43f60a1f9b53e18e94099b6960e01afa7376b3099d0d27",
     "npc-factory/dev-human-avatar.mjs": "be3d487baf31e0761d6e5c816213813ebcdfece58ffe2a1a2abc7aa57fdaff77",
     "npc-factory/dev-memory.mjs": "a15fa20ab0c5f4b84e2733f751a5a430638374eb92090f298536d2cc171f3a8b",
-    "npc-factory/dev-navigation.mjs": "5739ba72d0199a5818a69dbcfeffec21699272c2f0d6f90d66242ac6a11b4f4a",
+    "npc-factory/dev-navigation.mjs": "96bc574ed6f0f5aec82609dfd79b432662685c2c7d88e4ed982f6d44aae69916",
     "npc-factory/dev-runtime-state.mjs": "fa809a52092a2c4a51048333f33884bf5e5951309f41b89a690859950995315c",
     "npc-factory/dev-runtime.mjs": "d30b60df02785c39fc4ecc00723ccd37e53e69fc5dfc06e9f6b8c39e7d86bee1",
     "npc-factory/dialogue-shot.mjs": "f376a5a560ab18063f0b691341fd9390e0e2b6eeb55ef71cc2d11e2681b1b6f7",
