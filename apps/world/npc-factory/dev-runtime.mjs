@@ -166,6 +166,20 @@ function addPanel(production = false, externalContextAction = false) {
   if (!production) document.getElementById('tour').hidden = true;
   return panel;
 }
+// Gives way to the browser between the steps of a long start. Behind the lobby it does so after every step,
+// and START answers at once. Whoever walks already is waiting for the people: for them the steps go on for as
+// long as the browser needed for the rest when it last had its turn, 50 ms at most. Where a frame takes long,
+// a few milliseconds in each would bring the people seconds later and make the walk no smoother.
+export function createStartupPace(held, { now = () => performance.now(), turn = () => new Promise(resolve => setTimeout(resolve, 0)) } = {}) {
+  let sliceEnds = 0;
+  return () => {
+    if (held()) return turn();
+    const from = now();
+    if (from < sliceEnds) return null;
+    return turn().then(() => { const back = now(); sliceEnds = back + Math.min(50, back - from); });
+  };
+}
+
 export async function createNpcDevRuntime({ app, campusRoot, player, orbit, production = false, aiPilot = false,
   sharedSchedulePreview = false, worldClock = null, studentCenterVendors = false,
   sharedAuthorityEnabled = false, sharedAuthorityEndpoint = '/api/npc-shared-state',
@@ -226,9 +240,9 @@ export async function createNpcDevRuntime({ app, campusRoot, player, orbit, prod
   // Behind the lobby, build the one-time NPC anchor tables period by period so no single task
   // holds the main thread long enough to delay the START tap. Whoever taps START before this
   // runtime is here, or visits without a lobby, already walks: the public world starts its
-  // people in the same slices then, instead of in one stall of a second and more.
+  // people in slices then, too, instead of in one stall of a second and more.
   const startsInSlices = () => production || isSimulationHeld();
-  const yieldWhileStarting = () => startsInSlices() ? new Promise(resolve => setTimeout(resolve, 0)) : null;
+  const pace = createStartupPace(isSimulationHeld), yieldWhileStarting = () => startsInSlices() ? pace() : null;
   if (startsInSlices()) for (const period of PERIODS) { snapshotForPeriod(batch, period); await yieldWhileStarting(); }
   const first = snapshotForPeriod(batch, sharedFrameNow === null ? PULSE_PERIODS[0] : worldScheduleAt(sharedFrameNow).period);
   const canonicalNavigator = createNpcNavigator(batch);

@@ -16,6 +16,7 @@ import { NPC_WORLD_EPOCH_MS, NPC_WORLD_PERIOD_MS } from "../npc-factory/npc-worl
 import { polygonOverlap } from "../src/polygon-collision.js";
 import { OBSTACLES } from "../src/campus-layout.js";
 import { safeDwell, snapshotForPeriod, validateDevCandidate } from "../npc-factory/dev-runtime-state.mjs";
+import { nullApp } from "./helpers/anime-canal-app.mjs";
 
 // Minimal DOM stand-ins: an EventTarget that also records dataset/classList like a button.
 function fakeButton(rect = { left: 10, top: 10, right: 110, bottom: 60 }) {
@@ -196,7 +197,7 @@ test("runtime wiring: lobby hold, staged startup and quest-only lobby readback",
   assert.doesNotMatch(main + npcStartupBody, /createNpcNavigator\(/, "main.js never builds a navigator in a click handler");
 });
 
-test("whoever walks before the people are there gets them in the same slices, not in one stall", () => {
+test("whoever walks before the people are there gets them in slices, too, not in one stall", () => {
   const runtime = readFileSync(new URL("dev-runtime.mjs", root), "utf8");
   // START tapped at once, or no lobby at all: the runtime is made while the visitor already walks.
   assert.match(runtime, /const startsInSlices = \(\) => production \|\| isSimulationHeld\(\);/);
@@ -205,6 +206,26 @@ test("whoever walks before the people are there gets them in the same slices, no
   assert.match(runtime, /applySnapshot\(first, true\);\n(?:\s+\/\/.*\n)+\s+while \(production && !isSimulationHeld\(\) && !stepStartup\(\)\) await yieldWhileStarting\(\);/,
     "READY still tells that everyone stands there");
   assert.equal(runtime.match(/await yieldWhileStarting\(\);/g).length, 5, "the one-time tables are made one per task, and so are the ways");
+});
+
+test("the slices of the people's start leave the browser its time, and take no longer than they have to", async () => {
+  await nullApp();
+  const { createStartupPace } = await import("../npc-factory/dev-runtime.mjs");
+  // 300 steps of a millisecond each; `rest` is what the browser does whenever it has its turn.
+  const start = async (rest, held) => {
+    let clock = 1000, turns = 0, slice = 0, longest = 0;
+    const pace = createStartupPace(() => held, { now: () => clock, turn: async () => { turns++; slice = 0; clock += rest; } });
+    for (let i = 0; i < 300; i++) { clock++; longest = Math.max(longest, ++slice); await pace(); }
+    return { turns, longest, took: clock - 1000 };
+  };
+  assert.deepEqual(await start(16, true), { turns: 300, longest: 1, took: 300 + 300 * 16 }, "behind the lobby START is answered after every step");
+  for (const rest of [1, 4, 16, 50]) {
+    const { longest, took } = await start(rest, false);
+    assert.ok(longest <= rest, `with ${rest} ms for the rest no slice is longer: ${longest}`);
+    assert.ok(took <= 650 + rest, `with ${rest} ms for the rest the people are there after twice the work: ${took}`);
+  }
+  const slow = await start(110, false);
+  assert.ok(slow.longest <= 50 && slow.turns <= 7, "where a frame takes long there are few slices, and none is a long task");
 });
 
 test("NPC dwell bounds prefilter is exactly equivalent to the full polygon check", () => {
