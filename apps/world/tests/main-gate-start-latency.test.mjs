@@ -196,6 +196,15 @@ test("runtime wiring: lobby hold, staged startup and quest-only lobby readback",
   assert.doesNotMatch(main + npcStartupBody, /createNpcNavigator\(/, "main.js never builds a navigator in a click handler");
 });
 
+test("whoever walks before the people are there gets them in the same slices, not in one stall", () => {
+  const runtime = readFileSync(new URL("dev-runtime.mjs", root), "utf8");
+  // START tapped at once, or no lobby at all: the runtime is made while the visitor already walks.
+  assert.match(runtime, /const startsInSlices = \(\) => production \|\| isSimulationHeld\(\);/);
+  assert.match(runtime, /if \(startsInSlices\(\)\) for \(const id of purposefulRoster\.keys\(\)\) startupDeferred\.add\(id\);\n\s+applySnapshot\(first, true\);/,
+    "nobody's way is computed before the first frame with the people");
+  assert.equal(runtime.match(/await yieldWhileStarting\(\);/g).length, 4, "the one-time tables are made one per task");
+});
+
 test("NPC dwell bounds prefilter is exactly equivalent to the full polygon check", () => {
   // Reference: the unfiltered predicate. Points are scattered around the real obstacles, where the
   // clearance edge cases live, plus a coarse sweep of the campus.
