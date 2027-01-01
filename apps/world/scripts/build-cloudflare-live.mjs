@@ -1,7 +1,7 @@
 // Build the public PlayCanvas site from the reviewed paths in this checkout.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { campusBootAssets, digest as sha256 } from './campus-boot-assets.mjs';
+import { askForModules, campusBootAssets, campusModules, digest as sha256 } from './campus-boot-assets.mjs';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, posix, resolve } from 'node:path';
@@ -107,6 +107,14 @@ try {
   const requireGeometry = createRequire(entry);
   for (const path of geometry) requireGeometry(join(stage, path.slice(1)));
   rmSync(packages, { recursive: true });
+
+  // The page names every module the campus starts with. Its tags ask for the first ones themselves, all but the entry.
+  const [tags, ...found] = campusModules(html, path => readFileSync(join(stage, path), 'utf8'));
+  const modules = [...tags.filter(name => name.startsWith('/src/main.js?v=')), ...found.flat()];
+  for (const name of modules) assert.ok(files.includes((name === 'playcanvas' ? engine : name).slice(1).replace(/\?.*$/, '')), 'Missing campus module: ' + name);
+  const shell = '<script type="module" src="/src/lobby/lobby-shell.js"></script>';
+  assert.equal(html.split(shell).length, 2, 'Expected one campus reference to src/lobby/lobby-shell.js');
+  html = html.replace(shell, () => '<script>(' + askForModules + ')(' + JSON.stringify(modules) + ');</script>\n  ' + shell);
 
   writeFileSync(entry, html);
   renameSync(stage, output);

@@ -15,6 +15,14 @@ reference.json의 files는 공개 경로와 리뷰한 SHA-256을 담는다. 비�
 
 캠퍼스 운영판은 PlayCanvas 2.22.4의 npm 배포본과 MIT 라이선스를 vendor/playcanvas/2.22.4에서 제공한다. 빌드는 src의 정적 JSON import를 공개 목록에 있는 원본 JSON에서 동기식 모듈 상수로 변환한다. 지도와 로더의 수정 버전은 캠퍼스 HTML이 참조하는 URL에 반영된다.
 
+## 시작 모듈을 한꺼번에 받기
+
+캠퍼스는 모듈 660여 개로 시작한다. 브라우저는 import를 따라가며 다음 파일을 하나씩 알게 되고, 한 단계마다 서버를 한 번 더 오간다. 그래서 빌드가 시작 모듈의 목록을 캠퍼스 HTML에 적고, 페이지가 그 목록을 `modulepreload`로 한꺼번에 받는다(`scripts/campus-boot-assets.mjs`의 `campusModules`, `askForModules`).
+
+- 목록은 빌드할 때 import에서 만들어진다. 손으로 적거나 고치지 않는다. 새 모습(`src/anime-canal`)은 첫 그림 뒤에 부르므로 목록에 없다.
+- 로딩 화면의 그림 두 장이 먼저다. 그림이 온 다음에 모듈을 받고, 그림이 오지 않으면 3초 뒤에 받는다. 로딩 화면의 그림을 바꾸면 `tests/campus-modules-at-once.test.mjs`가 이 순서를 다시 확인하게 한다.
+- 받아 두기만 한다. 무엇을 언제 실행할지는 전과 같이 import가 정하고, 실패했을 때 보이는 오류도 같다. `modulepreload`를 모르는 브라우저는 전처럼 import를 따라 받는다.
+
 ## 방명록과 내 방의 회원 ID
 
 방명록·내 방 API에는 기기 세션 ID를 `X-Session-Id`로 보낸다. 응답의 `userId`와 `ownerUserId`는 이 세션 ID가 아니라 서버에서 인증한 회원 프로필 UUID다. 운영 캠퍼스에서는 `online.identity.userId`만 소유권 비교와 방명록 계정 전환에 사용한다. 로그아웃 콜백 직후 이전 네트워크 세션이 잠깐 남아 있어도 회원 ID는 null이다. 소유권 비교와 다른 회원의 늦은 응답 거부는 유지한다. `tests/cloudflare-member-identity.test.mjs`는 배포용 빌드의 생성 코드와 실제 클라이언트를 서로 다른 합성 UUID로 검사한다.
