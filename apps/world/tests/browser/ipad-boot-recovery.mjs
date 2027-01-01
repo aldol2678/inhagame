@@ -12,6 +12,11 @@ try {
   page.on('response', response => {
     if (response.url() === origin + engine && response.ok()) engineLoaded = true;
   });
+  const modules = new Map();
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.origin === origin && /\.m?js$/.test(url.pathname)) modules.set(url.href, (modules.get(url.href) ?? 0) + 1);
+  });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin === origin && (url.pathname.startsWith('/data/reality/') || url.pathname === '/data/editor/main-gate.world.json')) {
@@ -40,6 +45,10 @@ try {
   const status = await page.evaluate(() => window.__INHA_WORLD_BOOT_RECOVERY__.status());
   console.log('WebKit campus boot', status);
   assert.equal(status.state, 'READY');
+  // The page asks for its modules ahead of the imports. These have to use what came, or everything is fetched twice.
+  const again = [...modules].filter(([, times]) => times > 1).map(([url]) => url.slice(origin.length));
+  console.log(`WebKit fetched ${modules.size} modules, ${again.length} of them more than once`, again.slice(0, 8));
+  assert.ok(modules.size > 500 && again.length < modules.size / 10, 'the imports use the modules that were asked for ahead');
   await page.locator('#world-loading').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#world-lobby').evaluate(el => el.inert), false);
   assert.equal(engineLoaded, true);
