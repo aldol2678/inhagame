@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Session } from 'node:inspector/promises';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { campusModules } from '../scripts/campus-boot-assets.mjs';
 import { nullApp } from './helpers/anime-canal-app.mjs';
+import { counted } from './helpers/counted-work.mjs';
 
 // Tells when entering the world becomes slow again. A clock would answer differently on every
 // machine, so nothing here is timed: what a visit has to fetch, to compute and to draw before the
-// visitor can walk is counted, and the same commit gives the same counts everywhere.
+// visitor can walk is counted, and the same commit gives the same counts everywhere. What the
+// people of the campus take after START is counted in world-people-budget.test.mjs.
 //
 // Over a budget? Something new stands in the way of every visitor. Look at the names in the
 // message first: work done twice, or for the whole campus where a few metres would do, can be
@@ -24,28 +25,6 @@ const BUDGET = Object.freeze({
 const world = fileURLToPath(new URL('../', import.meta.url)), ENGINE = 'vendor/playcanvas/2.22.4/playcanvas.min.mjs';
 const load = name => import(new URL(`../${name}`, import.meta.url).href);
 const nextTurn = () => new Promise(resolve => setImmediate(resolve));
-
-/** Runs `work` and counts how often V8 enters a block of the world's own code: in all, in millions, and the functions with the most. */
-async function counted(work) {
-  const session = new Session(), counts = new Map();
-  session.connect();
-  await session.post('Profiler.enable');
-  await session.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
-  const value = await work();
-  const { result } = await session.post('Profiler.takePreciseCoverage');
-  await session.post('Profiler.stopPreciseCoverage');
-  session.disconnect();
-  let total = 0;
-  for (const { url, functions } of result) {
-    const file = /\/apps\/world\/((?:src|npc-factory|data)\/.+)$/.exec(url)?.[1];
-    if (file) for (const { functionName, ranges } of functions) {
-      const times = ranges.reduce((sum, { count }) => sum + count, 0), name = `${functionName || '(unnamed)'} in ${file}`;
-      total += times; counts.set(name, (counts.get(name) ?? 0) + times);
-    }
-  }
-  const most = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, times]) => `${(times / 1e6).toFixed(1)} ${name}`);
-  return { value, millions: total / 1e6, most };
-}
 
 const { pc, app } = await nullApp();
 const PLACE = { x: 0, y: 0, z: -98 };                       // where a visit begins, before the main gate
