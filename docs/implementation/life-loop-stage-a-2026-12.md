@@ -189,9 +189,10 @@ A를 해 본 뒤 정할 것과, B~D에서 바뀔 자리다.
 
 - **B 벌목·채광:** 노드 종류와 레시피는 `life-loop-catalog`와 `life-loop-places`에 한 줄씩 더하면 되고, 길게 누르기와 채집 상태는 그대로 쓴다. 목재·철물은 이미 이름이 있다.
 - **B 길 안내:** 지금 화살표는 평생교육관 하나만 피한다. 재료가 캠퍼스에 퍼지면 기존 길찾기와 자동이동에 잇고 `life-loop-detour`는 지운다. 그 길찾기도 손볼 데가 있다. 새 그래픽의 캠퍼스 623곳에서 게시판까지 가 보면 똑바로 걸어서는 38%, 기존 길찾기로는 61%가 닿는다.
-- **C 서버:** `life-loop-store`의 다섯 요청(채집, 제작, 기여, 배치, 회수)이 서버로 옮겨 갈 경계다. 요청 번호, 영수증, 거절 사유가 이미 그 모양이고 재료 증감은 기존 인벤토리 규약(`inventory-mutation-contract`)으로 검사한다. 서버에서는 재료 차감, 결과 지급, 영수증을 한 트랜잭션으로 묶는다. 저장소의 `world_activity_settlement_p0`와 `world_inventory_mutation_p0`가 그 구조다(운영 DB에 적용됐는지는 확인하지 못했다). 그러면 두 창이 서로 덮어쓴 것을 다시 더하는 코드는 필요 없어진다. 시험 기록은 옮기지 않고 버린다.
-- **C 매입:** NPC에게 파는 길이 생기면 다음 목표에 “팔기”를 더한다(`LIFE_GOAL`).
-- **아이템 ID:** 낙엽은 기존 `material.campus_leaf`를 그대로 썼다. 새로 정한 것은 `material.plant_fiber`, `material.woven_fabric`, `material.leaf_dye`, `material.timber`, `material.iron_hardware`, `furniture.crafted_fabric_cushion`이고, 기존 ID와 겹치지 않는지 테스트가 확인한다. 운영 목록에는 넣지 않았다.
+- **C 서버:** 만들었다. 기본은 꺼짐이고 운영 DB에는 적용하지 않았다. 마이그레이션 `20261020010000_world_life_rpg_account_c.sql`이 재료 차감, 결과 지급, 영수증을 한 트랜잭션으로 묶는다. 로그인하면 계정 장부를, 게스트는 지금처럼 이 브라우저의 시험 기록을 쓴다. 시험 기록은 계정으로 옮기지 않는다. 근거와 한계는 [검수 기록](../qa/life-rpg/account/README.md)에 있다.
+- **C 매입:** 만들었다. 공방지기가 하루 30코인, 한 주 90코인까지 사고 다음 목표에 “만든 물건 팔기”가 있다. 통나무 4, 철광석 5, 낙엽 2, 섬유 4코인은 기획서의 가안이고, 직물 7, 염료 6, 쿠션 10, 액자 7코인은 후보다. 만든 것의 값은 재료를 아끼는 기술을 모두 배워도 들어간 재료의 값을 넘지 않는다.
+- **C 켜는 차례:** 마이그레이션 적용 → 계정 저장만 켜기(`progress_enabled`) → 지켜보기 → 매입 켜기(`buying_enabled`). 각각 따로 승인받고, 켜는 것은 새 마이그레이션으로 한다. 공개 빌드에서 빼 둔 것은 그대로다.
+- **아이템 ID:** 낙엽은 기존 `material.campus_leaf`를 그대로 썼다. 새로 정한 것은 `material.plant_fiber`, `material.woven_fabric`, `material.leaf_dye`, `material.timber`, `material.iron_hardware`, `furniture.crafted_fabric_cushion`이고, 기존 ID와 겹치지 않는지 테스트가 확인한다. C에서 이 여섯과 `furniture.crafted_desk_frame`을 `COMING_SOON`으로 목록에 넣었다. 도감과 상점에는 나오지 않는다.
 - **D 공동 건설:** 게시판은 실제 기여 기록이 생기면 숫자만 바꿔 쓴다. 지금 숫자는 전부 모의다.
 
 ## 다시 확인하는 명령
