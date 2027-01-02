@@ -1,6 +1,8 @@
 // The growth page of the practice bag: how far each skill has come, and the three techniques of the chosen one.
 // It shows what a technique changes before the point is spent, and it never spends one by itself.
+import { isPending, whenSettled } from "./life-loop-ledger.js";
 import { LIFE_NODES } from "./life-loop-places.js";
+import { accountRefusal, keptWords } from "./life-loop-words.js";
 import {
   canLearnSomething, effectWords, freePoints, learningProblem, LIFE_SKILLS, LIFE_SKILL_BY_ID, overallPosition, skillPosition, TECHNIQUE_BY_ID, techniquesOf, turnOfTechnique, turnWords
 } from "./life-rpg-growth.js";
@@ -25,22 +27,33 @@ export function createGrowthPage({ store, createId, onLearned = () => {}, setTim
   let selected = null, asking = false, resting = false, fresh = null;
 
   function rest(refresh) { resting = true; setTimer(() => { resting = false; refresh(); }, SETTLE_MS); }
-  function learn(techniqueId, { say, refresh }) {
-    if (resting) return;
-    const { skillId, name } = TECHNIQUE_BY_ID.get(techniqueId), result = store.learn({ requestId: createId(), techniqueId });
-    if (!result.ok) return say(REFUSED[result.code] ?? REFUSED.UNKNOWN);
-    fresh = techniqueId;
-    rest(refresh);
-    say(`‘${name}’ 습득! 다음 작업부터 달라져요.`, `skill-${skillId}`);
-    onLearned(result.receipt);
+  const refusal = (code, refuse) => refuse(accountRefusal(code) ?? REFUSED[code] ?? REFUSED.UNKNOWN);
+  /** `resting` also holds the buttons while an account's answer is on its way. */
+  function press(answer, refresh, next) {
+    resting = isPending(answer);
+    if (resting) refresh();
+    whenSettled(answer, result => { resting = false; next(result); });
   }
-  function unlearn(skillId, { say, refresh }) {
+  function learn(techniqueId, { say, refuse, refresh }) {
     if (resting) return;
-    const result = store.unlearn({ requestId: createId(), skillId });
+    const { skillId, name } = TECHNIQUE_BY_ID.get(techniqueId);
+    press(store.learn({ requestId: createId(), techniqueId }), refresh, result => {
+      if (!result.ok) return refusal(result.code, refuse);
+      fresh = techniqueId;
+      rest(refresh);
+      say(`‘${name}’ 습득! 다음 작업부터 달라져요.`, `skill-${skillId}`);
+      onLearned(result.receipt);
+    });
+  }
+  function unlearn(skillId, { say, refuse, refresh }) {
+    if (resting) return;
+    const answer = store.unlearn({ requestId: createId(), skillId });
     asking = false; fresh = null;
-    if (!result.ok) return say(REFUSED[result.code] ?? REFUSED.UNKNOWN);
-    rest(refresh);
-    say(`${LIFE_SKILL_BY_ID.get(skillId).name} 기술을 되돌리고 ${result.receipt.points}점을 돌려받았어요.`, `skill-${skillId}`);
+    press(answer, refresh, result => {
+      if (!result.ok) return refusal(result.code, refuse);
+      rest(refresh);
+      say(`${LIFE_SKILL_BY_ID.get(skillId).name} 기술을 되돌리고 ${result.receipt.points}점을 돌려받았어요.`, `skill-${skillId}`);
+    });
   }
   /** Everything it takes, with what of it is there: one line each. */
   function conditions({ skillId, level, requires, cost }, rpg) {
@@ -77,7 +90,7 @@ export function createGrowthPage({ store, createId, onLearned = () => {}, setTim
   }
   return Object.freeze({
     title: "🌱 생활 성장 · 실습",
-    note: "이 기기의 생활 실습 기록이에요. 게임 레벨이나 낚시 기술과는 따로예요.",
+    get note() { return keptWords(store).growth; },
     /** Is there a point to spend? The tab and the goal of the moment carry a small dot then. */
     get waiting() { return canLearnSomething(store.state.rpg); },
     onOpen() {

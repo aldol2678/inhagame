@@ -198,10 +198,10 @@ test('once the first cushion lies in the room the bag asks what comes next: the 
   assert.deepEqual([cards(), next()], [null, '🛋️ 다음: 작업대에서 쿠션 만들기'], 'nothing to choose on the first round');
   assert.ok(d.store.craft({ requestId: 'cushion-1', recipeId: 'recipe.fabric_cushion' }).ok);
   assert.ok(d.store.place({ requestId: 'place-1', placement: { id: '00000000-0000-4000-8000-0000000000aa', itemId: LIFE_ITEM.CUSHION, surface: 'floor', x: -1.5, z: -.25, yaw: 0 } }).ok);
-  assert.deepEqual(cards(), [['🏗️모의 건설에 보태기직물 8/12', 'true', false], ['🛋️쿠션 더 만들기내 방에 1/6', 'false', false], ['🖼️탁상 액자 만들기내 방에 0/6', 'false', false]]);
+  assert.deepEqual(cards(), [['🏗️모의 건설에 보태기직물 8/12', 'true', false], ['🛋️쿠션 더 만들기내 방에 1/6', 'false', false], ['🖼️탁상 액자 만들기내 방에 0/6', 'false', false], ['🪙만든 물건 팔기로그인하면 열려요', 'false', true]]);
   assert.equal(next(), '🌿 다음: 모의 건설용 섬유 채집 0/4');
   d.find('[data-focus="goal-CUSHION"]').focus(); d.press('쿠션 더 만들기');
-  assert.deepEqual([d.store.state.goal, next(), cards().map(([, pressed]) => pressed)], [LIFE_GOAL.CUSHION, '🌿 다음: 쿠션용 섬유 채집 0/4', ['false', 'true', 'false']]);
+  assert.deepEqual([d.store.state.goal, next(), cards().map(([, pressed]) => pressed)], [LIFE_GOAL.CUSHION, '🌿 다음: 쿠션용 섬유 채집 0/4', ['false', 'true', 'false', 'false']]);
   assert.equal(d.doc.activeElement.dataset.focus, 'goal-CUSHION', 'the focus stays on the card');
   d.press('탁상 액자 만들기');
   assert.equal(next(), '🪓 다음: 목재와 철물 모으기 0/2');
@@ -270,7 +270,9 @@ test('the marks follow the scene: a name, a ring that always shows, and a gain t
   const half = Number(page.doc.querySelector('.life-ring-fill').style.strokeDashoffset);
   marks.hold({ point, icon: '🧺', progress: 1 }); marks.update(.1);
   assert.ok(half > 0 && Number(page.doc.querySelector('.life-ring-fill').style.strokeDashoffset) === 0);
-  screen.z = 5; marks.hold(null); marks.gain(point, '🌿 식물섬유 +1'); marks.update(.1);
+  screen.z = 5; marks.hold(null); marks.gain(point, '🌿 식물섬유 +1');
+  assert.match(page.doc.querySelector('.life-gain').style.left, /px/, 'it has its place before the next frame');
+  marks.update(.1);
   assert.deepEqual([label.hidden, page.doc.querySelector('.life-gain').textContent, page.doc.querySelector('.life-gain').dataset.still], [true, '🌿 식물섬유 +1', 'true']);
   marks.update(1.5); marks.update(.1);
   assert.deepEqual([page.doc.querySelector('.life-gain'), label.hidden], [null, false]);

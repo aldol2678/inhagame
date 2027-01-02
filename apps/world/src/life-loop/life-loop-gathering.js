@@ -7,6 +7,7 @@ import { ACTIVITY_ATTEMPT_STATE as STATE } from "../activity/activity-contract.j
 import { createHarvestAttempts } from "./harvest-attempt.js";
 import { HOLD_SOURCE } from "./hold-input.js";
 import { LIFE_NODE_KIND, LIFE_NODES } from "./life-loop-places.js";
+import { accountRefusal } from "./life-loop-words.js";
 
 export const GATHER_ACTION_ID = "life-gather";
 // Below people, vehicles, seats, the guestbook and fishing; above watching a duck.
@@ -23,24 +24,29 @@ export const HARVEST_END_TEXT = Object.freeze({
   POINTER_CANCELLED: "터치가 끊겨서 채집을 멈췄어요. 다시 눌러 주세요.", SCREEN_TURNED: "화면이 돌아가 채집을 멈췄어요. 다시 눌러 주세요.",
   EFFECT_CHANGED: "기술이 바뀌어 채집을 멈췄어요. 다시 눌러 주세요.",
   NODE_EMPTY: "이미 채집한 자리예요. 다시 이용할 수 있을 때까지 기다려 주세요.", BAG_FULL: "가방이 가득 찼어요. 작업대에서 재료를 써 보세요.",
+  ATTEMPT_REPLACED: "다른 기기에서 채집을 시작해서 이번 채집은 담지 않았어요.", ATTEMPT_EXPIRED: "채집이 너무 오래 걸려서 담지 못했어요. 다시 눌러 주세요.", TOO_EARLY: "채집 시간이 모자랐어요. 다시 눌러 주세요.",
   NO_ROOM_FOR_BONUS: "보너스까지 담을 자리가 없어요. 자원과 보너스 차례는 그대로이니 재료를 먼저 써 보세요."
 });
 
-export function createLifeLoopGathering({ store, view, tool, contextActions, getSituation, holdSource, facePoint = () => {}, applyPose = () => {}, basketPoint, createId, now = Date.now,
+export function createLifeLoopGathering({ store, view, tool, contextActions, getSituation, holdSource, facePoint = () => {}, applyPose = () => {}, basketPoint, createId, now = store.now,
   onStatus = () => {}, onGain = () => {}, onHold = () => {} }) {
   let start = null, near = null;
 
+  function letGo(node) { start = null; tool.hide(); view.shake(node.nodeId, false); onHold(null); }
   const attempts = createHarvestAttempts({
     createId,
     settle: request => store.settleHarvest(request),
+    onSettling: letGo,
     onEnd(outcome) {
       const { node } = outcome;
-      start = null;
-      tool.hide(); view.shake(node.nodeId, false); onHold(null);
+      if (start) letGo(node);
       if (outcome.state === STATE.SUCCEEDED) {
         view.flyBits(node.nodeId, basketPoint());
         onGain({ node, ...outcome.receipt });
-      } else if (HARVEST_END_TEXT[outcome.code]) onStatus(HARVEST_END_TEXT[outcome.code]);
+      } else {
+        const text = HARVEST_END_TEXT[outcome.code] ?? accountRefusal(outcome.code);
+        if (text) onStatus(text);
+      }
     }
   });
 
@@ -53,7 +59,10 @@ export function createLifeLoopGathering({ store, view, tool, contextActions, get
     const situation = getSituation(), target = situation.blocked || !situation.grounded ? null : nodeInReach(situation);
     if (!target?.ready) return false;
     const node = store.nodeRule(target.node.nodeId); // what was learned counts from here to the end of this harvest
-    if (!attempts.begin(node, holdSource())) return false;
+    const attemptId = attempts.begin(node, holdSource());
+    if (!attemptId) return false;
+    // An account's server times the work from here. When it refuses, the work stops instead of ending in nothing.
+    store.beginHarvest?.({ attemptId, nodeId: node.nodeId })?.then(answer => { if (!answer.ok && attempts.id === attemptId) attempts.cancel(answer.code); });
     start = { x: situation.position.x, z: situation.position.z, firstPerson: situation.firstPerson, settled: !situation.moving };
     facePoint(node.position);
     tool.show(node.kind, node.holdMs);
@@ -74,6 +83,9 @@ export function createLifeLoopGathering({ store, view, tool, contextActions, get
     near = situation.blocked ? null : nodeInReach(situation);
     if (attempts.active) {
       contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: attempts.node.toolIcon, label: `${attempts.node.verb} 중…`, compactLabel: `${attempts.node.verb} 중…`, shortcut: "F", priority: HELD_PRIORITY, distance: 0, pressed: true, trigger: begin });
+    } else if (attempts.settling) {
+      const label = "가방에 담는 중…";
+      contextActions.set(GATHER_ACTION_ID, near && { id: GATHER_ACTION_ID, icon: attempts.settling.toolIcon, label, compactLabel: "담는 중…", shortcut: "F", priority: GATHER_PRIORITY, distance: near.distance, pressed: false, disabled: true, trigger: () => false });
     } else if (!near) contextActions.set(GATHER_ACTION_ID, null);
     else if (near.ready) {
       contextActions.set(GATHER_ACTION_ID, { id: GATHER_ACTION_ID, icon: near.node.toolIcon, label: `${near.node.verb} (길게)`, compactLabel: `${near.node.verb} 꾹`, shortcut: "F", priority: GATHER_PRIORITY, distance: near.distance, pressed: false, trigger: begin });

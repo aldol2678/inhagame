@@ -47,15 +47,21 @@ export const LIFE_NODE_BY_ID = new Map(LIFE_NODES.map(entry => [entry.nodeId, en
 const prop = (id, x, z, width, depth, reach) => Object.freeze({ id, position: at(x, z), width, depth, reach,
   // Solid for feet. The campus keeps no list that others may add to, so the yard pushes the player out itself.
   box: Object.freeze({ minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 }) });
-/** All three face south, to the road people come from. */
+/** All of them face south, to the road people come from. */
 export const LIFE_PROP_YAW = 180;
 export const LIFE_WORKBENCH = prop("life-workbench", 34.2, -77.7, 1.5, .7, 1.7);
 export const LIFE_PROJECT_BOARD = prop("life-project-board", 38.5, -82.4, 1.7, 1.1, 1.9);
 export const LIFE_YARD_SIGN = prop("life-yard-sign", 28.6, -81.5, .5, .12, 0);
-export const LIFE_SOLID_PROPS = Object.freeze([LIFE_WORKBENCH, LIFE_PROJECT_BOARD, LIFE_YARD_SIGN]);
+/** Where made things are bought: the corner one passes first on the way from the main gate. Solid as far back as the
+ * buyer stands, so that nobody gets between the two. */
+const stall = prop("life-stall", 31.5, -83.5, 1.5, .6, 1.9);
+export const LIFE_STALL = Object.freeze({ ...stall, box: Object.freeze({ ...stall.box, maxZ: -82.5 }) });
+export const LIFE_SOLID_PROPS = Object.freeze([LIFE_WORKBENCH, LIFE_PROJECT_BOARD, LIFE_YARD_SIGN, LIFE_STALL]);
 /** Who hands out the errands: on the open square west of the main gate, off its walk and roads, in sight of whoever
  * arrives. Nobody can stand within `room`: whoever talks to somebody wants to see them. */
 export const LIFE_SENIOR = Object.freeze({ id: "life-senior", name: "생활동아리 선배", position: at(-10.75, -90.5), yaw: 125, room: .5, reach: 2.2, release: 3.6 });
+/** Who buys, behind the counter of the stall. One talks across it, so its reach is the one of the stall. */
+export const LIFE_BUYER = Object.freeze({ id: "life-buyer", name: "공방지기", position: at(31.5, -82.85), yaw: LIFE_PROP_YAW, reach: LIFE_STALL.reach, release: 3.4 });
 /** Middle of the yard and how far from it anything of the yard is worth drawing. */
 export const LIFE_YARD = Object.freeze({ center: at(40, -78), radius: 60 });
 

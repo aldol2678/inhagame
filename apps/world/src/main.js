@@ -3182,7 +3182,7 @@ if (lifeLoopPreview) {
     .then(module => module.startLifeLoop({
       app, canvas, camera, campusRoot, player, controller, orbit, character, contextActions, interactionAction,
       inputFocus, rooms, personalRoom, personalRoomScene, roomFurniture, seats, combatRuntime, photoMode, cinematic,
-      lobbyWorld, lobbyTransition, biryongRealm, online, showWorldStatus, guideToDorm1, reducedMotion,
+      lobbyWorld, lobbyTransition, biryongRealm, online, inventory, wallet, showWorldStatus, guideToDorm1, reducedMotion,
       groundAt: roadviewGroundHeight,
       otherGuidance: () => navigation.status === 'GUIDING' || playerAutoMove?.active === true
     }))

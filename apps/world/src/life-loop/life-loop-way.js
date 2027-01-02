@@ -7,7 +7,7 @@ import { FURNITURE_SURFACE_BOUNDS } from "../rooms/furniture-layout.js";
 import { withinDeskReach } from "./frame-slots.js";
 import { LIFE_GOAL } from "./life-loop-catalog.js";
 import { wayLength, wayThroughYard } from "./life-loop-detour.js";
-import { LIFE_NODE_KIND, LIFE_NODES, LIFE_PROJECT_BOARD, LIFE_SENIOR, LIFE_WORKBENCH } from "./life-loop-places.js";
+import { LIFE_NODE_KIND, LIFE_NODES, LIFE_PROJECT_BOARD, LIFE_BUYER, LIFE_SENIOR, LIFE_STALL, LIFE_WORKBENCH } from "./life-loop-places.js";
 import { LIFE_STEP } from "./life-loop-progress.js";
 import { LIFE_QUEST, TRACK_DAILY } from "./life-rpg-quests.js";
 
@@ -36,7 +36,7 @@ function atDesk({ milestones, goal }, { id, quest }) {
 /** Follow the same objective through each doorway in either direction. `step` is a step or just its id. */
 export function placeOfStep(step, { store, position, space }) {
   const next = typeof step === "string" ? { id: step } : step, stepId = next.id;
-  if (stepId === LIFE_STEP.CHOOSE || stepId === LIFE_STEP.DONE) return null;
+  if (stepId === LIFE_STEP.CHOOSE || stepId === LIFE_STEP.DONE || stepId === LIFE_STEP.WAIT) return null;
   if (space === "ROOM_DORM1_LOBBY") return inRoom(stepId) ? destination("내 방 문", DORM_1_LOBBY_MY_ROOM) : destination("캠퍼스 출구", DORM_1_LOBBY_EXIT);
   if (space === "ROOM_PERSONAL_BASIC") {
     if (!inRoom(stepId)) return destination("로비 출구", PERSONAL_ROOM_BASIC_EXIT);
@@ -57,6 +57,7 @@ function campusPlace({ id: stepId, kinds }, store, position) {
     return { ...destination("작업대", LIFE_WORKBENCH), canAct };
   }
   if (stepId === LIFE_STEP.REPORT) return destination(LIFE_SENIOR.name, LIFE_SENIOR);
+  if (stepId === LIFE_STEP.SELL) return destination(LIFE_BUYER.name, LIFE_STALL);
   if (stepId === LIFE_STEP.BUILD) return destination("건설 게시판", LIFE_PROJECT_BOARD);
   return inRoom(stepId) ? destination("제1생활관", DORM_1_ENTRANCE) : null;
 }

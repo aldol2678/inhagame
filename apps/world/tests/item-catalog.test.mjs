@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ITEM_CATALOG, PILOT_ITEM_IDS, DEFAULT_ITEM_IDS, VS_ECONOMY_ITEM_IDS, F0_FURNITURE_IDS, LIFE_M1_MATERIAL_IDS, ROOM_FINISH_IDS, ITEM_ID_PATTERN,
+  ITEM_CATALOG, PILOT_ITEM_IDS, DEFAULT_ITEM_IDS, VS_ECONOMY_ITEM_IDS, F0_FURNITURE_IDS, LIFE_M1_MATERIAL_IDS, LIFE_RPG_ITEM_IDS, ROOM_FINISH_IDS, ITEM_ID_PATTERN,
   getItemDefinition, validateCatalog, describeOwnedItem, catalogAuthorityRow
 } from '../src/collection/item-catalog.js';
 
@@ -24,10 +24,10 @@ test('the committed catalog passes every C0 rule', () => {
   assert.deepEqual(validateCatalog(ITEM_CATALOG), []);
 });
 
-test('catalog preserves all 36 legacy fixtures plus two closed cooking items and four room finishes', () => {
+test('catalog preserves all 36 legacy fixtures plus two closed cooking items, four room finishes and seven closed life RPG items', () => {
   const ids = ITEM_CATALOG.map(d => d.itemId);
-  assert.deepEqual(ids, [...PILOT_ITEM_IDS, ...STARTER_20, ...HOUSING_F0_NEW_7, "furniture.cooking_station", "consumable.grilled_carp", ...ROOM_FINISH_IDS, ...LIFE_M1_MATERIAL_IDS], 'order and membership are the committed contract');
-  assert.equal(new Set(ids).size, 42);
+  assert.deepEqual(ids, [...PILOT_ITEM_IDS, ...STARTER_20, ...HOUSING_F0_NEW_7, "furniture.cooking_station", "consumable.grilled_carp", ...ROOM_FINISH_IDS, ...LIFE_M1_MATERIAL_IDS, ...LIFE_RPG_ITEM_IDS], 'order and membership are the committed contract');
+  assert.equal(new Set(ids).size, 49);
   for (const id of ids) assert.match(id, ITEM_ID_PATTERN);
   assert.ok(ids.every(id => id === id.toLowerCase()), 'no uppercase COSMETIC_* style ids');
   for (const id of VS_ECONOMY_ITEM_IDS) assert.ok(getItemDefinition(id), `vertical slice item ${id} exists`);
@@ -46,6 +46,17 @@ test('Housing F0 exposes exactly sixteen placeable furniture identities without 
     assert.ok(['SHOP','QUEST'].includes(item.acquisition[0].source), id);
   }
   assert.equal(getItemDefinition('furniture.dorm_trophy_shelf').acquisition[0].source, 'QUEST');
+});
+
+test('the seven life RPG items are definitions only: not active, without a picture or a shop', () => {
+  for (const id of LIFE_RPG_ITEM_IDS) {
+    const d = getItemDefinition(id), furniture = id.startsWith('furniture.');
+    assert.deepEqual([d.status, d.iconAssetId, d.cosmeticOnly], ['COMING_SOON', null, furniture], id);
+    assert.ok(['ACTIVITY', 'CRAFTING'].includes(d.acquisition[0].source), id);
+    // Six crafted pieces may come back out of the room on top of a full stack.
+    assert.deepEqual(catalogAuthorityRow(d), { item_id: id, category: furniture ? 'FURNITURE' : 'MATERIAL', ownership_policy: 'STACKABLE', max_stack: furniture ? 105 : 99, status: 'COMING_SOON' });
+    assert.ok(!F0_FURNITURE_IDS.includes(id) && !VS_ECONOMY_ITEM_IDS.includes(id), id);
+  }
 });
 
 test('Room Finish P0 defines four unique non-placeable finishes without any active Shop acquisition', () => {
@@ -98,9 +109,13 @@ test('earned starter rewards exposed in inventory/wardrobe are ACTIVE', () => {
 
 test('legacy items stay cosmetic UNIQUE while Life M1 materials are gameplay STACKABLE', () => {
   const materials = ITEM_CATALOG.filter(d => d.category === 'MATERIAL');
-  const legacy = ITEM_CATALOG.filter(d => !['MATERIAL', 'CONSUMABLE'].includes(d.category));
+  const life = ITEM_CATALOG.filter(d => LIFE_RPG_ITEM_IDS.includes(d.itemId));
+  const legacy = ITEM_CATALOG.filter(d => !['MATERIAL', 'CONSUMABLE'].includes(d.category) && !life.includes(d));
 
-  assert.deepEqual(materials.map(d => d.itemId), [...LIFE_M1_MATERIAL_IDS], 'the three M1 material fixtures are committed');
+  assert.deepEqual(materials.filter(d => !life.includes(d)).map(d => d.itemId), [...LIFE_M1_MATERIAL_IDS], 'the three M1 material fixtures are committed');
+  assert.equal(life.length, 7, 'what the life RPG gathers and makes');
+  for (const d of life) assert.deepEqual([d.status, d.cosmeticOnly, d.tradePolicy, d.ownershipPolicy, d.stackable], ['COMING_SOON', d.category === 'FURNITURE', 'ACCOUNT_BOUND', 'STACKABLE', true], `${d.itemId} is registered, and nothing else of the game can hand it out`);
+  assert.deepEqual(life.filter(d => d.category === 'FURNITURE').map(d => d.maxStack), [105, 105], 'a full stack and the six pieces of a full room');
   for (const d of legacy) {
     assert.equal(d.cosmeticOnly, true, d.itemId);
     assert.equal(d.tradePolicy, 'ACCOUNT_BOUND', d.itemId);
@@ -116,7 +131,7 @@ test('legacy items stay cosmetic UNIQUE while Life M1 materials are gameplay STA
     assert.equal(d.ownershipPolicy, 'STACKABLE', d.itemId);
     assert.equal(d.stackable, true, d.itemId);
     assert.equal(d.maxStack, 99, d.itemId);
-    assert.equal(d.acquisition[0].source, 'ACTIVITY', d.itemId);
+    assert.equal(d.acquisition[0].source, ['material.woven_fabric', 'material.leaf_dye'].includes(d.itemId) ? 'CRAFTING' : 'ACTIVITY', d.itemId);
     assert.ok(Object.isFrozen(d), `${d.itemId} is immutable`);
   }
 

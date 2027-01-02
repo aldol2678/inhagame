@@ -3,8 +3,8 @@
 import * as pc from "playcanvas";
 import { blockEntity, blockMaterial } from "./block-mesh.js";
 import { ironShard, logPile, oreVein, remnants, woodChip } from "./harvest-shapes.js";
-import { LIFE_NODE_KIND, LIFE_NODES, LIFE_PROJECT_BOARD, LIFE_PROP_YAW, LIFE_WORKBENCH, LIFE_YARD, LIFE_YARD_SIGN } from "./life-loop-places.js";
-import { dormFinished, dormFrame, dormShell, fiberStubble, fiberTuft, harvestBit, leafPile, leafRest, LOUNGE_PANELS, loungePanel, madeItem, MODEL_FOOT, projectBoard, readyMarker, workbench, yardSign } from "./life-loop-shapes.js";
+import { LIFE_NODE_KIND, LIFE_NODES, LIFE_PROJECT_BOARD, LIFE_PROP_YAW, LIFE_STALL, LIFE_WORKBENCH, LIFE_YARD, LIFE_YARD_SIGN } from "./life-loop-places.js";
+import { buyersStall, dormFinished, dormFrame, dormShell, fiberStubble, fiberTuft, harvestBit, leafPile, leafRest, LOUNGE_PANELS, loungePanel, madeItem, MODEL_FOOT, projectBoard, readyMarker, workbench, yardSign } from "./life-loop-shapes.js";
 import { projectStage } from "./life-loop-catalog.js";
 
 const RESOURCES = {
@@ -46,6 +46,8 @@ export function createLifeLoopWorldView({ app, campusRoot, groundAt = () => 0, r
   const bench = holder("Life_Workbench", LIFE_WORKBENCH.position, LIFE_PROP_YAW);
   add(bench, "bench", workbench(), { castShadows: true });
   add(holder("Life_Yard_Sign", LIFE_YARD_SIGN.position, LIFE_PROP_YAW), "sign", yardSign(), { castShadows: true });
+  const stall = holder("Life_Stall", LIFE_STALL.position, LIFE_PROP_YAW);
+  add(stall, "stall", buyersStall(), { castShadows: true });
   const board = holder("Life_Project_Board", LIFE_PROJECT_BOARD.position, LIFE_PROP_YAW);
   add(board, "board", projectBoard(), { castShadows: true });
   const model = {
@@ -165,7 +167,7 @@ export function createLifeLoopWorldView({ app, campusRoot, groundAt = () => 0, r
     root, setGrowth, setProject, showMade, flyBits, shake, update,
     /** Where a label belongs, in the engine's world coordinates. */
     anchor(nodeId, out = new pc.Vec3()) { const resource = nodes.get(nodeId); if (!resource) return null; out.copy(resource.entity.getPosition()); out.y += Math.max(.7, resource.shape.markerY - .14); return out; },
-    anchorOf(prop, height, out = new pc.Vec3()) { out.copy((prop === LIFE_WORKBENCH ? bench : board).getPosition()); out.y += height; return out; },
+    anchorOf(prop, height, out = new pc.Vec3()) { out.copy((prop === LIFE_WORKBENCH ? bench : prop === LIFE_STALL ? stall : board).getPosition()); out.y += height; return out; },
     counts: () => ({ entities: root.find(() => true).length, visible: root.enabled }),
     dispose() { root.destroy(); blocks.destroy(); lights.destroy(); faded.destroy(); }
   });

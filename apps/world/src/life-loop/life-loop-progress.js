@@ -4,9 +4,9 @@
 // to make next, including a desk frame from wood and iron. Every step asks what the bag holds, so an
 // empty bag leads back to the plants and never to a board that has nothing to take.
 import { CRAFTED_PLACEMENT_LIMIT } from "./crafted-furniture-rules.js";
-import { LIFE_GOAL, LIFE_ITEM, LIFE_PROJECT, LIFE_RECIPE_BY_ID, projectStage } from "./life-loop-catalog.js";
+import { LIFE_GOAL, LIFE_ITEM, LIFE_PROJECT, LIFE_RECIPE_BY_ID, lifeItemName, projectStage } from "./life-loop-catalog.js";
 
-export const LIFE_STEP = Object.freeze({ GATHER: "GATHER", SUPPLIES: "SUPPLIES", DISPLAY: "DISPLAY", CHOOSE: "CHOOSE", WEAVE: "WEAVE", CRAFT: "CRAFT", PLACE: "PLACE", BUILD: "BUILD", TAKE: "TAKE", REPORT: "REPORT", DONE: "DONE" });
+export const LIFE_STEP = Object.freeze({ GATHER: "GATHER", SUPPLIES: "SUPPLIES", DISPLAY: "DISPLAY", CHOOSE: "CHOOSE", WEAVE: "WEAVE", CRAFT: "CRAFT", PLACE: "PLACE", BUILD: "BUILD", TAKE: "TAKE", SELL: "SELL", REPORT: "REPORT", DONE: "DONE", WAIT: "WAIT" });
 const uses = (recipeId, itemId) => LIFE_RECIPE_BY_ID.get(recipeId).plan.consumes.find(entry => entry.itemId === itemId).quantity;
 export const FIBER_PER_FABRIC = uses("recipe.plant_fiber_fabric", LIFE_ITEM.FIBER);
 export const FABRIC_PER_CUSHION = uses("recipe.fabric_cushion", LIFE_ITEM.FABRIC);
@@ -20,16 +20,28 @@ function fabricOfStage({ stage, received }) {
   const { quantity = 0 } = projectStage(stage).requirements.find(({ itemId }) => itemId === LIFE_ITEM.FABRIC) ?? {};
   return { done: received[LIFE_ITEM.FABRIC] ?? 0, total: quantity };
 }
+/** How many coins the buyer still pays today: the day's rest or the week's, whichever is less. */
+export const coinsLeft = market => Math.max(0, Math.min(market.dailyCap - market.soldToday, market.weeklyCap - market.soldThisWeek));
+const priceOf = (market, itemId) => market.prices.find(entry => entry.itemId === itemId)?.unitPrice ?? Infinity;
+/** What is made for selling, the quickest first. Raw materials are bought too, but nobody is sent there with them. */
+const MADE_TO_SELL = [LIFE_ITEM.FRAME, LIFE_ITEM.CUSHION, LIFE_ITEM.FABRIC, LIFE_ITEM.DYE];
+/** `closed` tells why selling cannot be chosen: without an account, nothing bought now, or the day or week is full. */
+function sellGoal(market, selected) {
+  const left = market ? coinsLeft(market) : 0, closed = market === undefined ? "ACCOUNT" : !market ? "MARKET" : left >= priceOf(market, LIFE_ITEM.FRAME) ? null : market.weeklyCap - market.soldThisWeek <= market.dailyCap - market.soldToday ? "WEEK" : "DAY";
+  return { goal: LIFE_GOAL.SELL, chosen: selected === LIFE_GOAL.SELL, open: !closed, closed, done: market?.soldToday ?? 0, total: market?.dailyCap ?? 0 };
+}
 /** What there is to choose from, in the order it is shown; nothing before the first cushion lies in the room. */
-export function lifeGoals({ goal, placements, project, milestones, awaitingGoal }) {
+export function lifeGoals({ goal, placements, project, milestones, awaitingGoal, market }) {
   if (!milestones.firstPlacedAt) return [];
-  // A full room has no place for one more: then the build is what goes on.
-  const full = placements.length >= CRAFTED_PLACEMENT_LIMIT, selected = awaitingGoal ? null : full ? LIFE_GOAL.BUILD : goal;
+  // A full room has no place for one more: then the build is what goes on. Selling needs no room, but a buyer.
+  const full = placements.length >= CRAFTED_PLACEMENT_LIMIT, wanted = goal === LIFE_GOAL.SELL && !market ? LIFE_GOAL.BUILD : goal;
+  const selected = awaitingGoal ? null : full && wanted !== LIFE_GOAL.SELL ? LIFE_GOAL.BUILD : wanted;
   const placed = itemId => placements.filter(piece => piece.itemId === itemId).length;
   return [
     { goal: LIFE_GOAL.BUILD, chosen: selected === LIFE_GOAL.BUILD, open: !project.finishedAt, ...fabricOfStage(project) },
     { goal: LIFE_GOAL.CUSHION, chosen: selected === LIFE_GOAL.CUSHION, open: !full, done: placed(LIFE_ITEM.CUSHION), total: CRAFTED_PLACEMENT_LIMIT },
-    { goal: LIFE_GOAL.FRAME, chosen: selected === LIFE_GOAL.FRAME, open: !full, done: placed(LIFE_ITEM.FRAME), total: CRAFTED_PLACEMENT_LIMIT }
+    { goal: LIFE_GOAL.FRAME, chosen: selected === LIFE_GOAL.FRAME, open: !full, done: placed(LIFE_ITEM.FRAME), total: CRAFTED_PLACEMENT_LIMIT },
+    sellGoal(market, selected)
   ];
 }
 export function nextLifeStep(ledger) {
@@ -39,6 +51,7 @@ export function nextLifeStep(ledger) {
     ? step(LIFE_STEP.CHOOSE, "✨", "가방에서 다음 목표 고르기")
     : step(LIFE_STEP.DONE, "✨", "첫 전시 완료 · 내 방이 가득 찼어요");
   if (goal === LIFE_GOAL.BUILD) return buildStep(held, project);
+  if (goal === LIFE_GOAL.SELL) return sellStep(held, ledger.market);
   if (goal === LIFE_GOAL.FRAME) {
     if (held(LIFE_ITEM.FRAME)) return step(LIFE_STEP.PLACE, "🖼️", "내 방 책상에 액자 놓기");
     if (!held(LIFE_ITEM.TIMBER) && !held(LIFE_ITEM.HARDWARE) && ledger.placements.some(piece => piece.itemId === LIFE_ITEM.FRAME && !ledger.postcardByPlacementId?.[piece.id]))
@@ -54,6 +67,12 @@ export function frameSupplyStep(held, use = "") {
   const wood = held(LIFE_ITEM.TIMBER), iron = held(LIFE_ITEM.HARDWARE);
   if (wood && iron) return step(LIFE_STEP.CRAFT, "🖼️", `작업대에서 ${use}액자 만들기`);
   return step(LIFE_STEP.SUPPLIES, wood ? "⛏️" : "🪓", wood ? "채광해 철물 얻기" : iron ? "벌목해 목재 얻기" : "목재와 철물 모으기", wood || iron ? 1 : 0, 2);
+}
+/** Whatever made thing is in the bag already goes to the buyer; otherwise a frame is the quickest to make. */
+function sellStep(held, market) {
+  const left = coinsLeft(market), ready = MADE_TO_SELL.find(itemId => held(itemId) && priceOf(market, itemId) <= left);
+  if (ready) return step(LIFE_STEP.SELL, "🪙", `공방지기에게 ${lifeItemName(ready)} 팔기`, market.soldToday, market.dailyCap);
+  return left < priceOf(market, LIFE_ITEM.FRAME) ? step(LIFE_STEP.CHOOSE, "✨", `${sellGoal(market).closed === "WEEK" ? "월요일에" : "내일"} 또 팔 수 있어요 · 다음 목표 고르기`) : frameSupplyStep(held, "팔 ");
 }
 function buildStep(held, project) {
   if (project.finishedAt) return step(LIFE_STEP.DONE, "🎉", "실습장 한 바퀴 완료");

@@ -7,6 +7,7 @@ import { axe, ironShard, logPile, oreVein, pickaxe, remnants, woodChip } from '.
 import * as shapes from '../src/life-loop/life-loop-shapes.js';
 import { nullApp } from './helpers/anime-canal-app.mjs';
 import { lifeLoopPage } from './helpers/life-loop-page.mjs';
+import { existsSync } from 'node:fs';
 
 const { pc, app } = await nullApp();
 const [{ blockGeometry, blockEntity, blockMaterial }, { createLifeLoopWorldView, modelShares }, { createCraftedPreview, createPreviewStage }, { createHarvestTool, gatherPose }] = await Promise.all([
@@ -284,6 +285,24 @@ test('the senior stands at the gate, calls while something waits, and is there e
   assert.deepEqual([Math.round(((senior.status().yaw % 360) + 360) % 360), senior.status().marked], [90, false], 'it turns to whoever talks, and the sign rests meanwhile');
   assert.equal(senior.root.getLocalPosition().y, .25);
   senior.dispose();
+  assert.equal(campusRoot.children.length, 0);
+  campusRoot.destroy();
+});
+
+test('the buyer stands behind the stall and looks over it, also when the model is not there', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const { createLifeSenior } = await import('../src/life-loop/life-senior.js'), { LIFE_BUYER, LIFE_STALL } = await import('../src/life-loop/life-loop-places.js');
+  const campusRoot = new pc.Entity('campus', app), asked = [];
+  app.root.addChild(campusRoot);
+  const buyer = createLifeSenior({ app, campusRoot, person: LIFE_BUYER, load: async url => { asked.push(url); throw new Error('gone'); } }), { x, z } = LIFE_BUYER.position;
+  assert.ok(z > LIFE_STALL.position.z, 'behind the counter, seen from the path');
+  for (const _ of [1, 2]) { buyer.update(.1, { x, z: z - 20 }, { calls: true }); await new Promise(resolve => setTimeout(resolve)); }
+  buyer.update(.1, { x, z: z - 20 }, { calls: true });
+  assert.deepEqual([asked.length, buyer.status().state, buyer.status().marked, Math.abs(buyer.status().yaw % 360)], [1, 'PLAIN', true, 180]);
+  const file = new URL(asked[0]);
+  assert.match(file.pathname, /\/assets\/npcs\/lod-pilot\/026\/mid\.glb$/);
+  assert.ok(existsSync(file), 'a figure the World ships already');
+  buyer.dispose();
   assert.equal(campusRoot.children.length, 0);
   campusRoot.destroy();
 });

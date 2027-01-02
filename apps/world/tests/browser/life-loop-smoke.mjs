@@ -42,6 +42,7 @@ try {
   const duck = Buffer.from(await readFile(new URL("private-qa/induck-legacy-production-202610.glb.base64", world), "utf8"), "base64");
   await smoke.context.route("**/assets/induck-v3.glb*", route => route.fulfill({ status: 200, contentType: "model/gltf-binary", body: duck }));
   if (signedIn) await installSyntheticHousingAuthority(smoke.context);
+  if (rpg === "rpg-account") await (await import("./life-loop-account-round.mjs")).connect(smoke.context);
   const page = await smoke.context.newPage(), fatal = smoke.watch(page), requests = [];
   page.on("request", request => requests.push(new URL(request.url())));
   const touch = mobile ? await smoke.context.newCDPSession(page) : null;
@@ -210,7 +211,7 @@ try {
     assert.deepEqual(spilled, [], "what was gained stays inside its own background and the screen");
     if (title) await photo(title + "-gain");
     await page.waitForTimeout(550); await hold(false);
-    assert.equal((await info()).receipts, before.receipts + 1);
+    if (rpg !== "rpg-account") assert.equal((await info()).receipts, before.receipts + 1); // the account's are on the server
   }
   async function gather(wanted, title = null) {
     await offered("섬유 채집");
@@ -521,7 +522,7 @@ try {
   if (!mobile) await page.mouse.click(viewport.width / 2, viewport.height * .42);
   const opened = requests.length;
   if (rpg) {
-    const { playRpg } = await import(rpg === "rpg" ? "./life-loop-rpg-round.mjs" : "./life-loop-rpg-edges.mjs");
+    const { playRpg } = await import({ rpg: "./life-loop-rpg-round.mjs", "rpg-edges": "./life-loop-rpg-edges.mjs", "rpg-account": "./life-loop-account-round.mjs" }[rpg]);
     try {
       await playRpg({ page, mobile, context: smoke.context, origin: smoke.origin, open, reload: () => open(() => page.reload({ waitUntil: "domcontentloaded", timeout: TIMEOUT_MS })), result, info, until, photo, screens, fingers, middle, walking, walkTo, followArrow,
         press, hold, holding, offered, look, arrive, openBag, closePanel, sharp, confirm, completeHarvest, gather });
@@ -541,7 +542,8 @@ try {
   } else await (signedIn ? account() : round());
   if (process.env.LIFE_LOOP_LOW) (result.clocks ??= []).push(await page.evaluate(() => window.__WORLD_TIME_REQUEST_EVIDENCE__.snapshot()));
   result.writes = requests.slice(opened).filter(url => url.pathname.startsWith("/api/")).map(url => url.pathname);
-  assert.deepEqual([...new Set(result.writes)].filter(path => /loadout|furniture|room|shop|inventory|wallet|fish|cook|guestbook/.test(path)), [], "no request to an interface that holds something of an account");
+  // The World itself asks for the fishing of whoever is signed in.
+  assert.deepEqual([...new Set(result.writes)].filter(path => !(rpg === "rpg-account" && path === "/api/world-fishing") && /loadout|furniture|room|shop|inventory|wallet|fish|cook|guestbook/.test(path)), [], "no request to an interface that holds something of an account");
   assert.deepEqual(smoke.problems, [], "no error in the console, no request that failed");
   result.minutes = +((Date.now() - started) / 60_000).toFixed(1);
   console.log(`life loop smoke (${name}): PASS in ${result.minutes} min`, JSON.stringify(result.secondsTo ?? {}));

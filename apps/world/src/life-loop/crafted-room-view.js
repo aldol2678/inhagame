@@ -2,10 +2,12 @@
 // the camera. All mutations address a placement ID, never an index in the list.
 import { goalButtons } from "./bag-view.js";
 import { journalName } from "../ui/campus-journal.js";
+import { whenSettled } from "./life-loop-ledger.js";
+import { accountRefusal } from "./life-loop-words.js";
 import { LIFE_ITEM, LIFE_ITEM_BY_ID, LIFE_POSTCARD_IDS, lifeItemName } from "./life-loop-catalog.js";
 
 export function createCraftedRoomView({ store, layer, createId, choices, inMyRoom, closeRoom, start, toBag }) {
-  let selected = null, enjoying = false;
+  let selected = null, enjoying = false, changing = false;
   const keyOf = choice => choice.id ?? choice.itemId;
   const current = () => choices().find(choice => keyOf(choice) === selected);
   const currentCard = piece => store.state.postcardByPlacementId[piece.id];
@@ -27,7 +29,7 @@ export function createCraftedRoomView({ store, layer, createId, choices, inMyRoo
     },
     onOpen() { const [nearest] = choices(); selected = nearest ? keyOf(nearest) : null; },
     onClose() { selected = null; enjoying = false; },
-    render({ el, button, say }) {
+    render({ el, button, say, refuse }) {
       const piece = current(), list = el("div", "life-room-list");
       if (enjoying) {
         const card = piece?.id && currentCard(piece), canvas = card && layer.canvas(card);
@@ -68,14 +70,17 @@ export function createCraftedRoomView({ store, layer, createId, choices, inMyRoo
         print.append(canvas);
       } else print.textContent = card ? "다시 그림을 골라 보세요." : "빈 액자";
       const edit = id => {
-        if (!gallery.isConnected || !inMyRoom() || selected !== piece.id) return;
-        if (id && !layer.canvas(id)) return say("그림을 불러오지 못했어요. 다시 눌러 보세요.");
+        if (changing || !gallery.isConnected || !inMyRoom() || selected !== piece.id) return;
+        if (id && !layer.canvas(id)) return refuse("그림을 불러오지 못했어요. 다시 눌러 보세요.");
         if (id === card) return say("");
-        const result = store.setPostcard({ requestId: createId(), placementId: piece.id, postcardId: id });
-        if (!result.ok) return say("엽서를 바꾸지 못했어요. 액자를 다시 선택해 주세요.");
-        if (result.receipt.firstExhibit && !result.replayed) {
-          say(`✦ 첫 작품 완성! 책상에 ‘${journalName(id)}’ 엽서를 전시했어요.`, "enjoy");
-        } else say("");
+        changing = true;
+        whenSettled(store.setPostcard({ requestId: createId(), placementId: piece.id, postcardId: id }), result => {
+          changing = false;
+          if (!result.ok) return refuse(accountRefusal(result.code) ?? "엽서를 바꾸지 못했어요. 액자를 다시 선택해 주세요.");
+          if (result.receipt.firstExhibit && !result.replayed) {
+            say(`✦ 첫 작품 완성! 책상에 ‘${journalName(id)}’ 엽서를 전시했어요.`, "enjoy");
+          } else say("");
+        });
       };
       for (const id of LIFE_POSTCARD_IDS) {
         const choice = button("life-postcard", journalName(id), () => edit(id), { key: id });

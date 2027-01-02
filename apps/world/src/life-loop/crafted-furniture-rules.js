@@ -11,7 +11,7 @@ export const CRAFTED_FOOTPRINT = Object.freeze({
 });
 export const CRAFTED_PLACEMENT_LIMIT = 6;
 export const CRAFTED_ERRORS = Object.freeze({
-  ...FURNITURE_ERRORS, PLACEMENT_LIMIT: `시험 가구는 ${CRAFTED_PLACEMENT_LIMIT}개까지 놓을 수 있어요.`, PLAYER_IN_WAY: "내가 서 있는 자리예요."
+  ...FURNITURE_ERRORS, PLACEMENT_LIMIT: `직접 만든 가구는 ${CRAFTED_PLACEMENT_LIMIT}개까지 놓을 수 있어요.`, PLAYER_IN_WAY: "내가 서 있는 자리예요."
 });
 
 const FIELDS = "id,itemId,surface,x,yaw,z";

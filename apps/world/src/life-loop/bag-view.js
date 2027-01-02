@@ -2,6 +2,7 @@
 // own figures. Growth and errands are two more pages of the same window, so there is one thing to open.
 import { LIFE_GOAL, LIFE_ITEMS } from "./life-loop-catalog.js";
 import { lifeGoals, timeUntil } from "./life-loop-progress.js";
+import { keptWords } from "./life-loop-words.js";
 import { currentLifeStep, LIFE_QUEST, QUEST_STATUS, statusOf, TRACK_DAILY } from "./life-rpg-quests.js";
 import { errandOf } from "./quests-view.js";
 
@@ -9,7 +10,8 @@ const TIMES = Object.freeze([["firstHarvestAt", "첫 채집"], ["firstCushionAt"
 const GOALS = Object.freeze({
   [LIFE_GOAL.BUILD]: { icon: "🏗️", name: "모의 건설에 보태기", amount: "직물", closed: "모두 끝났어요" },
   [LIFE_GOAL.FRAME]: { icon: "🖼️", name: "탁상 액자 만들기", amount: "내 방에", closed: "내 방이 가득 찼어요" },
-  [LIFE_GOAL.CUSHION]: { icon: "🛋️", name: "쿠션 더 만들기", amount: "내 방에", closed: "내 방이 가득 찼어요" }
+  [LIFE_GOAL.CUSHION]: { icon: "🛋️", name: "쿠션 더 만들기", amount: "내 방에", closed: "내 방이 가득 찼어요" },
+  [LIFE_GOAL.SELL]: { icon: "🪙", name: "만든 물건 팔기", amount: "오늘 코인", closed: { ACCOUNT: "로그인하면 열려요", MARKET: "준비 중이에요", DAY: "내일 또 팔 수 있어요", WEEK: "월요일에 또 팔 수 있어요" } }
 });
 
 /** An accepted errand stands beside the goals. It is one more choice, never the one that is made for the player. */
@@ -27,12 +29,12 @@ export function goalButtons(store, { el, button }, onChosen) {
   if (!choices.length) return null;
   const goals = el("div", "life-goals");
   goals.setAttribute("role", "group"); goals.setAttribute("aria-label", "다음 목표");
-  for (const { goal, chosen, open, done, total } of choices) {
+  for (const { goal, chosen, open, closed: why, done, total } of choices) {
     const { icon, name, amount, closed } = GOALS[goal], card = button("life-recipe", null, () => {
       if (card.isConnected && store.chooseGoal(goal)) onChosen?.();
     }, { disabled: !open, key: `goal-${goal}` });
     card.setAttribute("aria-pressed", String(chosen && !store.state.rpg.tracking));
-    card.append(el("span", "life-recipe-icon", icon), el("strong", "", store.state.awaitingGoal && goal === LIFE_GOAL.FRAME ? "액자 더 만들기" : name), el("small", "", open ? `${amount} ${done}/${total}` : closed));
+    card.append(el("span", "life-recipe-icon", icon), el("strong", "", store.state.awaitingGoal && goal === LIFE_GOAL.FRAME ? "액자 더 만들기" : name), el("small", "", open ? `${amount} ${done}/${total}` : closed[why] ?? closed));
     goals.append(card);
   }
   goals.append(...errandCards(store, { el, button }, onChosen));
@@ -43,7 +45,7 @@ function createThings({ store, canGuide, onGuide }) {
   let asking = false;
   return Object.freeze({
     title: "🧺 생활 실습 가방",
-    note: "시험 재료예요. 계정 가방과 따로이고 이 기기에만 남아요.",
+    get note() { return keptWords(store).bag; },
     waiting: false,
     onOpen() { asking = false; },
     render({ el, button, refresh, say }) {
@@ -57,10 +59,12 @@ function createThings({ store, canGuide, onGuide }) {
         list.append(row);
       }
       const parts = [next, ...goals ? [goals] : [], held.length ? list : el("p", "shop-empty", "아직 비어 있어요. 자원 앞에서 F나 화면 버튼을 길게 눌러 모아 보세요.")];
-      if (placements.length) parts.push(el("p", "life-fine", `내 방에 놓은 시험 가구 ${placements.length}개 · 전시 중인 엽서 ${Object.keys(store.state.postcardByPlacementId).length}장`));
+      if (placements.length) parts.push(el("p", "life-fine", `내 방에 놓은 ${store.canReset ? "시험 " : ""}가구 ${placements.length}개 · 전시 중인 엽서 ${Object.keys(store.state.postcardByPlacementId).length}장`));
       if (!store.persistent) parts.push(el("p", "life-need-hint", "이 브라우저에 저장할 수 없어서 새로고침하면 사라져요."));
       const times = TIMES.map(([name, text]) => [text, timeUntil(milestones, name)]).filter(([, time]) => time);
       if (times.length) parts.push(el("p", "life-fine", `시작부터 걸린 시간 · ${times.map(([text, time]) => `${text} ${time}`).join(" · ")}`));
+      // An account's record is not a trial that one starts over.
+      if (store.canReset === false) return parts;
       const reset = el("div", "life-reset");
       if (asking) reset.append(el("p", "", "시험 재료, 가구와 엽서, 모의 건설, 생활 성장과 의뢰 기록을 모두 지울까요? 되돌릴 수 없어요."),
         button("shop-retry", "지우기", () => { asking = false; store.reset(); say("처음부터 다시 시작해요."); }, { key: "reset-yes" }), button("shop-retry", "취소", () => { asking = false; refresh(); }, { key: "reset" }));

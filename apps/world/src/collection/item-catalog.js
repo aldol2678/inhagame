@@ -168,7 +168,24 @@ export const ITEM_CATALOG = Object.freeze([
       tags: ['life', 'fishing', 'material'], introducedVersion: 'life.m1' })),
   item('material.artifact_fragment_01', '캠퍼스 유물 조각', '캠퍼스 역사 조사와 발굴에서 얻는 첫 유물 조각.',
     material({ rarity: 'UNCOMMON', status: 'ACTIVE', iconAssetId: 'icon.material.artifact_fragment_01.v1', acquisition: [{ source: 'ACTIVITY', ref: 'activity.archaeology.campus_history' }],
-      tags: ['life', 'archaeology', 'material'], introducedVersion: 'life.m1' }))
+      tags: ['life', 'archaeology', 'material'], introducedVersion: 'life.m1' })),
+
+  // ---- Life RPG C candidate · definitions only. Handed out by the closed life RPG functions alone. ----
+  item('material.plant_fiber', '식물섬유', '섬유풀에서 얻는 생활 제작 재료.',
+    material({ rarity: 'COMMON', acquisition: [{ source: 'ACTIVITY' }], tags: ['life', 'gathering', 'material'], introducedVersion: 'life.rpg.c' })),
+  item('material.woven_fabric', '직물', '식물섬유로 짠 생활 제작 재료.',
+    material({ rarity: 'COMMON', acquisition: [{ source: 'CRAFTING' }], tags: ['life', 'crafting', 'material'], introducedVersion: 'life.rpg.c' })),
+  item('material.leaf_dye', '염료', '낙엽을 우려 만든 생활 제작 재료.',
+    material({ rarity: 'COMMON', acquisition: [{ source: 'CRAFTING' }], tags: ['life', 'crafting', 'material'], introducedVersion: 'life.rpg.c' })),
+  item('material.timber', '목재', '통나무를 베어 얻는 생활 제작 재료.',
+    material({ rarity: 'COMMON', acquisition: [{ source: 'ACTIVITY' }], tags: ['life', 'woodcutting', 'material'], introducedVersion: 'life.rpg.c' })),
+  item('material.iron_hardware', '철물', '철광석을 캐서 얻는 생활 제작 재료.',
+    material({ rarity: 'COMMON', acquisition: [{ source: 'ACTIVITY' }], tags: ['life', 'mining', 'material'], introducedVersion: 'life.rpg.c' })),
+  // 105: a full stack of 99 and the six pieces that may come back out of the room.
+  item('furniture.crafted_fabric_cushion', '직물 쿠션', '직물로 직접 만든 쿠션.',
+    furniture('DECOR', { rarity: 'COMMON', ownershipPolicy: 'STACKABLE', stackable: true, maxStack: 105, acquisition: [{ source: 'CRAFTING' }], tags: ['dorm', 'life', 'crafting'], introducedVersion: 'life.rpg.c' })),
+  item('furniture.crafted_desk_frame', '탁상 액자', '목재와 철물로 직접 만든 탁상 액자.',
+    furniture('DECOR', { rarity: 'COMMON', ownershipPolicy: 'STACKABLE', stackable: true, maxStack: 105, acquisition: [{ source: 'CRAFTING' }], tags: ['dorm', 'life', 'crafting'], introducedVersion: 'life.rpg.c' }))
 ]);
 
 export const PILOT_ITEM_IDS = Object.freeze(['head.inha_cap', 'head.inkyung_duck', 'top.inha_basic', 'back.freshman_bag', 'badge.main_gate', 'emote.wave_plus']);
@@ -192,6 +209,10 @@ export const ROOM_FINISH_IDS = Object.freeze([
 ]);
 export const LIFE_M1_MATERIAL_IDS = Object.freeze([
   'material.campus_leaf', 'material.fish_carp', 'material.artifact_fragment_01'
+]);
+export const LIFE_RPG_ITEM_IDS = Object.freeze([
+  'material.plant_fiber', 'material.woven_fabric', 'material.leaf_dye', 'material.timber', 'material.iron_hardware',
+  'furniture.crafted_fabric_cushion', 'furniture.crafted_desk_frame'
 ]);
 
 const BY_ID = new Map(ITEM_CATALOG.map(definition => [definition.itemId, definition]));

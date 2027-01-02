@@ -1,8 +1,9 @@
-// The local ledger of the life loop: a pretend bag, grown-back times, crafted furniture and the rehearsal
+// The trial ledger of the life loop: a pretend bag, grown-back times, crafted furniture and the rehearsal
 // of the community build. It is one entry in this browser's storage. No request leaves the page, and the
 // account's coins, inventory, rewards and saved room are neither read nor written here.
 //
-// It already keeps the rules a server will have to keep. Every change is one transaction under a request
+// An account's ledger is the server's (life-loop-account.js). Both keep the same rules, and a test plays the same
+// days on both: supabase/tests/integration/life-rpg.parity.integration.test.mjs. Every change is one transaction under a request
 // key: it happens completely or not at all, and the same key again returns the same receipt and changes
 // nothing. A refused request changes nothing either and leaves no receipt.
 //
@@ -13,7 +14,6 @@
 // key and time. This is only best-effort repair of a stale/legacy entry, not an atomic multi-window
 // protocol: an overwritten writer may terminate before its storage event, and time is not a unique key.
 // The preview runtime must acquire the browser's single-writer session lock before creating this store.
-// A server will do the mutations in one transaction.
 import { INVENTORY_MUTATION_KEY_PATTERN, validateInventoryMutationRequest } from "../collection/inventory-mutation-contract.js";
 import { LIFE_GOAL, LIFE_ITEM, LIFE_ITEM_BY_ID, LIFE_ITEM_KIND, LIFE_POSTCARD_IDS, LIFE_PROJECT, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT, projectStage } from "./life-loop-catalog.js";
 import { LIFE_NODE_BY_ID, LIFE_NODES } from "./life-loop-places.js";
@@ -109,11 +109,47 @@ export function readLifeState(raw, now) {
   return state;
 }
 
-const freeze = value => {
-  if (value && typeof value === "object" && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(freeze); }
+export const freezeLife = value => {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(freezeLife); }
   return value;
 };
+const freeze = freezeLife;
 const refuse = (code, details = {}) => ({ code, ...details });
+
+// The two choices that move no material, on a draft; each tells whether it changed anything. The ledger of an
+// account shows them at once as well, before the server has answered.
+export function applyGoal(draft, goal) {
+  if (!isGoal(goal)) return false;
+  // Another goal than the one an errand needs takes its place on the chip. The errand itself stays accepted.
+  const keeps = goal === LIFE_GOAL.FRAME && Object.hasOwn(QUEST_INFO, String(draft.rpg.tracking)), tracking = keeps ? draft.rpg.tracking : null;
+  if (goal === draft.goal && !draft.awaitingGoal && tracking === draft.rpg.tracking) return false;
+  Object.assign(draft, { goal, awaitingGoal: false });
+  draft.rpg.tracking = tracking;
+  return true;
+}
+export function applyTrack(draft, id, at) {
+  if (id === draft.rpg.tracking || id !== null && !canTrack(draft, id, at)) return false;
+  draft.rpg.tracking = id;
+  return true;
+}
+/** The questions every frame asks of a ledger, whoever keeps it. */
+export function createLifeReader(getState, now) {
+  // The resource with the times that hold right now. The same object until a technique changes, as labels ask every frame.
+  let ruleOf = null, rules = new Map();
+  return {
+    held: itemId => getState().bag[itemId] ?? 0,
+    nodeReadyAt: nodeId => getState().readyAt[nodeId] ?? 0,
+    nodeReady: nodeId => (getState().readyAt[nodeId] ?? 0) <= now(),
+    nodeRule(nodeId) {
+      const { rpg } = getState();
+      if (ruleOf !== rpg.learned) { ruleOf = rpg.learned; rules = new Map(); }
+      if (!rules.has(nodeId)) { const node = LIFE_NODE_BY_ID.get(nodeId), { holdMs, regrowMs } = harvestPlan(rpg, node); rules.set(nodeId, Object.freeze({ ...node, holdMs, regrowMs })); }
+      return rules.get(nodeId);
+    },
+    /** How long the plant that grows there now takes: what was true when it was cut. */
+    nodeRegrowMs: nodeId => getState().rpg.growing[nodeId] ?? LIFE_NODE_BY_ID.get(nodeId).regrowMs
+  };
+}
 
 export function createLifeLoopStore({ storage = null, now = Date.now, windowRef = null } = {}) {
   const listeners = new Set(), own = []; // `own`: changes made here that no entry of another window has shown yet
@@ -396,26 +432,13 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
     return true;
   }
   /** What the chip follows: an accepted errand, or null for the goal chosen in the bag. Giving up tracking gives up nothing else. */
-  const track = id => note("TRACK", draft => {
-    if (id === draft.rpg.tracking || id !== null && !canTrack(draft, id, now())) return false;
-    draft.rpg.tracking = id;
-    return true;
-  });
+  const track = id => note("TRACK", draft => applyTrack(draft, id, now()));
   /** Looks at the calendar: a request that midnight has closed is put away, with nothing paid. */
   const observeDay = () => Boolean(known().rpg.quests.Q2.reportedAt) && known().rpg.daily.day !== dayKey(now()) && note("DAY", draft => rollDay(draft.rpg, now()));
 
   /** No material moves when choosing a goal, so this needs no key and leaves no receipt. */
-  function chooseGoal(goal) {
-    if (!isGoal(goal)) return false;
-    return note("GOAL", draft => {
-      // Another goal than the one an errand needs takes its place on the chip. The errand itself stays accepted.
-      const keeps = goal === LIFE_GOAL.FRAME && Object.hasOwn(QUEST_INFO, String(draft.rpg.tracking)), tracking = keeps ? draft.rpg.tracking : null;
-      if (goal === draft.goal && !draft.awaitingGoal && tracking === draft.rpg.tracking) return false;
-      Object.assign(draft, { goal, awaitingGoal: false });
-      draft.rpg.tracking = tracking;
-      return true;
-    });
-  }
+  // Only an account can sell: there is nobody to pay a trial.
+  const chooseGoal = goal => isGoal(goal) && goal !== LIFE_GOAL.SELL && note("GOAL", draft => applyGoal(draft, goal));
   function reset() {
     if (disposed) return;
     own.length = 0;
@@ -430,26 +453,12 @@ export function createLifeLoopStore({ storage = null, now = Date.now, windowRef 
   };
   windowRef?.addEventListener?.("storage", onStorage);
 
-  // The resource with the times that hold right now. The same object until a technique changes, as labels ask every frame.
-  let ruleOf = null, rules = new Map();
-  function nodeRule(nodeId) {
-    const { rpg } = known();
-    if (ruleOf !== rpg.learned) { ruleOf = rpg.learned; rules = new Map(); }
-    if (!rules.has(nodeId)) { const node = LIFE_NODE_BY_ID.get(nodeId), { holdMs, regrowMs } = harvestPlan(rpg, node); rules.set(nodeId, Object.freeze({ ...node, holdMs, regrowMs })); }
-    return rules.get(nodeId);
-  }
-
   return Object.freeze({
     /** Frozen. The same object until something changes, here or in another tab. */
     get state() { return known(); },
     /** False when this visit is only kept in memory. */
     get persistent() { known(); return persistent; },
-    held: itemId => known().bag[itemId] ?? 0,
-    nodeReadyAt: nodeId => known().readyAt[nodeId] ?? 0,
-    nodeReady: nodeId => (known().readyAt[nodeId] ?? 0) <= now(),
-    nodeRule,
-    /** How long the plant that grows there now takes: what was true when it was cut. */
-    nodeRegrowMs: nodeId => known().rpg.growing[nodeId] ?? LIFE_NODE_BY_ID.get(nodeId).regrowMs,
+    ...createLifeReader(known, now),
     now: () => now(),
     settleHarvest, craft, contribute, place, setPostcard, takeBack, chooseGoal, reset,
     learn, unlearn, acceptQuest, reportQuest, acceptDaily, reportDaily, track, observeDay,

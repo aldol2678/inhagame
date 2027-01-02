@@ -2,7 +2,9 @@
 // deliberate press. Closing, walking off or changing the window leaves everything as it was.
 import { journalName } from "../ui/campus-journal.js";
 import { LIFE_GOAL, LIFE_ITEM, LIFE_ITEM_BY_ID } from "./life-loop-catalog.js";
+import { isPending } from "./life-loop-ledger.js";
 import { LIFE_SENIOR } from "./life-loop-places.js";
+import { accountRefusal, keptWords } from "./life-loop-words.js";
 import { gainWords } from "./life-rpg-growth.js";
 import { DAILY_BY_ID, DAILY_QUESTS, dayKey, isExhibited, LIFE_QUEST, QUEST_STATUS, statusOf, TRACK_DAILY } from "./life-rpg-quests.js";
 import { clockWords, errandOf, expiredWords, partsList, rewardWords } from "./quests-view.js";
@@ -45,10 +47,18 @@ export function createSeniorView({ store, createId, inReach = () => true, onDone
     if (!inReach()) return tools.close();
     const result = run(request);
     asked = null; confirming = false;
+    if (isPending(result)) {
+      // Nothing more can be pressed until the answer is there, also after closing and opening again.
+      const token = resting = {};
+      tools.refresh();
+      result.then(given => { if (resting === token) resting = null; finish(given, tools, done); });
+    } else finish(result, tools, done);
+  }
+  function finish(result, tools, done) {
     if (!result.ok) {
       picked = null;
       store.observeDay();
-      return tools.say(REFUSED[result.code] ?? (result.code === "CLOCK_BACK" ? clockWords(result.day) : REFUSED.UNKNOWN));
+      return tools.refuse(accountRefusal(result.code) ?? REFUSED[result.code] ?? (result.code === "CLOCK_BACK" ? clockWords(result.day) : REFUSED.UNKNOWN));
     }
     rest(tools.refresh);
     done(result);
@@ -87,7 +97,7 @@ export function createSeniorView({ store, createId, inReach = () => true, onDone
 
   return Object.freeze({
     title: `💬 ${LIFE_SENIOR.name}`,
-    note: "생활 실습 의뢰예요. 진행과 보상은 이 기기에만 남아요.",
+    get note() { return keptWords(store).senior; },
     onOpen() { forget(); store.observeDay(); },
     onClose: forget,
     /** Another window came in front: nothing half confirmed waits behind it. */
