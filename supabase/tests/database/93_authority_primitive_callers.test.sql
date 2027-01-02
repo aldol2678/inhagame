@@ -103,6 +103,15 @@ insert into authority_allowed_call values
   ('private.world_inventory_mutate_v1',        'private.world_inventory_consume_v1', 'Inventory-internal atomic N-consume/M-grant'),
   ('public.cook_my_world_recipe_v1', 'private.world_inventory_mutate_v1',
      'Cooking B2: self-only actor, owned/saved station and closed-by-default server recipe; one frozen receipt'),
+  -- Life RPG C: caller = auth.uid(), closed by default. Items, amounts and prices come from its own server catalogs.
+  ('private.world_life_rpg_harvest_v1',    'private.world_inventory_grant_v1',  'Life RPG C: fixed yield of a resource, after the server-measured time, one receipt per attempt'),
+  ('private.world_life_rpg_take_back_v1',  'private.world_inventory_grant_v1',  'Life RPG C: a crafted piece out of the own room back into the bag, in the transaction that removes it'),
+  ('private.world_life_rpg_craft_v1',      'private.world_inventory_mutate_v1', 'Life RPG C: server recipe, material out and result in'),
+  ('private.world_life_rpg_contribute_v1', 'private.world_inventory_mutate_v1', 'Life RPG C: material into the own rehearsal build (CONSUME)'),
+  ('private.world_life_rpg_place_v1',      'private.world_inventory_mutate_v1', 'Life RPG C: a crafted piece out of the bag into the own room (CONSUME)'),
+  ('private.world_life_rpg_report_v1',     'private.world_inventory_mutate_v1', 'Life RPG C: one frame handed over with the second errand (CONSUME)'),
+  ('private.world_life_rpg_sell_v1',       'private.world_inventory_mutate_v1', 'Life RPG C buying: goods out (CONSUME), same transaction as the coins'),
+  ('private.world_life_rpg_sell_v1',       'private.world_wallet_apply_v1',     'Life RPG C buying: server price, daily and weekly cap, same transaction as the goods'),
   -- Reward: fixed RewardDefinitions are executed only for these verified sources.
   ('public.advance_world_quest_v1',            'private.world_reward_grant_v1', 'Main 1 completion reward (same transaction as stage 4 -> 5)'),
   ('public.advance_world_navigation_quest_v1', 'private.world_reward_grant_v1', 'Main 2 completion reward (same transaction as the final stage)'),
@@ -202,6 +211,8 @@ select set_eq(
     where r.fn in (select 'private.' || name from authority_primitive)$$,
   array[
     'public.cook_my_world_recipe_v1',                     -- self-only cooking, server recipe and owned/saved station
+    'public.act_my_world_life_rpg_v1',                    -- caller = auth.uid(); closed by default; yields, recipes and XP from server catalogs
+    'public.sell_my_world_life_rpg_item_v1',              -- caller = auth.uid(); closed by default; server price and caps
     'public.purchase_world_shop_listing_v1',              -- price and item come from the server listing
     'public.purchase_world_shop_listing_v2',              -- validates shop binding, delegates unchanged v1
     'public.purchase_jeongseok_pass_v1',                  -- caller = auth.uid(); price, duration and eligibility decided on the server
@@ -219,6 +230,12 @@ select set_eq(
 create temp table authority_table(tbl text primary key, kind text not null check (kind in ('STATE','CATALOG'))) on commit drop;
 insert into authority_table values
   ('world_recipe_receipts','STATE'), ('world_recipe_catalog','CATALOG'),
+  ('world_player_life_rpg','STATE'), ('world_player_life_rpg_skills','STATE'), ('world_player_life_rpg_techniques','STATE'),
+  ('world_player_life_rpg_nodes','STATE'), ('world_player_life_rpg_placements','STATE'),
+  ('world_life_rpg_receipts','STATE'), ('world_life_rpg_sales','STATE'),
+  ('world_life_rpg_runtime','CATALOG'), ('world_life_rpg_nodes','CATALOG'), ('world_life_rpg_recipes','CATALOG'),
+  ('world_life_rpg_techniques','CATALOG'), ('world_life_rpg_project_stages','CATALOG'),
+  ('world_life_rpg_buyers','CATALOG'), ('world_life_rpg_buy_prices','CATALOG'),
   ('world_wallets','STATE'), ('world_currency_transactions','STATE'),
   ('world_player_progression','STATE'), ('world_exp_transactions','STATE'),
   ('world_player_items','STATE'), ('world_item_grants','STATE'), ('world_item_consumptions','STATE'),
@@ -274,6 +291,32 @@ where m[2] in (select tbl from authority_table);
 create temp table authority_allowed_write(tbl text, writer text) on commit drop;
 insert into authority_allowed_write values
   ('world_recipe_receipts', 'public.cook_my_world_recipe_v1'),
+  ('world_life_rpg_receipts', 'private.world_life_rpg_settle_v1'),
+  ('world_life_rpg_sales', 'private.world_life_rpg_sell_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_accept_daily_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_accept_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_begin_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_contribute_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_count_today_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_craft_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_harvest_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_note_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_open_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_place_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_postcard_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_report_daily_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_report_v1'),
+  ('world_player_life_rpg', 'private.world_life_rpg_settle_v1'),
+  ('world_player_life_rpg_nodes', 'private.world_life_rpg_harvest_v1'),
+  ('world_player_life_rpg_placements', 'private.world_life_rpg_place_v1'),
+  ('world_player_life_rpg_placements', 'private.world_life_rpg_postcard_v1'),
+  ('world_player_life_rpg_placements', 'private.world_life_rpg_take_back_v1'),
+  ('world_player_life_rpg_skills', 'private.world_life_rpg_gain_v1'),
+  ('world_player_life_rpg_skills', 'private.world_life_rpg_harvest_v1'),
+  ('world_player_life_rpg_techniques', 'private.world_life_rpg_craft_v1'),
+  ('world_player_life_rpg_techniques', 'private.world_life_rpg_harvest_v1'),
+  ('world_player_life_rpg_techniques', 'private.world_life_rpg_learn_v1'),
+  ('world_player_life_rpg_techniques', 'private.world_life_rpg_unlearn_v1'),
   ('world_wallets', 'private.world_wallet_apply_v1'),
   ('world_currency_transactions', 'private.world_wallet_apply_v1'),
   ('world_player_progression', 'private.world_exp_apply_v1'),

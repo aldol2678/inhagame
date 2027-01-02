@@ -1270,6 +1270,360 @@ export type Database = {
         }
         Relationships: []
       }
+      world_life_rpg_buy_prices: {
+        Row: {
+          item_id: string
+          origin: string
+          position: number
+          price_version: number
+          shop_id: string
+          status: string
+          unit_price: number
+        }
+        Insert: {
+          item_id: string
+          origin: string
+          position: number
+          price_version: number
+          shop_id: string
+          status: string
+          unit_price: number
+        }
+        Update: {
+          item_id?: string
+          origin?: string
+          position?: number
+          price_version?: number
+          shop_id?: string
+          status?: string
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_life_rpg_buy_prices_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "world_item_catalog"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "world_life_rpg_buy_prices_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "world_life_rpg_buyers"
+            referencedColumns: ["shop_id"]
+          }
+        ]
+      }
+      world_life_rpg_buyers: {
+        Row: {
+          daily_cap: number
+          display_name: string
+          shop_id: string
+          status: string
+          weekly_cap: number
+        }
+        Insert: {
+          daily_cap: number
+          display_name: string
+          shop_id: string
+          status: string
+          weekly_cap: number
+        }
+        Update: {
+          daily_cap?: number
+          display_name?: string
+          shop_id?: string
+          status?: string
+          weekly_cap?: number
+        }
+        Relationships: []
+      }
+      world_life_rpg_nodes: {
+        Row: {
+          enabled: boolean
+          first_xp: number
+          hold_ms: number
+          item_id: string
+          kind: string
+          node_id: string
+          node_version: number
+          quantity: number
+          regrow_ms: number
+          skill_id: string
+          xp: number
+        }
+        Insert: {
+          enabled: boolean
+          first_xp: number
+          hold_ms: number
+          item_id: string
+          kind: string
+          node_id: string
+          node_version: number
+          quantity: number
+          regrow_ms: number
+          skill_id: string
+          xp: number
+        }
+        Update: {
+          enabled?: boolean
+          first_xp?: number
+          hold_ms?: number
+          item_id?: string
+          kind?: string
+          node_id?: string
+          node_version?: number
+          quantity?: number
+          regrow_ms?: number
+          skill_id?: string
+          xp?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_life_rpg_nodes_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "world_item_catalog"
+            referencedColumns: ["item_id"]
+          }
+        ]
+      }
+      world_life_rpg_project_stages: {
+        Row: {
+          item_id: string
+          project_id: string
+          quantity: number
+          stage: number
+          xp_each: number
+        }
+        Insert: {
+          item_id: string
+          project_id: string
+          quantity: number
+          stage: number
+          xp_each: number
+        }
+        Update: {
+          item_id?: string
+          project_id?: string
+          quantity?: number
+          stage?: number
+          xp_each?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_life_rpg_project_stages_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "world_item_catalog"
+            referencedColumns: ["item_id"]
+          }
+        ]
+      }
+      world_life_rpg_receipts: {
+        Row: {
+          created_at: string
+          receipt: NonNullable<Json>
+          request: NonNullable<Json>
+          request_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at: string
+          receipt: NonNullable<Json>
+          request: NonNullable<Json>
+          request_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          receipt?: NonNullable<Json>
+          request?: NonNullable<Json>
+          request_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      world_life_rpg_recipes: {
+        Row: {
+          consumes: NonNullable<Json>
+          enabled: boolean
+          mutation_type: string
+          output_item_id: string
+          output_quantity: number
+          recipe_id: string
+          revision: number
+          xp: number
+        }
+        Insert: {
+          consumes: NonNullable<Json>
+          enabled: boolean
+          mutation_type: string
+          output_item_id: string
+          output_quantity: number
+          recipe_id: string
+          revision: number
+          xp: number
+        }
+        Update: {
+          consumes?: NonNullable<Json>
+          enabled?: boolean
+          mutation_type?: string
+          output_item_id?: string
+          output_quantity?: number
+          recipe_id?: string
+          revision?: number
+          xp?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_life_rpg_recipes_output_item_id_fkey"
+            columns: ["output_item_id"]
+            isOneToOne: false
+            referencedRelation: "world_item_catalog"
+            referencedColumns: ["item_id"]
+          }
+        ]
+      }
+      world_life_rpg_runtime: {
+        Row: {
+          buying_enabled: boolean
+          progress_enabled: boolean
+          singleton: boolean
+        }
+        Insert: {
+          buying_enabled?: boolean
+          progress_enabled?: boolean
+          singleton?: boolean
+        }
+        Update: {
+          buying_enabled?: boolean
+          progress_enabled?: boolean
+          singleton?: boolean
+        }
+        Relationships: []
+      }
+      world_life_rpg_sales: {
+        Row: {
+          coins: number
+          created_at: string
+          item_id: string
+          price_version: number
+          quantity: number
+          request_id: string
+          shop_id: string
+          sold_on: string
+          unit_price: number
+          user_id: string
+          wallet_transaction_id: string
+          week_from: string
+        }
+        Insert: {
+          coins: number
+          created_at: string
+          item_id: string
+          price_version: number
+          quantity: number
+          request_id: string
+          shop_id: string
+          sold_on: string
+          unit_price: number
+          user_id: string
+          wallet_transaction_id: string
+          week_from: string
+        }
+        Update: {
+          coins?: number
+          created_at?: string
+          item_id?: string
+          price_version?: number
+          quantity?: number
+          request_id?: string
+          shop_id?: string
+          sold_on?: string
+          unit_price?: number
+          user_id?: string
+          wallet_transaction_id?: string
+          week_from?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_life_rpg_sales_user_id_request_id_fkey"
+            columns: ["user_id", "request_id"]
+            isOneToOne: true
+            referencedRelation: "world_life_rpg_receipts"
+            referencedColumns: ["user_id", "request_id"]
+          }
+        ]
+      }
+      world_life_rpg_techniques: {
+        Row: {
+          cost: number
+          effect: string
+          effect_ms: number | null
+          every: number | null
+          item_id: string | null
+          position: number
+          quantity: number | null
+          recipe_id: string | null
+          required_level: number
+          required_technique_id: string | null
+          skill_id: string
+          technique_id: string
+        }
+        Insert: {
+          cost: number
+          effect: string
+          effect_ms?: number | null
+          every?: number | null
+          item_id?: string | null
+          position: number
+          quantity?: number | null
+          recipe_id?: string | null
+          required_level: number
+          required_technique_id?: string | null
+          skill_id: string
+          technique_id: string
+        }
+        Update: {
+          cost?: number
+          effect?: string
+          effect_ms?: number | null
+          every?: number | null
+          item_id?: string | null
+          position?: number
+          quantity?: number | null
+          recipe_id?: string | null
+          required_level?: number
+          required_technique_id?: string | null
+          skill_id?: string
+          technique_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_life_rpg_techniques_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "world_item_catalog"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "world_life_rpg_techniques_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "world_life_rpg_recipes"
+            referencedColumns: ["recipe_id"]
+          },
+          {
+            foreignKeyName: "world_life_rpg_techniques_required_technique_id_fkey"
+            columns: ["required_technique_id"]
+            isOneToOne: false
+            referencedRelation: "world_life_rpg_techniques"
+            referencedColumns: ["technique_id"]
+          }
+        ]
+      }
       world_life_skill_catalog: {
         Row: {
           curve_id: string
@@ -1587,6 +1941,262 @@ export type Database = {
             referencedRelation: "world_item_grants"
             referencedColumns: ["grant_id"]
           },
+        ]
+      }
+      world_player_life_rpg: {
+        Row: {
+          attempt_hold_ms: number | null
+          attempt_id: string | null
+          attempt_node_id: string | null
+          attempt_regrow_ms: number | null
+          attempt_started_at: string | null
+          awaiting_goal: boolean
+          daily_accepted_at: string | null
+          daily_day: string | null
+          daily_done: NonNullable<Json>
+          daily_quest_id: string | null
+          daily_reported_at: string | null
+          expired_day: string | null
+          expired_quest_id: string | null
+          first_cushion_at: string | null
+          first_exhibited_at: string | null
+          first_frame_at: string | null
+          first_harvest_at: string | null
+          first_placed_at: string | null
+          goal: string
+          project_contributed: number
+          project_finished_at: string | null
+          project_id: string
+          project_received: NonNullable<Json>
+          project_stage: number
+          q1_accepted_at: string | null
+          q1_reported_at: string | null
+          q2_accepted_at: string | null
+          q2_made_at: string | null
+          q2_reported_at: string | null
+          revision: number
+          started_at: string
+          tracking: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          attempt_hold_ms?: number | null
+          attempt_id?: string | null
+          attempt_node_id?: string | null
+          attempt_regrow_ms?: number | null
+          attempt_started_at?: string | null
+          awaiting_goal?: boolean
+          daily_accepted_at?: string | null
+          daily_day?: string | null
+          daily_done?: NonNullable<Json>
+          daily_quest_id?: string | null
+          daily_reported_at?: string | null
+          expired_day?: string | null
+          expired_quest_id?: string | null
+          first_cushion_at?: string | null
+          first_exhibited_at?: string | null
+          first_frame_at?: string | null
+          first_harvest_at?: string | null
+          first_placed_at?: string | null
+          goal?: string
+          project_contributed?: number
+          project_finished_at?: string | null
+          project_id?: string
+          project_received?: NonNullable<Json>
+          project_stage?: number
+          q1_accepted_at?: string | null
+          q1_reported_at?: string | null
+          q2_accepted_at?: string | null
+          q2_made_at?: string | null
+          q2_reported_at?: string | null
+          revision?: number
+          started_at: string
+          tracking?: string | null
+          updated_at: string
+          user_id: string
+        }
+        Update: {
+          attempt_hold_ms?: number | null
+          attempt_id?: string | null
+          attempt_node_id?: string | null
+          attempt_regrow_ms?: number | null
+          attempt_started_at?: string | null
+          awaiting_goal?: boolean
+          daily_accepted_at?: string | null
+          daily_day?: string | null
+          daily_done?: NonNullable<Json>
+          daily_quest_id?: string | null
+          daily_reported_at?: string | null
+          expired_day?: string | null
+          expired_quest_id?: string | null
+          first_cushion_at?: string | null
+          first_exhibited_at?: string | null
+          first_frame_at?: string | null
+          first_harvest_at?: string | null
+          first_placed_at?: string | null
+          goal?: string
+          project_contributed?: number
+          project_finished_at?: string | null
+          project_id?: string
+          project_received?: NonNullable<Json>
+          project_stage?: number
+          q1_accepted_at?: string | null
+          q1_reported_at?: string | null
+          q2_accepted_at?: string | null
+          q2_made_at?: string | null
+          q2_reported_at?: string | null
+          revision?: number
+          started_at?: string
+          tracking?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      world_player_life_rpg_nodes: {
+        Row: {
+          node_id: string
+          ready_at: string
+          regrow_ms: number
+          user_id: string
+        }
+        Insert: {
+          node_id: string
+          ready_at: string
+          regrow_ms: number
+          user_id: string
+        }
+        Update: {
+          node_id?: string
+          ready_at?: string
+          regrow_ms?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_player_life_rpg_nodes_node_id_fkey"
+            columns: ["node_id"]
+            isOneToOne: false
+            referencedRelation: "world_life_rpg_nodes"
+            referencedColumns: ["node_id"]
+          },
+          {
+            foreignKeyName: "world_player_life_rpg_nodes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "world_player_life_rpg"
+            referencedColumns: ["user_id"]
+          }
+        ]
+      }
+      world_player_life_rpg_placements: {
+        Row: {
+          item_id: string
+          placement_id: string
+          position: number
+          postcard_id: string | null
+          surface: string
+          user_id: string
+          x: number
+          yaw: number
+          z: number
+        }
+        Insert: {
+          item_id: string
+          placement_id: string
+          position?: never
+          postcard_id?: string | null
+          surface: string
+          user_id: string
+          x: number
+          yaw: number
+          z: number
+        }
+        Update: {
+          item_id?: string
+          placement_id?: string
+          position?: never
+          postcard_id?: string | null
+          surface?: string
+          user_id?: string
+          x?: number
+          yaw?: number
+          z?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_player_life_rpg_placements_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "world_player_life_rpg"
+            referencedColumns: ["user_id"]
+          }
+        ]
+      }
+      world_player_life_rpg_skills: {
+        Row: {
+          first_bonus: boolean
+          skill_id: string
+          user_id: string
+          xp: number
+        }
+        Insert: {
+          first_bonus?: boolean
+          skill_id: string
+          user_id: string
+          xp: number
+        }
+        Update: {
+          first_bonus?: boolean
+          skill_id?: string
+          user_id?: string
+          xp?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_player_life_rpg_skills_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "world_player_life_rpg"
+            referencedColumns: ["user_id"]
+          }
+        ]
+      }
+      world_player_life_rpg_techniques: {
+        Row: {
+          learned_at: string
+          progress: number
+          technique_id: string
+          user_id: string
+        }
+        Insert: {
+          learned_at: string
+          progress?: number
+          technique_id: string
+          user_id: string
+        }
+        Update: {
+          learned_at?: string
+          progress?: number
+          technique_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_player_life_rpg_techniques_technique_id_fkey"
+            columns: ["technique_id"]
+            isOneToOne: false
+            referencedRelation: "world_life_rpg_techniques"
+            referencedColumns: ["technique_id"]
+          },
+          {
+            foreignKeyName: "world_player_life_rpg_techniques_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "world_player_life_rpg"
+            referencedColumns: ["user_id"]
+          }
         ]
       }
       world_player_life_skills: {
@@ -2414,6 +3024,170 @@ export type Database = {
       }
       world_landlord_pick_survivor_v1: { Args: never; Returns: string }
       world_level_for_exp_v1: { Args: { p_total_exp: number }; Returns: number }
+      world_life_rpg_accept_daily_v1: {
+        Args: { p_at: string; p_day: string; p_quest: string; p_user: string }
+        Returns: Json
+      }
+      world_life_rpg_accept_v1: {
+        Args: { p_at: string; p_quest: string; p_user: string }
+        Returns: Json
+      }
+      world_life_rpg_act_v1: {
+        Args: {
+          p_at?: string
+          p_payload: Json
+          p_request: string
+          p_type: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      world_life_rpg_begin_v1: {
+        Args: {
+          p_at?: string
+          p_attempt: string
+          p_node: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      world_life_rpg_caller_v1: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      world_life_rpg_contribute_v1: {
+        Args: {
+          p_at: string
+          p_item: string
+          p_quantity: number
+          p_request: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      world_life_rpg_count_today_v1: {
+        Args: { p_at: string; p_part: string; p_user: string }
+        Returns: undefined
+      }
+      world_life_rpg_craft_v1: {
+        Args: {
+          p_at: string
+          p_recipe: string
+          p_request: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      world_life_rpg_day_v1: { Args: { p_at: string }; Returns: string }
+      world_life_rpg_gain_v1: {
+        Args: { p_amount: number; p_skill: string; p_user: string }
+        Returns: Json
+      }
+      world_life_rpg_harvest_v1: {
+        Args: {
+          p_at: string
+          p_attempt: string
+          p_node: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      world_life_rpg_held_v1: {
+        Args: { p_item: string; p_user: string }
+        Returns: number
+      }
+      world_life_rpg_learn_v1: {
+        Args: { p_at: string; p_technique: string; p_user: string }
+        Returns: Json
+      }
+      world_life_rpg_level_v1: {
+        Args: { p_xp: number }
+        Returns: Record<string, unknown>
+      }
+      world_life_rpg_lock_v1: { Args: { p_user: string }; Returns: undefined }
+      world_life_rpg_ms_v1: { Args: { p_at: string }; Returns: number }
+      world_life_rpg_note_v1: {
+        Args: { p_type: string; p_user: string; p_value: string }
+        Returns: Json
+      }
+      world_life_rpg_open_v1: {
+        Args: { p_at: string; p_user: string }
+        Returns: undefined
+      }
+      world_life_rpg_place_v1: {
+        Args: { p_at: string; p_piece: Json; p_request: string; p_user: string }
+        Returns: Json
+      }
+      world_life_rpg_placement_problem_v1: {
+        Args: { p_piece: Json; p_user: string }
+        Returns: string
+      }
+      world_life_rpg_postcard_v1: {
+        Args: {
+          p_at: string
+          p_placement: string
+          p_postcard: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      world_life_rpg_replay_v1: {
+        Args: { p_asked: Json; p_request: string; p_user: string }
+        Returns: Json
+      }
+      world_life_rpg_report_daily_v1: {
+        Args: { p_at: string; p_day: string; p_quest: string; p_user: string }
+        Returns: Json
+      }
+      world_life_rpg_report_v1: {
+        Args: {
+          p_accepted: number
+          p_at: string
+          p_quest: string
+          p_request: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      world_life_rpg_rule_v1: {
+        Args: { p_node: string; p_user: string }
+        Returns: Record<string, unknown>
+      }
+      world_life_rpg_sell_v1: {
+        Args: {
+          p_at?: string
+          p_item: string
+          p_price_version: number
+          p_quantity: number
+          p_request: string
+          p_shop: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      world_life_rpg_settle_v1: {
+        Args: {
+          p_asked: Json
+          p_at: string
+          p_outcome: Json
+          p_request: string
+          p_type: string
+          p_user: string
+        }
+        Returns: Json
+      }
+      world_life_rpg_state_v1: {
+        Args: { p_at: string; p_user: string }
+        Returns: Json
+      }
+      world_life_rpg_take_back_v1: {
+        Args: { p_placement: string; p_request: string; p_user: string }
+        Returns: Json
+      }
+      world_life_rpg_unlearn_v1: {
+        Args: { p_skill: string; p_user: string }
+        Returns: Json
+      }
       world_life_skill_account_ok_v1: {
         Args: { p_user: string }
         Returns: boolean
@@ -4491,6 +5265,10 @@ export type Database = {
     }
     Functions: {
       abandon_ranked_session_v1: { Args: { p_run_id: string }; Returns: string }
+      act_my_world_life_rpg_v1: {
+        Args: { p_payload: Json; p_request_id: string; p_type: string }
+        Returns: Json
+      }
       admin_review_world_user_report_v1: {
         Args: { p_action: string; p_report_id: number }
         Returns: Json
@@ -5433,12 +6211,26 @@ export type Database = {
         Returns: Json
       }
       get_jeongseok_access_v1: { Args: never; Returns: Json }
+      get_my_world_life_rpg_v1: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       purchase_jeongseok_pass_v1: {
         Args: { p_idempotency_key: string; p_pass_type: string }
         Returns: Json
       }
       save_my_room_furniture_v1: {
         Args: { p_objects: Json; p_revision: number; p_room: string }
+        Returns: Json
+      }
+      sell_my_world_life_rpg_item_v1: {
+        Args: {
+          p_item_id: string
+          p_price_version: number
+          p_quantity: number
+          p_request_id: string
+          p_shop_id: string
+        }
         Returns: Json
       }
       send_hub_message_v1: {
@@ -5456,6 +6248,10 @@ export type Database = {
       }
       start_mcm_landlord_run_v1: { Args: never; Returns: Json }
       start_my_world_daily_quiz_v1: { Args: never; Returns: Json }
+      start_my_world_life_rpg_harvest_v1: {
+        Args: { p_attempt_id: string; p_node_id: string }
+        Returns: Json
+      }
       submit_mcm_landlord_choice_v1: {
         Args: { p_actor_id: string; p_run_id: string }
         Returns: Json

@@ -1,8 +1,9 @@
-// Life loop (local trial): its items, its recipes and the community project.
+// Life loop: its items, its recipes, the community project and what the buyer pays.
 //
-// These definitions live on this device only. They are deliberately not in the Item Catalog, whose
-// rows must equal the database mirror: a later stage registers them there. Until then no new ID here
-// may be one the game already uses. Only the campus leaf is the game's own item.
+// The trial of this device works by these definitions. An account's ledger works by the server's own copy of
+// them (supabase/migrations/20261020010000_world_life_rpg_account_c.sql); tests hold the two together. The
+// items are registered in the Item Catalog as COMING_SOON, so nothing else of the game can hand them out yet.
+// The campus leaf was the game's own item before.
 import { ITEM_ID_PATTERN } from "../collection/item-catalog.js";
 import { normalizeInventoryMutationPlan } from "../collection/inventory-mutation-contract.js";
 
@@ -80,5 +81,16 @@ export const LIFE_PROJECT = Object.freeze({
 });
 export const projectStage = number => LIFE_PROJECT.stages.find(entry => entry.number === number) ?? null;
 
+/**
+ * What the buyer pays, in INDUCK coins, and how much at most. Shown to whoever tries the yard without an account;
+ * an account sees the server's prices, and only the server pays. Raw materials: the plan's draft. Made things:
+ * candidates, never more than the raw materials in them would bring, so that no round of making and selling grows.
+ */
+export const LIFE_OFFER = Object.freeze({
+  shopId: "shop.life_workshop_buyer", dailyCap: 30, weeklyCap: 90,
+  prices: Object.freeze([[LIFE_ITEM.FRAME, 7], [LIFE_ITEM.CUSHION, 10], [LIFE_ITEM.FABRIC, 7], [LIFE_ITEM.DYE, 6], [LIFE_ITEM.TIMBER, 4], [LIFE_ITEM.HARDWARE, 5], [LIFE_ITEM.FIBER, 4], [LIFE_ITEM.LEAF, 2]]
+    .map(([itemId, unitPrice]) => Object.freeze({ itemId, unitPrice })))
+});
+
 /** The next goal is up to the player after placing the first cushion. */
-export const LIFE_GOAL = Object.freeze({ BUILD: "BUILD", CUSHION: "CUSHION", FRAME: "FRAME" });
+export const LIFE_GOAL = Object.freeze({ BUILD: "BUILD", CUSHION: "CUSHION", FRAME: "FRAME", SELL: "SELL" });

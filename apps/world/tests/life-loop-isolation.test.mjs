@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getItemDefinition } from '../src/collection/item-catalog.js';
+import { LIFE_RPC } from '../src/life-loop/life-loop-account.js';
 import { LIFE_ITEM } from '../src/life-loop/life-loop-catalog.js';
 import { LIFE_LOOP_STORAGE_KEY } from '../src/life-loop/life-loop-store.js';
 
@@ -33,7 +35,8 @@ test('only the trial, and only without an account, opens the room without prepar
   assert.equal(opens({ roomId: 'ROOM_DORM1_LOBBY' }, true, somebody, prepared), undefined);
 });
 
-test('nothing the trial is made of can reach a server', () => {
+const ACCOUNT = 'src/life-loop/life-loop-account.js', START = 'src/life-loop/start.js';
+test('one module alone speaks to the server, and only through the four reviewed functions of the life RPG', () => {
   const seen = new Set(), queue = ['src/life-loop/start.js'];
   while (queue.length) {
     const path = queue.pop();
@@ -45,9 +48,18 @@ test('nothing the trial is made of can reach a server', () => {
   assert.ok(own.every(path => seen.has(path)), 'every module is in use');
   for (const path of seen) {
     assert.ok(existsSync(world + path), path);
-    if (path.endsWith('.js')) assert.doesNotMatch(code(path), /\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\.rpc\s*\(|supabase|indexedDB|document\.cookie|sessionStorage/i, path);
+    if (path.endsWith('.js')) assert.doesNotMatch(code(path), /\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|indexedDB|document\.cookie|sessionStorage/i, path);
+    if (path.endsWith('.js') && path !== ACCOUNT) assert.doesNotMatch(code(path), /\brpc\b|\.from\s*\(\s*['"`]|_my_world_/, path);
+    if (path.endsWith('.js') && path !== START) assert.doesNotMatch(code(path), /supabase/i, path);
     assert.doesNotMatch(path, /client|wallet|loadout|personal-room-access|room-session|furniture-editor/, 'no module that speaks for an account');
   }
+  const account = code(ACCOUNT);
+  assert.deepEqual(Object.values(LIFE_RPC).sort(), ['act_my_world_life_rpg_v1', 'get_my_world_life_rpg_v1', 'sell_my_world_life_rpg_item_v1', 'start_my_world_life_rpg_harvest_v1']);
+  assert.deepEqual([...account.matchAll(/\bclient\b\.?\w*/g)].map(([use]) => use).filter(use => use !== 'client'), ['client.rpc'], 'the connection is used for nothing else');
+  assert.deepEqual([...account.matchAll(/\bask\(([\w.]+)/g)].map(match => match[1]).filter(name => name !== 'name').sort(), ['LIFE_RPC.ACT', 'LIFE_RPC.ACT', 'LIFE_RPC.BEGIN', 'LIFE_RPC.READ', 'LIFE_RPC.SELL']);
+  // The entry point only hands the connection of the World on; the inventory and the wallet are read again, never told what to hold.
+  assert.deepEqual([...code(START).matchAll(/online\??\.supabase/g)].length, 2);
+  assert.deepEqual([...code(START).matchAll(/\b(?:inventory|wallet)\b\??\.(\w+)/g)].map(match => match[1]), ['refresh', 'refresh']);
 });
 
 test('it keeps one entry of its own on this device', () => {
@@ -57,9 +69,8 @@ test('it keeps one entry of its own on this device', () => {
   assert.deepEqual([...code('src/life-loop/life-loop-store.js').matchAll(/\.(?:get|set|remove)Item\((\w+)/g)].map(match => match[1]).filter(name => name !== 'LIFE_LOOP_STORAGE_KEY'), [], 'no other key');
 });
 
-test('the public build carries none of it, and no shared catalog knows the trial’s items', () => {
+test('the public build carries none of it, and the shared catalog hands none of its items out', () => {
   const { files } = JSON.parse(read('release/cloudflare-live/reference.json'));
   assert.deepEqual(Object.keys(files).filter(path => /life-?loop/i.test(path)), []);
-  const catalog = read('src/collection/item-catalog.js');
-  for (const itemId of Object.values(LIFE_ITEM)) assert.equal(catalog.includes(`"${itemId}"`) || catalog.includes(`'${itemId}'`), itemId === LIFE_ITEM.LEAF, itemId);
+  for (const itemId of Object.values(LIFE_ITEM)) assert.equal(getItemDefinition(itemId).status, itemId === LIFE_ITEM.LEAF ? 'ACTIVE' : 'COMING_SOON', itemId);
 });

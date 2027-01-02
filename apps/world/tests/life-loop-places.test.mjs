@@ -10,7 +10,7 @@ const [
   { GATHERING_SOURCE_REGISTRY }, { FISHING_SPOTS }, { LIFT_DATA }, { liftFieldSteps, unpackSteps }, { PLANT_DATA }, { unpackPlants }, { PLANT_SHAPES },
   { addedSolids, keptSolids, raisedWalk }, { finish }, { BUILDINGS }, { FACILITIES }, { OBSTACLES }, { BACK_GATE_SPAWN, MAIN_GATE_SPAWN }, { DORM_1_CAMPUS_RETURN, DORM_1_ENTRANCE },
   { ARROW_STEP }, { wayLength, wayPast },
-  { LIFE_NODES, LIFE_NODE_BY_ID, LIFE_NODE_KIND, LIFE_NODE_REACH, LIFE_PROJECT_BOARD, LIFE_SOLID_PROPS, LIFE_WORKBENCH, LIFE_YARD, LIFE_YARD_SIGN, pushedOutOfProps },
+  { LIFE_BUYER, LIFE_NODES, LIFE_NODE_BY_ID, LIFE_NODE_KIND, LIFE_NODE_REACH, LIFE_PROJECT_BOARD, LIFE_SOLID_PROPS, LIFE_STALL, LIFE_WORKBENCH, LIFE_YARD, LIFE_YARD_SIGN, pushedOutOfProps },
   { campusNavGraph }, { getPlaceZoneAt }, { PLAYER_ORIGIN_Y, WALK_SHAPE }, { outsideRenderedCorridors }, { ownGroundHeight }, { SEAT_ANCHORS },
   { LIFE_STEP }, { placeOfStep, wayTo }, { cameraSafeFraction, canOccupy, moveAroundObstacles }
 ] = await Promise.all([
@@ -49,8 +49,8 @@ const stops = PULSE_PERIODS.flatMap(period => snapshotForPeriod(population.batch
 const places = [
   ...LIFE_NODES.map(node => ({ name: node.nodeId, ...node.position, free: .6 })),
   { name: LIFE_WORKBENCH.id, ...LIFE_WORKBENCH.position, free: 1.1 }, { name: LIFE_PROJECT_BOARD.id, ...LIFE_PROJECT_BOARD.position, free: 1.1 },
-  { name: LIFE_YARD_SIGN.id, ...LIFE_YARD_SIGN.position, free: .5 }
-];
+  { name: LIFE_YARD_SIGN.id, ...LIFE_YARD_SIGN.position, free: .5 }, { name: LIFE_STALL.id, ...LIFE_STALL.position, free: 1.1 }
+], people = [{ name: LIFE_BUYER.id, ...LIFE_BUYER.position, free: .6 }];
 
 test('the yard nodes are one closed list of gathering sources that takes nothing from the game’s own', () => {
   const plants = LIFE_NODES.filter(node => [LIFE_NODE_KIND.FIBER, LIFE_NODE_KIND.LEAF].includes(node.kind));
@@ -79,7 +79,7 @@ test('the yard nodes are one closed list of gathering sources that takes nothing
 
 test('every place is open flat ground in both looks: no house, fence, road, slope or raised ground', () => {
   const raised = raisedWalk({ hills: true, feet: () => 0 });
-  for (const place of places) {
+  for (const place of [...places, ...people]) {
     const at = { x: place.x, z: place.z, y: PLAYER_ORIGIN_Y + ownGroundHeight(place.x, place.z) };
     for (const [look, list] of Object.entries(looks)) assert.ok(canOccupy(at, { ...WALK_SHAPE, radius: place.free }, around(list, place, 4)), `${place.name} is free in the ${look} look`);
     assert.ok(outsideRenderedCorridors(place, .8), `${place.name} is off every road, walk and crossing`);
@@ -96,7 +96,7 @@ test('nothing of the campus is taken over: its ways, characters, seats, fishing 
   assert.equal(population.expansion, 'READY');
   assert.equal(population.batch.npcs.length, 48);
   assert.ok(stops.length > 150, 'the stops of all campus characters over the whole day');
-  for (const place of places) {
+  for (const place of [...places, ...people]) {
     const way = graph.nearestEdgePoint(place, { maxDistance: 60 });
     assert.ok(!way || way.distance >= 1.6, `${place.name} is ${way?.distance.toFixed(2)} from a way people walk`);
     assert.ok(stops.every(stop => flat(stop, place) >= 3), `${place.name} is no stop of a campus character`);
@@ -142,7 +142,7 @@ function walk(list, from, to, step, props = LIFE_SOLID_PROPS) {
 }
 const front = prop => ({ x: prop.position.x, z: prop.position.z - prop.depth / 2 - .8 });
 test('one walks from the main gate straight to everything there, at any frame rate, and between the plants nothing of the campus is in the way', () => {
-  const goals = [...LIFE_NODES.map(node => node.position), front(LIFE_WORKBENCH), front(LIFE_PROJECT_BOARD)];
+  const goals = [...LIFE_NODES.map(node => node.position), front(LIFE_WORKBENCH), front(LIFE_PROJECT_BOARD), front(LIFE_STALL)];
   for (const [look, list] of Object.entries(looks)) {
     // 7 units a second at 60, 20 and 10 pictures a second, and running at the slowest.
     for (const goal of goals) for (const step of [.12, .35, .7, 1.2]) assert.ok(walk(list, MAIN_GATE_SPAWN, goal, step) < .9, `${look} look: from the gate to ${goal.x}, ${goal.z} in steps of ${step}`);
@@ -181,6 +181,10 @@ test('whoever only follows the arrow gets from the yard to the dormitory and bac
     [a.position, ...door], [out, LIFE_STEP.SUPPLIES, a.reach, a.nodeId],
     [a.position, LIFE_STEP.SUPPLIES, b.reach, b.nodeId], [a.position, LIFE_STEP.CRAFT, LIFE_WORKBENCH.reach]);
   assert.equal(legs.length, 26);
+  // What is sold was made at the bench, or comes back from the room; from the stall on to the next wood and iron.
+  for (const from of [front(LIFE_WORKBENCH), front(LIFE_PROJECT_BOARD), out, log.position, ore.position]) legs.push([from, LIFE_STEP.SELL, LIFE_STALL.reach]);
+  for (const node of [log, ore]) legs.push([front(LIFE_STALL), LIFE_STEP.SUPPLIES, node.reach, node.nodeId]);
+  legs.push([front(LIFE_STALL), LIFE_STEP.CRAFT, LIFE_WORKBENCH.reach], [front(LIFE_STALL), ...door]);
   for (const [look, list] of Object.entries(looks)) {
     for (const [from, stepId, reach, only] of legs) for (const step of STEPS) {
       const { there, gone, at } = followArrow(list, from, stepId, reach, step, only), what = `${look} look, ${stepId} from ${from.x}, ${from.z} in steps of ${step}`;
@@ -232,7 +236,7 @@ test('the workbench, the board and the sign are solid, and nobody is left inside
     assert.equal(pushedOutOfProps({ x, z: box.minZ - radius - .01 }, radius), null, 'one can stand right before it');
   }
   // Used from the front, within reach, without standing in the reach of a plant.
-  for (const prop of [LIFE_WORKBENCH, LIFE_PROJECT_BOARD]) {
+  for (const prop of [LIFE_WORKBENCH, LIFE_PROJECT_BOARD, LIFE_STALL]) {
     const before = { x: prop.position.x, z: prop.box.minZ - radius - .2 };
     assert.ok(flat(before, prop.position) < prop.reach, prop.id);
     assert.ok(LIFE_NODES.every(node => flat(node.position, before) > node.reach), `${prop.id} is used without a plant in reach`);
@@ -309,4 +313,12 @@ test('supply routing uses the missing ingredient and the nearest available node 
   assert.equal(target(ore.position), undefined, 'both supplies, no more gathering');
   stock[ore.itemId] = 0;
   assert.equal(target(log.position), ore.nodeId);
+});
+
+test('the buyer stands behind the counter: one talks across it, and nobody walks through either', () => {
+  const radius = WALK_SHAPE.radius, { position, reach, release } = LIFE_BUYER, { box } = LIFE_STALL, before = { x: LIFE_STALL.position.x, z: box.minZ - radius - .01 };
+  assert.ok(position.z > LIFE_STALL.position.z + LIFE_STALL.depth / 2 && flat(position, LIFE_STALL.position) < 1, 'right behind it');
+  assert.ok(position.x - .3 > box.minX && position.x + .3 < box.maxX && position.z + .3 < box.maxZ, 'and no gap between the two to be caught in');
+  assert.ok(flat(before, LIFE_STALL.position) < reach && flat(before, position) < release, 'in reach from the front, and the talk goes on there');
+  assert.ok(reach + flat(position, LIFE_STALL.position) < release, 'wherever it begins it does not end at once');
 });

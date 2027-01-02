@@ -72,6 +72,21 @@ export function workbench() {
   parts.push(post(-.68, .42, 1.24, .045), post(.68, .42, 1.24, .045));
   return parts;
 }
+const GREEN = "#3f8f5f", COIN = "#f0c04a";
+/** The counter where made things are bought: a scale on it, goods below, a coin on the sign above. Its front is +z. */
+export function buyersStall() {
+  const parts = [post(-.7, .24, .46), post(.7, .24, .46), post(-.7, -.24, 1.5, .05), post(.7, -.24, 1.5, .05),
+    { at: [0, .46, 0], size: [1.56, .05, .62], color: WOOD }, { at: [0, .1, .27], size: [1.42, .34, .03], color: WOOD_LIGHT }, { at: [0, .38, .29], size: [1.46, .07, .03], color: GREEN }];
+  for (let i = 0; i < 8; i++) parts.push({ at: [-.735 + i * .21, 1.44, .02], size: [.21, .035, .74], pitch: 12, color: i % 2 ? GREEN : WHITE });
+  parts.push(post(-.7, .33, 1.36, .045), post(.7, .33, 1.36, .045));
+  // The sign: no letters, only a coin, so that it says the same in every look and language.
+  parts.push({ at: [0, 1.16, .34], size: [.46, .2, .03], color: "#f5efdf" }, { at: [-.06, 1.2, .358], size: [.1, .12, .01], color: COIN }, { at: [-.045, 1.225, .366], size: [.04, .07, .008], color: "#fff0b8" }, { at: [.09, 1.235, .358], size: [.11, .02, .01], color: GREEN }, { at: [.09, 1.265, .358], size: [.11, .02, .01], color: GREEN });
+  // A scale, a folded cloth and a small frame that somebody sold already.
+  parts.push({ at: [-.46, .51, .02], size: [.2, .03, .14], color: "#8d99a6" }, post(-.46, .02, .16, .02, "#8d99a6", .54), { at: [-.46, .69, .02], size: [.26, .015, .02], color: "#8d99a6" },
+    { shape: "prism", sides: 10, at: [-.57, .62, .02], size: [.055, .02, .065], open: true, color: COIN }, { shape: "prism", sides: 10, at: [-.35, .62, .02], size: [.055, .02, .065], open: true, color: COIN },
+    { at: [.4, .51, -.04], size: [.22, .03, .17], color: CLOTH }, { at: [.4, .54, -.04], size: [.215, .03, .165], color: CLOTH_DARK }, { at: [.4, .57, -.04], size: [.21, .025, .16], color: "#86a45b" });
+  return parts;
+}
 /** A notice board and, before it, the table that carries the model of the build. */
 export function projectBoard() {
   return [post(-.76, -.46, 1.24), post(.76, -.46, 1.24), { at: [0, .62, -.46], size: [1.5, .58, .05], color: "#e9e2cf" }, { at: [0, 1.2, -.44], size: [1.62, .07, .14], color: BLUE },

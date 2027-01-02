@@ -324,9 +324,9 @@ test('what the next fabric is for is kept, and only what there is to choose', ()
   assert.equal(store.state.goal, LIFE_GOAL.CUSHION);
   store.reset();
   assert.equal(store.state.goal, LIFE_GOAL.BUILD);
-  // An entry of the first version of the trial has no goal, and one that nobody knows is dropped.
+  // An entry of the first version of the trial has no goal, and one that nobody knows is dropped. Selling is an account's.
   const { goal, ...older } = freshLifeState(START);
-  assert.deepEqual([older, { ...older, goal: 'SELL' }].map(entry => readLifeState(JSON.stringify(entry), START).goal), [LIFE_GOAL.BUILD, LIFE_GOAL.BUILD]);
+  assert.deepEqual([older, { ...older, goal: 'FLY' }, { ...older, goal: 'SELL' }].map(entry => readLifeState(JSON.stringify(entry), START).goal), [LIFE_GOAL.BUILD, LIFE_GOAL.BUILD, LIFE_GOAL.SELL]);
 });
 
 test('what is asked every frame never looks into the storage; another tab shows as soon as the browser tells', () => {

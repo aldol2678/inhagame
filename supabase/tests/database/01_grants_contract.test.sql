@@ -150,6 +150,11 @@ select set_eq($$select unnest(pg_temp.exec_surface('authenticated', 'anon'))$$, 
   'get_world_room_furniture_v1(uuid)',
   'save_my_room_furniture_v1(uuid,integer,jsonb)',
   'cook_my_world_recipe_v1(text,uuid)', -- server recipe, actor and owned/saved station; candidate closed
+  -- Life RPG C (20261020010000): caller = auth.uid(), permanent accounts only, closed by default.
+  'get_my_world_life_rpg_v1()',
+  'start_my_world_life_rpg_harvest_v1(uuid,text)',
+  'act_my_world_life_rpg_v1(uuid,text,jsonb)',
+  'sell_my_world_life_rpg_item_v1(uuid,text,text,integer,integer)',
 
   -- Housing H3 (20261005022000): knock before a friend visit; caller = auth.uid().
   'knock_friend_personal_room_v1(uuid)',

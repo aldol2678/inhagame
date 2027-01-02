@@ -45,7 +45,9 @@ export function createLifeLoopMarks({ doc = document, camera, canvas, reducedMot
       node.dataset.still = String(reducedMotion());
       root.append(node);
       // With a new level it is wider than a name, and still has to stay on a narrow screen.
-      gains.push({ node, point: point.clone(), age: 0, side: `max(var(--life-side), ${Math.ceil(node.offsetWidth / 2) + 8}px)` });
+      const gain = { node, point: point.clone(), age: 0, side: `max(var(--life-side), ${Math.ceil(node.offsetWidth / 2) + 8}px)` };
+      gains.push(gain);
+      follow(node, gain.point, false, gain.side); // the answer of a server comes between two frames
     },
     update(dt, visible = true) {
       if (root.hidden === visible) root.hidden = !visible;

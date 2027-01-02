@@ -1,22 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ITEM_CATALOG, ITEM_ID_PATTERN, getItemDefinition } from '../src/collection/item-catalog.js';
 import { CARP_RECIPE } from '../src/rooms/cooking-client.js';
 import {
-  LIFE_ITEM, LIFE_ITEMS, LIFE_ITEM_BY_ID, LIFE_ITEM_KIND, LIFE_PROJECT, LIFE_RECIPES, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT, lifeItemName, lifeItemSubject, projectStage
+  LIFE_ITEM, LIFE_ITEMS, LIFE_ITEM_BY_ID, LIFE_ITEM_KIND, LIFE_OFFER, LIFE_PROJECT, LIFE_RECIPES, LIFE_RECIPE_BY_ID, LIFE_STACK_LIMIT, lifeItemName, lifeItemSubject, projectStage
 } from '../src/life-loop/life-loop-catalog.js';
 import { LIFE_NODES, LIFE_NODE_KIND, LIFE_NODE_RULES } from '../src/life-loop/life-loop-places.js';
 
 const consumes = recipeId => LIFE_RECIPE_BY_ID.get(recipeId).plan.consumes;
 
-test('the campus leaf is the game’s own item; every other id is new and collides with nothing', () => {
+test('the campus leaf is the game’s own item; every other one is registered, and not in use anywhere else yet', () => {
   assert.equal(LIFE_ITEM_BY_ID.size, LIFE_ITEMS.length);
   assert.deepEqual([...LIFE_ITEM_BY_ID.keys()].sort(), Object.values(LIFE_ITEM).sort());
   assert.ok(getItemDefinition(LIFE_ITEM.LEAF), 'the leaf is in the Item Catalog already');
-  const known = new Set(ITEM_CATALOG.map(({ itemId }) => itemId));
-  for (const { itemId } of LIFE_ITEMS) {
+  for (const { itemId, name } of LIFE_ITEMS) {
     assert.match(itemId, ITEM_ID_PATTERN);
-    if (itemId !== LIFE_ITEM.LEAF) assert.ok(!known.has(itemId), `${itemId} is not taken`);
+    const entry = ITEM_CATALOG.filter(definition => definition.itemId === itemId);
+    assert.equal(entry.length, 1, itemId);
+    if (itemId !== LIFE_ITEM.LEAF) assert.deepEqual([entry[0].status, entry[0].displayName], ['COMING_SOON', name], itemId);
+    assert.ok(entry[0].maxStack >= LIFE_STACK_LIMIT, `${itemId}: what fits the bag fits the account`);
+  }
+});
+
+test('whoever looks without an account sees the prices the server pays, and making never earns more than gathering', () => {
+  const sql = readFileSync(new URL('../../../supabase/migrations/20261020010000_world_life_rpg_account_c.sql', import.meta.url), 'utf8');
+  const rows = /insert into private\.world_life_rpg_buy_prices[^;]*;/i.exec(sql)[0];
+  const server = [...rows.matchAll(/\(\s*'shop\.life_workshop_buyer'\s*,\s*'([a-z_.]+)'\s*,\s*\d+\s*,\s*(\d+)/g)].map(match => [match[1], Number(match[2])]);
+  const price = new Map(LIFE_OFFER.prices.map(({ itemId, unitPrice }) => [itemId, unitPrice]));
+  assert.equal(server.length, 8);
+  assert.deepEqual([...price], server, 'the same goods, in the same order, at the same prices');
+  assert.match(sql, new RegExp(`'${LIFE_OFFER.shopId}'[^;]*\\b${LIFE_OFFER.dailyCap}\\b[^;]*\\b${LIFE_OFFER.weeklyCap}\\b`));
+  for (const { recipeId, output, plan } of LIFE_RECIPES) {
+    const worth = plan.consumes.reduce((sum, { itemId, quantity }) => sum + price.get(itemId) * quantity, 0);
+    assert.ok(price.get(output.itemId) * output.quantity <= worth, `${recipeId}: ${price.get(output.itemId)} for ${worth}`);
   }
 });
 

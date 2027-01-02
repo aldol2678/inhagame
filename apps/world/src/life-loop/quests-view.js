@@ -1,6 +1,7 @@
 // The errand page of the practice bag: what was asked, how far it is, and whether the goal at the upper left
 // follows it. Accepting, handing over and reporting happen in person, at the gate.
 import { LIFE_SKILL_BY_ID, QUEST_XP } from "./life-rpg-growth.js";
+import { keptWords } from "./life-loop-words.js";
 import { canTrack, DAILY_BY_ID, dailyProgress, dayWords, LIFE_QUEST, QUEST_INFO, QUEST_STATUS, questParts, statusOf, TRACK_DAILY } from "./life-rpg-quests.js";
 
 const STATE_WORDS = Object.freeze({
@@ -27,7 +28,7 @@ export const clockWords = day => `기기 날짜가 마지막으로 확인한 ${d
 export function createQuestsPage({ store, otherGuidance = () => false }) {
   return Object.freeze({
     title: "📜 생활 의뢰 · 실습",
-    note: "이 기기의 생활 실습이에요. 계정 퀘스트나 재화와는 따로예요.",
+    get note() { return keptWords(store).quests; },
     get waiting() { return [LIFE_QUEST.ROOM, LIFE_QUEST.CLUB, TRACK_DAILY].some(id => statusOf(store.state, id, store.now()) === QUEST_STATUS.READY); },
     onOpen() { store.observeDay(); },
     render({ el, button, say }) {

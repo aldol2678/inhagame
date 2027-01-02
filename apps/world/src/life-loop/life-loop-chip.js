@@ -1,11 +1,12 @@
 // The goal of the moment at the upper left, with an arrow to where it happens. Touching it opens the bag of
 // the practice yard.
 import { domKit } from "./life-loop-dom.js";
+import { keptWords } from "./life-loop-words.js";
 
 const KICKER = "생활 실습 · 시험판";
 export const ARROW_STEP = 10; // degrees; finer than that only trembles
 
-export function createLifeLoopChip({ doc = document, onOpen, persistent = () => true }) {
+export function createLifeLoopChip({ doc = document, onOpen, kept = () => ({ persistent: true }) }) {
   const { el, button } = domKit(doc);
   const chip = button("life-chip", null, onOpen);
   chip.id = "life-loop-chip"; chip.hidden = true;
@@ -31,10 +32,10 @@ export function createLifeLoopChip({ doc = document, onOpen, persistent = () => 
       if (chip.hidden === visible) chip.hidden = !visible;
       if (visible) {
         point(way, aside);
-        const local = persistent(), label = local ? "기기 저장" : "저장 불가";
+        const { label, saved } = keptWords(kept());
         if (storage.textContent !== label) {
           storage.textContent = label;
-          storage.dataset.saved = String(local);
+          storage.dataset.saved = String(saved);
         }
       }
       if (shown === step && waits === waiting) return;

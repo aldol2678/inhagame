@@ -7,6 +7,8 @@ import { createCraftedRoomView } from "./crafted-room-view.js";
 import { firstFrameSlot, frameSlots, withinDeskReach } from "./frame-slots.js";
 import { LIFE_ITEM, LIFE_ITEM_BY_ID } from "./life-loop-catalog.js";
 import { domKit } from "./life-loop-dom.js";
+import { isPending, whenSettled } from "./life-loop-ledger.js";
+import { accountRefusal } from "./life-loop-words.js";
 
 export const PLACE_ACTION_ID = "life-place", MOVE_ACTION_ID = "life-move";
 const PLACE_PRIORITY = 100, MOVE_PRIORITY = 140, DESK_PRIORITY = 265, PLACING_PRIORITY = 1000;
@@ -41,7 +43,8 @@ export function createCraftedPlacement({
   bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "가구 놓을 자리 정하기");
   bar.addEventListener("pointerdown", event => event.stopPropagation());
   doc.body.append(bar);
-  let placing = null, sinceCheck = CHECK_SECONDS;
+  let placing = null, sinceCheck = CHECK_SECONDS, putting = false;
+  const clearing = new Set(); // pieces whose way back into the bag is asked for already
 
   const nearby = position => store.state.placements
     .filter(piece => isFrame(piece) ? withinDeskReach(position) : flat(piece, position) <= MOVE_REACH)
@@ -53,7 +56,7 @@ export function createCraftedPlacement({
   const free = piece => !problem(piece);
 
   function start(itemId, piece = null) {
-    if (placing || !inMyRoom() || getSituation().blocked) return false;
+    if (placing || putting || !inMyRoom() || getSituation().blocked) return false;
     const id = piece?.id ?? createId(), desk = itemId === LIFE_ITEM.FRAME;
     const slot = desk ? piece ?? firstFrameSlot(id, free) : null;
     placing = { id, itemId, yaw: slot?.yaw ?? piece?.yaw ?? 0, moving: piece !== null, placement: slot, problem: null };
@@ -68,19 +71,23 @@ export function createCraftedPlacement({
     placing = null; bar.hidden = true; layer.showGhost(null);
     return true;
   }
-  function turn() { if (placing) placing.yaw = (placing.yaw + 45) % 360; }
+  function turn() { if (placing && !putting) placing.yaw = (placing.yaw + 45) % 360; }
   function nextSlot() {
-    if (!isFrame(placing)) return;
+    if (!isFrame(placing) || putting) return;
     const slots = frameSlots(placing.id, placing.yaw, free);
     const index = slots.findIndex(slot => flat(slot, placing.placement) === 0);
     if (!slots.length || slots.length === 1 && index === 0) return onStatus("이 방향에 빈 자리가 없어요. 돌려 보세요.");
     placing.placement = slots[(index + 1) % slots.length];
   }
   function toBag(piece = placing?.moving ? placing : null) {
-    if (!piece || !inMyRoom()) return;
-    const result = store.takeBack({ requestId: createId(), placementId: piece.id });
+    if (!piece || putting || clearing.has(piece.id) || !inMyRoom()) return;
+    clearing.add(piece.id);
+    const answer = store.takeBack({ requestId: createId(), placementId: piece.id });
     stop();
-    onStatus(result.ok ? `${objectName(piece.itemId)} 가방에 넣었어요.` : "가방에 넣지 못했어요.");
+    whenSettled(answer, result => {
+      clearing.delete(piece.id);
+      onStatus(result.ok ? `${objectName(piece.itemId)} 가방에 넣었어요.` : accountRefusal(result.code) ?? "가방에 넣지 못했어요.");
+    });
   }
   function preview({ position, forward }) {
     const point = isFrame(placing) ? placing.placement : { x: position.x + forward.x * AHEAD, z: position.z + forward.z * AHEAD };
@@ -89,23 +96,32 @@ export function createCraftedPlacement({
   }
   function putDown() {
     const situation = getSituation();
-    if (!placing || !inMyRoom() || situation.blocked) return false;
+    if (!placing || putting || !inMyRoom() || situation.blocked) return false;
     preview(situation);
     if (placing.problem) { onStatus(problemText(placing.problem)); return false; }
-    const { itemId, placement } = placing, result = store.place({ requestId: createId(), placement });
-    if (!result.ok) { onStatus(CRAFTED_ERRORS[result.code] ?? "놓지 못했어요. 원래 상태로 유지돼요."); if (result.code === "NOT_ENOUGH") stop(); return false; }
-    stop();
-    onPlaced({ itemId, moved: result.receipt.moved });
-    return true;
+    const mine = placing, { itemId, placement } = placing, answer = store.place({ requestId: createId(), placement });
+    putting = isPending(answer);
+    const settled = whenSettled(answer, result => {
+      putting = false;
+      const still = placing === mine;
+      if (!result.ok) { onStatus(accountRefusal(result.code) ?? CRAFTED_ERRORS[result.code] ?? "놓지 못했어요. 원래 상태로 유지돼요."); if (still && result.code === "NOT_ENOUGH") stop(); return false; }
+      if (still) stop();
+      onPlaced({ itemId, moved: result.receipt.moved });
+      return true;
+    });
+    return isPending(answer) || settled;
   }
   /** Reconcile only the pieces the room's own furniture displaces, including a late load. */
   function makeRoom(placements) {
     const roomObjects = getRoomObjects();
     if (!roomObjects.length) return;
     for (const piece of placements) {
-      if (!craftedPlacementError(piece, { roomObjects })) continue;
-      if (store.takeBack({ requestId: createId(), placementId: piece.id }).ok)
-        onStatus(`새로 놓인 가구와 겹친 ${objectName(piece.itemId)} 가방에 넣었어요.`);
+      if (clearing.has(piece.id) || !craftedPlacementError(piece, { roomObjects })) continue;
+      clearing.add(piece.id);
+      whenSettled(store.takeBack({ requestId: createId(), placementId: piece.id }), result => {
+        clearing.delete(piece.id);
+        if (result.ok) onStatus(`새로 놓인 가구와 겹친 ${objectName(piece.itemId)} 가방에 넣었어요.`);
+      });
     }
   }
   const onKey = event => {
@@ -135,14 +151,14 @@ export function createCraftedPlacement({
       layer.show(placements, { visible: mine, without: placing?.moving ? placing.id : null, postcards: postcardByPlacementId });
       if (!mine || situation.blocked) { contextActions.set(PLACE_ACTION_ID, null); contextActions.set(MOVE_ACTION_ID, null); return null; }
       if (placing) {
-        preview(situation);
+        if (!putting) preview(situation); // on its way to the server it stays where it was put
         layer.showGhost(placing.placement, !placing.problem, postcardByPlacementId[placing.id]);
-        const text = placing.problem ? problemText(placing.problem) : isFrame(placing) ? `책상 위 · ${placing.yaw}° · 자리를 고르고 놓아 보세요.`
+        const text = putting ? "놓는 중…" : placing.problem ? problemText(placing.problem) : isFrame(placing) ? `책상 위 · ${placing.yaw}° · 자리를 고르고 놓아 보세요.`
           : placing.placement.surface === "bed" ? "침대 위에 놓을 수 있어요." : "여기에 놓을 수 있어요. 걸어서 자리를 옮겨 보세요.";
         if (note.textContent !== text) note.textContent = text;
         bar.dataset.free = String(!placing.problem);
         contextActions.set(MOVE_ACTION_ID, null);
-        contextActions.set(PLACE_ACTION_ID, { id: PLACE_ACTION_ID, icon: LIFE_ITEM_BY_ID.get(placing.itemId).icon, label: placing.problem ? "여기엔 놓을 수 없어요" : "여기에 놓기", shortcut: "F", priority: PLACING_PRIORITY, distance: 0, pressed: false, trigger: putDown });
+        contextActions.set(PLACE_ACTION_ID, { id: PLACE_ACTION_ID, icon: LIFE_ITEM_BY_ID.get(placing.itemId).icon, label: putting ? "놓는 중…" : placing.problem ? "여기엔 놓을 수 없어요" : "여기에 놓기", shortcut: "F", priority: PLACING_PRIORITY, distance: 0, pressed: false, trigger: putDown });
         return null;
       }
       const near = nearby(situation.position), piece = near[0], bag = held(), itemId = piece?.itemId ?? bag[0];

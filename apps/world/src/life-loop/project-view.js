@@ -1,7 +1,9 @@
 // The notice board of the community build, as a rehearsal: how far it is, what it still takes, what the
 // player holds, and a deliberate amount to give. Never everything by itself, never more than is needed.
 import { LIFE_ITEM_BY_ID, LIFE_PROJECT, lifeItemName, lifeItemSubject, projectStage } from "./life-loop-catalog.js";
+import { isPending, whenSettled } from "./life-loop-ledger.js";
 import { projectProgress } from "./life-loop-progress.js";
+import { accountRefusal, keptWords } from "./life-loop-words.js";
 import { buildXp, gainWords } from "./life-rpg-growth.js";
 
 const SETTLE_MS = 350, percentOf = project => Math.round(projectProgress(project) * 100);
@@ -17,14 +19,19 @@ export function openRequirements({ bag, project }) {
 }
 
 export function createProjectView({ store, createId, onContributed = () => {}, setTimer = setTimeout }) {
-  let quantity = 1, resting = false;
+  let quantity = 1, resting = false, asking = false;
   const target = () => openRequirements(store.state).find(entry => entry.most > 0) ?? openRequirements(store.state)[0] ?? null;
 
-  function give({ say, refresh }) {
+  function give({ say, refuse, refresh }) {
     const wanted = target();
-    if (resting || !wanted?.most) return;
-    const result = store.contribute({ requestId: createId(), itemId: wanted.itemId, quantity });
-    if (!result.ok) { say(result.code === "OVER_NEED" ? `앞으로 ${result.remaining}개만 필요해요. 수량을 줄여 주세요.` : REFUSED[result.code] ?? REFUSED.UNKNOWN); return; }
+    if (resting || asking || !wanted?.most) return;
+    const answer = store.contribute({ requestId: createId(), itemId: wanted.itemId, quantity });
+    asking = isPending(answer);
+    if (asking) refresh();
+    whenSettled(answer, result => { asking = false; given(result, { say, refuse, refresh }); });
+  }
+  function given(result, { say, refuse, refresh }) {
+    if (!result.ok) { refuse(result.code === "OVER_NEED" ? `앞으로 ${result.remaining}개만 필요해요. 수량을 줄여 주세요.` : accountRefusal(result.code) ?? REFUSED[result.code] ?? REFUSED.UNKNOWN); return; }
     const { receipt } = result, name = lifeItemName(receipt.itemId), left = target();
     quantity = 1; resting = true;
     setTimer(() => { resting = false; refresh(); }, SETTLE_MS);
@@ -35,7 +42,7 @@ export function createProjectView({ store, createId, onContributed = () => {}, s
   }
   return Object.freeze({
     title: "🏗️ 행복기숙사 공동 건설 (모의)",
-    note: "모의 진행이에요. 실제 공사나 다른 이용자의 기여가 아니고, 이 기기에만 남아요.",
+    get note() { return keptWords(store).project; },
     onOpen() { quantity = 1; },
     render({ el }) {
       const { project, bag } = store.state, finished = Boolean(project.finishedAt), stage = projectStage(project.stage);
@@ -70,12 +77,12 @@ export function createProjectView({ store, createId, onContributed = () => {}, s
       const { el, button, refresh } = tools, wanted = target();
       if (!wanted) return [];
       quantity = Math.max(1, Math.min(quantity, wanted.most));
-      const confirm = button("shop-offer-buy life-confirm", wanted.most ? `${lifeItemName(wanted.itemId)} ${quantity}개 보태기` : `${lifeItemSubject(wanted.itemId)} 필요해요`, () => give(tools), { disabled: !wanted.most || resting, key: "confirm" });
+      const confirm = button("shop-offer-buy life-confirm", asking ? "보태는 중…" : wanted.most ? `${lifeItemName(wanted.itemId)} ${quantity}개 보태기` : `${lifeItemSubject(wanted.itemId)} 필요해요`, () => give(tools), { disabled: !wanted.most || resting || asking, key: "confirm" });
       confirm.dataset.first = "";
       if (!wanted.most) return [confirm];
       const row = el("div", "life-give"), amount = el("div", "life-amount"), step = by => () => { quantity += by; refresh(); };
       amount.setAttribute("role", "group"); amount.setAttribute("aria-label", "보탤 수량");
-      amount.append(button("life-step", "−", step(-1), { disabled: quantity <= 1, key: "less", label: "하나 적게" }), el("output", "", `${quantity}개`), button("life-step", "+", step(1), { disabled: quantity >= wanted.most, key: "more", label: "하나 많이" }));
+      amount.append(button("life-step", "−", step(-1), { disabled: quantity <= 1 || asking, key: "less", label: "하나 적게" }), el("output", "", `${quantity}개`), button("life-step", "+", step(1), { disabled: quantity >= wanted.most || asking, key: "more", label: "하나 많이" }));
       row.append(amount, confirm);
       return [row];
     }

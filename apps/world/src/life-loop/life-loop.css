@@ -76,6 +76,7 @@ body[data-lobby-transition="true"] > :is(.life-chip, .life-marks, .life-place-ba
 .life-panel .profile-close { display: grid; place-items: center; top: 6px; right: 8px; min-width: 44px; min-height: 44px; padding: 0; }
 .life-panel-note { margin: 4px 0 0; color: #ffdf90; font-size: 12px; font-weight: 700; line-height: 1.4; }
 .life-panel-status { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: #0d3b2f; color: #b8f5d0; font-size: 13px; font-weight: 700; line-height: 1.4; }
+.life-panel-status.is-refused { background: #4a2e12; color: #ffdca8; }
 .life-panel-status[hidden] { display: none; }
 .life-panel .life-confirm { width: 100%; min-height: 48px; margin-top: 12px; font-size: 14px; }
 @media (pointer: fine) {
@@ -115,12 +116,16 @@ body[data-lobby-transition="true"] > :is(.life-chip, .life-marks, .life-place-ba
 .life-fine + h3 { margin-top: 12px; }
 .life-give { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .life-panel .life-give .life-confirm { flex: 1; width: auto; margin-top: 0; padding-inline: 8px; }
+.life-caps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 10px; }
+.life-cap small { display: block; margin-bottom: 4px; color: #c9dbe6; font-size: 12px; font-variant-numeric: tabular-nums; }
+.life-offers .life-recipe[data-held="0"] { opacity: .62; }
+.life-recipe .life-price { color: #ffdf90; font-weight: 800; }
 .life-amount { display: flex; align-items: center; gap: 4px; }
 .life-amount output { min-width: 40px; font-size: 16px; font-weight: 850; text-align: center; font-variant-numeric: tabular-nums; }
 .life-step { width: 44px; height: 48px; padding: 0; border: 1px solid #9fd3ea; border-radius: 12px; background: #263e52; color: #fff; font-size: 20px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
 .life-step:disabled { opacity: .45; cursor: not-allowed; }
 .life-next { margin: 0 0 10px; padding: 9px 11px; border: 1px solid #8fe2d377; border-radius: 12px; background: #196d6540; font-size: 14px; font-weight: 800; }
-.life-goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0 0 10px; }
+.life-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0 0 10px; }
 .life-bag { display: grid; gap: 6px; }
 .life-bag li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 8px 10px; border: 1px solid #b2dcef33; border-radius: 12px; }
 .life-bag small { grid-column: 2 / -1; color: #acc3d1; font-size: 11.5px; line-height: 1.4; }
