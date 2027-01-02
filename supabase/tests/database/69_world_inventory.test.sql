@@ -24,11 +24,13 @@ select has_table('private', 'world_item_grants', 'grant log exists');
 select col_is_pk('private', 'world_item_catalog', array['item_id'], 'item ids are unique');
 select col_is_unique('private', 'world_player_items', array['user_id', 'item_id'], 'one ownership row per (user, item)');
 select col_is_pk('private', 'world_item_grants', array['grant_id'], 'a grant key is used once');
-select is((select count(*) from private.world_item_catalog), 42::bigint, '36 existing catalog entries + 2 closed Cooking B2 candidates + 4 closed room finishes');
+select is((select count(*) from private.world_item_catalog), 49::bigint, '36 existing catalog entries + 2 closed Cooking B2 candidates + 4 closed room finishes + 7 closed Life RPG C items');
 select is(
   array(select item_id from private.world_item_catalog
     where item_id not in ('furniture.cooking_station', 'consumable.grilled_carp',
-      'finish.wall_basic', 'finish.wall_white_plaster_02', 'finish.floor_basic', 'finish.floor_wood_051')
+      'finish.wall_basic', 'finish.wall_white_plaster_02', 'finish.floor_basic', 'finish.floor_wood_051',
+      'material.plant_fiber', 'material.woven_fabric', 'material.leaf_dye', 'material.timber', 'material.iron_hardware',
+      'furniture.crafted_fabric_cushion', 'furniture.crafted_desk_frame')
     order by item_id collate "C"),
   array[
     'back.freshman_bag',
@@ -86,6 +88,19 @@ select results_eq($query$select item_id, category, ownership_policy, max_stack, 
     ('finish.wall_basic', 'ROOM_FINISH', 'UNIQUE', null::integer, 'COMING_SOON'),
     ('finish.wall_white_plaster_02', 'ROOM_FINISH', 'UNIQUE', null::integer, 'COMING_SOON')$expected$,
   'the exact four closed Room Finish P0 definitions coexist with cooking');
+select results_eq($query$select item_id, category, ownership_policy, max_stack, status
+  from private.world_item_catalog where item_id in ('material.plant_fiber', 'material.woven_fabric', 'material.leaf_dye',
+    'material.timber', 'material.iron_hardware', 'furniture.crafted_fabric_cushion', 'furniture.crafted_desk_frame')
+  order by item_id collate "C"$query$,
+  $expected$values
+    ('furniture.crafted_desk_frame'::text, 'FURNITURE'::text, 'STACKABLE'::text, 105, 'COMING_SOON'::text),
+    ('furniture.crafted_fabric_cushion', 'FURNITURE', 'STACKABLE', 105, 'COMING_SOON'),
+    ('material.iron_hardware', 'MATERIAL', 'STACKABLE', 99, 'COMING_SOON'),
+    ('material.leaf_dye', 'MATERIAL', 'STACKABLE', 99, 'COMING_SOON'),
+    ('material.plant_fiber', 'MATERIAL', 'STACKABLE', 99, 'COMING_SOON'),
+    ('material.timber', 'MATERIAL', 'STACKABLE', 99, 'COMING_SOON'),
+    ('material.woven_fabric', 'MATERIAL', 'STACKABLE', 99, 'COMING_SOON')$expected$,
+  'the exact seven closed Life RPG C definitions');
 select is(
   array(select item_id from private.world_item_catalog where item_id = any(array[
     'top.induck_hoodie', 'head.induck_cap', 'furniture.induck_cushion', 'furniture.campus_map_poster',
@@ -101,7 +116,7 @@ select results_eq($$select item_id, status from private.world_item_catalog
            ('head.inha_cap', 'ACTIVE'), ('head.inkyung_duck', 'COMING_SOON'), ('top.inha_basic', 'ACTIVE')$$,
   'pilot fixtures are kept with their C0 statuses');
 select results_eq($$select item_id, category, ownership_policy, max_stack, status
-  from private.world_item_catalog where item_id like 'material.%' order by item_id$$,
+  from private.world_item_catalog where item_id like 'material.%' and status = 'ACTIVE' order by item_id$$,
   $$values
     ('material.artifact_fragment_01'::text, 'MATERIAL'::text, 'STACKABLE'::text, 99, 'ACTIVE'::text),
     ('material.campus_leaf', 'MATERIAL', 'STACKABLE', 99, 'ACTIVE'),
