@@ -458,18 +458,22 @@ try {
     await walkTo(x, z, .85); await offered("쿠션 옮기기");
   }
 
-  /** The same twenty seconds in the room twice: idle, then placing, moving and taking back. */
+  /** Signed in to a server without the life RPG: the trial of this device goes on, after one question to that server.
+   *  The same forty-five seconds in the room twice: idle, then placing, moving and taking back. */
   async function account() {
     await page.evaluate(() => {
       const calls = window.__CALLS__ = [], note = (way, target) => calls.push({ at: performance.now(), call: `${way} ${String(target).replace(/^https?:\/\/[^/]+/, "").split("?")[0]}`, ours: /\/life-loop\//.test(new Error().stack) });
       const client = window.supabase.createClient(), rpc = client.rpc.bind(client), { fetch } = window, { open } = XMLHttpRequest.prototype, { sendBeacon } = Navigator.prototype;
-      client.rpc = (name, args) => { note("rpc", name); return rpc(name, args); };
+      // The synthetic account refuses what it does not know without a code. The life RPG of an account is answered
+      // as PostgREST answers it where the migration is missing (PGRST202, 404).
+      client.rpc = (name, args) => { note("rpc", name); return name.includes("_world_life_rpg_") ? Promise.resolve({ data: null, error: { code: "PGRST202", message: `Could not find the function public.${name}` }, status: 404 }) : rpc(name, args); };
       window.fetch = (...args) => { note("fetch", args[0]?.url ?? args[0]); return fetch(...args); };
       XMLHttpRequest.prototype.open = function (...args) { note("xhr", args[1]); return open.apply(this, args); };
       Navigator.prototype.sendBeacon = function (...args) { note("beacon", args[0]); return sendBeacon.apply(this, args); };
       const housing = window.__HOUSING_SYNTHETIC__; housing.switchAccount(housing.owner);
     });
     await until("the account is known", () => window.__INHAGAME_P0__.personalRoom.available === true);
+    await until("a server without the life RPG leaves the trial", () => { const { store } = window.__INHAGAME_LIFE_LOOP__; return store.closed && store.kept === "DEVICE"; });
     // The ledger is filled as four harvests would; the harvests themselves are the business of the other two runs.
     await page.evaluate(() => { const { store } = window.__INHAGAME_LIFE_LOOP__, id = () => crypto.randomUUID(); for (let k = 1; k <= 4; k++) store.settleHarvest({ attemptId: id(), nodeId: `gathering.practice_yard.fiber_tuft_0${k}` }); for (const recipe of ["plant_fiber_fabric", "plant_fiber_fabric", "fabric_cushion"]) store.craft({ requestId: id(), recipeId: `recipe.${recipe}` }); });
     await walkTo(24.5, -125.5, 1.5); await walkTo(21.2065, -132.2601, 1.5); await offered("제1생활관"); await press(); await arrive("ROOM_DORM1_LOBBY");
@@ -478,21 +482,24 @@ try {
     await press(); await arrive("ROOM_PERSONAL_BASIC");
     assert.equal(await page.evaluate(() => window.__INHAGAME_P0__.rooms.status().metadata.visitRole), "owner");
     await walkTo(...PLACE); await look(0); await photo("own-room");
-    const SPAN = 20_000, now = () => page.evaluate(() => performance.now()), idleFrom = await now();
+    const SPAN = 45_000, now = () => page.evaluate(() => performance.now()), idleFrom = await now();
     await page.waitForTimeout(SPAN); const busyFrom = await now();
     await offered("쿠션 놓기"); await press(); await offered("여기에 놓기"); await press(); await until("placed", () => window.__INHAGAME_LIFE_LOOP__.store.state.placements.length === 1); await photo("own-placed");
     await toCushion(); await press(); await walkTo(...OTHER_PLACE); await offered("여기에 놓기"); await press(); await until("moved", () => window.__INHAGAME_LIFE_LOOP__.store.state.placements[0].x > 0);
     await toCushion(); await press(); await page.waitForTimeout(300); await page.keyboard.press("x"); await until("taken back", () => window.__INHAGAME_LIFE_LOOP__.store.state.placements.length === 0);
     await page.waitForTimeout(Math.max(0, SPAN - (await now() - busyFrom)));
-    const calls = await page.evaluate(() => window.__CALLS__), end = await now(), count = (from, to) => { const all = {}; for (const { at, call } of calls) if (at >= from && at < to) all[call] = (all[call] ?? 0) + 1; return all; };
+    const calls = await page.evaluate(() => window.__CALLS__), end = await now();
+    assert.ok(end - busyFrom < SPAN + 3000, "the work fits into the time it is compared with"); // about 30 s on a software renderer
+    const count = (from, to) => { const all = {}; for (const { at, call } of calls) if (at >= from && at < to) all[call] = (all[call] ?? 0) + 1; return all; };
     result.calls = { idle: { ms: Math.round(busyFrom - idleFrom), ...count(idleFrom, busyFrom) }, busy: { ms: Math.round(end - busyFrom), ...count(busyFrom, end) }, fromLifeLoop: calls.filter(({ ours }) => ours) };
     console.log(name, JSON.stringify(result.calls));
-    assert.deepEqual(result.calls.fromLifeLoop, [], "nothing of the trial asks anybody anything");
+    assert.deepEqual(result.calls.fromLifeLoop.map(({ call }) => call), ["rpc get_my_world_life_rpg_v1"], "the life RPG asks once whether the server keeps it, and nothing of the trial asks anybody anything");
+    assert.ok(result.calls.fromLifeLoop[0].at < idleFrom, "and that was before anything was done");
     // Two things differ anyway: sounds are fetched when they are first heard, and the World asks for the member
     // activity again with every picture it draws while it is refused, as the synthetic account refuses it.
     const { ms: _, ...busy } = result.calls.busy, more = Object.entries(busy).filter(([call, times]) => !/^fetch \/assets\/audio\/|touch_inhagame_member_activity_v1$/.test(call) && times > (result.calls.idle[call] ?? 0) + 1);
     assert.deepEqual(more, [], "an idle room asks the server just as often");
-    // The World reads the room again every fifteen seconds of its own, slower clock: not always within these twenty.
+    // The World reads the room again every fifteen seconds of its own, slower clock: not always within these forty-five.
     const before = count(0, busyFrom);
     assert.deepEqual(Object.keys(busy).filter(call => !(call in before) && !/^fetch \/assets\/audio\//.test(call)), [], "and for nothing it had not asked for before");
 
@@ -510,7 +517,7 @@ try {
     });
     await until("the next account cannot inherit the preview", () => {
       const trial = window.__INHAGAME_LIFE_LOOP__;
-      return window.__ACCOUNT_CHANGED__ && !trial.layer.status().ghost && !trial.status().placing && !trial.panel.view;
+      return window.__ACCOUNT_CHANGED__ && trial.store.closed && !trial.layer.status().ghost && !trial.status().placing && !trial.panel.view;
     });
     await page.evaluate(() => window.__UNSUBSCRIBE_TEST__());
     const switched = await info();
